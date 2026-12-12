@@ -60,13 +60,15 @@ async function checkRecovery({ root, jobId }) {
   assert.ok(images.some(item => item.jobId === jobId && item.prompt === params.prompt));
   const body = { jobId, index: 0, thumbs: { md: thumb, sm: thumb } };
   const results = await Promise.all([json('/api/gallery/sync', body), json('/api/gallery/sync', body)]);
-  assert.deepEqual(results.map(result => result.created).sort(), [false, true]);
+  assert.deepEqual(results.map(result => result.created), [false, false]);
+  assert.equal(results[0].work.id, results[1].work.id);
   const { work } = results[0];
   assert.equal(work.prompt, params.prompt);
   assert.equal(work.width, 256);
   assert.equal(work.height, 256);
   await image('/' + work.image, 'image/png', png);
-  await image('/' + work.thumb, 'image/webp', webp);
+  // The headless backend has no nativeImage decoder. The original remains viewable.
+  await image('/' + work.thumb, 'image/png', png);
   const synced = await json('/api/gallery/synced');
   assert.equal(synced.total, 1);
   assert.equal(synced.works[jobId + ':0'], work.id);
@@ -172,7 +174,9 @@ if (workerData?.mediaRecovery) {
         worker.once('exit', resolve);
       });
       assert.equal(exit, 0);
-      assert.equal((await json('/api/gallery/synced')).total, 1);
+      const gallery = await json('/api/gallery/synced');
+      assert.equal(gallery.total, 1);
+      assert.equal(gallery.works[jobId + ':0'], job.images[0].workId);
     });
 
     await t.test('reference bytes use the edits endpoint and are marked in local history', async () => {

@@ -10,7 +10,7 @@ const types = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
 };
-const client = /^(?:(?:index|gallery)\.html|(?:gallery|i18n|generate|creator|picker)\.js|(?:gallery|creator|picker)\.css)$/;
+const client = /^(?:(?:index|gallery)\.html|(?:gallery|i18n|generate|creator|picker|motion)\.js|(?:gallery|creator|picker)\.css)$/;
 const galleryImage = /^media\/prompt\/(?:thumbs\/(?:sm\/)?|images\/)[\w-]+\.(?:webp|jpg|jpeg|png)$/i;
 const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data:; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'";
 const headers = (type) => ({
@@ -51,7 +51,14 @@ exports.openStudio = async function openStudio(root, keys = new Map()) {
   loadPreferences();
   const { handleApi } = await import('./server/api.mjs');
   const { finishArchiveWrites, jobStats } = await import('./server/jobs.mjs');
-  const { readGallery } = await import('./server/gallery.mjs');
+  const { loadGallery, setThumbnailer } = await import('./server/gallery.mjs');
+  if (process.versions.electron) {
+    const { nativeImage } = require('electron');
+    setThumbnailer(async file => {
+      const thumb = await nativeImage.createThumbnailFromPath(file, { width: 640, height: 640 });
+      return thumb.isEmpty() ? null : thumb.toPNG();
+    });
+  }
   const { importFiles } = await import('./server/import.mjs');
   return {
     settings,
@@ -78,9 +85,10 @@ exports.openStudio = async function openStudio(root, keys = new Map()) {
         });
         return new Response(req.method === 'HEAD' ? null : data, { headers: headers(types['.woff2']) });
       }
-      if (name === 'works.js') {
+      if (name === 'works.js' || name === 'works.json') {
         // Never execute code from a user-selected project or a writable folder.
-        const json = JSON.stringify(readGallery());
+        const json = JSON.stringify(await loadGallery());
+        if (name === 'works.json') return new Response(req.method === 'HEAD' ? null : json, { headers: headers(types['.json']) });
         return new Response('window.GALLERY_WORKS = JSON.parse(' + JSON.stringify(json) + ');',
           { headers: headers(types['.js']) });
       }

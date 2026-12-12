@@ -116,28 +116,31 @@
   }
   const library = new Map();
   const tags = new Set();
-  for (const item of Array.isArray(window.GALLERY_WORKS) ? window.GALLERY_WORKS : []) {
-    const id = String(item?.id);
-    if (item?.slot || !/^\d+$/.test(id) || library.has(id)) continue;
-    const shots = [];
-    for (const s of [item, ...(Array.isArray(item.shots) ? item.shots : [])]) {
-      const shot = shotOf(s);
-      if (shot.file && !shots.some(alt => alt.file === shot.file)) shots.push(shot);
+  function indexWorks(items) {
+    for (const item of items) {
+      const id = String(item?.id);
+      if (item?.slot || !/^\d+$/.test(id) || library.has(id)) continue;
+      const shots = [];
+      for (const s of [item, ...(Array.isArray(item.shots) ? item.shots : [])]) {
+        const shot = shotOf(s);
+        if (shot.file && !shots.some(alt => alt.file === shot.file)) shots.push(shot);
+      }
+      if (!shots.length) continue;
+      const labels = [...new Set((Array.isArray(item.tags) ? item.tags : []).map(string).filter(Boolean))];
+      labels.forEach(tag => tags.add(tag));
+      const meta = Object.entries(item.params || {}).filter(([, v]) => ['number', 'string'].includes(typeof v));
+      const model = string(item.params?.Model || item.params?.model);
+      const negative = string(item.negative || item.params?.Negative || item.params?.negative);
+      const work = { id, title: string(item.title), prompt: string(item.prompt), date: string(item.date),
+        tags: labels, shots, ref: shotOf(item.ref), model, negative,
+        meta: meta.filter(([key]) => !/^(negative|prompt)$/i.test(key)),
+        mature: labels.some(tag => /^NSFW$/i.test(tag)), outtake: labels.includes('Feian') };
+      work.search = [work.id, work.title, work.prompt, work.negative, work.date, ...labels, ...labels.map(tag => Object.hasOwn(tagNames, tag) ? tagNames[tag] : tag), work.model].join('\n').toLowerCase();
+      library.set(id, work);
     }
-    if (!shots.length) continue;
-    const labels = [...new Set((Array.isArray(item.tags) ? item.tags : []).map(string).filter(Boolean))];
-    labels.forEach(tag => tags.add(tag));
-    const meta = Object.entries(item.params || {}).filter(([, v]) => ['number', 'string'].includes(typeof v));
-    const model = string(item.params?.Model || item.params?.model);
-    const negative = string(item.negative || item.params?.Negative || item.params?.negative);
-    const work = { id, title: string(item.title), prompt: string(item.prompt), date: string(item.date),
-      tags: labels, shots, ref: shotOf(item.ref), model, negative,
-      meta: meta.filter(([key]) => !/^(negative|prompt)$/i.test(key)),
-      mature: labels.some(tag => /^NSFW$/i.test(tag)), outtake: labels.includes('Feian') };
-    work.search = [work.id, work.title, work.prompt, work.negative, work.date, ...labels, ...labels.map(tag => Object.hasOwn(tagNames, tag) ? tagNames[tag] : tag), work.model].join('\n').toLowerCase();
-    library.set(id, work);
+    return Array.from(library.values()).reverse();
   }
-  const works = Array.from(library.values()).reverse();
+  let works = indexWorks(Array.isArray(window.GALLERY_WORKS) ? window.GALLERY_WORKS : []);
   const grid = $('#grid');
   const search = $('#search');
   const category = $('#category .picker-menu');
@@ -704,8 +707,28 @@
       Array.from($('#v-shot-list').children).forEach((el, i) => pressed(el, i === shotIndex && !reference));
     }
   }
+  // Completed jobs append immutable entries. Preserve current work, filters
+  // and scroll position while incorporating new IDs into the grid.
+  async function refreshLibrary() {
+    try {
+      const response = await fetch('/works.json');
+      if (!response.ok) throw Error();
+      const items = await response.json();
+      if (!Array.isArray(items)) throw Error();
+      works = indexWorks(items);
+      updateGrid(false);
+      post({ type: 'studio:ready', count: library.size });
+    } catch {
+      toast(t('loadFailed'));
+    }
+  }
   addEventListener('message', event => {
-    if (event.source !== parent || event.data?.type !== 'studio:lang') return;
+    if (event.source !== parent) return;
+    if (event.data?.type === 'studio:refresh') {
+      void refreshLibrary();
+      return;
+    }
+    if (event.data?.type !== 'studio:lang') return;
     const { lang, theme, palette } = event.data;
     const colors = { paper: 'bg-main', surface: 'bg-elev-2', ink: 'text-1', muted: 'text-3', action: 'cta-bg', inverse: 'cta-ink' };
     for (const [token, key] of Object.entries(colors)) {

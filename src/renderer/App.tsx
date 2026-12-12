@@ -451,7 +451,7 @@ export default function App() {
   const [modelMenus, setModelMenus] = useState<Record<string, ModelMenuState>>({});
 
   const [page, setPage] = useState<StudioPage | 'packages' | null>(null);
-  const [galleryRequest, requestGallery] = useReducer((count: number) => count + 1, 0);
+  const [mediaRequest, setMediaRequest] = useState<{ panel: 'generate' | 'gallery' }>();
   const { currentDraft, setDraft, setText, updateDraft, removeImage, clearDraft, recoverDraft } =
     useChatDrafts(activeId);
   const { text: draft, images: draftImages } = currentDraft;
@@ -492,9 +492,12 @@ export default function App() {
     window.addEventListener('safina:media-settings', handle);
     return () => window.removeEventListener('safina:media-settings', handle);
   }, []);
-  const openPage = useCallback((next: StudioPage) => {
+  const openPage = useCallback((next: StudioPage, panel: 'generate' | 'gallery' = 'generate') => {
     setBanner(null);
-    if (next === 'media') setMediaLoaded(true);
+    if (next === 'media') {
+      setMediaLoaded(true);
+      setMediaRequest({ panel });
+    }
     setPage(next);
     setSearchOpen(false);
     setSearchQuery('');
@@ -2455,7 +2458,7 @@ export default function App() {
         recentsFilter={recentsFilter}
         dict={dict}
         onResizeStart={onResizeStart}
-        onGallery={() => { requestGallery(); openPage('media'); }}
+        onGallery={() => openPage('media', 'gallery')}
         onSelectSession={handleSelectSession}
         onOpenGenerated={handleOpenGenerated}
         onRenameSession={handleRenameSession}
@@ -2517,7 +2520,7 @@ export default function App() {
         ) : null}
 
         {mediaLoaded && (
-          <MediaStudio historyAction={historyAction} visible={page === 'media'} dict={dict} theme={resolvedTheme} palette={palette} galleryRequest={galleryRequest}
+          <MediaStudio historyAction={historyAction} visible={page === 'media'} dict={dict} theme={resolvedTheme} palette={palette} mediaRequest={mediaRequest}
             onAttach={(file) => {
               setPage(null);
               addDraftImages([file]);

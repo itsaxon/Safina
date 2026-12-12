@@ -6,10 +6,8 @@
    * from the values passed to t(). Elements carry data-i18n="key" (inner HTML) and
    * data-i18n-attr="attr:key,attr:key". Anything drawn by script listens for the realmedia:lang event. */
   const D = {
-    canvasFit: ['Fit image', '画像全体を表示', '显示全图'],
-    canvasFill: ['Fill canvas', '画面いっぱいに表示', '铺满画布'],
+    canvasHome: ['Back to create', '作成画面に戻る', '返回创作首页'],
     resetDraft: ['Reset', 'リセット', '重置'],
-    chooseGallery: ['From gallery', 'ギャラリーから選択', '从图库选择'],
     estimate: ['Est.', '見積もり', '预计'],
     attachChat: ['Attach to chat', 'チャットに添付', '添加到对话'],
     // home
@@ -134,11 +132,12 @@
     genDeleteConfirm: ['Remove this image from generation history? Originals saved on disk are kept.', 'ブラウザーの履歴からこの画像を削除しますか？保存済みの元画像は残ります。', '移除这张图片并保留本地原图？'],
     genSync: ['Save to gallery', 'ギャラリーに保存', '保存到图库'],
     genSyncing: ['Saving…', '保存中…', '保存中…'],
-    genSynced: ['In gallery #{id}', 'ギャラリー #{id}', '已在图库 #{id}'],
+    genSynced: ['View in gallery', 'ギャラリーで表示', '在图库中查看'],
     genSyncDone: ['Saved to gallery as #{id}.', '作品 {id} を保存しました。', '已保存到图库，编号 {id}。'],
     genSyncHint: ['Save the image and prompt locally', '画像とプロンプトを保存', '将图片和提示词保存在本机'],
     genSyncStale: ['Original expired — cannot sync', '元画像が期限切れのため同期できません', '原图已过期，无法同步'],
     genSyncFail: ['Sync failed', '同期に失敗しました', '同步失败'],
+    genAutoSaveFailed: ['Could not add to the gallery. Open the image to retry.', '自動保存に失敗しました。画像を開いて再試行してください。', '未能自动入库，可打开图片重试。'],
     genOutput: ['Output', '出力', '出图'],
     genIdle: ['Idle', '待機', '空闲'],
     genIdleHint: ['Write a prompt, set the size, then generate.', 'プロンプトを書いてサイズを選び、生成してください。', '写好提示词、选好尺寸，然后生成。'],

@@ -28,7 +28,7 @@ import {
   apiLimiter, getSpend, jobLimiter, setSpendLimit,
 } from './limits.mjs';
 import {
-  cancelJob, enqueueJob, getJob, getJobImageMeta,
+  cancelJob, enqueueJob, getJob, getJobImageMeta, getJobSyncMeta,
 } from './jobs.mjs';
 import { findStoredImage, listStoredImages } from './output-store.mjs';
 import {
@@ -264,12 +264,12 @@ async function route(req, res, path, ip) {
   if (path === '/api/gallery/sync') {
     requireMethod(req, ['POST']);
     const body = await readJsonBody(req, GALLERY_SYNC_BODY_BYTES);
-    json(res, 200, await syncGalleryWork(body));
+    json(res, 200, await syncGalleryWork(body, getJobSyncMeta));
     return;
   }
   if (path === '/api/gallery/synced') {
     requireMethod(req, ['GET']);
-    json(res, 200, getSyncedWorks());
+    json(res, 200, await getSyncedWorks());
     return;
   }
   if (path === '/api/session/spend') {

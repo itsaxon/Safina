@@ -155,15 +155,18 @@ async function verify() {
       document.querySelectorAll('#gen-model-menu button[data-gen-model]').length > 0 &&
       document.querySelector('#gen-empty')?.clientHeight > 0 &&
       document.querySelector('#gen-ratio [aria-pressed="true"]')?.clientHeight > 0 &&
-      !document.querySelector('#ideas,#history-title,#gen-search') &&
+      typeof window.SafinaMotion?.attach === 'function' &&
+      !document.querySelector('#ideas,#history-title,#gen-search,#gen-fit,#gen-prompt-from-work,.pen-mark,.gen-cell__backdrop') &&
       !document.querySelector('#gen-settings-open,#gen-drawer,#gen-keystate,.gen-led') &&
       document.querySelector('link[rel=stylesheet]')?.getAttribute('href') === 'creator.css' &&
       document.fonts.load('500 13px "Inter Variable"').then(faces => faces.length > 0)`);
     assert.equal(await evaluate("!!document.querySelector('.tb-return')"), false);
-    console.log('  OK  Isolated generation frame, prompt and model catalogue');
+    assert.equal(await evaluate("!!document.querySelector('.media-tools')"), false);
+    console.log('  OK  Isolated generation frame, responsive canvas, motion and model catalogue');
     await click('.media-selector button:nth-child(2)');
     await studio('prompt', `Boolean(document.querySelector('#grid') && document.querySelector('#favorites'))`);
-    await until('empty gallery', `document.querySelectorAll('.media-start button').length === 2`);
+    await until('empty gallery', `document.querySelectorAll('.media-start button').length === 2 &&
+      document.querySelectorAll('.media-tools button').length === 3`);
     console.log('  OK  Isolated gallery frame and empty library');
     await click('.side-brand-btn');
     await until('return home', `Boolean(document.querySelector('.home-toolbar'))`);

@@ -88,15 +88,14 @@ function buildMeta(job, index, image, filename) {
 
 /**
  * Copies every image of a succeeded job to disk, one pair (original + JSON) per
- * index. Existing pairs are skipped, so a retry never overwrites the first
- * bytes. Resolves to the list of files actually written; rejects on the first
- * filesystem error (the caller logs one warning and keeps the job successful).
+ * index. Existing pairs are skipped. Return the same validated record shape
+ * used by recovery so the library can reuse the original without a rescan.
  */
 export async function persistJobImages(job) {
   const images = Array.isArray(job && job.images) ? job.images : [];
   if (!job || !JOB_ID_RE.test(String(job.id || '')) || !images.length) return [];
   const dir = join(outputRoot(), outputDateDir());
-  const written = [];
+  const records = [];
   for (const [index, image] of images.entries()) {
     if (!image || !Buffer.isBuffer(image.buffer) || !image.buffer.length) continue;
     const mime = image.mime || sniffImageMime(image.buffer) || '';
@@ -105,16 +104,17 @@ export async function persistJobImages(job) {
     const imagePath = join(dir, filename);
     const metaPath = join(dir, `${job.id}-${index}.json`);
     const hasImage = existsSync(imagePath);
-    if (hasImage && existsSync(metaPath)) continue;
-    if (!hasImage) {
-      await writeAtomic(imagePath, image.buffer);
-      written.push(imagePath);
+    if (hasImage && existsSync(metaPath)) {
+      const existing = await readStoredMeta(dir, job.id, index);
+      if (existing) records.push(existing);
+      continue;
     }
+    if (!hasImage) await writeAtomic(imagePath, image.buffer);
     const meta = buildMeta(job, index, { ...image, mime }, filename);
     await writeAtomic(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
-    written.push(metaPath);
+    records.push({ meta, path: imagePath });
   }
-  return written;
+  return records;
 }
 
 async function outputDirectories() {
@@ -187,10 +187,9 @@ export async function findStoredJob(jobId) {
   return null;
 }
 
-/** Explicit recovery only. Never send filenames, paths or arbitrary sidecar fields. */
-export async function listStoredImages() {
+/** Internal only. Each filename is derived and verified by readStoredMeta. */
+export async function listStoredRecords() {
   const records = new Map();
-  const counts = new Map();
   for (const dir of await outputDirectories()) {
     const names = (await fsp.readdir(dir)).filter((name) => name.endsWith('.json'));
     const batch = await mapLimit(names, 8, (name) => {
@@ -202,11 +201,20 @@ export async function listStoredImages() {
       const { meta } = record;
       const key = `${meta.jobId}:${meta.index}`;
       if (records.has(key)) continue;
-      records.set(key, meta);
-      counts.set(meta.jobId, Math.max(counts.get(meta.jobId) || 0, meta.index + 1));
+      records.set(key, record);
     }
   }
-  return Array.from(records.values(), (meta) => {
+  return [...records.values()];
+}
+
+/** Explicit recovery only. Never send filenames, paths or arbitrary sidecar fields. */
+export async function listStoredImages() {
+  const records = await listStoredRecords();
+  const counts = new Map();
+  for (const { meta } of records) {
+    counts.set(meta.jobId, Math.max(counts.get(meta.jobId) || 0, meta.index + 1));
+  }
+  return records.map(({ meta }) => {
     const count = Number.isInteger(meta.count) && meta.count > 0 && meta.count <= LIMITS.maxImages
       ? meta.count : counts.get(meta.jobId);
     return {

@@ -67,7 +67,7 @@
     modelName: 'gen-model-current',
     prompt: 'gen-prompt',
     promptCount: 'gen-prompt-count',
-    promptFromWork: 'gen-prompt-from-work',
+    home: 'gen-home',
     refDock: 'gen-ref-dock',
     refList: 'gen-ref-list',
     refClear: 'gen-ref-clear',
@@ -436,6 +436,7 @@
       refImages: [],
       refPending: 0,
       batchId: null,
+      previousBatchId: null,
       results: [],
       failures: [],
       tickTimer: 0,
@@ -475,6 +476,7 @@
       // keep the i18n innerHTML pass from replacing them on a language switch.
       if (els.lbSync) els.lbSync.removeAttribute('data-i18n');
       els.stage = els.sheet.closest('.gen-stage');
+      els.content = els.stage.closest('.content');
       if (/Mac|iPhone|iPad/.test(navigator.platform)) setText($('.gen-shortcut', root), '⌘ ↵');
       els.genView = document.querySelector('[data-view="generate"]');
       const advancedId = els.advancedToggle && els.advancedToggle.getAttribute('aria-controls');
@@ -1007,6 +1009,7 @@
       const size = exact || fallback || null;
       state.width = size ? size.width : null;
       state.height = size ? size.height : null;
+      if (!canvasCells.size) sizeStage([]);
       if (size && size.tier !== state.tier) state.tier = size.tier;
       setText(els.sizeReadout, size ? `${size.width} × ${size.height}` : '—');
       renderCost();
@@ -1207,20 +1210,34 @@
       return el;
     }
 
+    function aspectOf(source) {
+      const ratio = Number(source.width) / Number(source.height);
+      return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+    }
+
+    // The draft controls the empty canvas. A submitted job owns its dimensions
+    // even if the next draft is already set to a different aspect ratio.
+    function sizeStage(entries) {
+      const aspect = entries.length === 0 ? aspectOf(state)
+        : entries.length === 1 ? canvasCells.get(entries[0].key).aspect : 1.4;
+      els.content.style.setProperty('--stage-aspect', String(aspect));
+    }
+
     function cellShell(entry) {
       const cell = canvasElement('article', 'gen-cell');
       cell.dataset.genCell = '';
+      const slot = canvasElement('div', 'gen-slot');
+      slot.append(cell);
+      const aspect = aspectOf(entry.item || (entry.job || entry.failure).payload);
+      cell.style.setProperty('--aspect', String(aspect));
+      const shell = { slot, cell, aspect };
       if (entry.item) {
-        const backdrop = canvasElement('img', 'gen-cell__backdrop');
-        backdrop.alt = '';
-        backdrop.draggable = false;
-        backdrop.setAttribute('aria-hidden', 'true');
         const image = canvasElement('img', 'gen-cell__img');
         image.draggable = false;
         image.decoding = 'async';
-        cell.append(backdrop, image);
-        renderDoneCell({ cell, image, backdrop }, entry.item);
-        return { cell };
+        cell.append(image);
+        renderDoneCell(shell, image, entry.item);
+        return shell;
       }
       if (entry.failure) {
         const error = canvasElement('div', 'gen-cell__error');
@@ -1230,10 +1247,10 @@
         error.append(errorMsg, retry);
         cell.dataset.state = 'error';
         cell.append(error);
-        return { cell, errorMsg, retry };
+        return { ...shell, errorMsg, retry };
       }
       const running = canvasElement('div', 'gen-cell__running');
-      const motion = canvasElement('div', 'gen-motion');
+      const motion = canvasElement('canvas', 'gen-motion');
       motion.setAttribute('aria-hidden', 'true');
       const controls = canvasElement('div', 'gen-job-controls');
       const status = canvasElement('span', 'gen-cell__status');
@@ -1245,10 +1262,11 @@
       controls.append(status, elapsed, cancel);
       running.append(motion, controls);
       cell.append(running);
-      return { cell, elapsed, cancel, status };
+      return { ...shell, motion, elapsed, cancel, status };
     }
 
-    function renderDoneCell({ cell, image, backdrop }, item) {
+    function renderDoneCell(shell, image, item) {
+      const { cell } = shell;
       cell.dataset.state = 'done';
       cell.dataset.cellKey = item.key;
       cell.tabIndex = 0;
@@ -1257,7 +1275,11 @@
       // Prefer the original on the large canvas. A cached preview is a fallback
       // if an older file has been moved or the service no longer has the job.
       image.onload = () => {
-        backdrop.src = image.src;
+        if (canvasCells.get(item.key) !== shell) return;
+        // Providers occasionally round or override the requested dimensions.
+        shell.aspect = image.naturalWidth / image.naturalHeight;
+        cell.style.setProperty('--aspect', String(shell.aspect));
+        if (canvasCells.size === 1) sizeStage([{ key: item.key }]);
         if (item.record && !item.record.thumb) void cachePreview(item.record, image);
       };
       image.onerror = () => {
@@ -1266,7 +1288,7 @@
           image.src = preview;
           return;
         }
-        image.hidden = backdrop.hidden = true;
+        image.hidden = true;
         cell.dataset.unavailable = tx('genUnavailable');
       };
       image.src = item.url || item.thumbSrc;
@@ -1308,7 +1330,8 @@
       const visible = new Set(entries.map(entry => entry.key));
       for (const [key, shell] of canvasCells) {
         if (visible.has(key)) continue;
-        shell.cell.remove();
+        if (shell.motion) window.SafinaMotion.detach(shell.motion);
+        shell.slot.remove();
         canvasCells.delete(key);
       }
       // Keep the same motion node from submission through queuing and polling.
@@ -1325,10 +1348,15 @@
         } else {
           renderErrorCell(shell, entry.failure);
         }
-        if (box.children[index] !== cell) box.insertBefore(cell, box.children[index] || null);
+        if (box.children[index] !== shell.slot) {
+          box.insertBefore(shell.slot, box.children[index] || null);
+          if (shell.motion) window.SafinaMotion.attach(shell.motion);
+        }
       });
       box.dataset.count = String(entries.length);
       els.stage.classList.toggle('has-content', entries.length > 0);
+      els.home.hidden = !entries.length || state.jobs.length > 0;
+      sizeStage(entries);
       updateSubmit();
     }
 
@@ -1470,7 +1498,7 @@
       let label;
       if (workId) {
         button.dataset.workId = String(workId);
-        label = tx('genSynced', { id: workId });
+        label = tx('genSynced');
       } else {
         button.removeAttribute('data-work-id');
         label = stale ? tx('genSyncStale') : (syncing ? tx('genSyncing') : tx('genSync'));
@@ -1490,7 +1518,7 @@
       }
       labelEl.textContent = label;
       button.setAttribute('aria-label', label);
-      button.title = stale ? label : `${label} · ${tx('genSyncHint')}`;
+      button.title = workId || stale ? label : tx('genSyncHint');
     }
 
     function refreshSyncButtons() {
@@ -1512,7 +1540,7 @@
         const data = await api('/api/gallery/synced');
         if (!mounted) return;
         const works = data && data.works && typeof data.works === 'object' ? data.works : {};
-        state.synced = Object.create(null);
+        // A newly completed job may have arrived after this request started.
         Object.entries(works).forEach(([key, id]) => {
           if (id != null) state.synced[key] = String(id);
         });
@@ -1791,6 +1819,16 @@
         count: Number(payload.count) || state.count,
         source: 'result',
       }));
+      // The archive is indexed by the desktop backend before a job completes.
+      // A missing workId leaves the explicit save action available for retry.
+      let added = 0;
+      images.forEach((image, index) => {
+        if (!/^\d+$/.test(String(image.workId))) return;
+        state.synced[syncKey(results[index])] = String(image.workId);
+        added++;
+      });
+      if (added) parent.postMessage({ type: 'studio:sync' }, '*');
+      if (added < images.length) toast(tx('genAutoSaveFailed'), true);
       // A resumed job may have been committed immediately before a reload.
       const current = new Set(results.map(item => item.key));
       state.results = state.results.filter(item => !current.has(item.key)).concat(results);
@@ -1841,8 +1879,8 @@
       // jobs.mjs also reports a canceled job as failed, including after a reload.
       if (err?.code === 'BAD_REQUEST' && err.message === '任务已取消') {
         if (!state.jobs.length && !state.results.length && !state.failures.length) {
-          state.batchId = null;
-          selectStoredBatch();
+          state.batchId = state.previousBatchId;
+          if (state.batchId) selectStoredBatch();
         }
         renderSheet();
         renderRefStrip();
@@ -2000,6 +2038,7 @@
       if (retry) {
         state.failures = state.failures.filter(entry => entry !== retry);
       } else if (!state.jobs.length) {
+        state.previousBatchId = state.results.length ? state.batchId : null;
         replaceBatch(crypto.randomUUID());
       }
       const job = {
@@ -2429,7 +2468,8 @@
         if (!mounted) return;
         const pending = new Set(state.history.map(recordKeyFor));
         state.history.push(...rows.filter((row) => !pending.has(recordKeyFor(row))));
-        selectStoredBatch();
+        // Only resume accepted work. Past results are available in the gallery.
+        if (state.batchId) selectStoredBatch();
         renderSheet();
         return true;
       } catch (_) {
@@ -2502,12 +2542,24 @@
       }
     }
 
+    function home() {
+      if (state.confirmOpen) closeConfirm(false);
+      if (state.lightboxOpen) closeLightbox();
+      closeAllChips();
+      if (!state.jobs.length) {
+        state.previousBatchId = null;
+        replaceBatch(null);
+        renderSheet();
+      }
+      els.content.parentElement.scrollTop = 0;
+      els.prompt.focus({ preventScroll: true });
+    }
+
     function newSession() {
       closeConfirm(false);
       if (els.prompt) els.prompt.value = '';
       if (els.negative) els.negative.value = '';
       state.prefill = null;
-      if (!state.jobs.length) replaceBatch(null);
       refEpoch++;
       state.refImages = [];
       renderRefStrip();
@@ -2568,9 +2620,7 @@
       on(els.prompt, 'input', updatePromptCount);
       on(els.prompt, 'beforeinput', onPromptBeforeInput);
       on(els.prompt, 'paste', onPromptPaste);
-      on(els.promptFromWork, 'click', () => {
-        parent.postMessage({ type: 'studio:browse' }, '*');
-      });
+      on(els.home, 'click', home);
       on(els.refInput, 'change', () => {
         if (els.refInput && els.refInput.files && els.refInput.files.length) {
           void addReferenceFiles(els.refInput.files);
@@ -2865,6 +2915,9 @@
       setLightbox(false);
       thumbUrls.forEach((url) => URL.revokeObjectURL(url));
       thumbUrls.clear();
+      for (const shell of canvasCells.values()) {
+        if (shell.motion) window.SafinaMotion.detach(shell.motion);
+      }
       canvasCells.clear();
       els.sheet.replaceChildren();
       closeAllChips();
@@ -2876,6 +2929,7 @@
 
     return {
       init,
+      home,
       addReferenceFiles,
       loadProviders,
       prefill(detail) {
@@ -2919,6 +2973,7 @@
     unmount,
     prefill,
     addReference(file) { return controller?.addReferenceFiles([file]); },
+    home() { controller?.home(); },
     reloadProviders() { return controller?.loadProviders({ reload: true }); },
     get mounted() { return !!controller; },
   };

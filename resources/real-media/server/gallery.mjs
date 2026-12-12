@@ -1,23 +1,20 @@
 /**
  * Local PROMPT-gallery writer for GENERATE results.
  *
- * The browser owns the two derived WebP thumbnails (long edge 960 and 480) and
- * posts them as data URLs. This module never decodes or re-encodes the original
- * image: the bytes held by the in-memory job are written verbatim. works.js is
- * parsed as the JSON array assigned to window.GALLERY_WORKS, one entry is
- * appended, and the file is replaced atomically.
+ * Auto-save and archive recovery reuse the original file. Manual sync still
+ * accepts the browser's WebP thumbnails. All three paths use the same
+ * (jobId, index) identity and atomically replace the works.js assignment.
  *
  * All syncs run through one in-process promise chain so concurrent requests
  * cannot read the same "highest id" or overwrite each other's works.js.
  */
 import { randomBytes } from 'node:crypto';
 import {
-  copyFileSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync,
+  constants, copyFileSync, mkdirSync, promises as fs, readFileSync, renameSync, unlinkSync, writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { LIMITS, PROJECT_ROOT } from './config.mjs';
-import { getJobSyncMeta } from './jobs.mjs';
-import { findStoredImage } from './output-store.mjs';
+import { findStoredImage, listStoredRecords, outputDateDir } from './output-store.mjs';
 import {
   ApiError, imageDimensions, parseDataUrl, sniffImageMime,
 } from './util.mjs';
@@ -29,25 +26,49 @@ const THUMBS_DIR = join(PROJECT_ROOT, 'media', 'prompt', 'thumbs');
 const THUMBS_SM_DIR = join(THUMBS_DIR, 'sm');
 
 // Safina desktop: imports and generation share one atomic write queue.
-export function readGallery() {
+function readGallery() {
   return parseWorks(readWorksText());
+}
+
+function sourceKey(source) {
+  return source?.jobId ? `${source.jobId}:${Number(source.index) || 0}` : '';
+}
+
+function sourceIndex(works) {
+  const ids = new Map();
+  for (const work of works) {
+    const key = sourceKey(work?.source);
+    if (key) ids.set(key, String(work.id));
+  }
+  return ids;
+}
+
+function saveGallery(works, crlf = false) {
+  try {
+    copyFileSync(WORKS_PATH, WORKS_BACKUP_PATH);
+  } catch {
+    throw syncFailed('无法备份 works.js，请检查文件权限');
+  }
+  const text = 'window.GALLERY_WORKS = ' + JSON.stringify(works, null, 2) + ';\n';
+  writeFileAtomic(WORKS_PATH, crlf ? text.replace(/\n/g, '\r\n') : text);
 }
 
 export function appendImports(entries) {
   return serialized(() => {
     const works = readGallery();
-    const existing = new Set(works.map((work) => work.image));
+    const existing = new Set(works.map((work) => work?.image));
+    const sources = sourceIndex(works);
     const next = Number(nextWorkId(works));
     let count = 0;
     for (const entry of entries) {
-      if (existing.has(entry.image)) continue;
+      const key = sourceKey(entry.source);
+      if (existing.has(entry.image) || sources.has(key)) continue;
       existing.add(entry.image);
-      works.push({ ...entry, id: String(next + count++) });
+      const id = String(next + count++);
+      if (key) sources.set(key, id);
+      works.push({ ...entry, id });
     }
-    if (count) {
-      copyFileSync(WORKS_PATH, WORKS_BACKUP_PATH);
-      writeFileAtomic(WORKS_PATH, 'window.GALLERY_WORKS = ' + JSON.stringify(works, null, 2) + ';\n');
-    }
+    if (count) saveGallery(works);
     return count;
   });
 }
@@ -170,12 +191,6 @@ function removeFiles(paths) {
   }
 }
 
-function localDate() {
-  const now = new Date();
-  const pad = (value) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 function nextWorkId(works) {
   let max = 0;
   for (const work of works) {
@@ -248,10 +263,10 @@ function buildWork(workId, job, index, paths) {
   const ext = EXT_BY_MIME[image.mime] || EXT_BY_MIME[sniffImageMime(image.buffer)];
   if (!ext) throw syncFailed('原图格式不受支持，只能保存 JPEG / PNG / WebP');
   const px = `${dimensions.width} × ${dimensions.height}`;
-  const rawModel = String(job.modelLabel || job.modelId || '').toUpperCase();
-  const model = /^GPT[- ]?IMAGE\b/.test(rawModel) ? 'GPT IMAGE' : rawModel;
+  const model = String(job.modelLabel || job.modelId || '');
+  const date = new Date(Number(job.createdAt) || Date.now());
   const imagePath = `media/prompt/images/${basename(paths.image)}`;
-  const thumbPath = `media/prompt/thumbs/${basename(paths.thumb)}`;
+  const thumbPath = paths.thumb ? `media/prompt/thumbs/${basename(paths.thumb)}` : imagePath;
   return {
     id: workId,
     title: `Work ${workId}`,
@@ -259,12 +274,11 @@ function buildWork(workId, job, index, paths) {
     thumb: thumbPath,
     width: dimensions.width,
     height: dimensions.height,
-    // Formatted before storage: fixed label order, one blank line between
-    // sections; label-less prompts only get whitespace tidy.
-    prompt: formatPromptForStorage(job.prompt ?? ''),
-    tags: ['Portrait'],
-    date: localDate(),
-    params: { Model: model || 'UNKNOWN' },
+    prompt: typeof job.prompt === 'string' ? job.prompt : '',
+    negative: typeof job.negative === 'string' ? job.negative : '',
+    tags: [],
+    date: outputDateDir(Number.isFinite(date.getTime()) ? date : undefined),
+    params: { Model: model },
     avif: false,
     shots: [{
       image: imagePath,
@@ -279,18 +293,143 @@ function buildWork(workId, job, index, paths) {
   };
 }
 
-function findExisting(works, jobId, index) {
-  return works.find((work) => work
-    && work.source
-    && String(work.source.jobId) === jobId
-    && Number(work.source.index) === index) || null;
+let thumbnailer;
+let recovery;
+
+export function setThumbnailer(create) {
+  thumbnailer = create;
+}
+
+export function finishGalleryWrites() {
+  return Promise.allSettled([recovery, syncChain]);
+}
+
+async function checkLocal(file) {
+  const rel = relative(await fs.realpath(PROJECT_ROOT), await fs.realpath(file));
+  if (rel.startsWith('..') || isAbsolute(rel)) throw syncFailed('图库文件不在本地存储目录内');
+}
+
+// Do not decode every full-size original during recovery. Confirm its signature
+// and intrinsic dimensions before copying or handing it to the thumbnailer.
+async function originalHeader(record) {
+  await checkLocal(record.path);
+  const file = await fs.open(record.path, 'r');
+  try {
+    const header = Buffer.alloc(Math.min(record.meta.bytes, 128 * 1024));
+    const { bytesRead } = await file.read(header, 0, header.length, 0);
+    const buffer = header.subarray(0, bytesRead);
+    if (sniffImageMime(buffer) !== record.meta.mime) return null;
+    const dimensions = imageDimensions(buffer);
+    if (dimensions && (!dimensions.width || !dimensions.height || dimensions.width * dimensions.height > 128_000_000)) return null;
+    // JPEG metadata can extend past the header window.
+    if (!dimensions && !(record.meta.mime === 'image/jpeg' && bytesRead < record.meta.bytes)) return null;
+    return { buffer, mime: record.meta.mime, ...dimensions };
+  } finally {
+    await file.close();
+  }
+}
+
+async function addOriginal(record, id, created) {
+  const { meta } = record;
+  const image = await originalHeader(record);
+  if (!image) return null;
+  const stem = `gen-${id}-${meta.index}-${randomBytes(4).toString('hex')}`;
+  const paths = { image: join(IMAGES_DIR, `${stem}.${EXT_BY_MIME[image.mime]}`) };
+  // Independent directory entries preserve both copies on deletion without
+  // doubling disk space. Some removable/network drives do not support links.
+  try {
+    await fs.link(record.path, paths.image);
+  } catch (error) {
+    if (!['EXDEV', 'EPERM', 'ENOTSUP', 'ENOSYS', 'EOPNOTSUPP', 'EMLINK', 'EINVAL'].includes(error.code)) throw error;
+    await fs.copyFile(record.path, paths.image, constants.COPYFILE_EXCL);
+  }
+  created.push(paths.image);
+  if (thumbnailer) {
+    try {
+      const png = await thumbnailer(paths.image);
+      if (png?.length) {
+        await fs.mkdir(THUMBS_DIR, { recursive: true });
+        await checkLocal(THUMBS_DIR);
+        const path = join(THUMBS_DIR, stem + '.png');
+        writeFileAtomic(path, png);
+        created.push(path);
+        paths.thumb = path;
+      }
+    } catch { /* The gallery can show the original when no thumbnail is available. */ }
+  }
+  return buildWork(id, {
+    ...meta, width: image.width || meta.width, height: image.height || meta.height, image,
+  }, meta.index, paths);
+}
+
+// Share the writer lock with desktop imports and explicit WebP syncs. IDs are
+// checked inside the lock, including when a live job races the initial scan.
+export function addArchivedWorks(records) {
+  return serialized(async () => {
+    const works = readGallery();
+    const ids = sourceIndex(works);
+    const created = [];
+    let next = Number(nextWorkId(works));
+    try {
+      for (const record of records) {
+        const key = sourceKey(record.meta);
+        if (ids.has(key)) continue;
+        if (!created.length) {
+          await fs.mkdir(IMAGES_DIR, { recursive: true });
+          await checkLocal(IMAGES_DIR);
+        }
+        const start = created.length;
+        try {
+          const work = await addOriginal(record, String(next), created);
+          if (!work) continue;
+          ids.set(key, work.id);
+          works.push(work);
+          next += 1;
+        } catch (error) {
+          removeFiles(created.splice(start));
+          if (!['ENOENT', 'EACCES', 'EBUSY', 'EPERM'].includes(error.code) && !(error instanceof ApiError)) throw error;
+          console.warn('[gallery] 跳过不可用的原图', key);
+        }
+      }
+      if (created.length) saveGallery(works);
+      return ids;
+    } catch (error) {
+      removeFiles(created);
+      throw error;
+    }
+  }).catch(error => {
+    // Retry registration on the next gallery read after a transient write failure.
+    recovery = undefined;
+    throw error;
+  });
+}
+
+/** Backfill pre-auto-save archives once per process, on first gallery access. */
+export async function loadGallery() {
+  recovery ??= listStoredRecords().then(async records => {
+    if (!records.length) return;
+    const ids = sourceIndex(readGallery());
+    const missing = records.filter(record => !ids.has(sourceKey(record.meta)));
+    missing.sort((a, b) => a.meta.createdAt - b.meta.createdAt || a.meta.index - b.meta.index);
+    // Yield the writer lock between batches so a long first-run migration
+    // cannot hold up new jobs until every old thumbnail has been decoded.
+    const batchSize = 32;
+    for (let i = 0; i < missing.length; i += batchSize) {
+      await addArchivedWorks(missing.slice(i, i + batchSize));
+    }
+  }).catch(error => {
+    recovery = undefined;
+    console.warn('[gallery] 补录失败，保留已有图库', error.code);
+  });
+  await recovery;
+  return readGallery();
 }
 
 /**
  * POST /api/gallery/sync
  * body: { jobId, index, thumbs: { md: dataURL, sm: dataURL } }
  */
-export function syncGalleryWork(body) {
+export function syncGalleryWork(body, getJobSyncMeta) {
   const input = validateRequest(body);
   return serialized(async () => {
     const text = readWorksText();
@@ -298,12 +437,13 @@ export function syncGalleryWork(body) {
 
     // Idempotency is checked before touching the job: a synced work stays
     // addressable even after its in-memory original has expired.
-    const existing = findExisting(works, input.jobId, input.index);
+    const key = sourceKey(input);
+    const existing = works.find(work => sourceKey(work?.source) === key);
     if (existing) {
       return { work: existing, created: false, total: works.length };
     }
 
-    const job = getJobSyncMeta(input.jobId, input.index);
+    const job = getJobSyncMeta?.(input.jobId, input.index);
     if (job && job.state !== 'succeeded') {
       throw new ApiError('JOB_NOT_READY', '任务尚未完成，无法同步', 409);
     }
@@ -316,21 +456,7 @@ export function syncGalleryWork(body) {
       if (!stored) {
         throw new ApiError('JOB_NOT_FOUND', '任务或图片不存在，可能已过期', 404);
       }
-      source = {
-        state: 'succeeded',
-        image: {
-          buffer: stored.buffer,
-          mime: stored.mime,
-          width: Number(stored.meta.width) || 0,
-          height: Number(stored.meta.height) || 0,
-        },
-        prompt: typeof stored.meta.prompt === 'string' ? stored.meta.prompt : '',
-        modelLabel: typeof stored.meta.modelLabel === 'string' ? stored.meta.modelLabel : '',
-        modelId: typeof stored.meta.modelId === 'string' ? stored.meta.modelId : '',
-        width: Number(stored.meta.width) || 0,
-        height: Number(stored.meta.height) || 0,
-        index: input.index,
-      };
+      source = { ...stored.meta, image: { buffer: stored.buffer, mime: stored.mime } };
     }
 
     const workId = nextWorkId(works);
@@ -343,7 +469,9 @@ export function syncGalleryWork(body) {
       thumb: join(THUMBS_DIR, `${stem}.webp`),
       sm: join(THUMBS_SM_DIR, `${stem}.webp`),
     };
-    const work = buildWork(workId, { ...source, jobId: input.jobId }, input.index, paths);
+    const work = buildWork(workId, {
+      ...source, jobId: input.jobId, prompt: formatPromptForStorage(source.prompt),
+    }, input.index, paths);
 
     const created = [];
     try {
@@ -355,17 +483,8 @@ export function syncGalleryWork(body) {
       writeFileAtomic(paths.sm, input.thumbs.sm);
       created.push(paths.sm);
 
-      try {
-        copyFileSync(WORKS_PATH, WORKS_BACKUP_PATH);
-      } catch (_) {
-        throw syncFailed('无法备份 works.js，请检查文件权限');
-      }
-
       works.push(work);
-      const eol = text.includes('\r\n') ? '\r\n' : '\n';
-      let next = `window.GALLERY_WORKS = ${JSON.stringify(works, null, 2)};\n`;
-      if (eol === '\r\n') next = next.replace(/\n/g, '\r\n');
-      writeFileAtomic(WORKS_PATH, next);
+      saveGallery(works, text.includes('\r\n'));
     } catch (err) {
       // A failed works.js write must not leave orphaned image files behind.
       removeFiles(created);
@@ -378,13 +497,7 @@ export function syncGalleryWork(body) {
 }
 
 /** GET /api/gallery/synced → { works: { "jobId:index": workId }, total } */
-export function getSyncedWorks() {
-  const works = parseWorks(readWorksText());
-  const map = {};
-  for (const work of works) {
-    if (!work || !work.source || work.source.jobId == null) continue;
-    const index = Number(work.source.index) || 0;
-    map[`${work.source.jobId}:${index}`] = String(work.id);
-  }
-  return { works: map, total: works.length };
+export async function getSyncedWorks() {
+  const works = await loadGallery();
+  return { works: Object.fromEntries(sourceIndex(works)), total: works.length };
 }

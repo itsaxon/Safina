@@ -9,10 +9,11 @@ import { adapterFor } from './adapters/index.mjs';
 import { ApiError, clampProgress } from './util.mjs';
 import { reserveSpend, settleSpend } from './limits.mjs';
 import { findStoredJob, persistJobImages } from './output-store.mjs';
+import { addArchivedWorks, finishGalleryWrites, getSyncedWorks } from './gallery.mjs';
 
 const jobs = new Map();
 const archiveWrites = new Set();
-export const finishArchiveWrites = () => Promise.allSettled([...archiveWrites]);
+export const finishArchiveWrites = () => Promise.allSettled([...archiveWrites, finishGalleryWrites()]);
 const queue = [];
 let activeCount = 0;
 let totalImageBytes = 0;
@@ -120,16 +121,23 @@ async function runJob(item) {
     job.finishedAt = Date.now();
     job.error = null;
     settleReservation(job, job.costCny);
-    // The job is already succeeded: persistence runs off the response path and
-    // a disk failure can only produce one warning, never a state change.
+    // Keep the provider queue moving while originals and gallery entries are
+    // saved. Neither storage failure changes the successful provider result.
     job.persisting = true;
     const writing = persistJobImages(job).catch((err) => {
       console.warn(`[output-store] 原图落盘失败 ${job.id}: ${err && err.message ? err.message : err}`);
+    }).then(async records => {
+      if (!records?.length) return;
+      const ids = await addArchivedWorks(records);
+      job.workIds = job.images.map((_, index) => ids.get(`${job.id}:${index}`));
+    }).catch(error => {
+      console.warn('[gallery] 自动入库失败，保留生成结果', job.id, error.code);
     }).finally(() => {
       archiveWrites.delete(writing);
       job.persisting = false;
       pruneForMemory();
     });
+    job.archiveReady = writing;
     archiveWrites.add(writing);
     pruneForMemory();
   } catch (err) {
@@ -240,7 +248,12 @@ export async function getJob(id) {
       id, images, state: 'succeeded', elapsedMs: images[0].elapsedMs,
       costCny: images[0].totalCostCny ?? null, usage: null, seed: null, error: null,
     };
+    const synced = await getSyncedWorks().catch(() => null);
+    job.workIds = images.map((_, index) => synced?.works[`${id}:${index}`]);
   }
+  // Publish work IDs in the first successful poll so an already open library
+  // can refresh immediately, even if the renderer never explicitly syncs.
+  if (job.persisting) await job.archiveReady;
   return {
     state: job.state,
     progress: Math.round((job.state === 'succeeded' ? 1 : job.progress) * 100) / 100,
@@ -251,6 +264,7 @@ export async function getJob(id) {
       bytes: image.buffer?.length ?? image.bytes,
       width: image.width,
       height: image.height,
+      workId: job.workIds?.[index],
     })),
     costCny: job.costCny,
     usage: job.usage,
@@ -292,6 +306,8 @@ export function getJobSyncMeta(id, index) {
   return {
     state: job.state,
     image,
+    createdAt: job.finishedAt,
+    negative: job.params?.negative,
     prompt: job.params && typeof job.params.prompt === 'string'
       ? job.params.prompt
       : '',

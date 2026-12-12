@@ -8,7 +8,7 @@ import './MediaStudio.css';
 
 const ORIGIN = 'safina-media://studio';
 type Props = {
-  galleryRequest: number;
+  mediaRequest?: { panel: Panel };
   historyAction?: { id: number; action: 'restore' | 'clear' };
   palette: ThemePalette;
   visible: boolean;
@@ -24,7 +24,7 @@ function finishHistory(request: HistoryRequest, ok: boolean) {
   window.dispatchEvent(new CustomEvent('safina:media-history-result', { detail: { id: request.id, ok } }));
 }
 
-export function MediaStudio({ visible, dict, theme, palette, galleryRequest, historyAction, onAttach }: Props) {
+export function MediaStudio({ visible, dict, theme, palette, mediaRequest, historyAction, onAttach }: Props) {
   const zh = dict === MESSAGES.zh;
   const lang = zh ? 'zh' : 'en';
   // A theme or language change must never unload an in-flight generation.
@@ -55,9 +55,16 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
     setPanel('gallery');
   };
 
+  const showCreate = () => {
+    setPanel('generate');
+    setNotice('');
+    generate.current?.contentWindow?.postMessage({ type: 'studio:home' }, ORIGIN);
+  };
+
   useEffect(() => {
-    if (galleryRequest > 0) showGallery();
-  }, [galleryRequest]);
+    if (mediaRequest?.panel === 'gallery') showGallery();
+    else if (mediaRequest?.panel === 'generate') showCreate();
+  }, [mediaRequest]);
 
   useEffect(() => {
     if (!visible || loaded) return;
@@ -90,10 +97,14 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
       } else if (type === 'studio:history-result' && !fromGallery) {
         const request = history.current;
         if (request?.status === 'sent' && id === request.id) finishHistory(request, event.data.ok === true);
-      } else if (type === 'studio:browse' && !fromGallery && visible) {
-        showGallery();
       } else if (type === 'studio:sync' && !fromGallery) {
-        refreshGallery();
+        // Add completed work without closing the gallery's active viewer or filters.
+        const frame = gallery.current?.contentWindow;
+        if (frame && count !== undefined) frame.postMessage({ type: 'studio:refresh' }, ORIGIN);
+        else {
+          setOpenedGallery(true);
+          refreshGallery();
+        }
       } else if (visible && type === 'studio:show' && !fromGallery && /^\d+$/.test(id)) {
         refreshGallery(id);
         showGallery();
@@ -114,7 +125,7 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [visible, isGallery, onAttach, ready]);
+  }, [visible, isGallery, onAttach, ready, count]);
 
   useEffect(() => {
     const reload = () => {
@@ -176,14 +187,14 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
     <section className="media-studio" hidden={!visible} aria-label={dict.mediaStudio}>
       <div className="media-header">
         <div className="media-selector">
-          <button type="button" aria-pressed={!isGallery} onClick={() => setPanel('generate')}>
+          <button type="button" aria-pressed={!isGallery} onClick={showCreate}>
             <Sparkles size={15} />{createTitle}
           </button>
           <button type="button" aria-pressed={isGallery} onClick={showGallery}>
             <Images size={15} />{galleryTitle}{count ? <small>{count}</small> : null}
           </button>
         </div>
-        <div className="media-tools">
+        {isGallery && <div className="media-tools">
           <button type="button" title={add} aria-label={add} disabled={busy} onClick={() => void importFiles('images')}>
             <ImagePlus size={16} /><span>{add}</span>
           </button>
@@ -195,9 +206,9 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
             onClick={() => void getPi().openMediaFolder?.().catch(() => setNotice(zh ? '无法打开目录' : 'Cannot open folder'))}>
             <FolderOpen size={16} />
           </button>
-        </div>
+        </div>}
       </div>
-      {(busy || notice) && <div className="media-notice" role="status">
+      {isGallery && (busy || notice) && <div className="media-notice" role="status">
         {busy ? (zh ? '正在导入本地图片…' : 'Importing images…') : notice}
         {!busy && <button type="button" onClick={() => setNotice('')} aria-label={dict.dismiss}><X size={14} /></button>}
       </div>}

@@ -27,18 +27,6 @@
 
   id('gen-empty').addEventListener('click', () => id('gen-ref-input').click());
 
-  // Keep the original aspect ratio unless the user explicitly fills the canvas.
-  const fit = id('gen-fit');
-  const stage = document.querySelector('.gen-stage');
-  fit.addEventListener('click', () => {
-    const fill = stage.classList.toggle('fill');
-    fit.setAttribute('aria-pressed', String(fill));
-    const label = fill ? 'canvasFit' : 'canvasFill';
-    fit.dataset.i18nAttr = 'title:' + label + ',aria-label:' + label;
-    fit.title = labels.tx(label);
-    fit.setAttribute('aria-label', fit.title);
-  });
-
   id('gen-attach').addEventListener('click', async event => {
     const button = event.currentTarget;
     const src = id('gen-lb-image').currentSrc;
@@ -71,6 +59,7 @@
         if (/^#[a-f0-9]{6}$/i.test(value)) page.style.setProperty('--' + token, value);
       }
     }
+    if (msg?.type === 'studio:home') generator.home();
     if (msg?.type === 'studio:reload') generator.reloadProviders();
     if (msg?.type === 'studio:reference' && msg.file instanceof File) generator.addReference(msg.file);
     if (msg?.type === 'studio:apply') generator.prefill(msg.detail);
