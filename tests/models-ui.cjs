@@ -35,6 +35,92 @@ async function verify(light) {
     await wait(120);
     writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
+  const center = async (selector, index = 0) => {
+    const box = await run("all('" + selector + "')[" + index + "].getBoundingClientRect().toJSON()");
+    return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) };
+  };
+  const move = (position) => page.sendInputEvent({ type: 'mouseMove', ...position });
+  const checkPointer = async () => {
+    await run("growCatalog(); $('.mp-reload').click()");
+    await until("all('.mp-option').length === 513");
+    const points = await Promise.all([2, 3, 4, 5, 6].map(index => center('.mp-option', index)));
+    move(points[0]);
+    await until("$('.mp-submenu') && all('.mp-option')[2].dataset.active === 'true'");
+    // Measure only renderer work after Chromium delivers each real mouse event.
+    await run(`
+      window.samples = [];
+      window.probe = event => {
+        const row = event.target.closest('.mp-option');
+        if (!event.isTrusted || !row) return;
+        const start = performance.now();
+        const observer = new MutationObserver(() => {
+          if (row.dataset.active !== 'true') return;
+          observer.disconnect();
+          samples.push(Math.round(performance.now() - start));
+        });
+        observer.observe(row, { attributes: true, attributeFilter: ['data-active'] });
+      };
+      window.addEventListener('pointermove', probe, true);
+      void 0;
+    `);
+    const path = [1, 2, 3, 4, 2, 0, 3, 1, 4, 0];
+    for (const [step, index] of path.entries()) {
+      move(points[index]);
+      await until('samples.length > ' + step);
+    }
+    const times = await run("window.removeEventListener('pointermove', probe, true); samples");
+    console.log('Model hover, 513 rows (ms):', times.join(', '));
+    assert.ok(times.filter(ms => ms < 80).length >= 9, 'hover should not wait for a dwell timer');
+    assert.equal(await run("$('.mp-list').scrollTop"), 0);
+
+    // Cross a neighbouring model diagonally and pause over the narrow gap.
+    // The original model should own the submenu all the way across.
+    await until("Math.abs($('.mp-submenu').getBoundingClientRect().top + 34 - all('.mp-option')[2].getBoundingClientRect().top) < 2");
+    const target = await center('.mp-effort-option', 3);
+    const gapX = Math.round(await run("$('.mp-popover').getBoundingClientRect().left") - 3);
+    const between = x => ({
+      x, y: Math.round(points[0].y + (target.y - points[0].y) * (x - points[0].x) / (target.x - points[0].x)),
+    });
+    move(between(Math.round((points[0].x + gapX) / 2)));
+    await wait(30);
+    move(between(gapX));
+    await wait(180);
+    assert.ok(await run("all('.mp-option')[2].querySelector('[aria-expanded=true]')"));
+    move(target);
+    await until("$('.mp-effort-option[data-active=true]')?.dataset.value === 'high'");
+    await snap('models-pointer');
+    move(points[1]);
+    await until("all('.mp-option')[3].dataset.active === 'true'");
+    move({ x: 10, y: 80 });
+    await until("!$('.mp-submenu')");
+    move(points[1]);
+    await until("all('.mp-option')[3].querySelector('[aria-expanded=true]')");
+
+    for (const index of path) {
+      move(points[index]);
+      await wait(10);
+    }
+    await until("all('.mp-option')[2].querySelector('[aria-expanded=true]')");
+    page.sendInputEvent({ type: 'mouseWheel', ...points[0], deltaX: 0, deltaY: -260, canScroll: true });
+    await until("$('.mp-list').scrollTop > 0 && !$('.mp-submenu')");
+    await wait(230);
+    const offset = await run("$('.mp-list').scrollTop");
+    assert.equal(await run("!!$('.mp-submenu')"), false, 'scrolling must not reopen the submenu');
+    move(points[1]);
+    await until("$('.mp-submenu')");
+    assert.equal(await run("$('.mp-list').scrollTop"), offset, 'hover must not move the list');
+
+    // Wrap to the very last model and open its submenu before the scroll event fires.
+    move({ x: 10, y: 80 });
+    await until("!$('.mp-submenu')");
+    await run("all('.mp-provider')[1].click()");
+    await until("all('.mp-option')[0].dataset.active === 'true'");
+    await press('ArrowUp');
+    await press('ArrowRight');
+    await until("$('.mp-list').scrollTop > 10000");
+    await wait(100);
+    assert.ok(await run("all('.mp-option').at(-1).querySelector('[aria-expanded=true]')"));
+  };
   try {
     await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run("window.$ = s => document.querySelector(s); window.all = s => Array.from(document.querySelectorAll(s)); void 0");
@@ -67,6 +153,7 @@ async function verify(light) {
       await run("all('.mp-option')[2].querySelector('.mp-open-effort').click()");
       await until("all('.mp-effort-option').length === 4");
       await snap('models-icons-light');
+      await checkPointer();
       assert.deepEqual(errors, []);
       return;
     }
@@ -97,7 +184,7 @@ async function verify(light) {
     await until("all('.mp-option').length === 13 && all('.mp-option img').every(img => img.naturalWidth > 0)");
     assert.deepEqual(await run("all('.mp-option .model-icon').slice(0,10).map(icon => icon.dataset.brand)"),
       ['qwen', 'deepseek', 'claude', 'gemini', 'glm', 'grok', 'kimi', 'meta', 'minimax', 'mistral']);
-    await run("all('.mp-option')[1].dispatchEvent(new PointerEvent('pointerover', {bubbles:true,pointerType:'mouse'}))");
+    move(await center('.mp-option', 1));
     await until("all('.mp-effort-option').length === 2");
     await snap('models-chat');
     await press('Escape');

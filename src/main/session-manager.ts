@@ -21,7 +21,6 @@ import type {
   ToolCall,
   TranscriptItem,
   TranscriptRole,
-  TurnStats,
 } from '../shared/types';
 import {
   fallbackSnippetTitle,
@@ -31,6 +30,7 @@ import {
 import { PiRpc, runPiListModels } from './pi-rpc';
 import {
   appendRenameToDiskSession,
+  assistantMetadata,
   buildPiDefaults,
   parseListModelsOutput,
   readDiskSessionDetail,
@@ -51,7 +51,8 @@ type AssistantCursor = {
   seq: number;
   text: string;
   thinking: string;
-  startedAt: number;
+  startedAt?: number;
+  model?: string;
   firstDeltaAt?: number;
   deltaChars: number;
   thinkingStartedAt?: number;
@@ -1396,7 +1397,8 @@ class Session {
         seq: 0,
         text: '',
         thinking: '',
-        startedAt: Date.now(),
+        startedAt: numOrZero(messageValue.timestamp) || Date.now(),
+        model: stringValue(messageValue.model) ?? this.meta.model,
         deltaChars: 0,
         blocks: new Map(),
         thinkingBlocks: new Map(),
@@ -1571,47 +1573,19 @@ class Session {
         }
         item.streaming = false;
 
-        // Compute authoritative per-turn speed & usage telemetry
-        const startTs = this.activeAssistant?.firstDeltaAt ?? this.activeAssistant?.startedAt ?? now;
-        const durationMs = Math.max(150, now - startTs);
-        const usage = isRecord(messageValue.usage) ? messageValue.usage : undefined;
-        const inputTokens = usage ? numOrZero(usage.input) : 0;
-        const rawOut = usage ? numOrZero(usage.output) : 0;
-        const estOut = this.activeAssistant?.deltaChars
-          ? Math.max(1, Math.round(this.activeAssistant.deltaChars / 3.2))
-          : 0;
-        const outputTokens = rawOut > 0 ? rawOut : estOut;
-        const cacheReadTokens = usage ? numOrZero(usage.cacheRead) : 0;
-        const cacheWriteTokens = usage ? numOrZero(usage.cacheWrite) : 0;
-        const cost = usage && isRecord(usage.cost) ? numOrZero(usage.cost.total) : 0;
-        const cacheBase = inputTokens + cacheReadTokens + cacheWriteTokens;
-        const cachePercent =
-          cacheBase > 0 && cacheReadTokens > 0 ? Math.round((cacheReadTokens / cacheBase) * 100) : undefined;
-        const tokPerSec =
-          outputTokens > 0 ? Math.max(1, Math.round((outputTokens / durationMs) * 1000)) : undefined;
-        const msgModel = stringValue(messageValue.model) ?? this.meta.model;
-
-        const turnStats: TurnStats = {
-          ...(msgModel ? { model: msgModel } : {}),
-          ...(inputTokens > 0 ? { inputTokens } : {}),
-          ...(outputTokens > 0 ? { outputTokens } : {}),
-          ...(cacheReadTokens > 0 ? { cacheReadTokens } : {}),
-          ...(cachePercent !== undefined ? { cachePercent } : {}),
-          durationMs,
-          ...(tokPerSec !== undefined ? { tokPerSec } : {}),
-          ...(cost > 0 ? { cost } : {}),
-        };
-        item.turnStats = turnStats;
-
-        if (outputTokens > 0) {
-          this.totalGenTokens += outputTokens;
-          this.totalGenMs += durationMs;
-          const avgTokPerSec = this.getAverageTokPerSec();
+        const metadata = assistantMetadata(
+          messageValue, now, this.activeAssistant?.model ?? this.meta.model, this.activeAssistant?.startedAt,
+        );
+        Object.assign(item, metadata);
+        const stats = metadata.turnStats;
+        if (stats?.outputTokens && stats.durationMs && stats.tokPerSec) {
+          this.totalGenTokens += stats.outputTokens;
+          this.totalGenMs += stats.durationMs;
           this.emit({
             sessionId: this.id,
             kind: 'speed',
-            tokPerSec: tokPerSec ?? avgTokPerSec ?? 0,
-            avgTokPerSec,
+            tokPerSec: stats.tokPerSec,
+            avgTokPerSec: this.getAverageTokPerSec(),
           });
         }
 
@@ -1831,7 +1805,8 @@ class Session {
       seq: item.seq,
       text: item.text,
       thinking: this.activeAssistant?.thinking ?? '',
-      startedAt: this.activeAssistant?.startedAt ?? Date.now(),
+      startedAt: this.activeAssistant?.startedAt,
+      model: this.activeAssistant?.model,
       firstDeltaAt: this.activeAssistant?.firstDeltaAt,
       deltaChars: this.activeAssistant?.deltaChars ?? 0,
       thinkingStartedAt: this.activeAssistant?.thinkingStartedAt,

@@ -18,12 +18,12 @@ import type {
 } from '@shared/types';
 import { localizeNotice, type Dict } from '../i18n';
 import type { PendingMessage, SendKeyMode } from '../ui-types';
-import { formatTokens, shortModel } from '../utils';
+import { shortModel } from '../utils';
 import Markdown from './Markdown';
 import type { PreviewSnippetPayload } from './Markdown';
 import SafinaLogo from './SafinaLogo';
 import WorkTimeline from './WorkTimeline';
-import { createTranscriptSelector } from '../transcript';
+import { createTranscriptSelector, turnSpeed } from '../transcript';
 
 export type EditResendPayload = {
   entryId?: string;
@@ -237,6 +237,7 @@ const UserBubble = memo(function UserBubble({
 });
 const AssistantMessage = memo(function AssistantMessage({
   text,
+  timestamp,
   turnStats,
   forkEntryId,
   streaming,
@@ -246,6 +247,7 @@ const AssistantMessage = memo(function AssistantMessage({
   onPreviewSnippet,
 }: {
   text: string;
+  timestamp?: number;
   turnStats?: TurnStats;
   forkEntryId?: string;
   streaming?: boolean;
@@ -263,23 +265,10 @@ const AssistantMessage = memo(function AssistantMessage({
     });
   };
 
-  const statParts: string[] = [];
-  if (turnStats) {
-    const m = shortModel(turnStats.model);
-    if (m) statParts.push(m);
-    if (turnStats.inputTokens && turnStats.inputTokens > 0) {
-      statParts.push(`${dict.turnIn} ${formatTokens(turnStats.inputTokens)}`);
-    }
-    if (turnStats.outputTokens && turnStats.outputTokens > 0) {
-      statParts.push(`${dict.turnOut} ${formatTokens(turnStats.outputTokens)}`);
-    }
-    if (turnStats.cachePercent !== undefined && turnStats.cachePercent > 0) {
-      statParts.push(dict.usageCache(turnStats.cachePercent));
-    }
-    if (turnStats.tokPerSec && turnStats.tokPerSec > 0) {
-      statParts.push(`${Math.round(turnStats.tokPerSec)} tok/s`);
-    }
-  }
+  const clock = timestamp && timestamp > 0 && Number.isFinite(new Date(timestamp).getTime())
+    ? formatClock(timestamp) : '';
+  const model = shortModel(turnStats?.model?.trim());
+  const speed = turnSpeed(turnStats);
 
   return (
     <div className="msg msg-assistant">
@@ -323,14 +312,11 @@ const AssistantMessage = memo(function AssistantMessage({
               </button>
             ) : null}
           </div>
-          {statParts.length > 0 ? (
+          {clock || model || speed ? (
             <div className="msg-turn-stats num">
-              {statParts.map((part, idx) => (
-                <span key={idx} className={part.endsWith('tok/s') ? 'turn-speed-pill' : undefined}>
-                  {idx > 0 ? <span className="turn-dot">·</span> : null}
-                  {part}
-                </span>
-              ))}
+              {clock && <time className="turn-time" dateTime={clock}>{clock}</time>}
+              {model && <span className="turn-model" title={turnStats?.model}>{model}</span>}
+              {speed && <span className="turn-speed-pill">{speed < 1 ? '<1' : Math.round(speed)} tok/s</span>}
             </div>
           ) : null}
         </div>
@@ -503,6 +489,7 @@ const Transcript = memo(function Transcript({
                     {entry.text || (entry.streaming && !entry.steps.length) ? (
                       <AssistantMessage
                         text={entry.text}
+                        timestamp={entry.timestamp}
                         turnStats={entry.turnStats}
                         forkEntryId={lastUser?.entryId}
                         streaming={entry.streaming}

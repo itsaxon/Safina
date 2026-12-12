@@ -1418,20 +1418,6 @@ kbd {
   max-height: 210px;
 }
 
-.msg-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-top: 6px;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.msg-assistant:hover .msg-actions,
-.msg-assistant:focus-within .msg-actions {
-  opacity: 1;
-}
-
 .msg-system {
   color: var(--text-3);
   font-size: 12px;
@@ -2486,13 +2472,13 @@ kbd {
 .usage-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 15px;
-  height: 27px;
-  padding: 0 11px;
+  gap: 11px;
+  height: 24px;
+  padding: 0 9px;
   border-radius: 999px;
   color: var(--text-3);
   background: color-mix(in srgb, var(--text-1) 4%, var(--bg-elev));
-  font-size: inherit;
+  font-size: 11px;
   font-weight: 480;
   transition: background 140ms ease, color 140ms ease;
 }
@@ -2505,11 +2491,11 @@ kbd {
 .usage-trigger > span {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .usage-speed svg { color: var(--run); }
-.usage-unit { font-size: 10.5px; font-weight: 420; }
+.usage-unit { font-size: 10px; font-weight: 420; }
 
 /* Anchor to the toolbar, not the narrow readout, to keep the entire panel
    inside the chat column when the workbench is open. */
@@ -2932,42 +2918,73 @@ kbd {
 .is-focused .composer-rim-track, .is-running .composer-rim-track { color: var(--cta-bg); }
 
 .comp-input-wrap {
+  position: relative;
   min-width: 0;
   width: 100%;
 }
 
-.suggestion-row {
+/* Keep the input and caret interactive underneath the hint. Only the explicit
+   controls accept or dismiss it, so a click to start typing never fills a draft. */
+.inline-suggestion {
+  position: absolute;
+  inset: 0 0 auto 2px;
   display: flex;
   align-items: center;
-  width: fit-content;
-  max-width: 100%;
-  gap: 4px;
-  margin: 0 0 10px 2px;
-  padding: 3px 5px 3px 10px;
-  border: 1px solid var(--border-med);
-  border-radius: 16px;
-  color: var(--text-3);
-  background: var(--bg-main);
-  animation: ghost-suggest-in 120ms ease;
-}
-
-.suggestion-fill {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  font-size: 12px;
+  gap: 6px;
+  font-size: var(--chat-font-size, 15px);
+  line-height: 1.58;
+  font-weight: 400;
   white-space: nowrap;
+  color: color-mix(in srgb, var(--text-3) 68%, var(--bg-elev));
+  pointer-events: none;
 }
 
-.suggestion-fill svg { flex: none; }
+/* Hide as soon as the browser paints composition text, before React's change event. */
+.comp-input-wrap textarea:not(:placeholder-shown) + .inline-suggestion { display: none; }
 .suggestion-text {
-  font-size: 13px;
-  color: var(--text-2);
+  min-width: 0;
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.suggestion-fill:hover .suggestion-text { color: var(--text-1); }
+
+.inline-suggestion button {
+  flex: none;
+  pointer-events: auto;
+  color: inherit;
+}
+
+.suggestion-fill {
+  display: inline-flex;
+  align-items: center;
+  height: 1.58em;
+  padding: 0 2px;
+  border-radius: 5px;
+}
+.suggestion-fill kbd {
+  color: inherit;
+  background: transparent;
+  padding: 0 5px;
+  font-size: 10.5px;
+}
+
+.suggestion-fill:is(:hover, :focus-visible) kbd {
+  color: var(--text-2);
+  background: var(--bg-hover);
+}
+
+.inline-suggestion .suggestion-dismiss {
+  margin-left: auto;
+  opacity: 0;
+  pointer-events: none;
+}
+.comp-input-wrap:hover .suggestion-dismiss,
+.inline-suggestion:focus-within .suggestion-dismiss {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .inline-suggestion .suggestion-dismiss { opacity: 1; pointer-events: auto; }
+}
 
 @keyframes ghost-suggest-in {
   from {
@@ -3201,21 +3218,13 @@ kbd {
   font-size: 11.5px;
 }
 
-/* ------------------------------------------- Per-Turn Hover Speed & Fork */
-
+/* Completed reply actions and measurements */
 .msg-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px 8px;
   margin-top: 8px;
-  opacity: 1;
-  transition: opacity 130ms ease;
-}
-
-.msg-assistant:hover .msg-actions,
-.msg-assistant:focus-within .msg-actions {
-  opacity: 1;
 }
 
 .msg-action-btns {
@@ -3225,29 +3234,35 @@ kbd {
 }
 
 .msg-turn-stats {
-  opacity: 0;
-  transition: opacity 130ms ease;
   display: inline-flex;
+  flex: 1 1 14em;
+  min-width: 0;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
+  white-space: nowrap;
   color: var(--text-3);
   font-size: 11.5px;
-  line-height: 1.3;
+  line-height: 1.5;
 }
 
-.msg-assistant:is(:hover, :focus-within) .msg-turn-stats {
-  opacity: 1;
-}
-
-.turn-dot {
-  margin-right: 4px;
+.msg-turn-stats > * + *::before {
+  content: '·';
+  margin-inline: 6px;
   color: var(--text-4);
 }
 
+.turn-model {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.turn-time,
 .turn-speed-pill {
-  color: var(--text-1);
-  font-weight: 600;
+  flex: none;
+}
+
+.turn-speed-pill {
+  color: var(--text-2);
+  font-weight: 500;
 }
 
 .user-bubble-wrap {
@@ -6297,11 +6312,25 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* The rim defaults off for reduced motion. An explicit opt-in still runs. */
-  *:not(.rim-glow), *::before, *::after {
+  /* Preserve turn progress and the separately opted-in composer rim. */
+  *:not(.rim-glow, .work-group .spin, .thinking-dots i), *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .work-group .spin {
+    animation-duration: 1.8s;
+  }
+
+  .thinking-dots i {
+    animation-name: waiting-fade;
+    animation-duration: 2s;
+  }
+
+  @keyframes waiting-fade {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
   }
 }

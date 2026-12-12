@@ -15,9 +15,21 @@ export type RenderEntry =
       key: string;
       steps: ProcessStep[];
       text: string;
+      timestamp?: number;
       turnStats?: TurnStats;
       streaming: boolean;
     };
+
+// Older snapshots can contain measured counts and durations without a precomputed rate.
+export function turnSpeed(stats?: TurnStats): number | undefined {
+  if (!stats) return;
+  const { tokPerSec, outputTokens, durationMs } = stats;
+  if (tokPerSec && tokPerSec > 0 && Number.isFinite(tokPerSec)) return tokPerSec;
+  if (outputTokens && durationMs && outputTokens > 0 && durationMs > 0) {
+    const rate = (outputTokens * 1000) / durationMs;
+    if (Number.isFinite(rate) && rate > 0) return rate;
+  }
+}
 
 // pi reports usage per assistant message, including the messages that request tools.
 function combineStats(stats: TurnStats[]): TurnStats | undefined {
@@ -27,15 +39,20 @@ function combineStats(stats: TurnStats[]): TurnStats | undefined {
   let timedMs = 0;
   for (const part of stats) {
     if (part.model) total.model = part.model;
-    for (const key of ['inputTokens', 'outputTokens', 'durationMs', 'cacheReadTokens', 'cost'] as const) {
+    for (const key of ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cost'] as const) {
       if (part[key]) total[key] = (total[key] ?? 0) + part[key];
     }
-    if (part.outputTokens && part.durationMs) {
+    if (part.outputTokens && part.durationMs && part.outputTokens > 0 && part.durationMs > 0 &&
+        Number.isFinite(part.outputTokens) && Number.isFinite(part.durationMs)) {
       timedTokens += part.outputTokens;
       timedMs += part.durationMs;
     }
   }
-  if (timedMs > 0) total.tokPerSec = Math.round((timedTokens * 1000) / timedMs);
+  // Keep durations paired with counts. A time from one request and an
+  // output count from another must never produce a synthetic speed.
+  if (timedMs > 0) total.durationMs = timedMs;
+  const rate = timedMs > 0 ? (timedTokens * 1000) / timedMs : turnSpeed(stats.at(-1));
+  if (rate) total.tokPerSec = rate;
   // cachePercent includes cache writes, unavailable here. Don't show the last
   // request's hit rate as the hit rate for the whole turn.
   return total;
@@ -84,6 +101,7 @@ function buildReply(items: ReplyItem[], active: boolean): RenderEntry {
     key: `reply-${items[0].seq}`,
     steps,
     text: paragraphs.join('\n\n'),
+    timestamp: latest?.kind === 'message' ? latest.timestamp : undefined,
     turnStats: combineStats(stats),
     streaming: active || (latest?.kind === 'message' && Boolean(latest.streaming)),
   };

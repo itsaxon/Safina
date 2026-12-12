@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, RefreshCw, Search } from 'lucide-react';
 import type { PiModelInfo } from '@shared/types';
@@ -43,11 +43,25 @@ function effortFor(model: PiModelInfo | undefined, isSelected: boolean, thinking
   return { levels, value: fixed === 'off' ? undefined : value };
 }
 
-function flyoutSide(menu: HTMLElement) {
-  const bounds = menu.getBoundingClientRect();
+function flyoutSide(bounds: DOMRect) {
   if (window.innerWidth - bounds.right >= 202) return 'right';
   if (bounds.left >= 202) return 'left';
   return 'inside';
+}
+
+type Point = { x: number; y: number };
+
+// Only defer a row change if the pointer is cutting diagonally toward the open
+// effort menu. Moving vertically through models always updates immediately.
+function headingToSubmenu(from: Point, to: Point, flyout: HTMLElement) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) < 2 || Math.abs(dx) < Math.abs(dy)) return false;
+  const left = flyout.dataset.side === 'left';
+  if (left !== (dx < 0)) return false;
+  const bounds = flyout.getBoundingClientRect();
+  const projectedY = from.y + dy * ((left ? bounds.right : bounds.left) - from.x) / dx;
+  return projectedY >= bounds.top - 12 && projectedY <= bounds.bottom + 12;
 }
 
 export function ModelSelect({
@@ -59,15 +73,17 @@ export function ModelSelect({
   const panel = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const submenu = useRef<HTMLDivElement>(null);
+  const activeNode = useRef<HTMLElement | null>(null);
   const hover = useRef<number>();
   const pointedRow = useRef<number>();
+  const pointer = useRef<Point>();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [provider, setProvider] = useState<string>();
   const [cursor, setCursor] = useState<number>();
   const [sub, setSub] = useState<{ model: string; level: string }>();
   const zh = dict === MESSAGES.zh;
-  const selected = findModel(models, value);
+  const selected = useMemo(() => findModel(models, value), [models, value]);
   const selectedRef = selected ? modelRef(selected) : value;
   const display = selected ? modelLabel(selected) : shortModel(value) || fallback || dict.defaultLabel;
   const selection = effortFor(selected, true, thinking);
@@ -84,7 +100,7 @@ export function ModelSelect({
     }
     return counts;
   }, [items]);
-  const selectedIndex = items.findIndex((model) => modelRef(model) === selectedRef);
+  const selectedIndex = useMemo(() => items.findIndex((model) => modelRef(model) === selectedRef), [items, selectedRef]);
   const active = Math.min(items.length - 1, cursor ?? Math.max(0, selectedIndex));
   const current = items[active];
   const currentRef = current && modelRef(current);
@@ -96,11 +112,13 @@ export function ModelSelect({
 
   function cancelHover() {
     window.clearTimeout(hover.current);
+    hover.current = undefined;
   }
 
   function resetSelection() {
     cancelHover();
     pointedRow.current = undefined;
+    pointer.current = undefined;
     setSub(undefined);
     setCursor(undefined);
   }
@@ -135,7 +153,7 @@ export function ModelSelect({
     const ref = modelRef(items[index]);
     const effort = effortFor(items[index], ref === selectedRef, thinking);
     setCursor(index);
-    if (effort.levels.length < 2 || (byHover && panel.current && flyoutSide(panel.current) === 'inside')) {
+    if (effort.levels.length < 2 || (byHover && panel.current && flyoutSide(panel.current.getBoundingClientRect()) === 'inside')) {
       setSub(undefined);
       return;
     }
@@ -143,14 +161,34 @@ export function ModelSelect({
     setSub({ model: ref, level: effort.value ?? effort.levels[0] });
   }
 
-  function hoverItem(index: number) {
+  function hoverItem(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch' || event.buttons || !(event.target instanceof Element)) return;
+    const row = event.target.closest<HTMLElement>('.mp-option');
+    if (!row) {
+      cancelHover();
+      pointedRow.current = undefined;
+      return;
+    }
+    const index = Number(row.dataset.index);
+    const next = { x: event.clientX, y: event.clientY };
+    const last = pointer.current;
+    pointer.current = next;
+    if (pointedRow.current === index && hover.current === undefined) return;
     cancelHover();
     pointedRow.current = index;
-    if (!expanded) setCursor(index);
-    // Keep the original row active while crossing a neighbour on the way to the submenu.
-    if (thinking && (!expanded || active !== index)) {
-      hover.current = window.setTimeout(() => openEffort(index, true), 150);
+    if (expanded && index === active) return;
+    if (last && submenu.current && headingToSubmenu(last, next, submenu.current)) {
+      hover.current = window.setTimeout(() => openEffort(index, true), 110);
+    } else {
+      openEffort(index, true);
     }
+  }
+
+  function leaveRows() {
+    cancelHover();
+    pointer.current = undefined;
+    pointedRow.current = undefined;
+    setSub(undefined);
   }
 
   useAnchoredPopup(open, trigger, panel, () => setOpen(false), {
@@ -165,51 +203,70 @@ export function ModelSelect({
     if (!open) return;
     panel.current?.querySelector('.mp-provider[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [open, group?.provider]);
+  // Keep the rows and their icons stable while a user moves the cursor.
+  // Only the previously active row and the next one change visually.
   useLayoutEffect(() => {
-    // Scrolling a partially visible row on hover can move the next row under the pointer.
-    if (open && pointedRow.current !== active) {
-      document.getElementById(listId + '-' + active)?.scrollIntoView({ block: 'nearest' });
+    const row = open ? document.getElementById(listId + '-' + active) : null;
+    activeNode.current = row;
+    if (!row) return;
+    row.dataset.active = 'true';
+    const arrow = row.querySelector('.mp-open-effort');
+    if (expanded) {
+      arrow?.setAttribute('aria-expanded', 'true');
+      arrow?.setAttribute('aria-controls', subId);
     }
-  }, [open, group?.provider, active, listId, query]);
-
+    return () => {
+      delete row.dataset.active;
+      arrow?.setAttribute('aria-expanded', 'false');
+      arrow?.removeAttribute('aria-controls');
+      activeNode.current = null;
+    };
+  }, [open, group, active, listId, expanded, subId]);
   useLayoutEffect(() => {
+    if (open && pointedRow.current === undefined) activeNode.current?.scrollIntoView({ block: 'nearest' });
+  }, [open, group?.provider, active, query]);
+
+  const placeSubmenu = useCallback(() => {
     const menu = panel.current;
     const flyout = submenu.current;
-    const row = document.getElementById(listId + '-' + active);
-    if (!expanded || !menu || !flyout || !row) return;
-    const list = row.parentElement;
-    const place = () => {
-      const bounds = menu.getBoundingClientRect();
-      const side = flyoutSide(menu);
-      flyout.dataset.side = side;
-      const inside = side === 'inside';
-      flyout.style.width = inside ? bounds.width + 'px' : '';
-      flyout.style.height = inside ? bounds.height + 'px' : '';
-      const x = side === 'right' ? bounds.right + 5 : bounds.left - flyout.offsetWidth - 5;
-      const y = Math.min(row.getBoundingClientRect().top - 34, window.innerHeight - flyout.offsetHeight - 10);
-      flyout.style.left = (inside ? bounds.left : x) + 'px';
-      flyout.style.top = (inside ? bounds.top : Math.max(10, y)) + 'px';
-    };
-    place();
-    const observer = new ResizeObserver(place);
-    observer.observe(menu);
-    observer.observe(flyout);
-    list?.addEventListener('scroll', place);
-    window.addEventListener('resize', place);
+    const row = activeNode.current;
+    if (!menu || !flyout || !row) return;
+    const bounds = menu.getBoundingClientRect();
+    const side = flyoutSide(bounds);
+    if (flyout.dataset.side !== side) flyout.dataset.side = side;
+    if (side === 'inside') {
+      flyout.style.removeProperty('top');
+      return;
+    }
+    const y = Math.min(row.getBoundingClientRect().top - 34, window.innerHeight - flyout.offsetHeight - 10);
+    flyout.style.top = (Math.max(10, y) - bounds.top) + 'px';
+  }, []);
+
+  useLayoutEffect(() => {
+    if (expanded) placeSubmenu();
+  }, [expanded, active, placeSubmenu]);
+  useLayoutEffect(() => {
+    if (!expanded || !panel.current || !submenu.current) return;
+    const observer = new ResizeObserver(placeSubmenu);
+    observer.observe(panel.current);
+    observer.observe(submenu.current);
+    window.addEventListener('resize', placeSubmenu);
     return () => {
       observer.disconnect();
-      list?.removeEventListener('scroll', place);
-      window.removeEventListener('resize', place);
+      window.removeEventListener('resize', placeSubmenu);
     };
-  }, [expanded, active, listId]);
+  }, [expanded, placeSubmenu]);
   useLayoutEffect(() => {
-    if (expanded) document.getElementById(subId + '-' + subIndex)?.scrollIntoView({ block: 'nearest' });
+    if (expanded && pointedRow.current === undefined) {
+      document.getElementById(subId + '-' + subIndex)?.scrollIntoView({ block: 'nearest' });
+    }
   }, [expanded, subIndex, subId]);
 
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     event.stopPropagation();
     cancelHover();
     pointedRow.current = undefined;
+    pointer.current = undefined;
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     const { key } = event;
     if (key === 'Escape' || (expanded && key === 'ArrowLeft')) {
@@ -249,6 +306,44 @@ export function ModelSelect({
     }
   }
 
+  // Keep the option cache independent of callbacks recreated as the conversation streams.
+  const withEffort = !!thinking;
+  const selectedLevels = selection.levels.length;
+  const options = useMemo(() => items.map((model, index) => {
+    const ref = modelRef(model);
+    const title = modelLabel(model);
+    const chosen = ref === selectedRef;
+    const fixed = withEffort && model.thinkingLevels?.length === 1 && model.thinkingLevels[0];
+    const rowLabel = chosen ? effortLabel : fixed && fixed !== 'off' && thinkingLabel(fixed, dict);
+    const canChoose = withEffort && (chosen ? selectedLevels : model.thinkingLevels?.length ?? 0) > 1;
+    const context = model.contextWindow && model.contextWindow > 0
+      ? formatTokens(model.contextWindow).replace(/\.0+([kM])$/, '$1') : undefined;
+    return (
+      <div key={ref} id={listId + '-' + index} className="ui-select-option mp-option"
+        role="option" title={ref} data-value={ref} data-index={index}
+        aria-selected={chosen} aria-haspopup={canChoose ? 'listbox' : undefined}>
+        <span className="mp-logo" aria-hidden="true">
+          <ModelIcon provider={model.provider} id={model.id} name={model.name} size={16} />
+        </span>
+        <span className="ui-select-label">
+          {title}
+          {(labels.get(title) ?? 0) > 1 && <span className="ui-select-detail">{model.id}</span>}
+        </span>
+        {rowLabel && <span className="mp-current-effort">{rowLabel}</span>}
+        <span className="mp-spacer" />
+        {context && !rowLabel && <span className="mp-window"
+          title={(zh ? '上下文窗口' : 'Context window') + ' · ' + model.contextWindow}>{context}</span>}
+        {chosen && <Check className="ui-select-check" size={15} aria-hidden="true" />}
+        {canChoose && <button type="button" tabIndex={-1} className="mp-open-effort"
+          aria-label={title + ' · ' + dict.thinkingSliderTitle}
+          title={dict.thinkingSliderTitle} aria-haspopup="listbox"
+          aria-expanded="false">
+          <ChevronRight size={14} />
+        </button>}
+      </div>
+    );
+  }), [items, listId, labels, selectedRef, selectedLevels, withEffort, dict, zh, effortLabel]);
+
   return (
     <>
       <button ref={trigger} type="button" className={'ui-select mp-trigger ' + className}
@@ -275,11 +370,8 @@ export function ModelSelect({
           data-large={models.length > 8}
           onKeyDown={navigate} onClick={(event) => event.stopPropagation()}
           onMouseDown={(event) => { if (event.target !== search.current) event.preventDefault(); }}
-          onPointerLeave={() => {
-            cancelHover();
-            if (expanded) hover.current = window.setTimeout(() => setSub(undefined), 250);
-          }}>
-          <div className="mp-search" onPointerEnter={() => { cancelHover(); setSub(undefined); }}>
+          onPointerLeave={leaveRows}>
+          <div className="mp-search" onPointerEnter={leaveRows}>
             <Search size={15} aria-hidden="true" />
             <input ref={search} placeholder={dict.searchModels} value={query} spellCheck={false}
               autoComplete="off" role="combobox" aria-label={dict.searchModels} aria-expanded={!!group}
@@ -305,7 +397,7 @@ export function ModelSelect({
           {group ? (
             <>
               <div className="mp-providers" role="group" aria-label={zh ? '供应商' : 'Providers'}
-                onPointerEnter={() => { cancelHover(); setSub(undefined); }}
+                onPointerEnter={leaveRows}
                 onWheel={(event) => { if (!event.deltaX) event.currentTarget.scrollLeft += event.deltaY; }}>
                 {groups.map((g) => (
                   <button type="button" key={g.provider} className="mp-provider"
@@ -318,48 +410,35 @@ export function ModelSelect({
                 ))}
               </div>
               <div className="mp-list" id={listId} role="listbox" aria-label={group.label}
-                onWheel={() => { cancelHover(); setSub(undefined); }}>
-                {items.map((model, index) => {
-                  const ref = modelRef(model);
-                  const title = modelLabel(model);
-                  const chosen = ref === selectedRef;
-                  const row = effortFor(model, chosen, thinking);
-                  const rowLabel = chosen ? effortLabel : row.value && thinkingLabel(row.value, dict);
-                  const canChoose = row.levels.length > 1;
-                  const hasSub = expanded && index === active;
-                  const context = model.contextWindow && model.contextWindow > 0
-                    ? formatTokens(model.contextWindow).replace(/\.0+([kM])$/, '$1') : undefined;
-                  return (
-                    <div key={ref} id={listId + '-' + index} className="ui-select-option mp-option"
-                      role="option" title={ref} data-value={ref} data-active={index === active}
-                      aria-selected={chosen} aria-haspopup={canChoose ? 'listbox' : undefined}
-                      onPointerEnter={(event) => { if (event.pointerType === 'mouse') hoverItem(index); }}
-                      onClick={() => chosen && canChoose ? openEffort(index) : choose(ref)}>
-                      <span className="mp-logo" aria-hidden="true">
-                        <ModelIcon provider={model.provider} id={model.id} name={model.name} size={16} />
-                      </span>
-                      <span className="ui-select-label">
-                        {title}
-                        {(labels.get(title) ?? 0) > 1 && <span className="ui-select-detail">{model.id}</span>}
-                      </span>
-                      {rowLabel && <span className="mp-current-effort">{rowLabel}</span>}
-                      <span className="mp-spacer" />
-                      {context && !rowLabel && <span className="mp-window"
-                        title={(zh ? '上下文窗口' : 'Context window') + ' · ' + model.contextWindow}>{context}</span>}
-                      {chosen && <Check className="ui-select-check" size={15} aria-hidden="true" />}
-                      {canChoose && <button type="button" tabIndex={-1} className="mp-open-effort"
-                        aria-label={title + ' · ' + dict.thinkingSliderTitle}
-                        title={dict.thinkingSliderTitle} aria-haspopup="listbox"
-                        aria-expanded={hasSub} aria-controls={hasSub ? subId : undefined}
-                        onClick={(event) => { event.stopPropagation(); openEffort(index); }}>
-                        <ChevronRight size={14} />
-                      </button>}
-                    </div>
-                  );
-                })}
+                onPointerMove={hoverItem} onWheel={leaveRows}
+                onScroll={(event) => {
+                  if (pointedRow.current !== undefined) return leaveRows();
+                  if (!expanded || !activeNode.current) return;
+                  // A keyboard move may have brought its row into view just before opening.
+                  const box = event.currentTarget.getBoundingClientRect();
+                  const row = activeNode.current.getBoundingClientRect();
+                  if (row.bottom <= box.top || row.top >= box.bottom) leaveRows();
+                  else placeSubmenu();
+                }}
+                onClick={(event) => {
+                  if (!(event.target instanceof Element)) return;
+                  const row = event.target.closest<HTMLElement>('.mp-option');
+                  if (!row) return;
+                  const index = Number(row.dataset.index);
+                  const ref = modelRef(items[index]);
+                  if (event.target.closest('.mp-open-effort') ||
+                      (ref === selectedRef && row.hasAttribute('aria-haspopup'))) {
+                    openEffort(index);
+                  } else choose(ref);
+                }}>
+                {options}
               </div>
               {expanded && (
-                <div ref={submenu} className="ui-select-pop mp-submenu" onPointerEnter={cancelHover}>
+                <div ref={submenu} className="ui-select-pop mp-submenu" onPointerEnter={() => {
+                  cancelHover();
+                  pointedRow.current = active;
+                  pointer.current = undefined;
+                }}>
                   <button type="button" tabIndex={-1} className="mp-back"
                     aria-label={zh ? '返回模型列表' : 'Back to models'}
                     onClick={() => setSub(undefined)}>

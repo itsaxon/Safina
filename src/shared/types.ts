@@ -161,11 +161,11 @@ export type TranscriptItem =
       thinkingStreaming?: boolean;
       /** Thinking duration in milliseconds. */
       thinkingMs?: number;
-      /** Per-turn speed & token usage metadata (shown on hover). */
+      /** Recorded model, usage and timing for this assistant message. */
       turnStats?: TurnStats;
       /** Persisted pi session entry id (used for turn-level fork). */
       entryId?: string;
-      /** Wall-clock message time (ms) used for the hover timestamp. */
+      /** Wall-clock message time (Unix milliseconds). */
       timestamp?: number;
       /** True while this message is still streaming. */
       streaming?: boolean;

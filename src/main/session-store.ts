@@ -513,6 +513,49 @@ function parseTimestamp(value: unknown, fallback: number): number {
   return fallback;
 }
 
+/** The same pi assistant message arrives over RPC and in the saved JSONL.
+ * Its timestamp is the request start. Prefer the monotonic duration measured
+ * by pi. Legacy records can use this message's own start and end, never the
+ * previous user turn or tool (which can include queueing and idle time). */
+export function assistantMetadata(
+  msg: Record<string, unknown>,
+  completedAt: number,
+  fallbackModel?: string,
+  observedStart?: number,
+): { timestamp?: number; turnStats?: TurnStats } {
+  const requestAt = parseTimestamp(msg.timestamp, 0);
+  const start = requestAt > 0 ? requestAt : observedStart;
+  const elapsed = num(msg.durationMs);
+  const legacy = msg.durationMs == null && !msg.deferred && msg.stopReason !== 'deferred';
+  const durationMs = legacy && start && completedAt > start ? completedAt - start : elapsed;
+  const timestamp = requestAt > 0 && elapsed > 0 ? requestAt + elapsed : completedAt || requestAt;
+
+  const model = str(msg.model) ?? str(msg.responseModel) ?? fallbackModel;
+  const usage = isRecord(msg.usage) ? msg.usage : undefined;
+  const stats: TurnStats = {};
+  if (model) stats.model = model;
+  if (usage) {
+    const input = num(usage.input);
+    const output = num(usage.output);
+    const read = num(usage.cacheRead);
+    const cacheBase = input + read + num(usage.cacheWrite);
+    const cost = isRecord(usage.cost) ? num(usage.cost.total) : 0;
+    if (input > 0) stats.inputTokens = input;
+    if (output > 0) stats.outputTokens = output;
+    if (read > 0) stats.cacheReadTokens = read;
+    if (read > 0 && cacheBase > 0) stats.cachePercent = Math.round((read / cacheBase) * 100);
+    if (cost > 0) stats.cost = cost;
+    if (durationMs > 0) {
+      stats.durationMs = durationMs;
+      if (output > 0) stats.tokPerSec = (output * 1000) / durationMs;
+    }
+  }
+  return {
+    ...(timestamp > 0 ? { timestamp } : {}),
+    ...(model || usage ? { turnStats: stats } : {}),
+  };
+}
+
 function parseSliceLines(text: string, isTail: boolean): Record<string, unknown>[] {
   const lines = text.split(/\r?\n/);
   // Tail slices may start mid-line; head slices may end mid-line.
@@ -803,7 +846,6 @@ export async function readDiskSessionDetail(filePath: string): Promise<DiskSessi
   let assistantMessages = 0;
   let toolCalls = 0;
   let toolResults = 0;
-  let prevEventTs = 0;
   let genMs = 0;
   let genOut = 0;
 
@@ -844,16 +886,12 @@ export async function readDiskSessionDetail(filePath: string): Promise<DiskSessi
 
     const msg = entry.message;
     const role = str(msg.role);
-    const msgTs = parseTimestamp(msg.timestamp, entryTs);
-    // pi message.timestamp is the generation START; the entry timestamp is completion.
-    const doneTs = entryTs > 0 ? entryTs : msgTs;
-
     if (role === 'user') {
+      const msgTs = parseTimestamp(msg.timestamp, entryTs);
       const text = stripPiImageMeta(textFromMessageContent(msg.content)).trim();
       const images = imagesFromMessageContent(msg.content);
       if (!text && images.length === 0) continue;
       userMessages += 1;
-      if (msgTs > 0) prevEventTs = msgTs;
       allItems.push({
         kind: 'message',
         seq: ++seq,
@@ -874,41 +912,18 @@ export async function readDiskSessionDetail(filePath: string): Promise<DiskSessi
       const msgThink = str(msg.thinkingLevel);
       if (msgThink) thinking = msgThink;
 
-      let turnStats: TurnStats | undefined;
-      if (isRecord(msg.usage)) {
-        const inp = num(msg.usage.input);
-        const out = num(msg.usage.output);
-        const cr = num(msg.usage.cacheRead);
-        const cw = num(msg.usage.cacheWrite);
-        const cost = isRecord(msg.usage.cost) ? num(msg.usage.cost.total) : 0;
-        const cacheBase = inp + cr + cw;
-        const cachePercent = cacheBase > 0 && cr > 0 ? Math.round((cr / cacheBase) * 100) : undefined;
-        const deltaMs = prevEventTs > 0 && doneTs > prevEventTs ? doneTs - prevEventTs : 0;
-        const durationMs = deltaMs >= 150 && deltaMs <= 180_000 ? deltaMs : undefined;
-        if (durationMs && out > 0) {
-          genMs += durationMs;
-          genOut += out;
-        }
-        const tokPerSec =
-          durationMs && out > 0 ? Math.max(1, Math.round((out / durationMs) * 1000)) : undefined;
-        turnStats = {
-          model: msgModel || model,
-          ...(inp > 0 ? { inputTokens: inp } : {}),
-          ...(out > 0 ? { outputTokens: out } : {}),
-          ...(cr > 0 ? { cacheReadTokens: cr } : {}),
-          ...(cachePercent !== undefined ? { cachePercent } : {}),
-          ...(durationMs !== undefined ? { durationMs } : {}),
-          ...(tokPerSec !== undefined ? { tokPerSec } : {}),
-          ...(cost > 0 ? { cost } : {}),
-        };
+      const metadata = assistantMetadata(msg, entryTs, model);
+      const stats = metadata.turnStats;
+      if (stats?.durationMs && stats.outputTokens) {
+        genMs += stats.durationMs;
+        genOut += stats.outputTokens;
       }
-      if (doneTs > 0) prevEventTs = doneTs;
 
       const text = textFromMessageContent(msg.content);
       const thinkingText = thinkingFromMessageContent(msg.content);
       const hasTools = Array.isArray(msg.content) &&
         msg.content.some((block) => isRecord(block) && block.type === 'toolCall');
-      if (text.trim() || thinkingText || (hasTools && turnStats)) {
+      if (text.trim() || thinkingText || (hasTools && isRecord(msg.usage))) {
         allItems.push({
           kind: 'message',
           seq: ++seq,
@@ -916,8 +931,7 @@ export async function readDiskSessionDetail(filePath: string): Promise<DiskSessi
           text,
           ...(entryId ? { entryId } : {}),
           ...(thinkingText ? { thinking: thinkingText } : {}),
-          ...(turnStats ? { turnStats } : {}),
-          ...(doneTs > 0 ? { timestamp: doneTs } : {}),
+          ...metadata,
         });
       }
       if (Array.isArray(msg.content)) {
@@ -975,7 +989,6 @@ export async function readDiskSessionDetail(filePath: string): Promise<DiskSessi
 
     if (role === 'toolResult') {
       toolResults += 1;
-      if (msgTs > 0) prevEventTs = msgTs;
       const callId = str(msg.toolCallId);
       const output = textFromMessageContent(msg.content);
       const isError = msg.isError === true;

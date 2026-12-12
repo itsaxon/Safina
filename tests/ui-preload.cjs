@@ -33,7 +33,8 @@ const items = [
     input: { command: 'npm run build' }, output: 'Build succeeded.' } },
   { kind: 'message', seq: 6, role: 'assistant', thinking: '汇总结果', thinkingMs: 1000,
     text: '**构建已通过。** 项目没有配置 `lint` 脚本，代码风格检查没有执行。\n\n- TypeScript 类型检查通过\n- 桌面端已生成可运行的构建产物',
-    turnStats: { inputTokens: 1200, outputTokens: 120, model, tokPerSec: 75 } },
+    timestamp: new Date(2026, 2, 1, 15, 55).getTime(),
+    turnStats: { inputTokens: 1200, outputTokens: 120, model, tokPerSec: 75, cachePercent: 22 } },
 ];
 let listener, creates = 0, prompts = 0, retries = 0, slowReads = 0;
 const actions = [];
@@ -43,7 +44,7 @@ localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({ runningSubmit: 'foll
 contextBridge.exposeInMainWorld('pi', {
   mediaKeys: (provider, key) => ipcRenderer.invoke('pi:media:keys', provider, key),
   importMedia: (kind) => ipcRenderer.invoke('pi:media:import', kind),
-  info: async () => ({ platform: 'win32', homeDir, version: '0.3.4' }),
+  info: async () => ({ platform: 'win32', homeDir, version: '0.3.5' }),
   getWorkspaceDiff: async (cwd) => ({
     cwd, isGitRepo: true, branch: 'main', totalAdditions: 0, totalDeletions: 0, files: [],
   }),

@@ -573,10 +573,32 @@ const Composer = memo(
           onBlur={() => setFocused(false)}
           onPaste={onPaste}
           disabled={props.disabled}
-          placeholder={props.placeholder}
+          placeholder={activeSuggestion ? '' : props.placeholder}
           aria-label={props.placeholder}
+          aria-description={activeSuggestion ? `${activeSuggestion} · ${props.dict.suggestionAcceptHint}` : undefined}
           spellCheck={false}
         />
+        {activeSuggestion && (
+          <div className="inline-suggestion">
+            <span className="suggestion-text" aria-hidden="true">{activeSuggestion}</span>
+            <button type="button" className="suggestion-fill"
+              title={`${props.dict.suggestionAcceptHint} · ${activeSuggestion}`}
+              aria-label={props.dict.suggestionAcceptHint} aria-keyshortcuts="Tab"
+              onClick={acceptSuggestion}>
+              <kbd>Tab</kbd>
+            </button>
+            {props.onDismissSuggestion && (
+              <button type="button" className="icon-btn sm suggestion-dismiss"
+                title={props.dict.dismiss} aria-label={props.dict.dismiss} aria-keyshortcuts="Escape"
+                onClick={() => {
+                  props.onDismissSuggestion?.();
+                  textareaRef.current?.focus({ preventScroll: true });
+                }}>
+                <X size={13} />
+              </button>
+            )}
+          </div>
+        )}
       </div>
     );
 
@@ -855,23 +877,6 @@ const Composer = memo(
           </div>
         ) : null}
 
-        {activeSuggestion ? (
-          <div className="suggestion-row">
-            <button className="suggestion-fill" type="button"
-              title={`${props.dict.suggestionAcceptHint} · ${activeSuggestion}`} onClick={acceptSuggestion}>
-              <Sparkles size={13} />
-              <span>{props.dict.suggestionLabel}</span>
-              <span className="suggestion-text">{activeSuggestion}</span>
-              <kbd>Tab</kbd>
-            </button>
-            {props.onDismissSuggestion ? (
-              <button className="icon-btn sm" type="button"
-                title={props.dict.dismiss} aria-label={props.dict.dismiss} onClick={props.onDismissSuggestion}>
-                <X size={13} />
-              </button>
-            ) : null}
-          </div>
-        ) : null}
         {extLines.length > 0 ? (
           <div className="ext-status-strip">
             <Sparkles size={11.5} />

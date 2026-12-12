@@ -12,7 +12,7 @@ function ContextRing({ percent }: { percent: number }) {
   const strokeColor =
     clamped >= 88 ? 'var(--err)' : clamped >= 70 ? 'var(--warn)' : 'var(--run)';
   return (
-    <svg width="14" height="14" viewBox="0 0 15 15" aria-hidden="true">
+    <svg width="12" height="12" viewBox="0 0 15 15" aria-hidden="true">
       <circle
         cx="7.5"
         cy="7.5"
@@ -152,7 +152,7 @@ const UsageBar = memo(function UsageBar({
         title={summary}
       >
         <span className="usage-tokens">
-          <Layers2 size={13} aria-hidden="true" />
+          <Layers2 size={12} aria-hidden="true" />
           <span>{total}</span>
         </span>
         {ctxPct !== null && (
@@ -163,7 +163,7 @@ const UsageBar = memo(function UsageBar({
         )}
         {displaySpeed > 0 && (
           <span className="usage-speed">
-            <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">
+            <svg width="14" height="12" viewBox="0 0 16 14" aria-hidden="true">
               <path d="M2 6v2M5 4v6M8 1.5v11M11 5v4M14 3v8" stroke="currentColor"
                 strokeWidth="1.5" strokeLinecap="round" />
             </svg>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TranscriptItem } from '../src/shared/types';
-import { createTranscriptSelector, groupTranscript, type RenderEntry } from '../src/renderer/transcript';
+import { createTranscriptSelector, groupTranscript, turnSpeed, type RenderEntry } from '../src/renderer/transcript';
 
 const user: TranscriptItem = {
   kind: 'message', seq: 1, entryId: 'user-id', role: 'user', text: '检查文件',
@@ -39,6 +39,36 @@ test('one user turn has one answer, one ordered timeline and one set of stats', 
     inputTokens: 250, outputTokens: 50, durationMs: 1000, tokPerSec: 50, model: 'final',
   });
   assert.deepEqual(items, original);
+});
+
+test('reply time belongs to the final text, independent of tools and missing telemetry', () => {
+  const finalTime = Date.UTC(2026, 5, 1, 7, 55);
+  const reply = onlyReply(groupTranscript([
+    user, { ...preamble, timestamp: finalTime - 60_000 }, tool, { ...answer, timestamp: finalTime },
+    { ...tool, seq: 5, call: { id: 'b', name: 'read', status: 'ok' } },
+  ]));
+  assert.equal(reply.timestamp, finalTime);
+  assert.equal(reply.turnStats?.model, 'final');
+  assert.equal(turnSpeed(reply.turnStats), 50);
+  const unrecorded = onlyReply(groupTranscript([user, { ...answer, turnStats: undefined }]));
+  assert.equal(unrecorded.timestamp, undefined);
+  assert.equal(unrecorded.turnStats, undefined);
+});
+
+test('reply rates require actual speeds or paired measurements from the same message', () => {
+  assert.equal(turnSpeed(answer.turnStats), 37.5);
+  assert.equal(turnSpeed({ model: 'test' }), undefined);
+  assert.equal(turnSpeed({ tokPerSec: Infinity }), undefined);
+  assert.equal(turnSpeed({ outputTokens: 10, durationMs: 0 }), undefined);
+  const partial = onlyReply(groupTranscript([
+    user, { ...preamble, turnStats: { durationMs: 1_500 } }, tool, { ...answer, turnStats: { outputTokens: 200 } },
+  ]));
+  assert.equal(turnSpeed(partial.turnStats), undefined);
+  const recorded = onlyReply(groupTranscript([
+    user, { ...preamble, turnStats: { model: 'early' } }, tool,
+    { ...answer, turnStats: { model: 'final', tokPerSec: 75 } },
+  ]));
+  assert.equal(turnSpeed(recorded.turnStats), 75);
 });
 
 test('streaming keeps the last text visible until a nonempty answer replaces the progress note', () => {

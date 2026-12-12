@@ -257,6 +257,71 @@ test('forking a reopened chat keeps the original accessible under a distinct sid
   assert.equal((await manager.getTranscript(current.id)).length, 0);
 });
 
+test('live and persisted pi replies use the same measured duration and completion time', async t => {
+  const { manager, launched, file, save, header, user, model } = await mockSession(t);
+  await manager.listModels('original');
+  const start = Date.parse('2026-02-02T07:54:59Z');
+  const message = {
+    role: 'assistant', content: [{ type: 'text', text: 'done' }], model: 'test-model',
+    timestamp: start, durationMs: 2_000, usage: { input: 10, output: 90 }, stopReason: 'stop',
+  };
+  const emit = launched[0].onEvent!;
+  emit({ type: 'message_start', message: { role: 'assistant', timestamp: start } });
+  emit({ type: 'message_end', message });
+  const live = await manager.getTranscript('original');
+  // Delayed persistence must not inflate the duration of generation.
+  await save([header, user, model, {
+    type: 'message', id: 'a', parentId: 'm', timestamp: new Date(start + 10_000).toISOString(), message,
+  }]);
+  const disk = await readDiskSessionDetail(file);
+  for (const history of [live, disk.transcript]) {
+    const reply = history.at(-1);
+    assert.ok(reply?.kind === 'message');
+    assert.equal(reply.timestamp, start + 2_000);
+    assert.equal(reply.turnStats?.model, 'test-model');
+    assert.equal(reply.turnStats?.tokPerSec, 45);
+    assert.equal(reply.turnStats?.durationMs, 2_000);
+  }
+  assert.equal(disk.stats.avgTokPerSec, 45);
+});
+
+test('legacy history only uses the assistant’s own timing and preserves model without usage', async t => {
+  const { file, save, header, user, model, reply } = await fixture(t);
+  const start = Date.parse('2026-02-02T07:54:59Z');
+  const finish = start + 1_200;
+  const load = async (fields: Record<string, unknown>) => {
+    await save([header, { ...user, timestamp: new Date(start - 30_000).toISOString() }, model, {
+      ...reply, timestamp: new Date(finish).toISOString(), message: { ...reply.message, ...fields },
+    }]);
+    const item = (await readDiskSessionDetail(file)).transcript.at(-1);
+    assert.ok(item?.kind === 'message');
+    assert.equal(item.timestamp, finish);
+    return item.turnStats;
+  };
+  assert.equal((await load({}))?.model, 'gateway/org/model');
+  const usage = { output: 60 };
+  assert.equal((await load({ timestamp: start, usage }))?.tokPerSec, 50);
+  assert.equal((await load({ usage }))?.tokPerSec, undefined);
+  assert.equal((await load({ timestamp: start, durationMs: 0, usage }))?.tokPerSec, undefined);
+  assert.equal((await load({ timestamp: start, stopReason: 'deferred', usage }))?.tokPerSec, undefined);
+});
+
+test('finished responses do not present streamed character estimates as measured token rates', async t => {
+  const { manager, launched } = await mockSession(t);
+  await manager.listModels('original');
+  const emit = launched[0].onEvent!;
+  const text = 'A short answer with no usage data';
+  emit({ type: 'message_start', message: { role: 'assistant', model: 'from-start' } });
+  emit({ type: 'message_update', assistantMessageEvent: { type: 'text_delta', delta: text } });
+  emit({ type: 'message_end', message: { role: 'assistant', content: text, durationMs: 1_000 } });
+  const item = (await manager.getTranscript('original')).at(-1);
+  assert.ok(item?.kind === 'message');
+  assert.equal(item.text, text);
+  assert.equal(item.turnStats?.model, 'from-start');
+  assert.equal(item.turnStats?.outputTokens, undefined);
+  assert.equal(item.turnStats?.tokPerSec, undefined);
+});
+
 test('tool-only usage and interrupted tool results agree in live and saved history', async (t) => {
   const { manager, launched, file, save, header, user, model } = await mockSession(t);
   await manager.listModels('original');

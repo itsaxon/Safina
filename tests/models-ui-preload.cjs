@@ -49,3 +49,8 @@ contextBridge.exposeInMainWorld('pi', {
 contextBridge.exposeInMainWorld('modelActions', () => actions);
 contextBridge.exposeInMainWorld('finishSwitch', () => resumeSwitch());
 contextBridge.exposeInMainWorld('failNextRefresh', () => { failRefresh = true; });
+contextBridge.exposeInMainWorld('growCatalog', () => {
+  for (let i = 0; i < 500; i++) {
+    models.push({ provider: qwen, id: 'qwen-test-' + i, thinkingLevels: ['off', 'low', 'high'] });
+  }
+});

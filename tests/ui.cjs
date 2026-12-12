@@ -69,6 +69,92 @@ async function verify(dark) {
     assert.ok(layout.gap >= 10 && layout.gap <= 16, JSON.stringify(layout));
     return layout;
   };
+  const checkReadingLayout = async () => {
+    // Measure CSS pixels, so the reading scale stays consistent across Windows DPI settings.
+    const text = [
+      '先按拍摄日期整理原片，再为选中的照片导出预览图。这样即使换了设备，也可以从文件名找回对应的原片。',
+      '## 一、按用途选择格式',
+      '| 用途 | 推荐格式 | 保留内容 |\n| --- | --- | --- |\n| 长期保存 | RAW | 原始拍摄数据 |\n| 共享预览 | JPEG | 调整后的画面 |',
+      '## 二、整理和导出',
+      '1. **保留原片**。复制存储卡中的文件，按拍摄日期建立目录。\n2. **筛选照片**。给需要精修的照片加上星标。\n3. **导出预览**。保留原文件编号，便于接收反馈后查找。',
+      '交付前，随机打开几张照片，确认方向和颜色都符合预期。',
+    ].join('\n\n');
+    await run(`fixture.event('transcript_reset', { items: [
+      { kind:'message', role:'user', seq:1, text:'旅行结束后，如何整理照片，方便和朋友分享？', entryId:'q1' },
+      { kind:'message', role:'assistant', seq:2, text:${JSON.stringify(text)}, timestamp:new Date(2026, 2, 1, 15, 55).getTime(),
+        turnStats:{ model:'demo/deepseek-v4.1-flash', outputTokens:380, durationMs:5000 } }
+    ] })`);
+    await until("$('.md table') && $('.turn-speed-pill')?.textContent === '76 tok/s'");
+    const metrics = await run(`(() => {
+      const px = (selector, key) => parseFloat(getComputedStyle($(selector))[key]);
+      return {
+        width: Math.round($('.md').getBoundingClientRect().width),
+        body: px('.md p', 'fontSize'), line: Math.round(px('.md p', 'lineHeight') * 10) / 10,
+        paragraph: px('.md p', 'marginBottom'), title: px('.md h2', 'fontSize'),
+        listGap: px('.md li', 'marginBottom'), indent: px('.md ol', 'paddingLeft'),
+        cell: px('.md td', 'fontSize'), cellPadding: px('.md td', 'paddingTop'),
+      };
+    })()`);
+    assert.deepEqual(metrics, {
+      width: 720, body: 15, line: 26.1, paragraph: 11, title: 16,
+      listGap: 4, indent: 22, cell: 13, cellPadding: 7,
+    });
+    await snap('typography');
+    await run("pi.getTranscript('chat').then(items => fixture.event('transcript_reset', {items}))");
+    await until("$('.work-toggle') && !$('.md table')");
+  };
+  const checkReplyFooter = async () => {
+    const parts = "all('.msg-turn-stats > *').map(node => node.textContent)";
+    const expected = ['15:55', 'DeepSeek V4.1 Flash', '75 tok/s'];
+    const isVisible = "['.msg-actions', '.msg-turn-stats', '.turn-time', '.turn-model', '.turn-speed-pill'].every(selector => $(selector).checkVisibility({opacityProperty:true, visibilityProperty:true}) && $(selector).clientWidth > 0)";
+    const move = async hovering => {
+      const { left, top } = await run("$('.msg-assistant').getBoundingClientRect().toJSON()");
+      page.sendInputEvent({ type: 'mouseMove', x: hovering ? Math.round(left + 25) : Math.round(left - 40), y: Math.round(top + 12) });
+      await until("$('.msg-assistant').matches(':hover') === " + hovering);
+      assert.deepEqual(await run(parts), expected);
+      assert.ok(await run(isVisible));
+    };
+    await move(false);
+    await move(true);
+    await move(false);
+  };
+  const checkSuggestion = async () => {
+    const suggestion = '帮我补一个能在提交前自动运行的代码检查脚本';
+    const show = text => run("fixture.event('suggestion', { text: " + JSON.stringify(text) + " })");
+    const height = await run("$('.composer').offsetHeight");
+    await show(suggestion);
+    await until("$('.comp-input-wrap .suggestion-text')?.clientWidth > 0");
+    assert.ok(await run(`(() => {
+      const input = $('.composer textarea');
+      const hint = $('.suggestion-text');
+      const box = input.getBoundingClientRect();
+      const r = hint.getBoundingClientRect();
+      const target = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return target === input && r.left >= box.left && r.top >= box.top && r.bottom <= box.bottom &&
+        !input.value && !input.placeholder && $('.send-btn').disabled && !$('.composer').innerText.includes('建议追问') &&
+        getComputedStyle(hint).color !== getComputedStyle(input).color &&
+        getComputedStyle(hint).fontSize === getComputedStyle(input).fontSize;
+    })()`), 'The hint should share the empty input line without capturing text clicks');
+    assert.equal(await run("$('.composer').offsetHeight"), height);
+    await snap(dark ? 'suggestion-dark' : 'suggestion');
+    await run("$('.composer textarea').focus(); press('Tab', { isComposing: true }); press('Enter')");
+    assert.equal(await run("$('.composer textarea').value"), '');
+    await run("press('Escape')");
+    await until("!$('.inline-suggestion') && !!$('.composer textarea').placeholder");
+    await show(suggestion.repeat(5));
+    await until("$('.suggestion-text')?.scrollWidth > $('.suggestion-text')?.clientWidth");
+    assert.equal(await run("$('.composer').offsetHeight"), height);
+    assert.ok(await run("$('.suggestion-fill').getBoundingClientRect().right < $('.composer textarea').getBoundingClientRect().right"));
+    await run("typeText('我自己写')");
+    await until("!$('.inline-suggestion') && $('.composer textarea').value === '我自己写'");
+    await run("typeText('')");
+    await until("$('.suggestion-fill')");
+    await run("$('.suggestion-fill').click()");
+    await until("!$('.inline-suggestion') && $('.composer textarea').value.length > 0");
+    assert.equal(await run("$('.composer textarea').value"), suggestion.repeat(5));
+    await run("typeText('')");
+    assert.equal(await run('fixture.state().prompts'), 0);
+  };
   const checkAvatar = async (scope) => {
     const selector = scope + ' .home-avatar img.is-' + (dark ? 'dark' : 'light');
     await until("$('" + selector + "')?.naturalWidth > 0");
@@ -150,8 +236,10 @@ async function verify(dark) {
     assert.equal(await run("$('.md').textContent.includes('我先')"), false);
     assert.equal(await run("document.documentElement.dataset.theme"), dark ? 'dark' : 'light');
     await until("$('.usage-trigger') !== null");
+    await checkReplyFooter();
     const { position } = await checkToolbar();
     assert.ok(position > .35 && position < .53, 'Position of the usage control: ' + position);
+    assert.ok(await run("$('.usage-trigger').clientHeight === 24 && $('.usage-trigger').clientWidth < 185"));
     assert.deepEqual(await run("all('.usage-trigger > span').map(el => el.innerText)"), ['1.3k', '1%', '75 tok/s']);
     await run("$('.usage-trigger').click()");
     await until("$('.usage-pop') !== null");
@@ -160,6 +248,8 @@ async function verify(dark) {
     await run("$('.usage-pop .compact-btn').focus(); press('Escape')");
     await until("!$('.usage-pop') && document.activeElement === $('.usage-trigger')");
     await snap(dark ? 'chat-dark' : 'chat');
+    await checkSuggestion();
+    if (!dark) await checkReadingLayout();
     assert.deepEqual(errors, []);
     await checkRim();
     await run("$('.thread-act.danger').click()");
@@ -297,7 +387,6 @@ async function verify(dark) {
     await run("fixture.event('suggestion',{ text:'如何添加检查脚本？' })");
     await until("$('.suggestion-text') !== null");
     assert.equal(await run("$('.composer textarea').value"), '');
-    await snap('suggestion');
     await run("$('.composer textarea').focus(); press('Tab')");
     await until("$('.composer textarea').value === '如何添加检查脚本？'");
     assert.equal(await run("fixture.state().prompts"), 0);
