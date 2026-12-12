@@ -276,7 +276,7 @@ async function verify(dark) {
     `);
     await until("all('.thread').length === 4 && $('.side-brand-logo').naturalWidth > 0");
     await checkAvatar('.home');
-    assert.equal(await run("all('.home-center svg, .home canvas, .home-hero-fx').length"), 0);
+    assert.equal(await run("all('.home-avatar-wrap svg, .home canvas, .home-hero-fx').length"), 0);
     assert.equal(await run("getComputedStyle($('.home-avatar-wrap'), '::before').content"), 'none');
     await until("$('.home .mp-trigger .model-icon[data-brand=deepseek]')?.naturalWidth > 0");
     assert.ok(await run(`(() => {

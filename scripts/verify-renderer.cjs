@@ -129,6 +129,21 @@ async function verify() {
     assert.equal(await evaluate('window.pi.tasks.list().then(items => items.length)'), 0,
       'Expected a new, empty smoke profile');
     console.log('  OK  Home, sidebar logo, composer, model picker and task IPC');
+    await until('local token activity', `Boolean(document.querySelector(
+      '.token-activity[data-source="pi"][data-state="ready"] .activity-day'))`);
+    await click('.activity-source');
+    await click('.ui-select-option[data-value="codex"]');
+    await until('isolated Codex counter', `Boolean(document.querySelector(
+      '.token-activity[data-source="codex"][data-state="ready"] .activity-year'))`);
+    await click('.activity-modes button[data-mode="total"]');
+    await until('cumulative token count', `Boolean(document.querySelector(
+      '.token-activity[data-mode="total"] .activity-number[data-tokens="321"]'))`);
+    await click('.activity-chart');
+    await click('dialog.bubble-wrap[open] .bubble-mute');
+    await click('.bubble-cell[data-index="0"]');
+    await until('popped bubble', `Boolean(document.querySelector('.bubble-count[data-count="1"]'))`);
+    await click('.bubble-close');
+    console.log('  OK  Local activity, Codex log, cumulative usage and bubble wrap');
     await click('.side-foot-settings');
     await until('full-width settings', `document.querySelector('.modal-settings')?.clientWidth >= window.innerWidth - 2`);
     await click('#st-tab-appearance');
