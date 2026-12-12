@@ -1184,6 +1184,12 @@
       return Array.from(new Set(values.filter(Boolean)));
     }
 
+    function markChoice(button, selected) {
+      button.tabIndex = -1;
+      button.setAttribute('role', 'option');
+      button.setAttribute('aria-selected', String(selected));
+    }
+
     function fillChoices(container, attr, values) {
       if (!container) return;
       const dataKey = attr.slice(5);
@@ -1205,7 +1211,7 @@
         btn.disabled = !enabled;
         btn.hidden = !enabled;
         btn.dataset.unsupported = String(!enabled);
-        btn.setAttribute('aria-pressed', String(value === state[dataKey]));
+        markChoice(btn, value === state[dataKey]);
       });
     }
 
@@ -1231,7 +1237,7 @@
         btn.type = 'button';
         btn.setAttribute('data-quality', value);
         btn.className = 'gen-pick__opt';
-        btn.setAttribute('aria-pressed', String(value === state.quality));
+        markChoice(btn, value === state.quality);
         btn.textContent = value.toUpperCase();
         menu.appendChild(btn);
       });
@@ -1360,6 +1366,7 @@
         if (multiProvider) {
           const heading = document.createElement('div');
           heading.className = 'gen-model__group mono';
+          heading.setAttribute('role', 'presentation');
           heading.dataset.key = entry.keyPresent ? 'on' : 'off';
           const dot = document.createElement('i');
           dot.className = `gen-led gen-led--${entry.keyPresent ? 'on' : 'off'}`;
@@ -1375,8 +1382,9 @@
           button.className = 'gen-pick__opt gen-model__opt';
           button.dataset.genProvider = entry.id;
           button.dataset.genModel = model.id;
-          button.setAttribute('aria-pressed', String(entry.id === state.providerId && model.id === state.modelId));
+          markChoice(button, entry.id === state.providerId && model.id === state.modelId);
           button.textContent = modelText(model);
+          if (multiProvider) button.setAttribute('aria-label', providerName(entry) + ' · ' + button.textContent);
           menu.appendChild(button);
         });
       });

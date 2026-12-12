@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { stripVTControlCharacters } from 'node:util';
 import type {
   ForkableMessage,
   GeneratedContentItem,
@@ -202,14 +203,13 @@ function parseContextWindow(raw: string | undefined): number | undefined {
 }
 
 export function parseListModelsOutput(stdout: string): PiModelInfo[] {
-  const lines = stdout.split(/\r?\n/);
+  const lines = stripVTControlCharacters(stdout).split(/\r?\n/);
   const models: PiModelInfo[] = [];
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) continue;
-    const cols = line.split(/\s{2,}/).map((c) => c.trim());
-    if (cols.length < 2) continue;
-    if (cols[0].toLowerCase() === 'provider' && cols[1].toLowerCase() === 'model') continue;
+    const cols = line.split(/\s+/);
+    if (cols.length < 5 || !/^(yes|no)$/i.test(cols[4])) continue;
     const provider = cols[0];
     const id = cols[1];
     if (!provider || !id) continue;
@@ -220,7 +220,7 @@ export function parseListModelsOutput(stdout: string): PiModelInfo[] {
       id,
       name: id,
       ...(contextWindow ? { contextWindow } : {}),
-      ...(supportsThinking ? { thinkingLevels: ['off', 'minimal', 'low', 'medium', 'high', 'max'] } : {}),
+      thinkingLevels: supportsThinking ? ['off', 'minimal', 'low', 'medium', 'high'] : ['off'],
     });
   }
   return models;

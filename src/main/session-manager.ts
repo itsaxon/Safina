@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type {
   CreateSessionInput,
@@ -28,7 +29,6 @@ import {
   generateSessionTitle,
 } from './ai-helper';
 import { PiRpc, runPiListModels } from './pi-rpc';
-import { botSessionDir, type BotLaunch, type BotStore } from './bot';
 import {
   appendRenameToDiskSession,
   buildPiDefaults,
@@ -216,17 +216,18 @@ function parseState(value: unknown): RawState {
 }
 
 function modelThinkingLevels(model: Record<string, unknown>): string[] | undefined {
+  if (model.reasoning === false) return ['off'];
   const direct = stringList(model.thinkingLevels);
   if (direct.length > 0) return direct;
 
-  if (isRecord(model.thinkingLevelMap)) {
-    const levels = Object.entries(model.thinkingLevelMap)
-      .filter(([, mapped]) => mapped !== null && mapped !== undefined && mapped !== false)
-      .map(([level]) => level);
-    if (levels.length > 0) return levels;
-  }
-
-  return undefined;
+  // Match pi's getSupportedThinkingLevels. A null mapping disables a level,
+  // and the two extended levels must be explicitly advertised.
+  const map = isRecord(model.thinkingLevelMap) ? model.thinkingLevelMap : {};
+  if (model.reasoning !== true && !Object.keys(map).length) return undefined;
+  return ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].filter(level => {
+    if (map[level] === null || map[level] === false) return false;
+    return (level !== 'xhigh' && level !== 'max') || map[level] !== undefined;
+  });
 }
 
 function mapModelInfo(value: unknown): PiModelInfo | undefined {
@@ -249,6 +250,20 @@ function mapModelInfo(value: unknown): PiModelInfo | undefined {
     ...(contextWindow ? { contextWindow } : {}),
     ...(thinkingLevels ? { thinkingLevels } : {}),
   };
+}
+
+async function availableModels(rpc: PiRpc): Promise<PiModelInfo[]> {
+  const data = await rpc.send({ type: 'get_available_models' }, 15_000);
+  if (!isRecord(data) || !Array.isArray(data.models)) {
+    throw new Error('pi returned an invalid get_available_models response');
+  }
+  const models = new Map<string, PiModelInfo>();
+  for (const raw of data.models) {
+    // Only forward display metadata. Provider models can contain custom headers.
+    const model = mapModelInfo(raw);
+    if (model) models.set(`${model.provider}/${model.id}`, model);
+  }
+  return [...models.values()];
 }
 
 function normalizePathKey(p: string): string {
@@ -308,7 +323,6 @@ class Session {
   readonly id: string;
   readonly cwd: string;
   readonly createdAt: number;
-  private readonly botRevision?: number;
 
   private readonly rpc: PiRpc;
   private readonly emitEvent: (event: SessionEvent) => void;
@@ -355,9 +369,7 @@ class Session {
     cwd: string,
     emitEvent: (event: SessionEvent) => void,
     resumed?: ResumedSeed,
-    bot?: BotLaunch,
   ) {
-    this.botRevision = bot?.revision;
     this.id = resumed?.id ?? randomUUID();
     this.cwd = cwd;
     this.createdAt = resumed?.createdAt ?? Date.now();
@@ -370,7 +382,6 @@ class Session {
     this.autoTitleAttempted = resumedHasHistory;
     this.meta = {
       id: this.id,
-      ...(input.botId ? { botId: input.botId } : {}),
       cwd,
       name: input.name?.trim() || resumed?.name || defaultSessionName(cwd),
       createdAt: this.createdAt,
@@ -406,8 +417,6 @@ class Session {
 
     this.rpc = new PiRpc({
       cwd,
-      sessionDir: bot?.sessionDir,
-      appendSystemFiles: bot?.appendSystemFiles,
       sessionFile: resumed?.sessionFile,
       model: this.isResumed ? undefined : input.model,
       thinking: this.isResumed ? undefined : input.thinking,
@@ -458,11 +467,6 @@ class Session {
 
   snapshot(): SessionMeta {
     return { ...this.meta };
-  }
-
-  needsBotRefresh(revision: number): boolean {
-    return this.botRevision !== undefined && this.botRevision !== revision && this.meta.status === 'idle'
-      && this.queuedSteering.length === 0 && this.queuedFollowUps.length === 0 && this.manualTools.size === 0;
   }
 
   getTranscript(): TranscriptItem[] {
@@ -603,20 +607,10 @@ class Session {
 
   async listModels(): Promise<PiModelInfo[]> {
     this.ensureOpen();
-    const data = await this.rpc.send({ type: 'get_available_models' }, 30_000);
-    if (!isRecord(data) || !Array.isArray(data.models)) {
-      throw new Error('pi returned an invalid get_available_models response');
-    }
-
-    const models = data.models
-      .map(mapModelInfo)
-      .filter((model): model is PiModelInfo => model !== undefined);
+    const models = await availableModels(this.rpc);
     this.modelCache = models;
     this.currentProvider ??= models.find((model) => model.id === this.meta.model)?.provider;
-    return models.map((model) => ({
-      ...model,
-      ...(model.thinkingLevels ? { thinkingLevels: [...model.thinkingLevels] } : {}),
-    }));
+    return structuredClone(models);
   }
 
   async setModel(model: string): Promise<void> {
@@ -634,14 +628,21 @@ class Session {
     const appliedId = modelRecord ? modelIdFromState(modelRecord) : undefined;
     this.currentProvider = modelRecord ? stringValue(modelRecord.provider) ?? target.provider : target.provider;
     this.meta.model = `${this.currentProvider}/${appliedId ?? target.modelId}`;
+    await this.syncThinkingLevel();
     this.emitMeta();
   }
 
   async setThinking(level: string): Promise<void> {
     this.ensureOpen();
     await this.rpc.send({ type: 'set_thinking_level', level }, 30_000);
-    this.meta.thinking = level;
+    await this.syncThinkingLevel(level);
     this.emitMeta();
+  }
+
+  private async syncThinkingLevel(fallback = this.meta.thinking): Promise<void> {
+    // The RPC acknowledges the request even if pi clamps it to another level.
+    const state = await this.rpc.send({ type: 'get_state' }, 5_000).then(parseState, () => undefined);
+    this.meta.thinking = state?.thinking ?? fallback;
   }
 
   async compact(): Promise<void> {
@@ -1078,18 +1079,7 @@ class Session {
     const requestedValue = requested.trim();
     if (!requestedValue) throw new Error('A model id is required');
 
-    if (!this.modelCache) {
-      const data = await this.rpc.send({ type: 'get_available_models' }, 30_000);
-      if (isRecord(data) && Array.isArray(data.models)) {
-        this.modelCache = data.models
-          .map(mapModelInfo)
-          .filter((model): model is PiModelInfo => model !== undefined);
-      } else {
-        this.modelCache = [];
-      }
-    }
-
-    const models = this.modelCache;
+    const models = this.modelCache ??= await availableModels(this.rpc);
     const fullyQualified = models.find((model) => `${model.provider}/${model.id}` === requestedValue);
     if (fullyQualified) return { provider: fullyQualified.provider, modelId: fullyQualified.id };
 
@@ -2032,9 +2022,10 @@ export class SessionManager {
   private readonly emitEvent: (event: SessionEvent) => void;
   private warmSlot: { cwdKey: string; promise: Promise<Session | null> } | null = null;
   private diskLoaded = false;
-  private cachedModels: PiModelInfo[] | undefined;
+  private catalog?: { rpc: PiRpc; request: Promise<PiDefaults> };
+  private statsModels?: PiModelInfo[];
 
-  constructor(emitEvent: (event: SessionEvent) => void, private readonly bot?: BotStore) {
+  constructor(emitEvent: (event: SessionEvent) => void) {
     this.emitEvent = (event) => {
       if (event.kind === 'meta') {
         const disk = this.diskSessions.get(event.sessionId);
@@ -2051,15 +2042,6 @@ export class SessionManager {
         // The main process must keep running if a renderer has already gone away.
       }
     };
-  }
-
-  botEnabled(): boolean {
-    return this.bot?.enabled === true;
-  }
-
-  private prepareBot(): Promise<BotLaunch> {
-    if (!this.bot) throw new Error('Pi Bot is unavailable');
-    return this.bot.prepare();
   }
 
   /** Quietly pre-warm 1 idle pi RPC process for a workspace so Home -> Chat start is ~1ms. */
@@ -2106,10 +2088,8 @@ export class SessionManager {
   private async loadDiskSessions(force = false): Promise<void> {
     if (this.diskLoaded && !force) return;
     const scanned = await scanDiskSessions();
-    const botDir = normalizePathKey(botSessionDir());
     this.diskSessions.clear();
     for (const meta of scanned) {
-      if (normalizePathKey(path.dirname(meta.sessionFile)) === botDir) meta.botId = 'pi';
       // A resumed chat keeps its UI id when pi switches to a new fork file.
       // Keep the original file independently accessible until the next boot.
       let id = meta.id;
@@ -2129,17 +2109,14 @@ export class SessionManager {
   }
 
   async create(input: CreateSessionInput): Promise<SessionMeta> {
-    if (input.botId !== undefined && input.botId !== 'pi') throw new Error('Unknown bot');
-    if (input.botId && !this.botEnabled()) throw new Error('Pi Bot is disabled');
-    const cwd = path.resolve(input.botId && this.bot && !input.cwd ? this.bot.cwd : input.cwd);
+    const cwd = path.resolve(input.cwd);
     const stats = await fs.promises.stat(cwd);
     if (!stats.isDirectory()) throw new Error(`Session cwd is not a directory: ${cwd}`);
 
     const cwdKey = normalizePathKey(cwd);
     let session: Session | null = null;
 
-    // The warmed ordinary pi process has neither the bot identity nor its history directory.
-    if (!input.botId && this.warmSlot?.cwdKey === cwdKey) {
+    if (this.warmSlot?.cwdKey === cwdKey) {
       const slot = this.warmSlot;
       this.warmSlot = null;
       const candidate = await slot.promise;
@@ -2158,11 +2135,9 @@ export class SessionManager {
     }
 
     if (!session) {
-      const bot = input.botId ? await this.prepareBot() : undefined;
-      session = new Session(input, cwd, this.emitEvent, undefined, bot);
+      session = new Session(input, cwd, this.emitEvent);
       try {
         await session.start();
-        if (bot && !this.botEnabled()) throw new Error('Pi Bot is disabled');
       } catch (error) {
         await session.close();
         throw error;
@@ -2324,6 +2299,9 @@ export class SessionManager {
   async closeAll(): Promise<void> {
     const warm = this.warmSlot;
     this.warmSlot = null;
+    const catalog = this.catalog;
+    this.catalog = undefined;
+    if (catalog) await catalog.rpc.close().catch(() => undefined);
     await Promise.allSettled(this.startingSessions.values());
     const sessions = [...this.liveSessions.values()];
     this.liveSessions.clear();
@@ -2335,17 +2313,17 @@ export class SessionManager {
   }
 
   async prompt(id: string, text: string, images?: ImageAttachment[]): Promise<void> {
-    const session = await this.workSession(id);
+    const session = await this.ensureLive(id);
     await session.prompt(text, images);
   }
 
   async steer(id: string, text: string, images?: ImageAttachment[]): Promise<void> {
-    const session = await this.workSession(id);
+    const session = await this.ensureLive(id);
     await session.steer(text, images);
   }
 
   async followUp(id: string, text: string, images?: ImageAttachment[]): Promise<void> {
-    const session = await this.workSession(id);
+    const session = await this.ensureLive(id);
     await session.followUp(text, images);
   }
 
@@ -2383,10 +2361,7 @@ export class SessionManager {
     const stats = structuredClone(detail.stats);
     const ctx = stats.contextUsage;
     if (ctx && ctx.percent === null && ctx.tokens !== null && ctx.tokens > 0) {
-      const models =
-        this.cachedModels && this.cachedModels.length > 0
-          ? this.cachedModels
-          : (await this.listGlobalModels()).models;
+      const models = this.statsModels ?? await this.listGlobalModels().then(result => result.models, () => []);
       const key = (disk.model ?? detail.model ?? '').toLowerCase();
       const match = models.find(
         (m) => `${m.provider}/${m.id}`.toLowerCase() === key || m.id.toLowerCase() === key,
@@ -2400,43 +2375,45 @@ export class SessionManager {
   }
 
   async listGlobalModels(): Promise<PiDefaults> {
-    const settings = await readPiSettingsDefaults();
-    if (this.cachedModels && this.cachedModels.length > 0) {
-      return buildPiDefaults(
-        settings,
-        this.cachedModels.map((m) => ({
-          ...m,
-          ...(m.thinkingLevels ? { thinkingLevels: [...m.thinkingLevels] } : {}),
-        })),
-      );
+    // Coalesce simultaneous requests while letting the next menu opening see
+    // sign-ins, sign-outs and extensions changed outside Safina.
+    if (!this.catalog) {
+      const rpc = new PiRpc({
+        cwd: os.homedir(), noSession: true, env: { ...process.env, PI_OFFLINE: '1' },
+      });
+      const request = this.readGlobalModels(rpc).finally(() => {
+        if (this.catalog?.rpc === rpc) this.catalog = undefined;
+      });
+      this.catalog = { rpc, request };
     }
+    const result = await this.catalog.request;
+    this.statsModels = result.models;
+    return structuredClone(result);
+  }
+
+  private async readGlobalModels(rpc: PiRpc): Promise<PiDefaults> {
     try {
-      const stdout = await runPiListModels();
-      const parsed = parseListModelsOutput(stdout);
-      if (parsed.length > 0) this.cachedModels = parsed;
-      return buildPiDefaults(settings, parsed);
+      await rpc.start();
+      // get_state resolves the effective default even without a settings file.
+      const [state, models] = await Promise.all([
+        rpc.send({ type: 'get_state' }, 15_000).then(parseState),
+        availableModels(rpc),
+      ]);
+      return buildPiDefaults(state, models);
     } catch {
-      return buildPiDefaults(settings, []);
+      if (this.catalog?.rpc !== rpc) throw new Error('Model lookup cancelled');
+      // Older clients may only expose the formatted CLI table.
+      const [settings, stdout] = await Promise.all([readPiSettingsDefaults(), runPiListModels()]);
+      return buildPiDefaults(settings, parseListModelsOutput(stdout));
+    } finally {
+      await rpc.close();
     }
   }
 
   async listModels(id: string): Promise<PiModelInfo[]> {
-    const live = this.liveSessions.get(id);
-    if (live) {
-      const models = await (await this.ensureLive(id)).listModels();
-      if (models.length > 0) this.cachedModels = models;
-      return models;
-    }
-    if (this.cachedModels && this.cachedModels.length > 0) {
-      return this.cachedModels.map((m) => ({
-        ...m,
-        ...(m.thinkingLevels ? { thinkingLevels: [...m.thinkingLevels] } : {}),
-      }));
-    }
-    const session = await this.ensureLive(id);
-    const models = await session.listModels();
-    if (models.length > 0) this.cachedModels = models;
-    return models;
+    // A project can register its own models. Always ask the same process
+    // that will handle set_model, and keep its catalog scoped to the session.
+    return (await this.ensureLive(id)).listModels();
   }
 
   async setModel(id: string, model: string): Promise<void> {
@@ -2450,11 +2427,12 @@ export class SessionManager {
   }
 
   async compact(id: string): Promise<void> {
-    const session = await this.workSession(id);
+    const session = await this.ensureLive(id);
     await session.compact();
   }
 
   async clearWarmPool(): Promise<void> {
+    this.statsModels = undefined;
     const warm = this.warmSlot;
     this.warmSlot = null;
     if (warm) {
@@ -2490,7 +2468,7 @@ export class SessionManager {
     id: string,
     command: string,
   ): Promise<{ output: string; exitCode: number; cancelled?: boolean }> {
-    const session = await this.workSession(id);
+    const session = await this.ensureLive(id);
     return session.runBash(command);
   }
 
@@ -2521,7 +2499,7 @@ export class SessionManager {
     id: string,
     entryId: string,
   ): Promise<{ text: string; cancelled: boolean; meta?: SessionMeta }> {
-    const session = await this.workSession(id);
+    const session = await this.ensureLive(id);
     const res = await session.fork(entryId);
     if (res.cancelled) return { text: res.text, cancelled: true };
     await this.listSessions(true);
@@ -2533,14 +2511,13 @@ export class SessionManager {
     input: { entryId?: string; userIndex: number; text: string; images?: ImageAttachment[] },
     trashFile?: (filePath: string) => Promise<void>,
   ): Promise<{ meta: SessionMeta }> {
-    const session = await this.workSession(id);
+    const session = await this.ensureLive(id);
     const { previousSessionFile, isLastTurn } = await session.rewindBefore(
       input.entryId,
       input.userIndex,
     );
     let started: boolean;
     try {
-      if (session.snapshot().botId && !this.botEnabled()) throw new Error('Pi Bot is disabled');
       started = await session.prompt(input.text, input.images);
     } catch (error) {
       // A rejected prompt (e.g. a missing API key) must leave the old chat
@@ -2593,7 +2570,7 @@ export class SessionManager {
   }
 
   async cloneSession(id: string): Promise<{ cancelled: boolean; meta?: SessionMeta }> {
-    const session = await this.workSession(id);
+    const session = await this.ensureLive(id);
     const res = await session.clone();
     if (res.cancelled) return { cancelled: true };
     await this.listSessions(true);
@@ -2640,23 +2617,13 @@ export class SessionManager {
     return detail;
   }
 
-  private async workSession(id: string): Promise<Session> {
-    // Re-read edits made by other bot chats. Never restart a running or queued turn.
-    const active = this.liveSessions.get(id)?.snapshot();
-    if (active?.botId && active.status === 'idle') await this.bot?.get();
-    const session = await this.ensureLive(id, true);
-    if (session.snapshot().botId && !this.botEnabled()) throw new Error('Pi Bot is disabled');
-    return session;
-  }
-
-  private async ensureLive(id: string, refreshBot = false): Promise<Session> {
+  private async ensureLive(id: string): Promise<Session> {
     const inflight = this.startingSessions.get(id);
     if (inflight) return inflight;
 
     const existing = this.liveSessions.get(id);
     const status = existing?.snapshot().status;
-    const stale = refreshBot && this.bot && existing?.needsBotRefresh(this.bot.revision);
-    if (existing && status !== 'error' && status !== 'closed' && !stale) return existing;
+    if (existing && status !== 'error' && status !== 'closed') return existing;
 
     // Reserve the slot before the first await. A model lookup and a prompt
     // issued together must never open two writers for the same .jsonl file.
@@ -2664,7 +2631,6 @@ export class SessionManager {
       await this.loadDiskSessions();
       const source = existing?.snapshot() ?? this.diskSessions.get(id);
       if (!source) throw new Error(`Unknown session: ${id}`);
-      const bot = source.botId ? await this.prepareBot() : undefined;
       const { cwd, sessionFile } = source;
       if (!cwd || !(await fs.promises.stat(cwd)).isDirectory()) {
         throw new Error(`Project folder is unavailable: ${cwd}`);
@@ -2679,7 +2645,7 @@ export class SessionManager {
         ? await this.readDiskDetailCached({ ...source, sessionFile, fileSize: 0 })
         : undefined;
       const session = new Session(
-        { cwd, botId: source.botId, model: source.model, thinking: source.thinking },
+        { cwd, model: source.model, thinking: source.thinking },
         cwd,
         this.emitEvent,
         {
@@ -2691,7 +2657,6 @@ export class SessionManager {
           thinking: detail?.thinking ?? source.thinking,
           name: detail?.name ?? source.name,
         },
-        bot,
       );
       try {
         await session.start();

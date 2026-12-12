@@ -45,7 +45,6 @@ export function labels(dict: Dict) {
     checks: t('验收清单', 'Acceptance criteria'), accept: t('验收通过', 'Approve'), reject: t('退回', 'Return'),
     feedback: t('退回意见', 'Review feedback'), details: t('任务详情', 'Task details'),
     newSchedule: t('新建定时任务', 'New schedule'), editSchedule: t('编辑定时任务', 'Edit schedule'),
-    botDisabled: t('Pi 智能体已停用', 'Pi Bot is disabled'),
     runs: {
       running: t('运行中', 'Running'), success: t('运行成功', 'Succeeded'),
       cancelled: t('已取消', 'Cancelled'), failed: t('运行失败', 'Failed'),
@@ -96,7 +95,6 @@ export function taskError(error: unknown, { t }: Labels): string {
   }
   switch (raw) {
     case 'Invalid task incomplete checklist': return t('请先核对并勾选全部验收项。', 'Check all acceptance criteria before marking this task done.');
-    case 'Pi Bot is disabled': return t('Pi 智能体已停用，请先启用后再运行。', raw);
     case 'Invalid task folder': return t('请选择有效的工作目录，或输入绝对路径。', raw);
     case 'Invalid task date, choose a future time': return t('时间已过，请设置将来的时间。', raw);
     case 'Task is running': return t('任务正在运行，请稍后再试。', raw);

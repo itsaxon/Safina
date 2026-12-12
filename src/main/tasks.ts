@@ -10,8 +10,7 @@ import type { SessionEvent } from '../shared/types';
 import type { SessionManager } from './session-manager';
 
 type TaskSessions = Pick<SessionManager,
-  'create' | 'prompt' | 'abort' | 'closeSession' | 'getTranscript' | 'listSessions'> &
-  Partial<Pick<SessionManager, 'botEnabled'>>;
+  'create' | 'prompt' | 'abort' | 'closeSession' | 'getTranscript' | 'listSessions'>;
 
 type Options = {
   file: string;
@@ -74,7 +73,6 @@ function parseInput(input: TaskInput): TaskInput {
   const cwd = text(input.cwd, 'folder', 32767);
   valid(path.isAbsolute(cwd), 'folder');
   const schedule = scheduleOf(input.schedule);
-  valid(input.botId === undefined || input.botId === 'pi', 'bot');
   valid(input.priority === undefined || taskPriorities.includes(input.priority), 'priority');
   valid(input.checklist === undefined || (Array.isArray(input.checklist) && input.checklist.length <= maxTaskChecks), 'checklist');
   const checklist = input.checklist?.map(item => {
@@ -94,7 +92,6 @@ function parseInput(input: TaskInput): TaskInput {
     cwd: path.normalize(cwd),
     status: input.status,
     schedule,
-    botId: input.botId,
     priority: schedule ? undefined : (input.priority ?? 'normal'),
     checklist,
     feedback: input.feedback === undefined ? undefined : text(input.feedback, 'feedback', 4000),
@@ -197,7 +194,16 @@ export class TaskController {
       }
     }
     let changed = false;
-    for (const task of tasks) {
+    for (const [index, task] of tasks.entries()) {
+      // Legacy schedules bound to a removed execution profile require explicit
+      // resumption before they may run with the user's normal permissions.
+      if (Object.hasOwn(doc.tasks[index], 'botId')) {
+        changed = true;
+        if (task.schedule) {
+          task.paused = true;
+          task.nextRunAt = undefined;
+        }
+      }
       // The UI session id issued during creation need not equal pi's disk id.
       for (const run of [task.lastRun, ...(task.history ?? [])]) {
         if (!run) continue;
@@ -307,20 +313,12 @@ export class TaskController {
     });
   }
 
-  refreshBotSchedules(): void {
-    this.arm();
-  }
-
-  private canRun(task: Task): boolean {
-    return !task.botId || this.manager.botEnabled?.() === true;
-  }
-
   private arm(retryDelay = 0): void {
     clearTimeout(this.timer);
     if (this.closing || this.options.autoSchedule === false || this.active.size >= SCHEDULE_CONCURRENCY) return;
     let earliest = Infinity;
     for (const task of this.tasks) {
-      if (!task.paused && task.nextRunAt && !this.active.has(task.id) && this.canRun(task)) {
+      if (!task.paused && task.nextRunAt && !this.active.has(task.id)) {
         earliest = Math.min(earliest, task.nextRunAt);
       }
     }
@@ -341,7 +339,7 @@ export class TaskController {
         .sort((a, b) => a.nextRunAt! - b.nextRunAt!);
       for (const task of due) {
         if (this.closing || this.active.size >= SCHEDULE_CONCURRENCY) break;
-        if (!this.active.has(task.id) && this.canRun(task)) await this.start(task, 'schedule');
+        if (!this.active.has(task.id)) await this.start(task, 'schedule');
       }
       this.arm();
     });
@@ -353,7 +351,6 @@ export class TaskController {
 
   private async start(task: Task, trigger: TaskRun['trigger']): Promise<Task> {
     if (this.closing) throw new Error('Safina is closing');
-    if (!this.canRun(task)) throw new Error('Pi Bot is disabled');
     const now = this.now();
     const active: ActiveRun = { taskId: task.id };
     // Advance the schedule and claim the run in the same durable write. A
@@ -376,9 +373,8 @@ export class TaskController {
 
   private async execute(task: Task, run: ActiveRun): Promise<void> {
     try {
-      if (!this.canRun(task)) throw new Error('Pi Bot is disabled');
       const session = await this.manager.create({
-        cwd: task.cwd, name: task.title, model: task.model, thinking: task.thinking, botId: task.botId,
+        cwd: task.cwd, name: task.title, model: task.model, thinking: task.thinking,
       });
       if (run.finishing || this.closing) {
         await this.manager.closeSession(session.id);
@@ -396,7 +392,6 @@ export class TaskController {
       if (run.finishing || this.closing) return;
       // Use the ordinary pi session, including its permission/extension UI.
       // No extension confirmation or user input is ever answered by the scheduler.
-      if (!this.canRun(task)) throw new Error('Pi Bot is disabled');
       await this.manager.prompt(session.id, taskInstructions(task));
       run.accepted = true;
       if (run.settled) await this.finish(run, 'success');

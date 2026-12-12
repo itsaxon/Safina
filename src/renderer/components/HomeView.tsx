@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { Check, ChevronDown, Folder, FolderPlus, Laptop, Columns3, CalendarClock, Images } from 'lucide-react';
+import { Folder, FolderPlus, Laptop } from 'lucide-react';
+import { Dropdown } from './Dropdown';
 import type { PiCommandInfo, ThemeAppearance, WorkspaceFileEntry } from '@shared/types';
 import type { Dict } from '../i18n';
-import type { AppPrefs, DraftImage, ModelMenuState, StudioPage } from '../ui-types';
+import type { AppPrefs, DraftImage, ModelMenuState } from '../ui-types';
 import { basename } from '../utils';
 import Composer from './Composer';
 import type { ComposerHandle } from './Composer';
@@ -13,7 +13,6 @@ import SafinaLogo from './SafinaLogo';
 import type { WorkspaceEntry } from './Sidebar';
 
 type HomeViewProps = {
-  mentionBot?: boolean;
   composerRef: RefObject<ComposerHandle>;
   draft: string;
   images: DraftImage[];
@@ -40,13 +39,11 @@ type HomeViewProps = {
   onRequestFiles?(): void;
   onRequestCommands?(): void;
   onStudioCommand?(name: string): void;
-  onOpenPage(page: StudioPage): void;
   onSubmit(text: string): void;
 };
 
 export default function HomeView({
   composerRef,
-  mentionBot,
   draft,
   images,
   selectedCwd,
@@ -73,36 +70,7 @@ export default function HomeView({
   onRequestCommands,
   onStudioCommand,
   onSubmit,
-  onOpenPage,
 }: HomeViewProps) {
-  const [projMenuOpen, setProjMenuOpen] = useState(false);
-  const projMenuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!projMenuOpen) return;
-    const onDown = (event: MouseEvent) => {
-      if (
-        projMenuRef.current &&
-        event.target instanceof Node &&
-        !projMenuRef.current.contains(event.target)
-      ) {
-        setProjMenuOpen(false);
-      }
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setProjMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDown, true);
-    document.addEventListener('keydown', onKey, true);
-    return () => {
-      document.removeEventListener('mousedown', onDown, true);
-      document.removeEventListener('keydown', onKey, true);
-    };
-  }, [projMenuOpen]);
-
   const folder = selectedCwd ? basename(selectedCwd) : '';
   const placeholder = folder
     ? dict.homePlaceholderWithFolder(folder)
@@ -161,87 +129,7 @@ export default function HomeView({
           <SafinaLogo className="home-avatar" alt={dict.appName} />
         </h1>
         <div className="home-dock">
-          <div className="home-scope-shelf" ref={projMenuRef}>
-            <button
-              type="button"
-              className={`home-scope-tab${!selectedCwd ? ' active' : ''}`}
-              onClick={() => {
-                setProjMenuOpen(false);
-                onSelectCwd(null);
-              }}
-              aria-pressed={!selectedCwd}
-            >
-              <Laptop size={14} />
-              <span>{dict.thisComputer}</span>
-            </button>
-
-            <div className="home-proj-pick-wrap">
-              <button
-                type="button"
-                className={`home-scope-tab${selectedCwd ? ' active' : ''}${projMenuOpen ? ' is-open' : ''}`}
-                onClick={() => {
-                  if (workspaces.length === 0) {
-                    onBrowseFolder();
-                  } else {
-                    setProjMenuOpen((v) => !v);
-                  }
-                }}
-                aria-haspopup={workspaces.length > 0 ? 'menu' : undefined}
-                aria-expanded={projMenuOpen}
-                title={selectedCwd || dict.selectProject}
-              >
-                <Folder size={14} />
-                <span className="home-scope-tab-label">{folder || dict.selectProject}</span>
-                {workspaces.length > 0 ? <ChevronDown size={12.5} className="home-scope-chev" /> : null}
-              </button>
-
-              {projMenuOpen ? (
-                <div className="menu home-proj-menu" role="menu">
-                  <div className="menu-heading">{dict.sectionProjects}</div>
-                  {workspaces.map((ws) => {
-                    const active = selectedCwd === ws.cwd;
-                    return (
-                      <button
-                        key={ws.key}
-                        type="button"
-                        className={`menu-item${active ? ' active' : ''}`}
-                        role="menuitemradio"
-                        aria-checked={active}
-                        onClick={() => {
-                          onSelectCwd(ws.cwd);
-                          setProjMenuOpen(false);
-                        }}
-                        title={ws.cwd}
-                      >
-                        <Folder size={13} />
-                        <span className="menu-item-text">
-                          <span className="menu-item-label">{ws.label}</span>
-                          <span className="menu-item-sub mono">{ws.cwd}</span>
-                        </span>
-                        {active ? <Check size={13} /> : null}
-                      </button>
-                    );
-                  })}
-                  <div className="menu-sep" />
-                  <button
-                    type="button"
-                    className="menu-item"
-                    role="menuitem"
-                    onClick={() => {
-                      setProjMenuOpen(false);
-                      onBrowseFolder();
-                    }}
-                  >
-                    <FolderPlus size={13} />
-                    <span>{dict.chooseAnotherFolder}</span>
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          </div>
-
           <Composer
-            mentionBot={mentionBot}
             ref={composerRef}
             variant="home-card"
             value={draft}
@@ -263,11 +151,22 @@ export default function HomeView({
             onSelectThinking={onSelectThinking}
             commands={commands}
             workspaceFiles={workspaceFiles}
-            selectedCwd={selectedCwd}
-            workspaces={workspaces}
-            onSelectCwd={(cwd) => onSelectCwd(cwd)}
-            onBrowseFolder={onBrowseFolder}
-            theme={theme}
+            workspacePicker={
+              <Dropdown className="home-scope" label={dict.selectProject} minWidth={284}
+                value={selectedCwd || ''}
+                options={[
+                  { value: '', label: dict.thisComputer, icon: <Laptop size={15} /> },
+                  ...workspaces.map(ws => ({
+                    value: ws.cwd, label: ws.label, detail: ws.cwd, title: ws.cwd, icon: <Folder size={15} />,
+                  })),
+                  ...(selectedCwd && !workspaces.some(ws => ws.cwd === selectedCwd)
+                    ? [{ value: selectedCwd, label: folder, detail: selectedCwd, icon: <Folder size={15} /> }]
+                    : []),
+                  { value: ':browse', label: dict.chooseAnotherFolder, icon: <FolderPlus size={15} /> },
+                ]}
+                onChange={value => value === ':browse' ? onBrowseFolder() : onSelectCwd(value || null)}
+              />
+            }
             rimGlowEnabled={prefs.composerRimGlow}
             rimSpeed={prefs.rimSpeed}
             sendKeyMode={prefs.sendKey}
@@ -276,11 +175,6 @@ export default function HomeView({
             onRequestCommands={onRequestCommands}
             onStudioCommand={onStudioCommand}
           />
-          <div className="home-shortcuts">
-            <button type="button" onClick={() => onOpenPage('board')}><Columns3 size={15} />{dict.taskBoard}</button>
-            <button type="button" onClick={() => onOpenPage('schedule')}><CalendarClock size={15} />{dict.schedules}</button>
-            <button type="button" onClick={() => onOpenPage('media')}><Images size={15} />{dict.mediaStudio}</button>
-          </div>
         </div>
       </div>
 

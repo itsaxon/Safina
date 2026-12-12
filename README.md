@@ -11,15 +11,15 @@ automatic chat titles and follow-up suggestions.
 
 - Track work on a five-column board, review results against a checklist and send feedback on a rerun.
 - Schedule one-time, daily or weekly jobs separately. Keep Safina running for on-time execution.
-- Start a Pi Bot job from the sidebar or with `@pi` at the start of a message. Configure its role and cross-chat memory, review requests and optionally use a dedicated Git worktree. The local webhook inbox is off by default. Third-party events require a local relay and manual review.
+- Choose from models reported by pi, grouped by provider. Search by model name or ID and adjust supported thinking levels separately.
 - Choose a theme and customize button, text and background colors in **Settings → Appearance**.
 - Search project files, view changes and inspect sources in the tabbed workspace.
 - In **Create images**, start with a prompt or a local example, add references and choose model settings. Browse and favorite images, import a REAL MEDIA gallery, or attach a result to a chat.
 - Start chats in a project folder or reopen a saved pi chat.
 - Read each reply as it streams. Expand the work log to inspect tool calls, errors and output.
-- Select a model and thinking level, attach images, edit a message or start a branch.
+- Attach images, edit messages or start a conversation branch.
 - Use `Ctrl+N` for a new chat, `Ctrl+K` to search chats, and `Ctrl+B` to toggle the sidebar.
-  `Alt+Left` and `Alt+Right` navigate history. `Esc` dismisses open controls or stops a running reply.
+  `Esc` dismisses open controls or stops a running reply.
 
 ## Requirements
 

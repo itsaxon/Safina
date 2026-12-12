@@ -71,7 +71,7 @@ Chat attachments and references are copied only when the user selects the action
 | `src/main/ai-helper.ts` | Generate chat titles and suggested follow-ups |
 | `src/shared/types.ts`, `src/preload/index.ts` | Typed IPC contract and `window.pi` bridge |
 | `src/renderer/App.tsx`, `src/renderer/state.ts` | Handle live events and merge transcript snapshots |
-| `src/renderer/drafts.ts`, `src/renderer/navigation.ts` | Keep per-chat drafts and navigation history in memory |
+| `src/renderer/drafts.ts` | Keep per-chat drafts in memory |
 | `src/renderer/transcript.ts` | Group messages and work steps by user turn |
 | `src/renderer/components/` | Render the sidebar, transcript, composer, settings and previews |
 

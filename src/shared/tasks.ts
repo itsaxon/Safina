@@ -19,7 +19,6 @@ export type TaskInput = {
   cwd: string;
   model?: string;
   thinking?: string;
-  botId?: 'pi';
   priority?: TaskPriority;
   checklist?: TaskCheck[];
   feedback?: string;

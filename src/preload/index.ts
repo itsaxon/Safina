@@ -12,12 +12,8 @@ import type {
 import { CH } from '../shared/types';
 
 import { createTasksApi } from './tasks';
-import { createBotApi } from './bot';
-import { createBotInboxApi } from './bot-inbox';
 
 const api: PiApi = {
-  bot: createBotApi(),
-  botInbox: createBotInboxApi(),
   tasks: createTasksApi(),
   previewWorkspaceFile: (cwd, file) => ipcRenderer.invoke(CH.previewWorkspaceFile, cwd, file),
   openWorkspaceFile: (cwd, file) => ipcRenderer.invoke(CH.openWorkspaceFile, cwd, file),

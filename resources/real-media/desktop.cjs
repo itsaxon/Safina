@@ -10,7 +10,7 @@ const types = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
 };
-const client = /^(?:(?:index|gallery)\.html|(?:gallery|i18n|generate|creator)\.js|(?:gallery|creator)\.css|inspiration\.png)$/;
+const client = /^(?:(?:index|gallery)\.html|(?:gallery|i18n|generate|creator|picker)\.js|(?:gallery|creator|picker)\.css|inspiration\.png)$/;
 const galleryImage = /^media\/prompt\/(?:thumbs\/(?:sm\/)?|images\/)[\w-]+\.(?:webp|jpg|jpeg|png)$/i;
 const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data:; worker-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'";
 const headers = (type) => ({

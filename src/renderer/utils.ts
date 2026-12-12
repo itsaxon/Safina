@@ -32,16 +32,6 @@ const MODEL_BRANDS: Array<[string, string]> = [
   ['doubao', 'Doubao'],
 ];
 
-/** Brand family of a model id (DeepSeek / Qwen / GLM / ...), or null. */
-export function modelBrand(id: string | null | undefined): string | null {
-  if (typeof id !== 'string' || !id) return null;
-  const base = id.includes('/') ? id.slice(id.lastIndexOf('/') + 1) : id;
-  const first = base.toLowerCase().split('-')[0];
-  const alpha = first.replace(/[^a-z].*$/, '');
-  const hit = MODEL_BRANDS.find(([key]) => key === alpha);
-  return hit ? hit[1] : null;
-}
-
 /** Unified display name: `deepseek-v4-pro` -> `DeepSeek V4 Pro`. */
 export function formatModelName(model: string | null | undefined): string {
   if (typeof model !== 'string' || !model) return '';
@@ -62,15 +52,6 @@ export function formatModelName(model: string | null | undefined): string {
     out.push(lower.charAt(0).toUpperCase() + lower.slice(1));
   });
   return out.join(' ');
-}
-
-/** Readable provider heading; aggregator ids collapse to their brand. */
-export function formatProviderName(provider: string | null | undefined): string {
-  if (typeof provider !== 'string' || !provider) return '';
-  const brand = modelBrand(provider);
-  if (brand) return brand;
-  const first = provider.split(/[-_]/)[0];
-  return first.charAt(0).toUpperCase() + first.slice(1);
 }
 
 /** `provider/model` -> unified display name, for tight UI chips. */

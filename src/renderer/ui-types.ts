@@ -56,7 +56,7 @@ export type AppPrefs = {
 
 export const DEFAULT_APP_PREFS: AppPrefs = {
   homeHeroFx: false,
-  composerRimGlow: false,
+  composerRimGlow: typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches,
   rimSpeed: 'gentle',
   chatFontSize: 'standard',
   sendKey: 'enter',
@@ -67,7 +67,7 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
 };
 
 export type SidebarSectionId = 'nav' | 'pinned' | 'projects' | 'sessions';
-export type StudioPage = 'board' | 'schedule' | 'media' | 'bot';
+export type StudioPage = 'board' | 'schedule' | 'media';
 export type SidebarNavItemId = 'newChat' | 'packages' | 'more' | StudioPage;
 export type SidebarDensity = 'compact' | 'comfortable';
 export type RecentsFilter = 'all' | 'chats' | 'generated';
@@ -92,13 +92,12 @@ export const DEFAULT_SIDEBAR_CONFIG: SidebarConfig = {
     projects: true,
     sessions: true,
   },
-  navOrder: ['newChat', 'board', 'schedule', 'media', 'bot', 'packages', 'more'],
+  navOrder: ['newChat', 'board', 'schedule', 'media', 'packages', 'more'],
   visibleNavItems: {
     newChat: true,
     board: true,
     schedule: true,
     media: true,
-    bot: true,
     packages: false,
     more: true,
   },

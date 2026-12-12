@@ -87,7 +87,7 @@ const ContentViewerDrawer = memo(function ContentViewerDrawer({
     if (!item || markdownSlides.length <= 1 || mode !== 'preview') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229 || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-      if (document.querySelector('.modal-backdrop, .img-lightbox, .picker-wrap.open')) return;
+      if (document.querySelector('.modal-backdrop, .img-lightbox, .ui-select-pop, dialog[open]')) return;
       const target = e.target as HTMLElement | null;
       if (target?.matches('textarea, input, select, [contenteditable="true"]')) return;
       if (e.key === 'ArrowRight') {

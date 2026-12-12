@@ -61,29 +61,38 @@ async function verify(tasks, dark) {
     fs.writeFileSync(path.join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
   const navigate = async view => {
-    await run("$('.tb-return').click()");
-    await until("$('.home-shortcuts button')");
-    await run("$('.home-shortcuts button:nth-child(" + (view === 'board' ? 1 : 2) + ")').click()");
+    await until("$('.side-nav-row[data-page=" + view + "]')");
+    await run("$('.side-nav-row[data-page=" + view + "]').click()");
     await until("$('.task-board[data-view=" + view + "] .task-new:not(:disabled)')");
     assert.equal(await run("!!$('.task-tabs')"), false);
   };
+  const choose = async (selector, value) => {
+    await run(`$(${JSON.stringify(selector)}).scrollIntoView({block:'center'}); $(${JSON.stringify(selector)}).click()`);
+    const target = JSON.stringify('.ui-select-option[data-value="' + value + '"]');
+    await until(`$(${target})`);
+    assert.ok(await run(`(() => {
+      const row = $(${target});
+      const r = row.getBoundingClientRect();
+      return row.contains(document.elementFromPoint(r.left + 10, r.top + r.height / 2));
+    })()`), selector + ' must open above its container');
+    await run(`$(${target}).click()`);
+    await until("!$('.ui-select-pop')");
+  };
   try {
-    await win.loadFile(path.resolve('dist/renderer/index.html'));
+    await win.loadFile(path.resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run(`
       window.$ = (sel) => document.querySelector(sel);
       window.all = (sel) => [...document.querySelectorAll(sel)];
       window.fill = (sel, value) => {
         const el = $(sel);
         Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value);
-        el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', {bubbles: true}));
+        el.dispatchEvent(new Event('input', {bubbles: true}));
       };
       window.weekly = () => all('.task-card, .task-schedule-row').find(el => el.innerText.includes('项目进展周报'));
       window.clickWeekly = sel => weekly().querySelector(sel).click();
       void 0;
     `);
-    await until("$('.home-shortcuts button')");
-    await run("$('.home-shortcuts button').click()");
-    await until("$('.task-new:not(:disabled)')");
+    await navigate('board');
     assert.equal(await run("document.documentElement.dataset.theme"), dark ? 'dark' : 'light');
     assert.equal(await run("all('.task-column').length"), 5);
     assert.equal(await run("!!$('.task-tabs, .task-schedule-row')"), false);
@@ -103,11 +112,12 @@ async function verify(tasks, dark) {
       await snap('task-editor-dark');
       await run("$('.task-form-scroll').scrollTop = $('.task-form-scroll').scrollHeight");
       await until("$('.task-model-options').getBoundingClientRect().bottom <= $('.task-permissions').getBoundingClientRect().top");
+      await choose('[name=schedule]', 'weekly');
+      await until("$('.task-week')");
       await run("$('.task-dialog-header button').click()");
       await until("!$('.task-dialog')");
-      await run("$('.tb-return').click()");
-      await until("$('.home-shortcuts button')");
-      await run("$('.home-shortcuts button:nth-child(2)').click()");
+      await navigate('board');
+      await navigate('schedule');
       await until("$('.task-schedule-row')");
       assert.deepEqual(errors, []);
       return;
@@ -118,22 +128,25 @@ async function verify(tasks, dark) {
     await until("$('.task-editor') && $('input[name=cwd]').value");
     assert.equal(await run("!!$('[name=schedule], [name=time], [name=at]')"), false);
     await run(`fill('[name=title]', '整理使用手册'); fill('[name=prompt]', '更新安装说明，补充 Windows 下的常见问题。');
-      fill('[name=priority]', 'high'); fill('[name=checklist]', '安装说明完整'); $('.task-submit').click()`);
+      fill('[name=checklist]', '安装说明完整')`);
+    await choose('[name=priority]', 'high');
+    await run("$('.task-submit').click()");
     await until("$('[data-status=todo] .task-card') && !$('.task-editor')");
-    await run("fill('.task-move','doing')");
+    await choose('.task-move', 'doing');
     await until("$('[data-status=doing] .task-card')");
     await navigate('schedule');
     assert.equal(await run("!!$('.task-card, .task-column, .task-schedule-row')"), false);
     await run("$('.task-new').click()");
     await until("$('.task-editor') && $('input[name=cwd]').value");
-    assert.equal(await run("!!$('[name=status], [name=priority], [name=checklist], [name=schedule] option[value=none]')"), false);
+    assert.equal(await run("!!$('[name=status], [name=priority], [name=checklist], .task-editor select, .task-editor datalist')"), false);
     await run(`fill('[name=title]', '整理周报'); fill('[name=prompt]', '汇总本周已合并的变更和待跟进事项。');
-      fill('[name=schedule]', 'once')`);
+      void 0`);
+    await choose('[name=schedule]', 'once');
     await until("$('[name=at]')");
     await run("fill('[name=at]', '2001-01-01T11:00'); $('.task-submit').click()");
     await until("$('.task-dialog-error')");
     assert.equal((await tasks.list()).length, 1);
-    await run("fill('[name=schedule]', 'weekly')");
+    await choose('[name=schedule]', 'weekly');
     await until("$('.task-week')");
     await run("$('.task-weekdays').click()");
     await until("all('.task-week button[aria-pressed=true]').length === 5");
@@ -214,9 +227,10 @@ async function verify(tasks, dark) {
     await until("$('.task-approve:not(:disabled)')");
     await run("$('.task-approve').click()");
     await until("all('[data-status=done] .task-card').length === 2");
-    await run("fill('[name=priorityFilter]', 'high')");
+    await choose('[name=priorityFilter]', 'high');
     await until("all('.task-card').length === 2");
-    await run("fill('[name=priorityFilter]', ''); fill('.task-search input', '使用手册')");
+    await choose('[name=priorityFilter]', '');
+    await run("fill('.task-search input', '使用手册')");
     await until("all('.task-card').length === 1");
     await run("$('.task-search button').click()");
     await until("all('.task-card').length === 5");

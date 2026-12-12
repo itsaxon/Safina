@@ -1,0 +1,146 @@
+/* In the composer both controls stand on their own and can be opened in one click. */
+.mp-picker {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.mp-picker .ui-select {
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  border-color: transparent;
+  background: transparent;
+  gap: 6px;
+  color: var(--text-2);
+  font-weight: 500;
+}
+.mp-picker .mp-trigger {
+  max-width: 225px;
+  color: var(--text-1);
+}
+.mp-picker .mp-effort { flex: none; }
+.mp-picker .mp-effort .ui-select-arrow { display: none; }
+.mp-picker .ui-select > svg:first-child { color: var(--text-3); }
+.mp-picker .ui-select[aria-expanded="true"],
+.mp-picker .ui-select:hover:not(:disabled) {
+  color: var(--text-1);
+  background: var(--bg-active);
+  border-color: transparent;
+  box-shadow: none;
+}
+.mp-picker .ui-select:focus-visible { outline: 2px solid var(--run); }
+
+.mp-popover.ui-select-pop {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+/* Keep the anchor and search field still when filtering a long catalog. */
+.mp-popover[data-large="true"] { height: 368px; }
+.mp-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  height: 43px;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--border);
+}
+.mp-search:focus-within > svg { color: var(--run); }
+.mp-popover .mp-search input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-1);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  outline: none;
+  box-shadow: none;
+}
+.mp-search input::placeholder { color: var(--text-3); }
+.mp-browser {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+  min-height: 0;
+}
+.mp-providers, .mp-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+.mp-providers {
+  background: color-mix(in srgb, var(--bg-main) 55%, var(--bg-elev));
+  border-right: 1px solid var(--border);
+}
+.mp-provider, .mp-default {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 34px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.mp-default { flex: none; margin: 5px 6px 0; }
+.mp-provider { width: 100%; }
+.mp-provider + .mp-provider { margin-top: 3px; }
+.mp-provider > span:first-child { overflow-wrap: anywhere; }
+.mp-provider small { display: block; margin-top: 3px; font-size: 11px; color: var(--text-3); }
+.mp-provider:hover, .mp-default:hover, .mp-default[aria-pressed="true"] { background: var(--bg-hover); }
+.mp-provider[aria-pressed="true"] { color: var(--text-1); background: var(--run-soft); }
+.mp-count, .mp-window {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  font-weight: 450;
+}
+.mp-provider[aria-pressed="true"] .mp-count { color: var(--text-1); }
+.mp-option.ui-select-option {
+  min-height: 34px;
+  gap: 7px;
+  padding-inline: 9px;
+}
+.mp-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 28px 18px;
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.mp-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+  background: var(--warn-soft);
+}
+.mp-refresh button, .mp-status button { flex: none; color: var(--run); }
+@container composer (max-width: 425px) {
+  .mp-picker .ui-select { gap: 4px; padding-inline: 4px; }
+  .mp-picker .mp-trigger > svg:first-child { display: none; }
+}
+@media (max-width: 480px) {
+  .mp-window, .mp-count { display: none; }
+}

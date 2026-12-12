@@ -1,10 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Bot, ChevronDown, FolderOpen, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
+import { ChevronDown, FolderOpen, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import { boardColumns, maxTaskChecks, taskPriorities, type Task, type TaskInput, type TaskPriority, type TaskSchedule, type TaskStatus } from '@shared/tasks';
 import type { PiModelInfo } from '@shared/types';
 import { getPi } from '../api';
-import { thinkingLabel } from '../i18n';
-import { errorText, formatModelName, modelRef } from '../utils';
+import { thinkingDescription, thinkingLabel } from '../i18n';
+import { basename, errorText } from '../utils';
+import { findModel } from '../model-catalog';
+import { Dropdown } from './Dropdown';
+import { ModelSelect } from './ModelSelect';
 import { TaskDialog, consumed, running, weekdays, type Labels, type View } from './TaskBoardUi';
 
 function localDateTime(stamp: number) {
@@ -12,25 +15,17 @@ function localDateTime(stamp: number) {
   return new Date(stamp - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-export type EditorDefaults = {
-  bot?: boolean;
-  prompt?: string;
-  schedule?: TaskSchedule;
-  priority?: TaskPriority;
-};
-
-export function TaskEditor({ task, status, cwd, projects, defaults, botEnabled, view, text, busy, error, onClose, onSave, onRemove }: {
-  projects: string[]; defaults?: EditorDefaults; botEnabled: boolean;
+export function TaskEditor({ task, status, cwd, projects, defaultPriority, view, text, busy, error, onClose, onSave, onRemove }: {
+  projects: string[]; defaultPriority?: TaskPriority;
   task?: Task; status: TaskStatus; cwd: string; view: View; text: Labels; busy: boolean; error: string;
   onClose(): void; onSave(input: TaskInput): void; onRemove(): void;
 }) {
   const { t, dict } = text;
   const scheduled = view === 'schedule';
-  const plan = task?.schedule ?? defaults?.schedule;
-  const [title, setTitle] = useState(task?.title ?? defaults?.prompt?.trim().split('\n')[0].slice(0, 60) ?? '');
-  const [prompt, setPrompt] = useState(task?.prompt ?? defaults?.prompt ?? '');
-  const [asBot, setAsBot] = useState(task ? !!task.botId : !!defaults?.bot);
-  const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? defaults?.priority ?? 'normal');
+  const plan = task?.schedule;
+  const [title, setTitle] = useState(task?.title ?? '');
+  const [prompt, setPrompt] = useState(task?.prompt ?? '');
+  const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? defaultPriority ?? 'normal');
   const [checks, setChecks] = useState(task?.checklist?.map(item => item.text).join('\n') ?? '');
   const [feedback, setFeedback] = useState(task?.feedback ?? '');
   const [folder, setFolder] = useState(task?.cwd || cwd);
@@ -42,22 +37,32 @@ export function TaskEditor({ task, status, cwd, projects, defaults, botEnabled, 
   const [model, setModel] = useState(task?.model ?? '');
   const [thinking, setThinking] = useState(task?.thinking ?? '');
   const [models, setModels] = useState<PiModelInfo[]>([]);
+  const [modelRevision, setModelRevision] = useState(0);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [modelError, setModelError] = useState('');
   const [advanced, setAdvanced] = useState(Boolean(task?.model || task?.thinking));
   const [validation, setValidation] = useState('');
   const [deleting, setDeleting] = useState(false);
   const pick = getPi().pickFolder;
-  const levels = models.find((m) => modelRef(m) === model)?.thinkingLevels ?? [];
+  const levels = findModel(models, model)?.thinkingLevels ?? [];
+  const effort = !levels.length || levels.includes(thinking) ? thinking : '';
   const locked = busy || running(task);
 
   useEffect(() => {
-    if (!advanced) return;
+    const api = getPi();
+    if (!advanced || !api.listGlobalModels) return;
     let ignore = false;
-    void getPi().listGlobalModels?.().then(
+    setLoadingModels(true);
+    setModelError('');
+    void api.listGlobalModels().then(
       (result) => { if (!ignore) setModels(result.models ?? []); },
-      () => { if (!ignore) setModels([]); },
-    );
+      (error) => {
+        if (ignore) return;
+        setModelError(errorText(error));
+      },
+    ).finally(() => { if (!ignore) setLoadingModels(false); });
     return () => { ignore = true; };
-  }, [advanced]);
+  }, [advanced, modelRevision]);
 
   const browse = async () => {
     try {
@@ -103,7 +108,7 @@ export function TaskEditor({ task, status, cwd, projects, defaults, botEnabled, 
     }
     onSave({
       id: task?.id, title: title.trim(), prompt: prompt.trim(), cwd: folder.trim(), status: column,
-      schedule, model: model || undefined, thinking: thinking || undefined, botId: asBot ? 'pi' : undefined,
+      schedule, model: model || undefined, thinking: effort || undefined,
       ...(!scheduled ? { priority, checklist, feedback: feedback.trim() || undefined } : {}),
     });
   };
@@ -126,9 +131,14 @@ export function TaskEditor({ task, status, cwd, projects, defaults, botEnabled, 
             <div>
               <label htmlFor="task-cwd">{dict.workingDirectory}</label>
               <div className="task-folder-input">
-                <input id="task-cwd" name="cwd" list="task-projects" required value={folder} spellCheck={false}
+                <input id="task-cwd" name="cwd" autoComplete="off" required value={folder} spellCheck={false}
                   placeholder={dict.chooseFolder} onChange={(e) => setFolder(e.target.value)} />
-                <datalist id="task-projects">{projects.map(path => <option key={path} value={path} />)}</datalist>
+                {!!projects.length && (
+                  <Dropdown className="task-project-list" iconOnly value={folder} minWidth={320} align="right"
+                    label={t('从项目中选择目录', 'Choose a project folder')}
+                    onChange={path => { setFolder(path); setValidation(''); }}
+                    options={projects.map(path => ({ value: path, label: basename(path) || path, detail: path }))} />
+                )}
                 {pick ? (
                   <button className="icon-btn" type="button" onClick={browse} aria-label={dict.chooseFolder} title={dict.chooseFolder}>
                     <FolderOpen size={15} />
@@ -139,9 +149,9 @@ export function TaskEditor({ task, status, cwd, projects, defaults, botEnabled, 
             {scheduled ? <>
               <div className="task-input-pair">
                 <label>{text.timing}
-                  <select name="schedule" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-                    {Object.entries(text.frequency).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-                  </select>
+                  <Dropdown name="schedule" label={text.timing} value={kind}
+                    onChange={next => { setKind(next); setValidation(''); }}
+                    options={(['once', 'daily', 'weekly'] as const).map(value => ({ value, label: text.frequency[value] }))} />
                 </label>
                 <label>{t('执行时间（本机时间）', 'Run time (local)')}
                   {kind === 'once' ? (
@@ -168,14 +178,13 @@ export function TaskEditor({ task, status, cwd, projects, defaults, botEnabled, 
             </> : <>
               <div className="task-input-pair">
                 <label>{text.status}
-                  <select name="status" value={column} onChange={(e) => setColumn(e.target.value as TaskStatus)}>
-                    {boardColumns.map(s => <option key={s} value={s}>{text.columns[s]}</option>)}
-                  </select>
+                  <Dropdown name="status" label={text.status} value={column}
+                    onChange={next => { setColumn(next); setValidation(''); }}
+                    options={boardColumns.map(value => ({ value, label: text.columns[value] }))} />
                 </label>
                 <label>{text.priority}
-                  <select name="priority" value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)}>
-                    {taskPriorities.map(p => <option key={p} value={p}>{text.priorities[p]}</option>)}
-                  </select>
+                  <Dropdown name="priority" label={text.priority} value={priority} onChange={setPriority}
+                    options={taskPriorities.map(value => ({ value, label: text.priorities[value] }))} />
                 </label>
               </div>
               <label>{text.checks}
@@ -186,30 +195,23 @@ export function TaskEditor({ task, status, cwd, projects, defaults, botEnabled, 
                 <textarea name="feedback" rows={2} maxLength={4000} value={feedback} onChange={e => setFeedback(e.target.value)} />
               </label>}
             </>}
-            <label className="task-as-bot">
-              <input type="checkbox" name="bot" checked={asBot} onChange={e => setAsBot(e.target.checked)} />
-              <Bot size={15}/>{t('使用 Pi 智能体运行', 'Run as Pi Bot')}
-              {asBot && !botEnabled && <span>{text.botDisabled}</span>}
-            </label>
             <details className="task-model-options" open={advanced} onToggle={(e) => setAdvanced(e.currentTarget.open)}>
               <summary>{t('模型与思考强度', 'Model and reasoning')} <ChevronDown size={13} /></summary>
               <div className="task-input-pair">
-                <label>{dict.model}
-                  <select value={model} name="model" onChange={(e) => { setModel(e.target.value); setThinking(''); }}>
-                    <option value="">{dict.defaultLabel}</option>
-                    {model && !models.some((m) => modelRef(m) === model) ? <option value={model}>{model}</option> : null}
-                    {models.map((m) => (
-                      <option value={modelRef(m)} key={modelRef(m)}>{formatModelName(m.id)} · {m.provider}</option>
-                    ))}
-                  </select>
-                </label>
+                <div>{dict.model}
+                  <ModelSelect name="model" dict={dict} label={dict.model} models={models}
+                    value={model} fallback={dict.defaultLabel} loading={loadingModels} error={modelError}
+                    onOpen={() => { if (!loadingModels) setModelRevision(revision => revision + 1); }}
+                    onChange={next => { setModel(next); setThinking(''); }} />
+                </div>
                 <label>{dict.thinkingSliderTitle}
-                  <select value={thinking} name="thinking" disabled={!levels.length && !thinking} onChange={(e) => setThinking(e.target.value)}>
-                    <option value="">{dict.defaultLabel}</option>
-                    {Array.from(new Set([...levels, thinking])).filter(Boolean).map((level) => (
-                      <option key={level} value={level}>{thinkingLabel(level, dict)}</option>
-                    ))}
-                  </select>
+                  <Dropdown name="thinking" label={dict.thinkingSliderTitle} value={effort} onChange={setThinking}
+                    disabled={!levels.length && !thinking} options={[
+                      { value: '', label: dict.defaultLabel },
+                      ...(levels.length ? levels : [effort]).filter(Boolean).map(value => ({
+                        value, label: thinkingLabel(value, dict), title: thinkingDescription(value, dict),
+                      })),
+                    ]} />
                 </label>
               </div>
             </details>
@@ -218,7 +220,6 @@ export function TaskEditor({ task, status, cwd, projects, defaults, botEnabled, 
         <div className="task-permissions">
           <ShieldCheck size={15} />
           <div>{scheduled && <p>{text.scheduleNote}</p>}
-            {scheduled && asBot && !botEnabled && <p>{t('启用 Pi 智能体后会补跑一次错过的计划。', 'A missed run will start after Pi Bot is enabled.')}</p>}
             {task?.paused && (
               <p>{t('保存新的执行计划会恢复定时运行。', 'Saving a changed schedule resumes automatic runs.')}</p>
             )}

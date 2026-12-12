@@ -33,7 +33,6 @@ async function fixture(t: TestContext) {
   ];
   const changes: Task[][] = [];
   const host = {
-    botEnabled() { return true; },
     async create(input: CreateSessionInput) {
       created.push(input);
       const id = 'chat-' + sessions.length;
@@ -188,23 +187,26 @@ test('schedules cannot be moved onto the board or accidentally created from a ca
   assert.equal((await board.list()).find(item => item.id === manual.id)?.status, 'todo');
 });
 
-test('a disabled Pi Bot does not create sessions or spin on due schedules, resuming dispatches once', async t => {
-  const { open, input, host, created, clock, prompts } = await fixture(t);
-  host.botEnabled = () => false;
-  const board = open({ autoSchedule: true });
-  await assert.rejects(board.save({ ...input, botId: 'other' as any }), /bot/);
-  const task = await board.save({ ...input, botId: 'pi', schedule: { kind: 'daily', time: '09:00' } });
+test('migration pauses schedules owned by a removed profile and preserves regular tasks', async t => {
+  const { open, input, file, clock, created } = await fixture(t);
+  const board = open();
+  const job = await board.save({ ...input, schedule: { kind: 'daily', time: '09:00' } });
+  const regular = await board.save({ ...input, schedule: { kind: 'daily', time: '13:00' } });
+  const card = await board.save(input);
+  await board.close();
+  const doc = JSON.parse(await fs.readFile(file, 'utf8'));
+  for (const task of doc.tasks) if (task.id !== regular.id) task.botId = 'pi';
+  await fs.writeFile(file, JSON.stringify(doc));
   clock.now = local(14, 10);
-  await board.tick();
-  await assert.rejects(board.run(task.id), /disabled/);
+  const upgraded = open();
+  await upgraded.tick();
+  const tasks = await upgraded.list();
   assert.equal(created.length, 0);
-  host.botEnabled = () => true;
-  board.refreshBotSchedules();
-  await until(() => prompts.length === 1);
-  assert.equal(created[0].botId, 'pi');
-  await board.cancel(task.id);
-  await board.tick();
-  assert.equal(created.length, 1);
+  assert.equal(tasks.find(task => task.id === job.id)?.paused, true);
+  assert.equal(tasks.find(task => task.id === job.id)?.nextRunAt, undefined);
+  assert.deepEqual(tasks.find(task => task.id === regular.id), regular);
+  assert.deepEqual(tasks.find(task => task.id === card.id), card);
+  assert.doesNotMatch(await fs.readFile(file, 'utf8'), /"botId"/);
 });
 
 test('a missed daily schedule runs once at startup, cancellation and pause never duplicate it', async (t) => {

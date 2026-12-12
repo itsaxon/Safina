@@ -16,7 +16,7 @@ async function verify() {
     show: false, width: 1320, height: 860, useContentSize: true, frame: false,
     webPreferences: {
       partition: 'preferences', preload: join(__dirname, 'ui-preload.cjs'),
-      additionalArguments: ['--dark-test'], offscreen: true, backgroundThrottling: false,
+      additionalArguments: ['--dark-test', '--settings-fixture'], offscreen: true, backgroundThrottling: false,
     },
   });
   const page = window.webContents;
@@ -86,11 +86,60 @@ async function verify() {
     const original = await run("colored('.home .send-btn', 'backgroundColor')");
     await settings();
     await checkLayout();
+    await run("$('#st-tab-general').click()");
+    await until("!!$('[name=editor]')");
+    assert.equal(await run("!!$('.st-window select, .st-window datalist')"), false);
+    await run("$('[name=editor]').focus(); press('ArrowDown')");
+    await until("all('.ui-select-pop [role=option]').length === 5");
+    await snap('settings-editors');
+    await run("press('End')");
+    await until("$('.ui-select-option[data-active=true]')?.dataset.value === 'zed'");
+    await run("press('Escape')");
+    await until("!$('.ui-select-pop') && $('[name=editor]')?.value === 'code' && !!$('.modal-settings')");
+    await run("press('c')");
+    await until("!!$('.ui-select-option[data-active=true]')");
+    await run("press('u')");
+    await until("$('.ui-select-option[data-active=true]')?.dataset.value === 'cursor'");
+    await run("press('Enter')");
+    await until("!$('.ui-select-pop') && $('[name=editor]').value === 'cursor'");
+
+    await run("$('#st-tab-instructions').click()");
+    await until("!!$('.st-instructions-area:not(:disabled)')");
+    await run("setInput('.st-instructions-area', '保留未保存的草稿')");
+    await run("$('#st-tab-models').click()");
+    await until("$('[name=defaultThinking]')?.value === 'high'");
+    const reads = await run("fixture.state().modelReads");
+    await run("$('[name=defaultModel]').click()");
+    await until("all('.mp-provider').length === 2 && fixture.state().modelReads > " + reads);
+    await run("$('.mp-provider[data-provider=qwen]').click()");
+    await until("$('.mp-option')?.dataset.value === 'qwen/beta'");
+    await snap('settings-models');
+    await run("$('.mp-option').click()");
+    await until("$('[name=defaultModel]').value === 'qwen/beta' && !$('[name=defaultThinking]').disabled");
+    assert.equal(await run("pi.readPiConfig().then(config => config.defaultThinkingLevel)"), undefined);
+    await run("$('[name=defaultThinking]').click()");
+    await until("!!$('.ui-select-option[data-value=low]')");
+    assert.equal(await run("!!$('.ui-select-option[data-value=high]')"), false);
+    await run("$('.ui-select-option[data-value=low]').click()");
+    await until("$('[name=defaultThinking]').value === 'low'");
+    await run("$('#st-tab-instructions').click()");
+    await until("$('.st-instructions-area')?.value === '保留未保存的草稿'");
+
+    await run("$('#st-tab-appearance').click()");
+    await until("!!$('.st-preset-trigger')");
+    const rimToggle = "all('.st-row').find(row => row.innerText.includes('输入框边框动效')).querySelector('input')";
+    await run(rimToggle + ".click()");
+    await until("!$('.composer-rim-track')");
+    await run(rimToggle + ".click()");
+    await until("!!$('.composer-rim-track')");
+    const speed = await run("parseFloat(getComputedStyle($('.composer-rim-track rect')).animationDuration)");
+    await run("all('.seg-opt').find(btn => btn.textContent === '轻快').click()");
+    await until("parseFloat(getComputedStyle($('.composer-rim-track rect')).animationDuration) < " + speed);
     await run("$('.st-preset-trigger').click()");
-    await until("!!$('.st-preset-menu')");
+    await until("!!$('.ui-select-pop')");
     await snap('settings-themes');
-    await run("$('.st-preset-menu [data-preset=grove]').click()");
-    await until("document.documentElement.dataset.preset === 'grove' && !$('.st-preset-menu')");
+    await run("$('.ui-select-pop [data-value=grove]').click()");
+    await until("document.documentElement.dataset.preset === 'grove' && !$('.ui-select-pop')");
     await snap('settings');
     assert.notEqual(await run("colored('.home .send-btn', 'backgroundColor')"), original);
     const green = await run("variable('--cta-bg')");
@@ -111,6 +160,14 @@ async function verify() {
     await until('Math.abs(innerWidth - 880) <= 3 && Math.abs(innerHeight - 580) <= 3');
     await checkLayout();
     await snap('settings-narrow');
+    await run("$('[name=font]').scrollIntoView({block:'end'}); $('[name=font]').click()");
+    await until("!!$('.ui-select-pop')");
+    assert.ok(await run(`(() => {
+      const menu = $('.ui-select-pop').getBoundingClientRect();
+      return menu.left >= 0 && menu.top >= 0 && menu.right <= innerWidth && menu.bottom <= innerHeight;
+    })()`));
+    await run("$('.ui-select-option[data-value=system]').click()");
+    await until("!$('.ui-select-pop') && document.documentElement.dataset.uiFont === 'system'");
     await run("all('.st-choice-card')[2].click()");
     await until("variable('--cta-bg') === '#f19cbb'");
     await run("$('.st-close').click()");
@@ -120,6 +177,7 @@ async function verify() {
     assert.equal(await run('document.documentElement.dataset.preset'), 'grove');
     assert.equal(await run("variable('--cta-bg')"), '#f19cbb');
     await settings();
+    assert.equal(await run("document.documentElement.dataset.uiFont"), 'system');
     await run("$('.st-style-card .icon-btn').click()");
     await until("variable('--cta-bg') === " + JSON.stringify(green));
     await run("setInput('.st-search input', '刷新本地会话')");

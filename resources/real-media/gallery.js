@@ -140,8 +140,9 @@
   const works = Array.from(library.values()).reverse();
   const grid = $('#grid');
   const search = $('#search');
-  const category = $('#category');
-  const order = $('#order');
+  const category = $('#category .picker-menu');
+  const order = $('#order .picker-menu');
+  let sortKey = 'newest';
   const more = $('#more');
   const age = $('#age');
   $('#age-cancel').onclick = () => age.close('cancel');
@@ -162,7 +163,7 @@
     if (age.open) return;
     age.returnValue = 'cancel';
     age.onclose = () => {
-      if (age.returnValue !== 'ok') return decline();
+      if (age.returnValue !== 'ok') return decline?.();
       adult = true;
       save('realmedia.adult', '1');
       accept();
@@ -178,11 +179,11 @@
   function setTag(value) {
     const apply = () => {
       tag = value;
-      category.value = tag;
+      syncPicker(category, tag);
       updateGrid();
     };
     if (works.some(w => w.mature && w.tags.includes(value)) && (value === 'Feian' || /^NSFW$/i.test(value))) {
-      requireAge(apply, () => { category.value = tag; });
+      requireAge(apply);
     } else apply();
   }
   function markFavorite(button, work) {
@@ -308,14 +309,12 @@
     const terms = query.split(/\s+/).filter(Boolean);
     filtered = works.filter(work => matchesTag(work) && (!favoriteOnly || favorites.has(work.id)) &&
       terms.every(term => work.search.includes(term) || titleOf(work).toLowerCase().includes(term)));
-    if (order.value === 'oldest') filtered.reverse();
-    if (order.value === 'name') {
+    if (sortKey === 'oldest') filtered.reverse();
+    if (sortKey === 'byName') {
       const collator = new Intl.Collator(zh ? 'zh' : 'en', { numeric: true });
       filtered.sort((a, b) => collator.compare(titleOf(a), titleOf(b)));
     }
     $('#clear').hidden = !search.value;
-    $('#category-text').textContent = tag ? tagName(tag) : t('all');
-    $('#order-text').textContent = order.selectedOptions[0].text;
     $('#results').hidden = !query && !tag && !favoriteOnly;
     $('#result-count').textContent = zh ? filtered.length + ' 项' : filtered.length + (filtered.length === 1 ? ' item' : ' items');
     pressed($('#favorites'), favoriteOnly);
@@ -332,8 +331,36 @@
   search.oninput = () => updateGrid();
   $('#clear').onclick = () => { search.value = ''; updateGrid(); search.focus(); };
   $('#favorites').onclick = () => { favoriteOnly = !favoriteOnly; updateGrid(); };
-  category.onchange = () => setTag(category.value);
-  order.onchange = () => updateGrid();
+  function choice(value, text) {
+    const button = create('button', '', text);
+    button.type = 'button';
+    button.value = value;
+    button.tabIndex = -1;
+    button.setAttribute('role', 'option');
+    return button;
+  }
+  function syncPicker(list, value) {
+    const summary = list.previousElementSibling;
+    for (const button of list.children) {
+      const selected = button.value === value;
+      button.setAttribute('aria-selected', String(selected));
+      if (selected) {
+        summary.querySelector('span').textContent = button.textContent;
+        label(summary, t(list.dataset.label) + ' · ' + button.textContent);
+      }
+    }
+  }
+  category.onclick = event => {
+    const option = event.target.closest('[role=option]');
+    if (option) setTag(option.value);
+  };
+  order.onclick = event => {
+    const option = event.target.closest('[role=option]');
+    if (!option) return;
+    sortKey = option.value;
+    syncPicker(order, sortKey);
+    updateGrid();
+  };
   $('#reset').onclick = () => {
     search.value = '';
     favoriteOnly = false;
@@ -570,7 +597,7 @@
         search.value = '';
         favoriteOnly = false;
         tag = work.outtake ? 'Feian' : work.mature ? work.tags.find(name => /^NSFW$/i.test(name)) : '';
-        category.value = tag;
+        syncPicker(category, tag);
         updateGrid();
       }
       openViewer(work);
@@ -667,8 +694,10 @@
     all('[data-label]').forEach(el => label(el, t(el.dataset.label)));
     search.placeholder = t('search');
     search.setAttribute('aria-label', t('search'));
-    category.replaceChildren(new Option(t('all'), ''), ...Array.from(tags).sort().map(value => new Option(tagName(value), value)));
-    category.value = tag;
+    category.replaceChildren(choice('', t('all')), ...Array.from(tags).sort().map(value => choice(value, tagName(value))));
+    order.replaceChildren(...['newest', 'oldest', 'byName'].map(value => choice(value, t(value))));
+    syncPicker(category, tag);
+    syncPicker(order, sortKey);
     updateGrid(false);
     if (current) {
       renderInfo();

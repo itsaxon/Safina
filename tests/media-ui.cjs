@@ -60,8 +60,8 @@ async function verify() {
   };
   await win.loadFile(resolve('dist/renderer/index.html'));
   await run("window.$ = s => document.querySelector(s); void 0");
-  await until("!!$('.home-shortcuts button')");
-  await run("$('.home-shortcuts button:last-child').click()");
+  await until("!!$('.side-nav-row[data-page=media]')");
+  await run("$('.side-nav-row[data-page=media]').click()");
   await until("$('.media-studio iframe') && !$('.media-center')");
   assert.equal(await run("!!$('.tb-return')"), false);
   await until("!!window.RealMediaGenerate?.mounted", '#generate');
@@ -83,6 +83,15 @@ async function verify() {
   await create("document.querySelector('#gen-model-chip summary').click()");
   await until("document.querySelector('#gen-model-menu').clientHeight > 0", '#generate');
   assert.ok(await create("document.querySelector('#gen-model-menu').offsetWidth < 330"));
+  const key = (hash, name) => sub(hash,
+    `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '${name}', bubbles: true, cancelable: true }))`);
+  await until("document.activeElement.matches('#gen-model-menu [role=option][aria-selected=true]')", '#generate');
+  await key('#generate', 'End');
+  assert.ok(await create("document.activeElement === document.querySelector('#gen-model-menu button:last-child')"));
+  await key('#generate', 'Escape');
+  await until("document.activeElement.matches('#gen-model-chip:not([open]) summary')", '#generate');
+  await key('#generate', 'ArrowDown');
+  await until("document.activeElement.matches('#gen-model-menu [aria-selected=true]')", '#generate');
   await snap('image-models');
   await create("document.querySelector('[data-gen-provider=openai]').click(); document.querySelector('#gen-submit').click()");
   await until("!!$('#studio-key-input:not(:disabled)')");
@@ -155,6 +164,21 @@ async function verify() {
   await until("$('.media-notice')?.textContent.includes('已导入 1 项') && !$('.media-center')");
   await until("document.querySelector('#grid img')?.naturalWidth > 0", '#prompt');
   await snap('gallery');
+  assert.equal(await sub('#prompt', "!!document.querySelector('select,datalist')"), false);
+  await sub('#prompt', "document.querySelector('#category summary').click()");
+  await until("document.activeElement.matches('#category [role=option][aria-selected=true]')", '#prompt');
+  await key('#prompt', 'End');
+  await key('#prompt', 'Enter');
+  assert.ok(await sub('#prompt', "document.querySelector('#category [aria-selected=true]').value === 'Landscape'"));
+  await sub('#prompt', "document.querySelector('#reset').click(); document.querySelector('#order summary').click()");
+  await until("document.activeElement.matches('#order [role=option][aria-selected=true]')", '#prompt');
+  await key('#prompt', 'ArrowDown');
+  await key('#prompt', 'Enter');
+  assert.ok(await sub('#prompt', "document.querySelector('#order [aria-selected=true]').value === 'oldest'"));
+  await sub('#prompt', "document.querySelector('#order summary').click()");
+  await until("document.activeElement.matches('#order [role=option][aria-selected=true]')", '#prompt');
+  await key('#prompt', 'Home');
+  await key('#prompt', 'Enter');
   await sub('#prompt', "document.querySelector('#grid .card__open').click()");
   await until("document.querySelector('#viewer').getAttribute('aria-hidden') === 'false' && document.querySelector('#v-img').naturalWidth > 0", '#');
   await snap('gallery-viewer');

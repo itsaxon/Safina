@@ -66,24 +66,6 @@
     }));
   }
 
-  // Position menus inside the frame, including short windows and wrapped controls.
-  function placeMenu(details) {
-    if (!details.open) return;
-    const menu = details.querySelector('.gen-chip__menu');
-    const anchor = details.querySelector('summary').getBoundingClientRect();
-    const below = innerHeight - anchor.bottom - 14;
-    const above = anchor.top - 14;
-    const up = below < Math.min(menu.scrollHeight + 2, 280) && above > below;
-    menu.style.maxHeight = Math.min(345, Math.max(60, up ? above : below)) + 'px';
-    menu.style.left = Math.max(8, Math.min(anchor.left, innerWidth - menu.offsetWidth - 8)) + 'px';
-    menu.style.top = (up ? anchor.top - menu.offsetHeight - 6 : anchor.bottom + 6) + 'px';
-  }
-  document.querySelectorAll('details').forEach(details => {
-    details.addEventListener('toggle', () => placeMenu(details));
-  });
-  function reposition() { document.querySelectorAll('details[open]').forEach(placeMenu); }
-  addEventListener('resize', reposition);
-  document.querySelector('.workspace').addEventListener('scroll', reposition, { passive: true });
   const toggle = id('toggle-ideas');
   toggle.setAttribute('aria-controls', 'ideas');
   toggle.addEventListener('click', () => stage.classList.toggle('expand-ideas'));

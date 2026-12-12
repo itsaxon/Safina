@@ -1,0 +1,82 @@
+/* The isolated image frames share the host's menu proportions and palette. */
+:root {
+  --picker-bg: var(--bg-elev, var(--surface));
+  --picker-accent: var(--run, var(--ink));
+  --picker-line: color-mix(in srgb, var(--ink) 15%, transparent);
+  --picker-hover: color-mix(in srgb, var(--ink) 7%, var(--picker-bg));
+}
+summary::-webkit-details-marker { display: none; }
+details > summary {
+  list-style: none;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--picker-line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--picker-bg);
+  font-size: 13px;
+  font-weight: 450;
+  white-space: nowrap;
+  user-select: none;
+}
+details > summary svg { color: var(--muted); }
+details > summary:hover { background: var(--picker-hover); }
+details[open] > summary, details > summary:focus-visible {
+  outline: none;
+  border-color: var(--picker-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--picker-accent) 15%, transparent);
+  background: var(--picker-bg);
+}
+summary[aria-expanded=true] :is(svg[width="13"], [data-icon="down"]) { transform: rotate(180deg); }
+.picker-menu {
+  position: fixed;
+  z-index: 4;
+  width: 188px;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--picker-line);
+  border-radius: 13px;
+  background: var(--picker-bg);
+  color: var(--ink);
+  box-shadow: var(--float, var(--shadow));
+}
+.picker-menu [role=option] {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-align: left;
+  line-height: 1.4;
+  font-weight: 450;
+  overflow-wrap: anywhere;
+}
+.picker-menu [role=option][aria-selected=true] { font-weight: 550; }
+.picker-menu [role=option][aria-selected=true]::after {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 10px;
+  border: solid var(--picker-accent);
+  border-width: 0 1.6px 1.6px 0;
+  margin: -3px 3px 0 2px;
+  transform: rotate(45deg);
+}
+.picker-menu [role=option]:is(:enabled:hover,:focus-visible) {
+  outline: 0;
+  background: var(--picker-hover);
+}
+@media (prefers-reduced-motion: no-preference) {
+  details > summary, summary :is(svg[width="13"], [data-icon="down"]) {
+    transition: transform 140ms, border-color 120ms, background-color 120ms;
+  }
+}

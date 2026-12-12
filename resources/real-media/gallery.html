@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Safina</title>
   <link rel="stylesheet" href="gallery.css">
+  <link rel="stylesheet" href="picker.css">
+  <script defer src="picker.js"></script>
   <script defer src="works.js"></script>
   <script defer src="gallery.js"></script>
 </head>
@@ -18,18 +20,14 @@
       </div>
       <div class="filters">
         <button id="favorites" class="pill" data-icon="heart" aria-pressed="false"><span data-text="favorites"></span></button>
-        <label class="pill picker">
-          <i data-icon="tag"></i><span id="category-text"></span><i data-icon="down"></i>
-          <select id="category" data-label="category"></select>
-        </label>
-        <label class="pill picker">
-          <i data-icon="sort"></i><span id="order-text"></span><i data-icon="down"></i>
-          <select id="order" data-label="order">
-            <option value="newest" data-text="newest"></option>
-            <option value="oldest" data-text="oldest"></option>
-            <option value="name" data-text="byName"></option>
-          </select>
-        </label>
+        <details id="category" class="picker">
+          <summary class="pill"><i data-icon="tag"></i><span id="category-text"></span><i data-icon="down"></i></summary>
+          <div class="picker-menu" role="listbox" data-label="category"></div>
+        </details>
+        <details id="order" class="picker">
+          <summary class="pill"><i data-icon="sort"></i><span id="order-text"></span><i data-icon="down"></i></summary>
+          <div class="picker-menu" role="listbox" data-label="order"></div>
+        </details>
         <div class="display">
           <button id="display" class="pill" data-icon="layout" data-label="display" aria-expanded="false" aria-controls="layouts"></button>
           <div id="layouts" hidden>

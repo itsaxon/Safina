@@ -5,7 +5,7 @@ import test, { type TestContext } from 'node:test';
 import { PiRpc, type PiRpcOptions, type RpcCommand } from '../src/main/pi-rpc';
 import { SessionManager } from '../src/main/session-manager';
 import {
-  appendRenameToDiskSession, buildPiDefaults, readDiskSessionDetail, readDiskSessionTree,
+  appendRenameToDiskSession, buildPiDefaults, parseListModelsOutput, readDiskSessionDetail, readDiskSessionTree,
   readPiConfigSnapshot, updatePiConfigFile,
 } from '../src/main/session-store';
 import { mergeTranscript, normalizeMeta, upsertItem } from '../src/renderer/state';
@@ -112,6 +112,79 @@ test('pi settings preserve nested options, serialize concurrent patches and reje
   await fs.writeFile(settings, '{"incomplete"');
   await assert.rejects(updatePiConfigFile({ autoRetry: true }), /JSON/);
   assert.equal(await fs.readFile(settings, 'utf8'), '{"incomplete"');
+});
+
+test('global catalog uses ephemeral pi defaults, preserves providers and refreshes after sign-in changes', async t => {
+  await fixture(t);
+  const first = { provider: 'openai', id: 'shared', reasoning: false, headers: { private: 'omit' } };
+  const second = {
+    provider: 'qwen-token-plan-individual-cn', id: 'shared', name: 'Qwen', contextWindow: 200000,
+    reasoning: true, thinkingLevelMap: { off: null, minimal: null, low: null, medium: null, max: 'max' },
+  };
+  let models = [first, second, first];
+  const launched: PiRpcOptions[] = [];
+  const close = t.mock.method(PiRpc.prototype, 'close', async () => {});
+  t.mock.method(PiRpc.prototype, 'start', async function (this: PiRpc) {
+    launched.push((this as unknown as { options: PiRpcOptions }).options);
+  });
+  t.mock.method(PiRpc.prototype, 'send', async (command: RpcCommand) => {
+    if (command.type === 'get_state') return { model: second, thinkingLevel: 'high' };
+    assert.equal(command.type, 'get_available_models');
+    return { models };
+  });
+  const manager = new SessionManager(() => assert.fail('catalog must not emit chat events'));
+  const [a, b] = await Promise.all([manager.listGlobalModels(), manager.listGlobalModels()]);
+  assert.equal(launched.length, 1);
+  assert.equal(launched[0].noSession, true);
+  assert.equal(close.mock.callCount(), 1);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a, {
+    provider: second.provider, model: second.provider + '/shared', thinking: 'high',
+    models: [
+      { provider: 'openai', id: 'shared', name: 'shared', thinkingLevels: ['off'] },
+      { provider: second.provider, id: 'shared', name: 'Qwen', contextWindow: 200000, thinkingLevels: ['high', 'max'] },
+    ],
+  });
+  models = [second];
+  assert.deepEqual((await manager.listGlobalModels()).models, [a.models[1]]);
+  assert.equal(close.mock.callCount(), 2);
+});
+
+test('selecting a model uses the provider plus full id and reports the effective thinking level', async t => {
+  const { file } = await fixture(t);
+  const models = ['first', 'second'].map(provider => ({ provider, id: 'org/model', reasoning: true }));
+  let model = models[0];
+  t.mock.method(PiRpc.prototype, 'start', async () => {});
+  t.mock.method(PiRpc.prototype, 'send', async (command: RpcCommand) => {
+    if (command.type === 'get_state') return { sessionFile: file, model, thinkingLevel: model === models[0] ? 'low' : 'high' };
+    if (command.type === 'get_available_models') return { models };
+    if (command.type === 'set_model') {
+      assert.deepEqual(command, { type: 'set_model', provider: 'second', modelId: 'org/model' });
+      return model = models[1];
+    }
+    assert.equal(command.type, 'set_thinking_level');
+    return {};
+  });
+  const manager = new SessionManager(() => {});
+  t.after(() => manager.closeAll());
+  const choices = await manager.listModels('original');
+  assert.deepEqual(choices[0].thinkingLevels, ['off', 'minimal', 'low', 'medium', 'high']);
+  await manager.setModel('original', 'second/org/model');
+  assert.equal((await manager.listSessions())[0].model, 'second/org/model');
+  assert.equal((await manager.listSessions())[0].thinking, 'high');
+  await manager.setThinking('original', 'low');
+  assert.equal((await manager.listSessions())[0].thinking, 'high');
+});
+
+test('legacy model tables ignore diagnostics, styling and column padding', () => {
+  assert.deepEqual(parseListModelsOutput([
+    'Warning:  unrelated extension output',
+    'provider  model  context  max-out  thinking  images',
+    '\u001b[32mopenai\u001b[0m  model  1.0M  32K  no  yes',
+    'qwen\torg/model\t128K\t16K\tyes\tno',
+  ].join('\r\n')).map(m => [m.provider, m.id, m.contextWindow, m.thinkingLevels?.length]), [
+    ['openai', 'model', 1000000, 1], ['qwen', 'org/model', 128000, 5],
+  ]);
 });
 
 test('a failed trash operation preserves both the original file and its sidebar entry', async (t) => {

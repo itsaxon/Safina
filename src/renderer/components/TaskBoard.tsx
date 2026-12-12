@@ -4,14 +4,15 @@ import {
   ClipboardCheck, Flag, Folder, Info, Loader2, Plus, Search, X,
 } from 'lucide-react';
 import {
-  boardColumns, taskPriorities, type Task, type TaskInput, type TaskPriority, type TaskSchedule, type TaskStatus, type TasksApi,
+  boardColumns, taskPriorities, type Task, type TaskInput, type TaskPriority, type TaskStatus, type TasksApi,
 } from '@shared/tasks';
 import { getPi } from '../api';
 import type { Dict } from '../i18n';
 import { basename, errorText, normalizeCwdKey } from '../utils';
 import { TaskCard } from './TaskBoardCards';
 import { TaskDetails } from './TaskBoardDetails';
-import { TaskEditor, type EditorDefaults } from './TaskBoardEditor';
+import { TaskEditor } from './TaskBoardEditor';
+import { Dropdown } from './Dropdown';
 import { labels, running, taskError, type TaskIntent, type View } from './TaskBoardUi';
 import './TaskBoard.css';
 
@@ -20,23 +21,14 @@ type TaskBoardProps = {
   cwd: string;
   projects?: string[];
   dict: Dict;
-  botOnly?: boolean;
-  botEnabled?: boolean;
-  initialNewBotTask?: boolean;
-  initialNewBotSchedule?: boolean;
-  initialTaskId?: string;
-  initialPrompt?: string;
-  initialSchedule?: TaskSchedule;
-  onCreated?(): void;
   onOpenSession(id: string, sessionFile?: string): void;
 };
 
 const columnIcons = { planning: CircleEllipsis, todo: CircleDashed, doing: CircleDot, review: ClipboardCheck, done: CircleCheck };
-type DialogState = { kind: 'new'; status: TaskStatus; defaults?: EditorDefaults } | { kind: TaskIntent; id: string };
+type DialogState = { kind: 'new'; status: TaskStatus } | { kind: TaskIntent; id: string };
 
 export function TaskBoard({
-  view, cwd, projects = [], dict, botOnly = false, botEnabled = true,
-  initialNewBotTask, initialNewBotSchedule, initialTaskId, initialPrompt, initialSchedule, onOpenSession, onCreated,
+  view, cwd, projects = [], dict, onOpenSession,
 }: TaskBoardProps) {
   const api = getPi().tasks;
   const text = labels(dict);
@@ -51,13 +43,7 @@ export function TaskBoard({
   const [project, setProject] = useState('');
   const [priority, setPriority] = useState<TaskPriority | ''>('');
   const [sort, setSort] = useState('updated');
-  const [dialog, setDialog] = useState<DialogState | null>(() => {
-    if (initialTaskId) return { kind: 'result', id: initialTaskId };
-    if (board ? initialNewBotTask : initialNewBotSchedule) {
-      return { kind: 'new', status: 'todo', defaults: { bot: true, prompt: initialPrompt, schedule: initialSchedule } };
-    }
-    return null;
-  });
+  const [dialog, setDialog] = useState<DialogState | null>(null);
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<TaskStatus | null>(null);
@@ -92,8 +78,7 @@ export function TaskBoard({
     setError('');
     setDialog(next);
   };
-  const relevant = tasks.filter(task =>
-    (board ? !task.schedule : !!task.schedule) && (!botOnly || task.botId === 'pi'));
+  const relevant = tasks.filter(task => board ? !task.schedule : !!task.schedule);
   const selected = dialog && dialog.kind !== 'new' ? relevant.find(item => item.id === dialog.id) : undefined;
   useEffect(() => {
     if (!loading && !loadError && dialog && dialog.kind !== 'new' && !selected && !busy.has(dialog.id)) {
@@ -140,7 +125,7 @@ export function TaskBoard({
     setDragging(id);
     setDropTarget(null);
   };
-  const create = (status: TaskStatus = 'todo') => open({ kind: 'new', status, defaults: { bot: botOnly, priority: priority || undefined } });
+  const create = (status: TaskStatus = 'todo') => open({ kind: 'new', status });
   const search = query.trim().toLowerCase();
   const folders = new Map<string, string>();
   for (const path of [cwd, ...projects, ...relevant.map(task => task.cwd)]) {
@@ -151,7 +136,7 @@ export function TaskBoard({
   const shown = relevant.filter(item =>
     (!project || normalizeCwdKey(item.cwd) === project) &&
     (!priority || (item.priority ?? 'normal') === priority) &&
-    (!search || [item.id, item.title, item.prompt, item.cwd, item.feedback, item.botId && dict.bot, item.lastRun?.result,
+    (!search || [item.id, item.title, item.prompt, item.cwd, item.feedback, item.lastRun?.result,
       ...(item.checklist?.map(check => check.text) ?? [])].some(value => value?.toLowerCase().includes(search))));
   shown.sort((a, b) => {
     if (!board) {
@@ -164,7 +149,7 @@ export function TaskBoard({
     return b.updatedAt - a.updatedAt;
   });
   const card = (task: Task) => (
-    <TaskCard key={task.id} task={task} text={text} view={view} busy={busy.has(task.id)} botEnabled={botEnabled}
+    <TaskCard key={task.id} task={task} text={text} view={view} busy={busy.has(task.id)}
       onDrag={onDrag} onMove={(status) => move(task, status)}
       onDialog={(kind) => open({ kind, id: task.id })}
       onChat={onOpenSession}
@@ -172,11 +157,7 @@ export function TaskBoard({
       onCancel={() => void mutate(task.id, (service) => service.cancel(task.id))}
     />
   );
-  const publish = (input: TaskInput) => void mutate(selectedKey, async service => {
-    const saved = await service.save(input);
-    if (!input.id) onCreated?.();
-    return saved;
-  }, true);
+  const publish = (input: TaskInput) => void mutate(selectedKey, service => service.save(input), true);
   const hints = {
     planning: t('收集想法和需求', 'Collect ideas and requests'),
     todo: t('安排下一步工作', 'Plan the next step'),
@@ -189,7 +170,7 @@ export function TaskBoard({
     <section className="task-board" aria-label={text[view]} data-view={view}>
       <div className="task-shell">
         <header className="task-toolbar">
-          <h1>{text[view]}{botOnly && <small>{dict.bot}</small>}</h1>
+          <h1>{text[view]}</h1>
           {board && shown.length > 0 && <div className="task-progress">
             <progress max={shown.length} value={completed} aria-label={text.columns.done}/>
             <span>{completed} / {shown.length} {text.columns.done}</span>
@@ -212,29 +193,26 @@ export function TaskBoard({
               }} />
             {query && <button className="icon-btn sm" type="button" aria-label={dict.clearSearch} onClick={() => setQuery('')}><X size={13} /></button>}
           </div>
-          <label className="task-filter"><Folder size={14}/>
-            <select name="projectFilter" aria-label={t('按项目筛选', 'Filter by project')}
-              value={project} onChange={e => setProject(e.target.value)} title={folders.get(project)}>
-              <option value="">{t('全部项目', 'All projects')}</option>
-              {Array.from(folders).map(([key, path]) =>
-                <option key={key} value={key} title={path}>{basename(path) || path} · {path}</option>)}
-            </select>
-          </label>
+          <Dropdown className="task-filter" icon={<Folder size={14}/>} name="projectFilter"
+            label={t('按项目筛选', 'Filter by project')} value={project} onChange={setProject} minWidth={300}
+            options={[
+              { value: '', label: t('全部项目', 'All projects') },
+              ...Array.from(folders, ([key, path]) => ({ value: key, label: basename(path) || path, detail: path, title: path })),
+            ]} />
           {board && <>
-            <label className="task-filter"><Flag size={14}/>
-              <select name="priorityFilter" aria-label={text.priority} value={priority}
-                onChange={e => setPriority(e.target.value as TaskPriority | '')}>
-                <option value="">{t('全部优先级', 'All priorities')}</option>
-                {taskPriorities.map(p => <option key={p} value={p}>{text.priorities[p]}</option>)}
-              </select>
-            </label>
-            <label className="task-filter task-sort"><ArrowDownWideNarrow size={15}/>
-              <select name="sort" aria-label={t('排序', 'Sort')} value={sort} onChange={e => setSort(e.target.value)}>
-                <option value="updated">{t('最近更新', 'Last updated')}</option>
-                <option value="priority">{t('优先级从高到低', 'Priority first')}</option>
-                <option value="created">{t('最近创建', 'Newest first')}</option>
-              </select>
-            </label>
+            <Dropdown className="task-filter" icon={<Flag size={14}/>} name="priorityFilter"
+              label={text.priority} value={priority} onChange={setPriority}
+              options={[
+                { value: '', label: t('全部优先级', 'All priorities') },
+                ...taskPriorities.map(value => ({ value, label: text.priorities[value] })),
+              ]} />
+            <Dropdown className="task-filter task-sort" icon={<ArrowDownWideNarrow size={15}/>} name="sort"
+              label={t('排序', 'Sort')} value={sort} onChange={setSort}
+              options={[
+                { value: 'updated', label: t('最近更新', 'Last updated') },
+                { value: 'priority', label: t('优先级从高到低', 'Priority first') },
+                { value: 'created', label: t('最近创建', 'Newest first') },
+              ]} />
           </>}
         </div>}
         {!dialog && error && (
@@ -310,13 +288,13 @@ export function TaskBoard({
       {dialog && !loadError && !loading && (dialog.kind === 'new' || (dialog.kind === 'edit' && selected)) && (
         <TaskEditor task={selected} status={dialog.kind === 'new' ? dialog.status : selected!.status}
           text={text} cwd={folders.get(project) ?? cwd} projects={Array.from(folders.values())}
-          defaults={dialog.kind === 'new' ? dialog.defaults : undefined} botEnabled={botEnabled}
+          defaultPriority={priority || undefined}
           view={view} busy={pending} error={error} onClose={() => open(null)}
           onSave={publish} onRemove={() => void mutate(selectedKey, (service) => service.remove(selectedKey), true)} />
       )}
       {selected && dialog && dialog.kind !== 'new' && dialog.kind !== 'edit' && (
         <TaskDetails key={dialog.kind} intent={dialog.kind} task={selected} text={text} busy={pending}
-          onClose={() => open(null)} onChat={onOpenSession} error={error} botEnabled={botEnabled}
+          onClose={() => open(null)} onChat={onOpenSession} error={error}
           onDialog={kind => open({ kind, id: selected.id })}
           onRun={() => void mutate(selected.id, service => service.run(selected.id), true)}
           onCancel={() => void mutate(selected.id, service => service.cancel(selected.id))}

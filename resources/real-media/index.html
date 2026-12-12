@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Safina</title>
   <link rel="stylesheet" href="creator.css">
+  <link rel="stylesheet" href="picker.css">
+  <script defer src="picker.js"></script>
   <script defer src="i18n.js"></script>
   <script defer src="generate.js"></script>
   <script defer src="creator.js"></script>
@@ -36,23 +38,23 @@
           <div class="gen-composer__params">
             <details id="gen-model-chip" data-i18n-attr="title:genModel">
               <summary><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5Zm-10 10 10 5 10-5M2 17l10 5 10-5"/></svg><span class="gen-chip__v" id="gen-model-current">…</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
-              <div class="gen-chip__menu" id="gen-model-menu" role="group" data-i18n-attr="aria-label:genModel"></div>
+              <div class="gen-chip__menu picker-menu" id="gen-model-menu" role="listbox" data-i18n-attr="aria-label:genModel"></div>
             </details>
             <details id="gen-ratio" data-i18n-attr="title:genRatio">
               <summary><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2Z"/></svg><span class="gen-chip__v">…</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
-              <div class="gen-chip__menu" role="group" data-i18n-attr="aria-label:genRatio"></div>
+              <div class="gen-chip__menu picker-menu" role="listbox" data-i18n-attr="aria-label:genRatio"></div>
             </details>
             <details id="gen-tier" data-i18n-attr="title:genTier">
               <summary><span class="gen-chip__v">…</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
-              <div class="gen-chip__menu" role="group" data-i18n-attr="aria-label:genTier"></div>
+              <div class="gen-chip__menu picker-menu" role="listbox" data-i18n-attr="aria-label:genTier"></div>
             </details>
             <details id="gen-quality" data-i18n-attr="title:genQuality">
               <summary><span class="gen-chip__v">…</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
-              <div class="gen-chip__menu" role="group" data-i18n-attr="aria-label:genQuality"></div>
+              <div class="gen-chip__menu picker-menu" role="listbox" data-i18n-attr="aria-label:genQuality"></div>
             </details>
             <details id="gen-advanced-toggle" hidden>
               <summary data-i18n-attr="aria-label:genNegative,title:genNegative"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M4 17h9m4 0h3M13 7a2 2 0 1 0-4 0 2 2 0 1 0 4 0M17 17a2 2 0 1 0-4 0 2 2 0 1 0 4 0"/></svg></summary>
-              <div class="gen-chip__menu gen-advanced__panel" id="gen-advanced">
+              <div class="gen-chip__menu picker-menu gen-advanced__panel" id="gen-advanced">
                 <label id="gen-negative-wrap"><span data-i18n="genNegative"></span>
                   <textarea id="gen-negative" rows="3" maxlength="2000" data-i18n-attr="placeholder:genNegativePh"></textarea>
                 </label>

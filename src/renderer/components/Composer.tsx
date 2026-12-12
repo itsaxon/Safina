@@ -20,9 +20,7 @@ import {
   ClipboardPaste,
   CornerDownLeft,
   FileCode2,
-  Bot,
-  Folder,
-  FolderPlus,
+  ArrowUpRight,
   ImagePlus,
   ListPlus,
   Plus,
@@ -32,7 +30,7 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
-import type { PiCommandInfo, SessionQueue, ThemeAppearance, WorkspaceFileEntry } from '@shared/types';
+import type { PiCommandInfo, SessionQueue, WorkspaceFileEntry } from '@shared/types';
 import type { Dict } from '../i18n';
 import type { DraftImage, ModelMenuState, RimSpeed, RunningSubmitMode, SendKeyMode } from '../ui-types';
 import { ModelThinkingPicker } from './Pickers';
@@ -86,7 +84,6 @@ type ComposerProps = {
   running?: boolean;
   placeholder: string;
   dict: Dict;
-  leftSlot?: ReactNode;
   bottomSlot?: ReactNode;
   showModelPicker?: boolean;
   modelValue?: string;
@@ -98,20 +95,15 @@ type ComposerProps = {
   onSelectThinking?(level: string): void;
   commands?: PiCommandInfo[];
   workspaceFiles?: WorkspaceFileEntry[];
-  mentionBot?: boolean;
   onRequestFiles?(): void;
   onRequestCommands?(): void;
   onStudioCommand?(name: string): void;
-  theme?: ThemeAppearance;
   rimGlowEnabled?: boolean;
   rimSpeed?: RimSpeed;
   sendKeyMode?: SendKeyMode;
   runningSubmitMode?: RunningSubmitMode;
-  variant?: 'standard' | 'pill' | 'home-card';
-  selectedCwd?: string | null;
-  workspaces?: Array<{ key: string; cwd: string; label: string; count: number }>;
-  onSelectCwd?(cwd: string): void;
-  onBrowseFolder?(): void;
+  variant?: 'standard' | 'home-card';
+  workspacePicker?: ReactNode;
   suggestion?: string | null;
   onAcceptSuggestion?(text: string): void;
   onDismissSuggestion?(): void;
@@ -139,7 +131,6 @@ const Composer = memo(
     const rimSpeed: RimSpeed = props.rimSpeed ?? 'gentle';
     const sendKeyMode: SendKeyMode = props.sendKeyMode ?? 'enter';
     const runningSubmitMode: RunningSubmitMode = props.runningSubmitMode ?? 'steer';
-    const isPillMode = props.variant === 'pill';
     const isHomeCard = props.variant === 'home-card';
 
     useEffect(() => {
@@ -280,7 +271,7 @@ const Composer = memo(
         .slice(0, 10);
     }, [trigger, studioCommands, props.commands]);
 
-    const matchingFiles = useMemo(() => {
+    const fileMatches = useMemo(() => {
       if (trigger?.kind !== 'file') return [];
       const q = trigger.query;
       const all = props.workspaceFiles ?? [];
@@ -297,10 +288,6 @@ const Composer = memo(
       return scored.slice(0, 12).map((s) => s.file);
     }, [trigger, props.workspaceFiles]);
 
-    const botOption = trigger?.kind === 'file' && props.mentionBot && !props.running &&
-      trigger.start === 0 && 'pi'.startsWith(trigger.query)
-      ? {name: '@pi', dir: props.dict.bot, path: 'pi'} : null;
-    const fileMatches = botOption ? [botOption, ...matchingFiles] : matchingFiles;
     const paletteOpen =
       (trigger?.kind === 'slash' && slashMatches.length > 0) ||
       (trigger?.kind === 'file' && fileMatches.length > 0);
@@ -539,15 +526,8 @@ const Composer = memo(
     const hasQueue = steeringList.length > 0 || followUpList.length > 0;
     const extLines = [...(props.extensionStatus ?? []), ...(props.extensionWidgets ?? [])];
 
-    const isCompactPill =
-      isPillMode &&
-      images.length === 0 &&
-      !isBashMode &&
-      !props.value.includes('\n') &&
-      props.value.length < 72;
-
     const input = (
-      <div className={isPillMode ? 'comp-input-wrap pill-input-wrap' : 'comp-input-wrap'}>
+      <div className="comp-input-wrap">
         <textarea
           ref={textareaRef}
           rows={1}
@@ -571,279 +551,34 @@ const Composer = memo(
       </div>
     );
 
-    const composerInner = isHomeCard ? (
+    const picker =
+      props.showModelPicker &&
+      props.onOpenModels &&
+      props.onSelectModel &&
+      props.onSelectThinking &&
+      props.thinkingLevels ? (
+      <ModelThinkingPicker
+        hideIcon={!isHomeCard}
+        modelValue={props.modelValue}
+        modelState={props.modelState}
+        thinkingValue={props.thinkingValue}
+        thinkingLevels={props.thinkingLevels}
+        disabled={props.disabled}
+        dict={props.dict}
+        onOpenModels={props.onOpenModels}
+        onSelectModel={props.onSelectModel}
+        onSelectThinking={props.onSelectThinking}
+      />
+    ) : null;
+
+    const composerInner = (
       <div
-        className={`composer composer-home-card${props.disabled ? ' is-disabled' : ''}${dragging ? ' is-dragging' : ''}`}
+        className={`composer${isHomeCard ? ' composer-home-card' : ''}${props.disabled ? ' is-disabled' : ''}${dragging ? ' is-dragging' : ''}`}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
-        {props.onAddImages ? (
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(event) => {
-              const files = event.target.files ? Array.from(event.target.files) : [];
-              if (files.length > 0) props.onAddImages?.(files);
-              event.target.value = '';
-            }}
-          />
-        ) : null}
-
-        {images.length > 0 ? (
-          <div
-            ref={attachStripRef}
-            className="attach-strip"
-            onWheel={(e) => {
-              const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-              if (delta && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) {
-                e.preventDefault();
-                e.currentTarget.scrollBy({ left: delta, behavior: 'smooth' });
-              }
-            }}
-          >
-            {images.map((img) => (
-              <div className="attach-item" key={img.id}>
-                <img src={img.previewUrl} alt={img.name || 'image'} />
-                {props.onRemoveImage ? (
-                  <button
-                    type="button"
-                    className="attach-remove"
-                    onClick={() => props.onRemoveImage?.(img.id)}
-                    title={props.dict.removeImage}
-                    aria-label={props.dict.removeImage}
-                  >
-                    <X size={11} />
-                  </button>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        ) : null}
-
-        {input}
-
-        <div className="comp-bar home-card-bar">
-          {props.onAddImages ? (
-            <button
-              type="button"
-              className="pill-plus-btn"
-              disabled={props.disabled}
-              onClick={() => fileInputRef.current?.click()}
-              title={props.dict.attachImage}
-              aria-label={props.dict.attachImage}
-            >
-              <Plus size={16} strokeWidth={2} />
-            </button>
-          ) : null}
-
-          <span className="comp-sp" />
-
-          <div className="pill-right">
-            {props.showModelPicker &&
-            props.onOpenModels &&
-            props.onSelectModel &&
-            props.onSelectThinking &&
-            props.thinkingLevels ? (
-              <ModelThinkingPicker
-                variant="inline"
-                modelValue={props.modelValue}
-                modelState={props.modelState}
-                thinkingValue={props.thinkingValue}
-                thinkingLevels={props.thinkingLevels}
-                disabled={props.disabled}
-                dict={props.dict}
-                onOpenModels={props.onOpenModels}
-                onSelectModel={props.onSelectModel}
-                onSelectThinking={props.onSelectThinking}
-              />
-            ) : null}
-
-            <button
-              type="button"
-              className="send-btn"
-              onClick={submitPrimary}
-              disabled={!canSendIdle}
-              title={`${props.dict.send} (${primaryKey})`}
-              aria-label={props.dict.send}
-            >
-              <ArrowUp size={15} strokeWidth={2.1} />
-            </button>
-          </div>
-        </div>
-      </div>
-    ) : isPillMode ? (
-      <div
-        className={`composer composer-pill${isCompactPill ? ' is-single-line' : ' is-expanded'}${props.disabled ? ' is-disabled' : ''}${dragging ? ' is-dragging' : ''}`}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
-      >
-        {props.onAddImages ? (
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(event) => {
-              const files = event.target.files ? Array.from(event.target.files) : [];
-              if (files.length > 0) props.onAddImages?.(files);
-              event.target.value = '';
-            }}
-          />
-        ) : null}
-
-        {images.length > 0 ? (
-          <div
-            ref={attachStripRef}
-            className="attach-strip"
-            onWheel={(e) => {
-              const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-              if (delta && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) {
-                e.preventDefault();
-                e.currentTarget.scrollBy({ left: delta, behavior: 'smooth' });
-              }
-            }}
-          >
-            {images.map((img) => (
-              <div className="attach-item" key={img.id}>
-                <img src={img.previewUrl} alt={img.name || 'image'} />
-                {props.onRemoveImage ? (
-                  <button
-                    type="button"
-                    className="attach-remove"
-                    onClick={() => props.onRemoveImage?.(img.id)}
-                    title={props.dict.removeImage}
-                    aria-label={props.dict.removeImage}
-                  >
-                    <X size={11} />
-                  </button>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        ) : null}
-
-        <div className="pill-row">
-          <div className="pill-plus-wrap" ref={plusMenuRef}>
-            <button
-              type="button"
-              className={`pill-plus-btn${plusOpen ? ' is-open' : ''}`}
-              disabled={props.disabled}
-              onClick={() => setPlusOpen((v) => !v)}
-              title={props.selectedCwd ? `${props.dict.plusPickFolder}: ${props.selectedCwd}` : props.dict.plusAddImage}
-              aria-label={props.dict.plusAddImage}
-              aria-haspopup="menu"
-              aria-expanded={plusOpen}
-            >
-              <Plus size={16} strokeWidth={2} />
-            </button>
-
-            {plusOpen ? (
-              <div className="menu menu-up pill-plus-menu" role="menu">
-                {props.onAddImages ? (
-                  <button
-                    type="button"
-                    className="menu-item"
-                    role="menuitem"
-                    onClick={() => {
-                      setPlusOpen(false);
-                      fileInputRef.current?.click();
-                    }}
-                  >
-                    <ImagePlus size={13.5} />
-                    <span>{props.dict.plusAddImage}</span>
-                  </button>
-                ) : null}
-                {props.onBrowseFolder ? (
-                  <button
-                    type="button"
-                    className="menu-item"
-                    role="menuitem"
-                    onClick={() => {
-                      setPlusOpen(false);
-                      props.onBrowseFolder?.();
-                    }}
-                  >
-                    <FolderPlus size={13.5} />
-                    <span>{props.dict.chooseAnotherFolder}</span>
-                  </button>
-                ) : null}
-                {props.workspaces && props.workspaces.length > 0 && props.onSelectCwd ? (
-                  <>
-                    <div className="menu-sep" />
-                    <div className="menu-heading">{props.dict.recentFolders}</div>
-                    {props.workspaces.slice(0, 6).map((ws) => (
-                      <button
-                        key={ws.key}
-                        type="button"
-                        className={`menu-item${props.selectedCwd === ws.cwd ? ' active' : ''}`}
-                        role="menuitemradio"
-                        aria-checked={props.selectedCwd === ws.cwd}
-                        onClick={() => {
-                          props.onSelectCwd?.(ws.cwd);
-                          setPlusOpen(false);
-                        }}
-                        title={ws.cwd}
-                      >
-                        <Folder size={13} />
-                        <span className="menu-item-text">
-                          <span className="menu-item-label">{ws.label}</span>
-                        </span>
-                      </button>
-                    ))}
-                  </>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-
-          {input}
-
-          <div className="pill-right">
-            {props.showModelPicker &&
-            props.onOpenModels &&
-            props.onSelectModel &&
-            props.onSelectThinking &&
-            props.thinkingLevels ? (
-              <ModelThinkingPicker
-                variant="inline"
-                modelValue={props.modelValue}
-                modelState={props.modelState}
-                thinkingValue={props.thinkingValue}
-                thinkingLevels={props.thinkingLevels}
-                disabled={props.disabled}
-                dict={props.dict}
-                onOpenModels={props.onOpenModels}
-                onSelectModel={props.onSelectModel}
-                onSelectThinking={props.onSelectThinking}
-              />
-            ) : null}
-
-            <button
-              type="button"
-              className="send-btn"
-              onClick={submitPrimary}
-              disabled={!canSendIdle}
-              title={`${props.dict.send} (${primaryKey})`}
-              aria-label={props.dict.send}
-            >
-              <ArrowUp size={15} strokeWidth={2.2} />
-            </button>
-          </div>
-        </div>
-      </div>
-    ) : (
-      <div
-        className={`composer${props.disabled ? ' is-disabled' : ''}${dragging ? ' is-dragging' : ''}`}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
-      >
+        {isHomeCard && <div className="home-toolbar">{props.workspacePicker}{picker}</div>}
         {images.length > 0 ? (
           <div
             ref={attachStripRef}
@@ -899,76 +634,64 @@ const Composer = memo(
                   event.target.value = '';
                 }}
               />
-              <div className="pill-plus-wrap" ref={plusMenuRef}>
-                <button
-                  type="button"
-                  className={`pill-plus-btn${plusOpen ? ' is-open' : ''}`}
-                  disabled={props.disabled}
-                  onClick={() => setPlusOpen((v) => !v)}
-                  title={props.dict.plusAddImage}
-                  aria-label={props.dict.plusAddImage}
-                  aria-haspopup="menu"
-                  aria-expanded={plusOpen}
-                >
-                  <Plus size={16} strokeWidth={2} />
+              {isHomeCard ? (
+                <button type="button" className="home-image" onClick={() => fileInputRef.current?.click()}
+                  disabled={props.disabled} title={props.dict.attachImage}>
+                  <ImagePlus size={16} />{props.dict.plusAddImage}
                 </button>
-                {plusOpen ? (
-                  <div className="menu menu-up pill-plus-menu" role="menu">
-                    <button
-                      type="button"
-                      className="menu-item"
-                      role="menuitem"
-                      onClick={() => {
-                        setPlusOpen(false);
-                        fileInputRef.current?.click();
-                      }}
-                    >
-                      <ImagePlus size={13.5} />
-                      <span>{props.dict.plusAddImage}</span>
-                    </button>
-                    {props.onPasteNativeClipboard ? (
+              ) : (
+                <div className="pill-plus-wrap" ref={plusMenuRef}>
+                  <button
+                    type="button"
+                    className={`pill-plus-btn${plusOpen ? ' is-open' : ''}`}
+                    disabled={props.disabled}
+                    onClick={() => setPlusOpen((v) => !v)}
+                    title={props.dict.plusAddImage}
+                    aria-label={props.dict.plusAddImage}
+                    aria-haspopup="menu"
+                    aria-expanded={plusOpen}
+                  >
+                    <Plus size={16} strokeWidth={2} />
+                  </button>
+                  {plusOpen ? (
+                    <div className="menu menu-up pill-plus-menu" role="menu">
                       <button
                         type="button"
                         className="menu-item"
                         role="menuitem"
                         onClick={() => {
                           setPlusOpen(false);
-                          props.onPasteNativeClipboard?.();
+                          fileInputRef.current?.click();
                         }}
                       >
-                        <ClipboardPaste size={13.5} />
-                        <span>{props.dict.plusPasteImage}</span>
+                        <ImagePlus size={13.5} />
+                        <span>{props.dict.plusAddImage}</span>
                       </button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
+                      {props.onPasteNativeClipboard ? (
+                        <button
+                          type="button"
+                          className="menu-item"
+                          role="menuitem"
+                          onClick={() => {
+                            setPlusOpen(false);
+                            props.onPasteNativeClipboard?.();
+                          }}
+                        >
+                          <ClipboardPaste size={13.5} />
+                          <span>{props.dict.plusPasteImage}</span>
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              )}
             </>
           ) : null}
 
-          {props.leftSlot}
 
           <span className="comp-sp" />
 
-          {props.showModelPicker &&
-          props.onOpenModels &&
-          props.onSelectModel &&
-          props.onSelectThinking &&
-          props.thinkingLevels ? (
-            <ModelThinkingPicker
-              hideIcon
-              modelValue={props.modelValue}
-              modelState={props.modelState}
-              thinkingValue={props.thinkingValue}
-              thinkingLevels={props.thinkingLevels}
-              disabled={props.disabled}
-              dict={props.dict}
-              onOpenModels={props.onOpenModels}
-              onSelectModel={props.onSelectModel}
-              onSelectThinking={props.onSelectThinking}
-            />
-          ) : null}
-
+          {!isHomeCard && picker}
           {props.running ? (
             <>
               {canFollowUp ? (
@@ -1014,7 +737,7 @@ const Composer = memo(
               title={`${isBashMode ? props.dict.bashHint : props.dict.send} (${primaryKey})`}
               aria-label={isBashMode ? props.dict.bashHint : props.dict.send}
             >
-              {isBashMode ? <Terminal size={13.5} /> : <ArrowUp size={15} />}
+              {isHomeCard ? <>{props.dict.send}<ArrowUpRight size={16} /></> : isBashMode ? <Terminal size={13.5} /> : <ArrowUp size={15} />}
             </button>
           )}
         </div>
@@ -1023,7 +746,6 @@ const Composer = memo(
 
     const shellClasses = [
       'composer-shell',
-      isCompactPill ? 'is-pill-single' : '',
       rimGlowEnabled ? `is-beam rim-${rimSpeed}` : '',
       focused ? 'is-focused' : '',
       props.running ? 'is-running' : '',
@@ -1045,7 +767,7 @@ const Composer = memo(
               ) : (
                 <>
                   <FileCode2 size={11.5} />
-                  <span>{botOption ? props.dict.bot + ' · ' : ''}{props.dict.fileMentionHeader}</span>
+                  <span>{props.dict.fileMentionHeader}</span>
                 </>
               )}
               <span className="cmd-palette-hint mono">↑↓ · Tab / Enter</span>
@@ -1072,7 +794,7 @@ const Composer = memo(
                   ))
                 : fileMatches.map((file, idx) => (
                     <button
-                      key={file === botOption ? 'bot:pi' : 'file:' + file.path}
+                      key={file.path}
                       type="button"
                       role="option"
                       aria-selected={idx === paletteIdx}
@@ -1083,7 +805,7 @@ const Composer = memo(
                       }}
                       onMouseEnter={() => setPaletteIdx(idx)}
                     >
-                      {file === botOption ? <Bot size={14} /> : <FileCode2 size={13} className="cmd-file-ico" />}
+                      <FileCode2 size={13} className="cmd-file-ico" />
                       <span className="cmd-name mono">{file.name}</span>
                       {file.dir ? <span className="cmd-desc mono">{file.dir}</span> : null}
                     </button>
@@ -1144,7 +866,13 @@ const Composer = memo(
         ) : null}
 
         <div className={shellClasses}>
-          {rimGlowEnabled ? <span className="composer-rim-track" aria-hidden="true" /> : null}
+          {rimGlowEnabled && (
+            <svg className="composer-rim-track" aria-hidden="true" width="100%" height="100%">
+              <rect pathLength="100" />
+              <rect pathLength="100" />
+              <rect pathLength="100" />
+            </svg>
+          )}
           {composerInner}
         </div>
         {props.bottomSlot}

@@ -23,19 +23,14 @@ type TitlebarProps = {
   session: SessionMeta | null;
   railOpen: boolean;
   rightSidebarOpen?: boolean;
-  canGoBack?: boolean;
-  canGoForward?: boolean;
   pinned?: boolean;
   dict: Dict;
   onReturnChat?(): void;
   pageTitle?: string;
-  botTools?: React.ReactNode;
   onNewChat(): void;
   projectName?: string;
   onToggleRail(): void;
   onToggleRightSidebar?(): void;
-  onGoBack?(): void;
-  onGoForward?(): void;
   onRenameSession(id: string, name: string): void;
   onTogglePin?(): void;
   onClone?(): void;
@@ -50,19 +45,14 @@ const Titlebar = memo(function Titlebar({
   session,
   railOpen,
   rightSidebarOpen,
-  canGoBack,
-  canGoForward,
   pinned,
   dict,
   onReturnChat,
   pageTitle,
-  botTools,
   onNewChat,
   projectName,
   onToggleRail,
   onToggleRightSidebar,
-  onGoBack,
-  onGoForward,
   onRenameSession,
   onTogglePin,
   onClone,
@@ -161,30 +151,6 @@ const Titlebar = memo(function Titlebar({
             aria-label={projectName ? dict.newChatInProject : dict.newSession} onClick={onNewChat}>
             <SquarePen size={15} />
           </button>
-          {onGoBack && onGoForward ? (
-            <div className="nav-hist-btns">
-              <button
-                type="button"
-                className="icon-btn sm"
-                disabled={!canGoBack}
-                onClick={onGoBack}
-                title={dict.navBack}
-                aria-label={dict.navBack}
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn sm"
-                disabled={!canGoForward}
-                onClick={onGoForward}
-                title={dict.navForward}
-                aria-label={dict.navForward}
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          ) : null}
         </div>
       ) : null}
 
@@ -394,7 +360,6 @@ const Titlebar = memo(function Titlebar({
           <span className="tb-sp" />
 
           <div className="tb-acts">
-            {botTools}
             {onToggleRightSidebar ? (
               <button
                 type="button"
@@ -419,7 +384,6 @@ const Titlebar = memo(function Titlebar({
           )}
           <span className="tb-sp" />
           <div className="tb-acts tb-home-acts">
-            {botTools}
             {onToggleRightSidebar ? (
               <button
                 type="button"

@@ -3,6 +3,16 @@ const { contextBridge, ipcRenderer } = require('electron');
 const homeDir = 'C:/Demo';
 const model = 'demo/deepseek-v4.1-flash';
 const defaults = { model, thinking: 'high', models: [{ id: model.slice(5), provider: 'demo' }] };
+const settingsFixture = process.argv.includes('--settings-fixture');
+let modelReads = 0;
+const settingsConfig = {
+  globalInstructions: '', agentDir: homeDir, sessionsDir: homeDir,
+  ...(settingsFixture ? { defaultProvider: 'openai', defaultModel: 'alpha', defaultThinkingLevel: 'high' } : {}),
+};
+const settingsModels = [
+  { provider: 'openai', id: 'alpha', name: 'Alpha', thinkingLevels: ['low', 'high'] },
+  { provider: 'qwen', id: 'beta', name: 'Beta', thinkingLevels: ['off', 'low'] },
+];
 const chat = (id, name, cwd = homeDir) => ({
   id, name, cwd, model, thinking: 'high', createdAt: Date.now(), status: 'idle',
 });
@@ -29,15 +39,19 @@ let listener, creates = 0, prompts = 0, retries = 0, slowReads = 0;
 const actions = [];
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 localStorage.setItem('pi-studio:theme', process.argv.includes('--dark-test') ? 'dark' : 'light');
-localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({ runningSubmit: 'follow-up' }));
+localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({ runningSubmit: 'follow-up', composerRimGlow: true }));
 contextBridge.exposeInMainWorld('pi', {
   mediaKeys: (provider, key) => ipcRenderer.invoke('pi:media:keys', provider, key),
   importMedia: (kind) => ipcRenderer.invoke('pi:media:import', kind),
-  info: async () => ({ platform: 'win32', homeDir, version: '0.3.0' }),
+  info: async () => ({ platform: 'win32', homeDir, version: '0.3.1' }),
   getWorkspaceDiff: async (cwd) => ({
     cwd, isGitRepo: true, branch: 'main', totalAdditions: 0, totalDeletions: 0, files: [],
   }),
-  listGlobalModels: async () => defaults,
+  listGlobalModels: async () => {
+    if (!settingsFixture) return defaults;
+    modelReads++;
+    return { model: 'openai/alpha', models: settingsModels };
+  },
   listModels: async () => defaults.models,
   listSessions: async () => sessions,
   getTranscript: async (id) => {
@@ -45,7 +59,14 @@ contextBridge.exposeInMainWorld('pi', {
     if (id === 'slow') { slowReads++; await delay(200); }
     return items;
   },
-  readPiConfig: async () => ({ globalInstructions: '', agentDir: homeDir, sessionsDir: homeDir }),
+  readPiConfig: async () => settingsConfig,
+  ...(settingsFixture ? {
+    updatePiConfig: async patch => {
+      Object.assign(settingsConfig, patch);
+      if (patch.defaultThinkingLevel === '') delete settingsConfig.defaultThinkingLevel;
+      return settingsConfig;
+    },
+  } : {}),
   getStats: async () => ({
     userMessages: 1, assistantMessages: 2, toolCalls: 3, cost: 0.001,
     tokens: { total: 1320, input: 1200, output: 120, cacheRead: 0, cacheWrite: 0 },
@@ -58,9 +79,15 @@ contextBridge.exposeInMainWorld('pi', {
   followUp: async () => actions.push('queued'),
   steer: async () => actions.push('steered'),
   abort: async () => actions.push('aborted'),
-  deleteSession: async () => actions.push('deleted'),
+  deleteSession: async id => {
+    const retry = actions.includes('attempt:' + id);
+    actions.push('attempt:' + id);
+    await delay(100);
+    if (!retry) throw Error('File in use');
+    actions.push('deleted:' + id);
+  },
 });
 contextBridge.exposeInMainWorld('fixture', {
-  state: () => ({ actions, slowReads, prompts }),
+  state: () => ({ actions, slowReads, prompts, modelReads }),
   event: (kind, data) => listener({ sessionId: 'chat', kind, ...data }),
 });

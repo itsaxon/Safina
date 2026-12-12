@@ -1,6 +1,6 @@
 {
   "name": "pi-studio",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Safina — minimalist desktop studio for the local pi coding agent",
   "author": "itsaxon",
@@ -11,8 +11,7 @@
     "dev": "concurrently -k \"vite\" \"npm:dev:electron\"",
     "dev:electron": "npm run build:main && wait-on tcp:5273 && cross-env PI_STUDIO_DEV=1 electron .",
     "test": "tsc -p tsconfig.tests.json && node --test \".test-build/tests/*.test.js\" tests/media.test.cjs",
-    "test:ui": "npm run build && electron tests/ui.cjs && electron tests/preferences-ui.cjs && electron tests/bot-ui.cjs && electron tests/workbench.cjs && electron tests/tasks-ui.cjs && electron tests/media-ui.cjs",
-    "test:pi": "tsc -p tsconfig.tests.json && node tests/bot-cli.cjs",
+    "test:ui": "npm run build && electron tests/ui.cjs && electron tests/preferences-ui.cjs && electron tests/models-ui.cjs && electron tests/workbench.cjs && electron tests/tasks-ui.cjs && electron tests/media-ui.cjs",
     "build": "npm run build:renderer && npm run build:main",
     "build:renderer": "vite build",
     "build:main": "tsc -p tsconfig.main.json",
@@ -96,7 +95,7 @@
         "filter": [
           "desktop.cjs", "server/**/*.mjs",
           "index.html", "generate.js", "i18n.js", "creator.js", "creator.css", "inspiration.png",
-          "gallery.html", "gallery.js", "gallery.css",
+          "gallery.html", "gallery.js", "gallery.css", "picker.css", "picker.js",
           "LICENSE", "NOTICE", "providers.local.example.json", "!works.js"
         ]
       }

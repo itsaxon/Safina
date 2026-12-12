@@ -27,8 +27,8 @@
 [hidden] { display: none !important; }
 body, p, h1, h2, dl, dd, dialog { margin: 0; padding: 0; }
 h1, h2 { font-weight: 600; line-height: 1.4; }
-button, input, select { border: 0; padding: 0; background: none; color: inherit; font: inherit; min-width: 0; }
-button, select { cursor: pointer; }
+button, input { border: 0; padding: 0; background: none; color: inherit; font: inherit; min-width: 0; }
+button, summary { cursor: pointer; }
 button, .pill, .search, #toolbar, .filters, .viewer-bar, .viewer-bar > :is(nav, div),
 #v-info header, #v-shots, #v-tools, .card-label, .segment, #results, #v-tags {
   display: flex;
@@ -45,7 +45,7 @@ button {
 }
 button:disabled { opacity: .4; cursor: default; }
 button:enabled:hover, .pill:hover { background-color: var(--hover); }
-button:focus-visible, .search:focus-within, .picker:focus-within {
+button:focus-visible, .search:focus-within {
   outline: 2px solid var(--muted);
   outline-offset: 2px;
 }
@@ -94,11 +94,9 @@ i { display: inline-flex; }
 #clear { min-width: 24px; min-height: 24px; }
 #clear svg { width: 14px; }
 .filters { flex-wrap: wrap; }
-.picker { position: relative; gap: 6px; }
+.picker summary { gap: 6px; }
 .picker span { max-width: 15vw; overflow: hidden; text-overflow: ellipsis; }
 .picker i:last-of-type svg { width: 13px; }
-.picker select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
-.picker option { color: var(--ink); background: var(--paper); }
 .display { position: relative; }
 #display { width: 36px; padding: 0; }
 #display[aria-expanded="true"] { background: var(--hover); }

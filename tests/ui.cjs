@@ -20,7 +20,9 @@ async function verify(dark) {
   const page = win.webContents;
   const errors = [];
   page.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
-  const run = (source) => page.executeJavaScript(source);
+  const run = (source) => page.executeJavaScript(source).catch(error => {
+    throw Error(source + '\n' + error.message + '\n' + errors.join('\n'));
+  });
   const until = async (condition) => {
     for (let n = 0; n < 100; n++) {
       if (await run(condition)) return;
@@ -33,6 +35,13 @@ async function verify(dark) {
     page.invalidate();
     await sleep(120);
     fs.writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
+  };
+  const checkRim = async () => {
+    const offset = "getComputedStyle($('.composer-rim-track rect')).strokeDashoffset";
+    const before = await run(offset);
+    await sleep(240);
+    assert.notEqual(await run(offset), before);
+    assert.ok(await run("$('.composer-rim-track rect').getTotalLength() > $('.composer').clientWidth * 2"));
   };
   const checkAvatar = async (scope) => {
     const selector = scope + ' .home-avatar img.is-' + (dark ? 'dark' : 'light');
@@ -52,7 +61,7 @@ async function verify(dark) {
     })()`);
     assert.deepEqual(avatar.labels, ['Safina']);
     assert.equal(avatar.heading, '');
-    assert.ok(Math.abs(avatar.offset) <= 1 && avatar.size >= 60 && avatar.size <= 68 && avatar.aboveInput,
+    assert.ok(Math.abs(avatar.offset) <= 1 && avatar.size >= 86 && avatar.size <= 116 && avatar.aboveInput,
       JSON.stringify(avatar));
   };
   try {
@@ -60,7 +69,7 @@ async function verify(dark) {
     await run(`
       window.$ = (sel) => document.querySelector(sel);
       window.all = (sel) => [...document.querySelectorAll(sel)];
-      window.openChat = (title) => all('.thread').find((t) => t.innerText.includes(title)).click();
+      window.openChat = (title) => all('.thread').find((t) => t.textContent.includes(title)).click();
       window.press = (key, extra = {}) => document.activeElement.dispatchEvent(
         new KeyboardEvent('keydown', { key, ...extra, bubbles: true, cancelable: true }));
       window.typeText = (text, selector = '.composer textarea') => {
@@ -69,14 +78,24 @@ async function verify(dark) {
         Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, text);
         el.dispatchEvent(new Event('input', { bubbles: true }));
       };
-      window.confirm = () => false;
+      window.confirm = () => { throw Error('Native confirmation used'); };
       void 0;
     `);
     await until("all('.thread').length === 4 && $('.side-brand-logo').naturalWidth > 0");
     await checkAvatar('.home');
     assert.equal(await run("getComputedStyle($('.proj-children')).borderLeftWidth"), '0px');
     assert.equal(await run("all('.proj-children .thread').length"), 1);
-    assert.equal(await run("all('.home-shortcuts button').length"), 3);
+    assert.equal(await run("all('.home-shortcuts, .nav-hist-btns, select').length"), 0);
+    await checkRim();
+    await run("$('.home-scope').click()");
+    await until("$('.ui-select-pop [role=option]')");
+    await snap(dark ? 'scope-dark' : 'scope');
+    await run("all('.ui-select-option').find(item => item.innerText.includes('pi-studio')).click()");
+    await until("$('.home-scope').textContent.includes('pi-studio')");
+    await run("$('.home-scope').click()");
+    await until("$('.ui-select-pop [role=option]')");
+    await run("$('.ui-select-option').click()");
+    await until("$('.home-scope').textContent.includes('此计算机')");
     assert.ok(await run("$('.side-foot-settings').clientWidth >= $('.side-foot').clientWidth - 24"));
     assert.ok(await run(`(() => {
       const rect = $('.side-foot-settings').getBoundingClientRect();
@@ -97,9 +116,35 @@ async function verify(dark) {
     await run("$('.usage-trigger').click()");
     await snap(dark ? 'chat-dark' : 'chat');
     assert.deepEqual(errors, []);
+    await checkRim();
+    await run("$('.thread-act.danger').click()");
+    await until("$('.delete-chat[open]')");
+    assert.equal(await run("document.activeElement.textContent"), '取消');
+    await snap(dark ? 'delete-dark' : 'delete');
+    await run("$('.delete-chat footer button').click()");
+    await until("!$('.delete-chat')");
+    assert.deepEqual(await run("fixture.state().actions"), []);
     if (dark) {
       await run("fixture.event('transcript_reset', {items: []})");
       await checkAvatar('.transcript-empty');
+      await run("$('.tb-title-btn').click()");
+      await until("$('.tb-menu .danger')");
+      await run("$('.tb-menu .danger').click()");
+      await until("$('#delete-name')?.innerText === '检查项目构建结果'");
+      await run("$('.delete-chat').dispatchEvent(new Event('cancel', { cancelable: true }))");
+      await until("!$('.delete-chat')");
+      assert.deepEqual(await run("fixture.state().actions"), []);
+      for (const [title, scope] of [['桌面端性能优化', 'pi-studio'], ['检查项目', '此计算机']]) {
+        await run("openChat('" + title + "')");
+        await until("$('.tb-title')?.textContent.includes('" + title + "')");
+        await run("press('b', {ctrlKey:true})");
+        await until("$('.tb-new')");
+        await run("$('.tb-new').click()");
+        await until("$('.home-scope')?.textContent.includes('" + scope + "')");
+        if (scope === 'pi-studio') await snap('collapsed');
+        await run("$('.tb-left-chrome button').click()");
+        await until("!$('.tb-new') && all('.thread').length === 4 && $('.thread').clientWidth > 0");
+      }
       assert.deepEqual(errors, []);
       return;
     }
@@ -175,7 +220,17 @@ async function verify(dark) {
     await until("$('.composer textarea').value === '如何添加检查脚本？'");
     assert.equal(await run("fixture.state().prompts"), 0);
     await run("$('.thread-act.danger').click()");
-    assert.equal(await run("fixture.state().actions.includes('deleted')"), false);
+    await until("$('.delete-chat[open]')");
+    const name = await run("$('#delete-name').innerText");
+    await run("$('.delete-confirm').click(); $('.delete-confirm').click()");
+    await until("$('.delete-confirm:disabled')");
+    await until("$('.delete-chat [role=alert]')?.innerText.includes('File in use')");
+    assert.equal(await run("all('.thread').length"), 4);
+    assert.equal(await run("fixture.state().actions.filter(s => s.startsWith('attempt:')).length"), 1);
+    await run("$('.delete-confirm').click()");
+    await until("!$('.delete-chat') && all('.thread').length === 3");
+    assert.equal(await run("fixture.state().actions.filter(s => s.startsWith('deleted:')).length"), 1);
+    assert.ok(!await run("all('.thread').map(t => t.innerText)").then(titles => titles.some(t => t.includes(name))));
     win.setContentSize(880, 580);
     await run("$('.tb-acts button').click()");
     await until("$('.right-rail') !== null");

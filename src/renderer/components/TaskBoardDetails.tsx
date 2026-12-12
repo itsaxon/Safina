@@ -23,8 +23,8 @@ function Report({ run, text, onChat }: {
   );
 }
 
-export function TaskDetails({ task, intent, text, busy, error, botEnabled, onClose, onDialog, onChat, onRun, onCancel, onSave }: {
-  task: Task; intent: Exclude<TaskIntent, 'edit'>; text: Labels; busy: boolean; error: string; botEnabled: boolean;
+export function TaskDetails({ task, intent, text, busy, error, onClose, onDialog, onChat, onRun, onCancel, onSave }: {
+  task: Task; intent: Exclude<TaskIntent, 'edit'>; text: Labels; busy: boolean; error: string;
   onClose(): void; onDialog(intent: TaskIntent): void; onChat(id: string, file?: string): void;
   onRun(): void; onCancel(): void; onSave(task: Task, close: boolean): void;
 }) {
@@ -34,7 +34,6 @@ export function TaskDetails({ task, intent, text, busy, error, botEnabled, onClo
   const confirming = intent === 'run' && !active;
   const returning = intent === 'return' && task.status === 'review' && !active;
   const reviewing = task.status === 'review' && !active;
-  const disabled = !!task.botId && !botEnabled;
   const incomplete = task.checklist?.some(item => !item.done);
   const cancel = <button type="button" className="task-button" disabled={busy} onClick={onClose}>{dict.cancelBtn}</button>;
   return (
@@ -51,7 +50,6 @@ export function TaskDetails({ task, intent, text, busy, error, botEnabled, onClo
               {task.schedule && <p>{t('手动运行不改变原定计划。', 'A manual run leaves the schedule unchanged.')}</p>}
               {!task.schedule && <p>{t('运行成功后进入待验收。', 'Successful runs go to Review.')}</p>}
             </div></div>
-            {disabled && <p className="task-error">{text.botDisabled}</p>}
           </>
         ) : returning ? (
           <label className="task-return-field">
@@ -86,7 +84,7 @@ export function TaskDetails({ task, intent, text, busy, error, botEnabled, onClo
       <footer className="task-dialog-footer">
         {confirming ? <>
           {cancel}
-          <button type="button" className="task-button is-primary task-run-confirm" disabled={busy || disabled} onClick={onRun}>
+          <button type="button" className="task-button is-primary task-run-confirm" disabled={busy} onClick={onRun}>
             {text.run}
           </button>
         </> : returning ? <>
@@ -112,8 +110,8 @@ export function TaskDetails({ task, intent, text, busy, error, botEnabled, onClo
               <Check size={14}/>{text.accept}
             </button>
           </> : (
-            <button type="button" className="task-button is-primary" disabled={busy || disabled}
-              title={disabled ? text.botDisabled : undefined} onClick={() => onDialog('run')}>{text.run}</button>
+            <button type="button" className="task-button is-primary" disabled={busy}
+              onClick={() => onDialog('run')}>{text.run}</button>
           )}
         </>}
       </footer>

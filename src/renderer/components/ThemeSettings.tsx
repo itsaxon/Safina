@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, RotateCcw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { Dropdown } from './Dropdown';
 import type { Dict, Locale } from '../i18n';
 import {
   PRESETS, isHex, themeColors, validColors,
@@ -31,78 +32,6 @@ function Preview({ mode, appearance }: { mode: ThemeMode; appearance: Appearance
         );
       })}
     </span>
-  );
-}
-
-function PresetMenu({ locale, themeMode, appearance, onAppearanceChange }: Props) {
-  const [open, setOpen] = useState(false);
-  const menu = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const mode = resolveTheme(themeMode);
-  const label = locale === 'zh' ? '主题' : 'Theme';
-
-  useEffect(() => {
-    if (open) menu.current?.querySelector<HTMLButtonElement>('[aria-checked=true]')?.focus();
-  }, [open]);
-
-  const close = () => {
-    setOpen(false);
-    trigger.current?.focus();
-  };
-
-  return (
-    <div
-      className="st-preset"
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
-          event.preventDefault();
-          close();
-        }
-        if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
-        event.preventDefault();
-        if (!open) return setOpen(true);
-        const buttons = Array.from(menu.current?.querySelectorAll('button') ?? []);
-        const index = buttons.findIndex((button) => button === document.activeElement);
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
-          : (index + (event.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length;
-        buttons[next]?.focus();
-      }}
-    >
-      <button
-        type="button" className="st-preset-trigger" ref={trigger}
-        aria-label={`${label} · ${PRESETS[appearance.preset][locale]}`}
-        aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
-      >
-        <span className="st-sample">Aa</span>
-        {PRESETS[appearance.preset][locale]}
-        <ChevronDown size={14} />
-      </button>
-      {open && (
-        <div className="st-preset-menu" role="menu" aria-label={label} ref={menu}>
-          {presets.map((id) => {
-            const preset = PRESETS[id];
-            const active = appearance.preset === id;
-            return (
-              <button
-                key={id} type="button" role="menuitemradio" data-preset={id}
-                aria-checked={active} tabIndex={-1}
-                onClick={() => {
-                  if (!active) onAppearanceChange({ preset: id, font: appearance.font });
-                  close();
-                }}
-              >
-                <span className="st-sample" style={{ background: preset[mode].background, color: preset[mode].accent }}>Aa</span>
-                {preset[locale]}
-                {active && <Check size={15} />}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -204,7 +133,19 @@ export default function ThemeSettings(props: Props) {
             >
               <RotateCcw size={15} />
             </button>
-            <PresetMenu {...props} />
+            <Dropdown
+              className="st-select st-preset-trigger" label={zh ? '主题' : 'Theme'} name="preset"
+              value={appearance.preset} align="right" minWidth={210}
+              icon={<span className="st-sample" aria-hidden="true">Aa</span>}
+              options={presets.map(id => {
+                const { background, accent } = PRESETS[id][mode];
+                return {
+                  value: id, label: PRESETS[id][locale],
+                  icon: <span className="st-sample" aria-hidden="true" style={{ background, color: accent }}>Aa</span>,
+                };
+              })}
+              onChange={preset => onAppearanceChange({ preset, font: appearance.font })}
+            />
           </div>
         </div>
         {([
@@ -244,14 +185,15 @@ export default function ThemeSettings(props: Props) {
             <div className="st-row-title">{zh ? '界面字体' : 'Interface font'}</div>
             <div className="st-row-desc">{zh ? '用于菜单、控件和对话正文' : 'Menus, controls, and chat messages'}</div>
           </div>
-          <select
-            className="st-select" aria-label={zh ? '界面字体' : 'Interface font'} value={appearance.font}
-            onChange={(event) => onAppearanceChange({ ...appearance, font: event.target.value as Appearance['font'] })}
-          >
-            <option value="inter">Inter</option>
-            <option value="system">{zh ? '系统' : 'System'}</option>
-            <option value="serif">{zh ? '衬线' : 'Serif'}</option>
-          </select>
+          <Dropdown
+            className="st-select" name="font" label={zh ? '界面字体' : 'Interface font'} align="right"
+            value={appearance.font} onChange={font => onAppearanceChange({ ...appearance, font })}
+            options={[
+              { value: 'inter', label: 'Inter' },
+              { value: 'system', label: zh ? '系统' : 'System' },
+              { value: 'serif', label: zh ? '衬线' : 'Serif' },
+            ]}
+          />
         </div>
       </div>
     </>

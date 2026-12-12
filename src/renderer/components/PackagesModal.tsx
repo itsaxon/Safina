@@ -18,6 +18,7 @@ import type { InstalledPackage, PiCatalogPackage } from '@shared/types';
 import { getPi } from '../api';
 import type { Dict } from '../i18n';
 import { errorText } from '../utils';
+import { Dropdown } from './Dropdown';
 
 type PackagesModalProps = {
   open: boolean;
@@ -373,20 +374,15 @@ export default function PackagesModal({
                 ))}
               </div>
 
-              <select
-                className="pkg-sort"
-                aria-label={dict.packagesSort}
-                disabled={catalogFallback}
-                value={sort}
-                onChange={(e) => {
-                  setSort(e.target.value as SortMode);
-                  setPage(1);
-                }}
-              >
-                <option value="downloads">{dict.packagesSortDownloads}</option>
-                <option value="recent">{dict.packagesSortRecent}</option>
-                <option value="name">{dict.packagesSortName}</option>
-              </select>
+              <Dropdown
+                className="pkg-sort" label={dict.packagesSort} disabled={catalogFallback}
+                value={sort} align="right" onChange={next => { setSort(next); setPage(1); }}
+                options={[
+                  { value: 'downloads', label: dict.packagesSortDownloads },
+                  { value: 'recent', label: dict.packagesSortRecent },
+                  { value: 'name', label: dict.packagesSortName },
+                ]}
+              />
             </div>
 
             {catalogFallback && !catalogLoading && !catalogError ? (

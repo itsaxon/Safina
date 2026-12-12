@@ -21,7 +21,7 @@
     Validate names and sizes without launching the app.
 
 .PARAMETER CheckRenderer
-    Check the home shortcuts, empty task board, schedules, and the isolated
+    Check the home composer, sidebar links, empty task board, schedules, and the isolated
     image creation and gallery. No chat, generation or task is submitted.
 
 .PARAMETER Port

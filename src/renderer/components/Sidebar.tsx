@@ -23,7 +23,7 @@ import {
   PinOff,
   Plus,
   Presentation,
-  Bot, ChevronRight, Image, WandSparkles,
+  ChevronRight, Image, WandSparkles,
   RotateCcw,
   Search,
   Settings,
@@ -116,7 +116,6 @@ type SidebarProps = {
   dict: Dict;
   onResizeStart(event: ReactMouseEvent<HTMLDivElement>): void;
   onGallery(): void;
-  botPending: number;
   onSelectSession(id: string): void;
   onOpenGenerated(item: GeneratedContentItem): void;
   onRenameSession(id: string, name: string): void;
@@ -157,7 +156,6 @@ const Sidebar = memo(function Sidebar({
   dict,
   onResizeStart,
   onGallery,
-  botPending,
   onSelectSession,
   onOpenGenerated,
   onRenameSession,
@@ -569,8 +567,6 @@ const Sidebar = memo(function Sidebar({
         return { label: dict.taskBoard, icon: <Columns3 size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'schedule':
         return { label: dict.schedules, icon: <CalendarClock size={16} />, active: page === id, onClick: () => onOpenPage(id) };
-      case 'bot':
-        return { label: dict.bot, icon: <Bot size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'media':
         return { label: dict.mediaStudio, icon: <Images size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'packages':
@@ -665,7 +661,7 @@ const Sidebar = memo(function Sidebar({
                   : session.name
             }
           >
-            {session.botId ? <Bot size={14} className="thread-lead-ico" aria-label={dict.bot} /> : isPinned ? (
+            {isPinned ? (
               <span className="thread-lead-ico" aria-hidden="true">
                 {hasGenerated && primaryArtifactKind ? (
                   <ContentKindIcon kind={primaryArtifactKind} size={13} />
@@ -1141,7 +1137,6 @@ const Sidebar = memo(function Sidebar({
                         >
                           <span className="side-nav-ico">{meta.icon}</span>
                           <span className="side-nav-label">{meta.label}</span>
-                          {navId === 'bot' && botPending > 0 && <span className="side-bot-count">{botPending}</span>}
                           {navId === 'more' && <ChevronRight size={13} />}
                         </button>
                       </div>
@@ -1259,7 +1254,7 @@ const Sidebar = memo(function Sidebar({
         {more && createPortal(
           <div role="dialog" aria-label={dict.navMore} className="side-shortcuts" ref={moreRef} style={more}>
             <h3>{dict.navigation}</h3>
-            {(['bot', 'board', 'schedule', 'media'] as const).filter(id => !sidebarConfig.visibleNavItems[id]).map((id) => {
+            {(['board', 'schedule', 'media'] as const).filter(id => !sidebarConfig.visibleNavItems[id]).map((id) => {
               const meta = navItemMeta(id);
               return <button type="button" key={id} onClick={() => { setMore(null); meta.onClick(); }}>
                 {id === 'media' ? <WandSparkles size={16} /> : meta.icon}{meta.label}

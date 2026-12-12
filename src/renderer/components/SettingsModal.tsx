@@ -24,15 +24,17 @@ import type {
   InstalledPackage,
   PiConfigPatch,
   PiConfigSnapshot,
-  PiModelInfo,
 } from '@shared/types';
 import { getPi } from '../api';
 import type { Dict, Locale } from '../i18n';
 import SafinaLogo from './SafinaLogo';
-import { thinkingLabel } from '../i18n';
+import { thinkingDescription, thinkingLabel } from '../i18n';
 import type { Appearance, ThemeMode } from '../theme';
-import type { AppPrefs, ChatFontSize, RimSpeed, RuntimeInfo } from '../ui-types';
-import { errorText, formatModelName, formatProviderName, modelBrand, modelRef } from '../utils';
+import type { AppPrefs, ChatFontSize, ModelMenuState, RimSpeed, RuntimeInfo } from '../ui-types';
+import { errorText, modelRef } from '../utils';
+import { findModel } from '../model-catalog';
+import { Dropdown } from './Dropdown';
+import { ModelSelect } from './ModelSelect';
 import type { WorkspaceEntry } from './Sidebar';
 import ThemeSettings from './ThemeSettings';
 import './SettingsModal.css';
@@ -54,7 +56,8 @@ type SettingsModalProps = {
   locale: Locale;
   prefs: AppPrefs;
   runtimeInfo: RuntimeInfo | null;
-  globalModels: PiModelInfo[];
+  globalModels: ModelMenuState;
+  onLoadModels(): void;
   workspaces: WorkspaceEntry[];
   hiddenScopes: string[];
   sessionCount: number;
@@ -64,7 +67,7 @@ type SettingsModalProps = {
   onLocaleChange(locale: Locale): void;
   onPrefsChange(patch: Partial<AppPrefs>): void;
   onDefaultModelChange?(ref: string): void;
-  onDefaultThinkingChange?(level: string): void;
+  onDefaultThinkingChange?(level?: string): void;
   onToggleHiddenScope(key: string): void;
   onShowAllScopes(): void;
   onAddWorkspace(): void;
@@ -72,8 +75,6 @@ type SettingsModalProps = {
   onOpenPackages(): void;
   onClose(): void;
 };
-
-const THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'max'] as const;
 
 function defaultModelRef(config: PiConfigSnapshot | null): string {
   const id = config?.defaultModel;
@@ -89,6 +90,7 @@ export default function SettingsModal({
   prefs,
   runtimeInfo,
   globalModels,
+  onLoadModels,
   workspaces,
   hiddenScopes,
   sessionCount,
@@ -214,7 +216,7 @@ export default function SettingsModal({
       const next = await api.updatePiConfig(patch);
       setPiConfig(next);
       if (patch.defaultModel) onDefaultModelChange?.(defaultModelRef(next));
-      if (patch.defaultThinkingLevel) onDefaultThinkingChange?.(patch.defaultThinkingLevel);
+      if (patch.defaultThinkingLevel !== undefined) onDefaultThinkingChange?.(next.defaultThinkingLevel);
       showToast(isZh ? '已保存 pi 设置' : 'pi settings saved');
     } catch (error) {
       showToast(errorText(error), true);
@@ -288,21 +290,21 @@ export default function SettingsModal({
       },
       {
         id: 'models',
-        group: isZh ? '智能体' : 'Agent',
+        group: isZh ? '模型与扩展' : 'Models & extensions',
         label: isZh ? '模型与行为' : 'Models & behavior',
         keywords: 'models thinking slider default compact retry steering followup 模型 推理 思考 压缩 重试 补充指令 排队追问',
         icon: Cpu,
       },
       {
         id: 'instructions',
-        group: isZh ? '智能体' : 'Agent',
+        group: isZh ? '模型与扩展' : 'Models & extensions',
         label: isZh ? '全局指令' : 'Instructions',
         keywords: 'instructions agents.md system prompt rules 全局指令 提示词 规则',
         icon: FileText,
       },
       {
         id: 'packages',
-        group: isZh ? '智能体' : 'Agent',
+        group: isZh ? '模型与扩展' : 'Models & extensions',
         label: dict.packages,
         keywords: 'packages extensions skills themes prompts 扩展 市场 插件 技能',
         icon: Package,
@@ -339,27 +341,12 @@ export default function SettingsModal({
     }
   }, [query, filteredNav, activeTab]);
 
-  const settingsModelGroups = useMemo(() => {
-    const map = new Map<string, { key: string; label: string; items: PiModelInfo[] }>();
-    for (const m of globalModels) {
-      const brand = modelBrand(m.id || m.name);
-      const key = brand ?? (m.provider || 'other');
-      const label = brand ?? (formatProviderName(m.provider) || m.provider || dict.model);
-      const g = map.get(key) ?? { key, label, items: [] };
-      g.items.push(m);
-      map.set(key, g);
-    }
-    return [...map.values()];
-  }, [globalModels, dict.model]);
-
   if (!open) return null;
 
   const hiddenSet = new Set(hiddenScopes);
   const currentDefaultModel = defaultModelRef(piConfig);
-  const currentThinking = piConfig?.defaultThinkingLevel || 'medium';
-  const configuredModel = globalModels.find((m) => modelRef(m) === currentDefaultModel);
-  const levels = configuredModel?.thinkingLevels;
-  const thinkingLevels = levels?.length ? levels : THINKING_LEVELS;
+  const currentThinking = piConfig?.defaultThinkingLevel ?? '';
+  const thinkingLevels = findModel(globalModels.items, currentDefaultModel)?.thinkingLevels ?? [];
   const configBusy = !piConfig || savingConfig || savingInstructions;
   const settingsDisabled = configBusy || !getPi().updatePiConfig;
   const hasDraft = instructionsDraft !== null && instructionsDraft !== piConfig?.globalInstructions;
@@ -580,18 +567,17 @@ export default function SettingsModal({
                           : 'Choose the app to use for Open in Editor'}
                       </div>
                     </div>
-                    <select
-                      className="st-select"
-                      aria-label={isZh ? '外部代码编辑器' : 'Code editor'}
-                      value={prefs.editorCmd}
-                      onChange={(e) => onPrefsChange({ editorCmd: e.target.value })}
-                    >
-                      <option value="code">VS Code (code)</option>
-                      <option value="cursor">Cursor (cursor)</option>
-                      <option value="windsurf">Windsurf (windsurf)</option>
-                      <option value="trae">Trae (trae)</option>
-                      <option value="zed">Zed (zed)</option>
-                    </select>
+                    <Dropdown
+                      className="st-select" name="editor" label={isZh ? '外部代码编辑器' : 'Code editor'}
+                      value={prefs.editorCmd} onChange={editorCmd => onPrefsChange({ editorCmd })}
+                      align="right" options={[
+                        { value: 'code', label: 'VS Code', title: 'code' },
+                        { value: 'cursor', label: 'Cursor', title: 'cursor' },
+                        { value: 'windsurf', label: 'Windsurf', title: 'windsurf' },
+                        { value: 'trae', label: 'Trae', title: 'trae' },
+                        { value: 'zed', label: 'Zed', title: 'zed' },
+                      ]}
+                    />
                   </div>
 
                   <label className="st-row is-clickable">
@@ -778,42 +764,25 @@ export default function SettingsModal({
                         {isZh ? '开始新对话时使用的模型' : 'Model used for new chats'}
                       </div>
                     </div>
-                    <select
-                      className="st-select st-select-wide"
-                      value={currentDefaultModel}
-                      disabled={settingsDisabled || !globalModels.length}
-                      aria-label={isZh ? '默认模型' : 'Default model'}
-                      title={currentDefaultModel}
-                      onChange={(e) => {
-                        const model = globalModels.find((m) => modelRef(m) === e.target.value);
-                        if (model) {
-                          void patchPiConfig({
-                            defaultProvider: model.provider,
-                            defaultModel: model.id || model.name,
-                          });
-                        }
+                    <ModelSelect
+                      className="st-select st-select-wide" name="defaultModel" dict={dict}
+                      label={isZh ? '默认模型' : 'Default model'}
+                      value={currentDefaultModel} models={globalModels.items}
+                      loading={globalModels.status === 'loading'} error={globalModels.message}
+                      disabled={settingsDisabled} onOpen={onLoadModels}
+                      onChange={next => {
+                        const model = findModel(globalModels.items, next);
+                        if (!model) return;
+                        const supported = model.thinkingLevels;
+                        // Clear an incompatible override in the same write as the model change.
+                        const reset = currentThinking && supported?.length && !supported.includes(currentThinking);
+                        void patchPiConfig({
+                          defaultProvider: model.provider,
+                          defaultModel: model.id || model.name,
+                          ...(reset ? { defaultThinkingLevel: '' } : {}),
+                        });
                       }}
-                    >
-                      {!currentDefaultModel ? (
-                        <option value="">{globalModels.length ? dict.defaultLabel : dict.noModels}</option>
-                      ) : null}
-                      {settingsModelGroups.map((group) => (
-                        <optgroup key={group.key} label={group.label}>
-                          {group.items.map((m) => {
-                            const ref = modelRef(m);
-                            return (
-                              <option key={ref} value={ref}>
-                                {formatModelName(m.id || m.name)}{m.provider ? ` · ${m.provider}` : ''}
-                              </option>
-                            );
-                          })}
-                        </optgroup>
-                      ))}
-                      {currentDefaultModel &&
-                      !globalModels.some((m) => modelRef(m) === currentDefaultModel) ? (
-                        <option value={currentDefaultModel}>{formatModelName(currentDefaultModel)}</option>
-                      ) : null}
-                    </select>
+                    />
                   </div>
 
                   <div className="st-row">
@@ -823,20 +792,19 @@ export default function SettingsModal({
                         {isZh ? '仅适用于支持推理的模型' : 'Applied to reasoning-capable models'}
                       </div>
                     </div>
-                    <div className="seg-ctrl">
-                      {thinkingLevels.map((lvl) => (
-                        <button
-                          key={lvl}
-                          type="button"
-                          disabled={settingsDisabled}
-                          aria-pressed={currentThinking === lvl}
-                          className={`seg-opt${currentThinking === lvl ? ' active' : ''}`}
-                          onClick={() => void patchPiConfig({ defaultThinkingLevel: lvl })}
-                        >
-                          {thinkingLabel(lvl, dict)}
-                        </button>
-                      ))}
-                    </div>
+                    <Dropdown
+                      className="st-select" name="defaultThinking" align="right"
+                      label={isZh ? '默认思考强度' : 'Default reasoning effort'}
+                      value={thinkingLevels.includes(currentThinking) ? currentThinking : ''}
+                      disabled={settingsDisabled || !thinkingLevels.length}
+                      options={[
+                        { value: '', label: dict.defaultLabel },
+                        ...thinkingLevels.map(value => ({
+                          value, label: thinkingLabel(value, dict), title: thinkingDescription(value, dict),
+                        })),
+                      ]}
+                      onChange={defaultThinkingLevel => void patchPiConfig({ defaultThinkingLevel })}
+                    />
                   </div>
                 </div>
 

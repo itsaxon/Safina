@@ -1,12 +1,13 @@
-import { ArrowUpRight, Bot, CalendarClock, ChevronDown, Clock3, Folder, ListChecks, Loader2, Pause, Pencil, Play, RotateCw, Square } from 'lucide-react';
+import { ArrowUpRight, CalendarClock, Clock3, Folder, ListChecks, Loader2, Pause, Pencil, Play, RotateCw, Square } from 'lucide-react';
 import { boardColumns, type Task, type TaskStatus } from '@shared/tasks';
 import { basename } from '../utils';
+import { Dropdown } from './Dropdown';
 import { RunStatus, consumed, expired, running, type Labels, type TaskIntent, type View } from './TaskBoardUi';
 
-function TaskTiming({ task, text, disabled }: { task: Task; text: Labels; disabled: boolean }) {
+function TaskTiming({ task, text }: { task: Task; text: Labels }) {
   if (!task.schedule) return null;
   const next = expired(task) ? text.reschedule : task.paused ? text.paused :
-    consumed(task) ? text.ended : disabled ? text.paused : task.nextRunAt ? `${text.next} · ${text.date(task.nextRunAt)}` : '';
+    consumed(task) ? text.ended : task.nextRunAt ? `${text.next} · ${text.date(task.nextRunAt)}` : '';
   return (
     <div className="task-timing">
       <div><Clock3 size={13} />{text.describe(task.schedule)}</div>
@@ -15,13 +16,12 @@ function TaskTiming({ task, text, disabled }: { task: Task; text: Labels; disabl
   );
 }
 
-export function TaskCard({ task, view, text, busy, botEnabled, onMove, onDrag, onDialog, onCancel, onPause, onChat }: {
-  task: Task; view: View; text: Labels; busy: boolean; botEnabled: boolean;
+export function TaskCard({ task, view, text, busy, onMove, onDrag, onDialog, onCancel, onPause, onChat }: {
+  task: Task; view: View; text: Labels; busy: boolean;
   onMove(status: TaskStatus): void; onDrag(id: string | null): void; onDialog(kind: TaskIntent): void;
   onCancel(): void; onPause(): void; onChat(id: string, sessionFile?: string): void;
 }) {
   const active = running(task);
-  const disabled = !!task.botId && !botEnabled;
   const priority = task.priority ?? 'normal';
   const movable = !active && !busy;
   const run = task.lastRun;
@@ -51,8 +51,7 @@ export function TaskCard({ task, view, text, busy, botEnabled, onMove, onDrag, o
           onClick={() => onDialog(view === 'board' || active || run ? 'result' : 'edit')}>{task.title}</button>
         <p title={task.prompt}>{task.prompt}</p>
         {view === 'schedule' && <div className="task-folder" title={task.cwd}><Folder size={13} /><span>{basename(task.cwd) || task.cwd}</span></div>}
-        {(task.botId || !!task.checklist?.length || task.feedback) && <div className="task-badges">
-          {task.botId && <span><Bot size={13}/>{disabled ? text.botDisabled : text.dict.bot}</span>}
+        {(!!task.checklist?.length || (task.feedback && task.status === 'todo')) && <div className="task-badges">
           {!!task.checklist?.length && <span title={text.checks}><ListChecks size={13}/>
             {task.checklist.filter(item => item.done).length}/{task.checklist.length}
           </span>}
@@ -61,7 +60,7 @@ export function TaskCard({ task, view, text, busy, botEnabled, onMove, onDrag, o
           </span>}
         </div>}
       </div>
-      {task.schedule && <TaskTiming task={task} text={text} disabled={disabled} />}
+      {task.schedule && <TaskTiming task={task} text={text} />}
       {run && (
         <div className="task-recent">
           <button type="button" className="task-result" title={text.result}
@@ -77,13 +76,9 @@ export function TaskCard({ task, view, text, busy, botEnabled, onMove, onDrag, o
       )}
       <div className="task-actions">
         {view === 'board' && (
-          <div className="task-status-picker">
-            <select className="task-move" disabled={!movable} value={task.status} title={text.status}
-              aria-label={label(text.status)} onChange={(e) => onMove(e.target.value as TaskStatus)}>
-              {boardColumns.map((s) => <option key={s} value={s}>{text.columns[s]}</option>)}
-            </select>
-            <ChevronDown size={12} />
-          </div>
+          <Dropdown className="task-move" disabled={!movable} value={task.status}
+            label={label(text.status)} onChange={onMove}
+            options={boardColumns.map(value => ({ value, label: text.columns[value] }))} />
         )}
         {busy && <Loader2 size={14} className="spin" />}
         {task.schedule && !consumed(task) && (
@@ -105,7 +100,7 @@ export function TaskCard({ task, view, text, busy, botEnabled, onMove, onDrag, o
           <button type="button" className="task-button task-review" disabled={busy} title={text.accept}
             aria-label={label(text.accept)} onClick={() => onDialog('result')}>{text.t('验收', 'Review')}</button>
         ) : (
-          <button type="button" className="task-button task-run" disabled={busy || disabled} title={disabled ? text.botDisabled : text.run}
+          <button type="button" className="task-button task-run" disabled={busy} title={text.run}
             aria-label={label(text.run)} onClick={() => onDialog('run')}><Play size={12} />{text.t('运行', 'Run')}</button>
         )}
       </div>
