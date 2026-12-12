@@ -8,7 +8,6 @@
   const D = {
     canvasHome: ['Back to create', '作成画面に戻る', '返回创作首页'],
     resetDraft: ['Reset', 'リセット', '重置'],
-    estimate: ['Est.', '見積もり', '预计'],
     attachChat: ['Attach to chat', 'チャットに添付', '添加到对话'],
     // home
     index: ['Index', 'トップ', '首页'],
@@ -130,8 +129,6 @@
     genCount: ['Count', '枚数', '张数'],
     genCountMinus: ['One fewer', '1枚減らす', '减少一张'],
     genCountPlus: ['One more', '1枚増やす', '增加一张'],
-    genCostUnknown: ['Price unavailable', '料金未設定', '暂无报价'],
-    genCostTotal: ['Estimated total', '合計見込み', '预计合计'],
     genSubmit: ['Generate', '生成', '生成'],
     genCancel: ['Cancel', 'キャンセル', '取消'],
     genDelete: ['Delete', '削除', '删除'],

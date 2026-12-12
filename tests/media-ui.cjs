@@ -4,7 +4,7 @@ const { resolve, join } = require('node:path');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { registerMediaScheme, registerMedia } = require(resolve(process.env.SAFINA_TEST_MAIN || 'dist/main', 'media.js'));
-const out = resolve('.test-build/ui');
+const out = resolve(process.env.SAFINA_TEST_MEDIA_OUT || '.test-build/ui');
 fs.mkdirSync(out, { recursive: true });
 const profile = fs.mkdtempSync(join(out, 'studio-'));
 app.setPath('userData', profile);
@@ -140,9 +140,10 @@ async function verify() {
     }
   };
   const checkLayout = async () => {
-    const { stage, composer, empty, promptWidth, ...ui } = await create(`(() => {
+    const { stage, composer, empty, promptWidth, insets, ...ui } = await create(`(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
       const stage = rect('.gen-stage'), composer = rect('#gen-composer');
+      const editor = rect('.prompt-editor'), submit = document.querySelector('#gen-submit');
       const reachable = selector => {
         const box = rect(selector);
         const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
@@ -153,6 +154,8 @@ async function verify() {
         stage: stage.toJSON(), composer: composer.toJSON(),
         empty: document.querySelector('#gen-empty').offsetHeight ? rect('#gen-empty').toJSON() : null,
         promptWidth: rect('#gen-prompt').width,
+        insets: [stage.left, innerWidth - editor.right, stage.top, innerHeight - stage.bottom, editor.left - stage.right],
+        plainSubmit: submit.textContent.trim() === '生成' && !submit.querySelector('.gen-cost,#gen-cost-total'),
         sideBySide: stage.width > 0 && stage.right <= composer.left + 1,
         fitsFrame: stage.width >= 160 && stage.height >= 190 && composer.width >= 230
           && stage.left >= -1 && stage.top >= -1 && stage.bottom <= innerHeight + 1
@@ -172,7 +175,7 @@ async function verify() {
         return { selector, x, y, width, height, scrollHeight: el.scrollHeight };
       })]`));
     }
-    assert.deepEqual(ui, { sideBySide: true, fitsFrame: true, noOverflow: true, prompt: true, submit: true });
+    assert.deepEqual(ui, { plainSubmit: true, sideBySide: true, fitsFrame: true, noOverflow: true, prompt: true, submit: true });
     const viewport = win.getContentSize().join('x');
     if (empty) {
       sameBox(empty, stage, 'Empty canvas', 2);
@@ -191,8 +194,11 @@ async function verify() {
     }
     if (viewport === '1920x1080' || viewport === '2048x1112') {
       assert.ok(promptWidth >= 420 && promptWidth <= 490, 'Bound the prompt line length, got ' + promptWidth);
-      assert.ok(stage.width >= 720 && stage.width <= 840 && stage.height >= 760 && stage.height <= 840,
-        `Unexpected canvas size at ${viewport}: ${stage.width} x ${stage.height}, prompt ${promptWidth}`);
+      const [left, right, top, bottom] = insets;
+      assert.ok(insets.every(px => px >= 12 && px <= 28) && Math.abs(left - right) < 1 && Math.abs(top - bottom) < 1,
+        `Excess workspace gaps at ${viewport} (left, right, top, bottom, columns): ${insets}`);
+      const tabOffset = await run("$('.media-selector').getBoundingClientRect().left - $('.media-studio iframe[src$=\"#generate\"]').getBoundingClientRect().left");
+      assert.ok(Math.abs(stage.left - tabOffset) <= 1, 'Align the wide canvas with the creation tab');
     }
     assert.ok(await create(`(() => {
       const rows = [...document.querySelectorAll('.prompt-editor, .model-row, .ratio-row, .output-options .param, #gen-submit')]
@@ -340,6 +346,7 @@ async function verify() {
   await waitStudio("!!document.querySelector('#gen-ratio > button[data-ratio=\"1:1\"][aria-pressed=true]')");
   await click('#gen-count-plus');
   assert.equal(await create("document.querySelector('#gen-count').value"), '2');
+  await checkLayout();
   await click('#gen-count-minus');
   assert.equal(await create("document.querySelector('#gen-count').value"), '1');
   win.setContentSize(880, 580);
@@ -691,6 +698,8 @@ async function verify() {
   await create("window.modelBeforeReload = document.querySelector('[data-gen-model]'); void 0");
   await run("$('#image-limit').form.requestSubmit()");
   await until("!window.modelBeforeReload.isConnected", '#generate');
+  assert.equal(await create("fetch('/api/session/spend').then(r => r.json()).then(data => data.limitCny)"), 13.25);
+  assert.equal(await create("document.querySelector('#gen-submit').textContent.trim()"), '生成');
   assert.equal(await create("document.querySelector('[data-gen-model][aria-selected=true]').dataset.genProvider"), 'ark');
   // Switching the default back to Automatic selects the first available provider.
   await closeSettings();

@@ -293,7 +293,7 @@ async function verify() {
     await run("document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true,cancelable:true}))");
     await until("document.activeElement === $('.st-search input')");
     await run("setInput('.st-search input', '默认 模型')");
-    await until("all('.st-nav-item').length === 2 && !!$('[data-setting=model][data-match]')");
+    await until("all('.st-nav-item').length === 3 && !!$('[data-setting=model][data-match]')");
     await snap('settings-search');
     await run("press('ArrowDown'); press('ArrowDown')");
     await until("!!$('[data-setting=image-model][data-match]') && !!$('#image-limit:not(:disabled)')");
@@ -304,13 +304,13 @@ async function verify() {
     await run("press('Enter')");
     await until("document.activeElement === $('#image-limit')");
     await run("press('Escape')");
-    await until("all('.st-nav-item').length === 9 && !$('.st-window [data-match]')");
+    await until("all('.st-nav-item').length === 10 && !$('.st-window [data-match]')");
     await run("$('#st-tab-instructions').click()");
     await until("$('.st-instructions-area')?.value === '保留未保存的草稿' && !$('.st-draft-dot')");
     await run("$('#st-tab-models').click()");
     await until("$('[name=defaultModel]')?.value === 'qwen/beta' && $('[name=defaultThinking]')?.value === 'low'");
     await run("setInput('.st-search input', 'api密钥')");
-    await until("all('.st-nav-item').length === 2 && !!$('[data-setting=key][data-match]')");
+    await until("all('.st-nav-item').length === 3 && !!$('[data-setting=key][data-match]')");
     await run("press('Enter')");
     await until("document.activeElement === $('#text-key-input')");
     await run("setInput('.st-search input', '输入框动效')");
@@ -324,7 +324,7 @@ async function verify() {
     await run("setInput('.st-search input', 'no such preference')");
     await until("!!$('.st-no-results')");
     await run("press('Escape')");
-    await until("!$('.st-no-results') && all('.st-nav-item').length === 9");
+    await until("!$('.st-no-results') && all('.st-nav-item').length === 10");
     await run("press('Escape')");
     await until("!$('.modal-settings') && !$('.main').inert");
     await run("document.dispatchEvent(new KeyboardEvent('keydown',{key:',',code:'Comma',ctrlKey:true,bubbles:true,cancelable:true}))");
@@ -339,7 +339,7 @@ async function verify() {
     await until("!!$('[data-setting=notify][data-match]')");
     await checkLayout();
     await run("press('Escape')");
-    await until("all('.st-nav-item').length === 9");
+    await until("all('.st-nav-item').length === 10");
     await run("press('Escape')");
     await until("!$('.modal-settings') && !$('.main').inert");
     assert.deepEqual(errors, []);

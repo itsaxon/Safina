@@ -1,0 +1,17 @@
+Safina launches the unmodified Windows x64 FFmpeg and FFprobe programs as separate executables.
+These third-party programs have separate licenses. See GPL-3.0.txt in this directory.
+
+FFmpeg N-92722-gf22fcd4483
+Copyright (c) 2000-2018 the FFmpeg developers
+Binary package @ffmpeg-installer/win32-x64 4.1.0
+https://www.npmjs.com/package/@ffmpeg-installer/win32-x64/v/4.1.0
+https://github.com/FFmpeg/FFmpeg/tree/f22fcd4483
+
+FFprobe 2023-02-13-git-2296078397-essentials_build-www.gyan.dev
+Copyright (c) 2007-2023 the FFmpeg developers
+Binary package @ffprobe-installer/win32-x64 5.1.0
+https://www.npmjs.com/package/@ffprobe-installer/win32-x64/v/5.1.0
+https://github.com/FFmpeg/FFmpeg/tree/2296078397
+
+The commands ffmpeg -version and ffprobe -version print each build configuration.
+Project and source repository https://ffmpeg.org/

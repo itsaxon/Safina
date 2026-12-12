@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyState, MediaProvider, MediaSettings, MediaSettingsPatch, TextProvider } from '@shared/types';
+import type { VideoProvider } from '@shared/video';
 import { getPi } from '../api';
 import { Dropdown } from './Dropdown';
 import './ModelSettings.css';
@@ -7,8 +8,8 @@ import './ModelSettings.css';
 type Common = { zh: boolean; toast(message: string, error?: boolean): void };
 type HistoryAction = 'restore' | 'clear';
 
-function KeyEditor<P extends string>({ zh, toast, labels, initial, kind, change, known = [] }: Common & {
-  kind: 'image' | 'text';
+export function KeyEditor<P extends string>({ zh, toast, labels, initial, kind, change, known = [] }: Common & {
+  kind: 'image' | 'text' | 'video';
   labels: Record<P, string>;
   initial: P;
   known?: string[];
@@ -25,7 +26,7 @@ function KeyEditor<P extends string>({ zh, toast, labels, initial, kind, change,
   const [revision, setRevision] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const image = kind === 'image';
-  const id = image ? 'studio-key-input' : 'text-key-input';
+  const id = image ? 'studio-key-input' : kind + '-key-input';
   const status = state?.providers[provider];
   const available = state?.encryptedStorage;
   const detail = (id: P) => {
@@ -46,14 +47,14 @@ function KeyEditor<P extends string>({ zh, toast, labels, initial, kind, change,
     let current = true;
     setFailed(false);
     const api = getPi();
-    const read = image ? api.mediaKeys : api.textKeys;
+    const read = image ? api.mediaKeys : kind === 'video' ? api.video?.keys : api.textKeys;
     if (!read) { setFailed(true); return; }
     void read().then(
       result => { if (current) setState(result as KeyState<P>); },
       () => { if (current) setFailed(true); },
     );
     return () => { current = false; };
-  }, [image, revision]);
+  }, [image, kind, revision]);
 
   const save = async (remove: boolean) => {
     const value = remove ? null : input.current?.value.trim();
@@ -68,6 +69,7 @@ function KeyEditor<P extends string>({ zh, toast, labels, initial, kind, change,
     try {
       const api = getPi();
       const result = image ? await api.mediaKeys?.(provider as MediaProvider, value)
+        : kind === 'video' ? await api.video?.keys(provider as VideoProvider, value)
         : await api.textKeys?.(provider as TextProvider, value);
       if (!result) throw new Error();
       setState(result as KeyState<P>);

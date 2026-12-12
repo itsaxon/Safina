@@ -1,6 +1,6 @@
 {
   "name": "pi-studio",
-  "version": "0.3.13",
+  "version": "0.3.14",
   "private": true,
   "description": "Safina — minimalist desktop studio for the local pi coding agent",
   "author": "itsaxon",
@@ -11,7 +11,7 @@
     "dev": "concurrently -k \"vite\" \"npm:dev:electron\"",
     "dev:electron": "npm run build:main && wait-on tcp:5273 && cross-env PI_STUDIO_DEV=1 electron .",
     "test": "tsc -p tsconfig.tests.json && node --test \".test-build/tests/*.test.js\" tests/media.test.cjs tests/gallery-archive.test.cjs",
-    "test:ui": "npm run build && electron tests/ui.cjs && electron tests/home-layout.cjs && electron tests/sidebar-ui.cjs && electron tests/rim-ui.cjs && electron tests/thinking-ui.cjs && electron tests/preferences-ui.cjs && electron tests/models-ui.cjs && electron tests/workbench.cjs && electron tests/tasks-ui.cjs && electron tests/media-ui.cjs",
+    "test:ui": "npm run build && electron tests/ui.cjs && electron tests/home-layout.cjs && electron tests/sidebar-ui.cjs && electron tests/rim-ui.cjs && electron tests/thinking-ui.cjs && electron tests/preferences-ui.cjs && electron tests/models-ui.cjs && electron tests/workbench.cjs && electron tests/tasks-ui.cjs && electron tests/media-ui.cjs && electron tests/video-ui.cjs",
     "build": "npm run build:renderer && npm run build:main",
     "build:renderer": "vite build",
     "build:main": "tsc -p tsconfig.main.json",
@@ -53,7 +53,9 @@
     },
     "files": [
       "dist/**/*",
-      "package.json"
+      "package.json",
+      "!node_modules/@ffmpeg-installer/**",
+      "!node_modules/@ffprobe-installer/**"
     ],
     "win": {
       "target": [
@@ -85,6 +87,9 @@
       "artifactName": "Safina-Portable-${version}.${ext}"
     },
     "extraResources": [
+      { "from": "node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe", "to": "video/ffmpeg.exe" },
+      { "from": "node_modules/@ffprobe-installer/win32-x64/ffprobe.exe", "to": "video/ffprobe.exe" },
+      { "from": "resources/video", "to": "video" },
       {
         "from": "dist/main/pi-thinking.js",
         "to": "pi-thinking.cjs"
@@ -105,10 +110,23 @@
         "from": "resources/real-media",
         "to": "real-media",
         "filter": [
-          "desktop.cjs", "server/**/*.mjs",
-          "index.html", "generate.js", "i18n.js", "creator.js", "creator.css", "motion.js",
-          "gallery.html", "gallery.js", "gallery.css", "picker.css", "picker.js",
-          "LICENSE", "NOTICE", "providers.local.example.json", "!works.js"
+          "desktop.cjs",
+          "server/**/*.mjs",
+          "index.html",
+          "generate.js",
+          "i18n.js",
+          "creator.js",
+          "creator.css",
+          "motion.js",
+          "gallery.html",
+          "gallery.js",
+          "gallery.css",
+          "picker.css",
+          "picker.js",
+          "LICENSE",
+          "NOTICE",
+          "providers.local.example.json",
+          "!works.js"
         ]
       }
     ]
@@ -116,5 +134,9 @@
   "allowScripts": {
     "electron@33.4.11": true,
     "esbuild@0.25.12": true
+  },
+  "optionalDependencies": {
+    "@ffmpeg-installer/win32-x64": "4.1.0",
+    "@ffprobe-installer/win32-x64": "5.1.0"
   }
 }

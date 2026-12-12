@@ -14,7 +14,9 @@ automatic chat titles and follow-up suggestions.
 - Choose from models reported by pi, grouped by provider. Search by model name or ID and adjust supported thinking levels separately.
 - Choose a theme and customize button, text and background colors in **Settings → Appearance**.
 - Search project files, view changes and inspect sources in the tabbed workspace.
-- In **Create images**, start with a prompt or a local example, add references and choose model settings. Browse and favorite images, import a REAL MEDIA gallery, or attach a result to a chat.
+- In **Create images**, start with a prompt, add references and choose model settings. Browse and favorite images, import a REAL MEDIA gallery, or attach a result to a chat.
+- In **Create videos**, turn a script into episodes, reusable assets and shots. Import media or generate it, compare takes, trim and arrange clips, then mix dialogue and music. Export MP4, subtitles or a Jianying draft locally.
+- Set the video provider under **Settings → Video models**. Text planning uses your selected pi model. Stills use the image studio default and its spending limit. Video requests are billed separately. Stopping local polling may leave a remote job running.
 - Start chats in a project folder or reopen a saved pi chat.
 - Read each reply as it streams. Expand the work log to inspect tool calls, errors and output.
 - Attach images, edit messages or start a conversation branch.
@@ -63,4 +65,5 @@ through a preload bridge. See the [architecture overview](docs/ARCHITECTURE.md).
 
 Safina uses the MIT license. The integrated REAL MEDIA code is distributed under
 [Apache-2.0](resources/real-media/LICENSE) with its [notice](resources/real-media/NOTICE).
-Your personal gallery and model credentials are excluded from the app package.
+Video export uses the separate Windows x64 FFmpeg and FFprobe executables supplied by the optional npm packages. See [the third-party notices](resources/video/NOTICE.txt).
+Your personal gallery, video projects and model credentials are excluded from the app package.

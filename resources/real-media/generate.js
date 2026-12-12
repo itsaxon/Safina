@@ -81,7 +81,6 @@
     count: 'gen-count',
     countMinus: 'gen-count-minus',
     countPlus: 'gen-count-plus',
-    costTotal: 'gen-cost-total',
     submit: 'gen-submit',
     composer: 'gen-composer',
     advancedToggle: 'gen-advanced-toggle',
@@ -795,7 +794,6 @@
       if (els.count && els.count.value !== String(state.count)) els.count.value = String(state.count);
       if (els.countMinus) els.countMinus.disabled = state.count <= 1;
       if (els.countPlus) els.countPlus.disabled = state.count >= COUNT_MAX;
-      renderCost();
     }
 
     function syncNegative() {
@@ -873,18 +871,6 @@
           if (el.open) closeOtherChips(el);
         });
       }
-    }
-
-    function renderCost() {
-      const model = currentModel();
-      const unit = unitPriceForSelection(model, state.width, state.height);
-      const unknown = unit == null;
-      els.costTotal.closest('.gen-cost').classList.toggle('is-unknown', unknown);
-      if (unknown) {
-        setText(els.costTotal, tx('genCostUnknown'));
-        return;
-      }
-      setText(els.costTotal, money(Number(unit) * state.count));
     }
 
     function unique(values) {
@@ -1016,7 +1002,6 @@
       state.height = size ? size.height : null;
       if (size && size.tier !== state.tier) state.tier = size.tier;
       setText(els.sizeReadout, size ? `${size.width} × ${size.height}` : '—');
-      renderCost();
       updateSubmit();
     }
 
@@ -1070,7 +1055,6 @@
       renderChoices();
       syncNegative();
       syncAdvanced();
-      renderCost();
       updateCount();
       updateSubmit();
       if (currentModel()) savePrefs();
@@ -2259,7 +2243,6 @@
       renderChoices();
       updateCount();
       updatePromptCount();
-      renderCost();
       updateSubmit();
       savePrefs();
       state.prefill = null;

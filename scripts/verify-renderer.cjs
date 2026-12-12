@@ -90,8 +90,8 @@ async function verify() {
   }
   const until = (label, expression) => waitFor(label, () => evaluate(expression));
   async function click(selector) {
-    // Require a visible, enabled button with a clickable center. Only navigate
-    // between existing pages. Never submit a task, chat or generation request.
+    // Require a visible, enabled button with a clickable center. Use isolated local drafts.
+    // Never submit a task, chat or generation request.
     await until(selector, `(() => {
       const button = document.querySelector(${JSON.stringify(selector)});
       if (!button || button.disabled) return false;
@@ -170,6 +170,22 @@ async function verify() {
     await until('empty gallery', `document.querySelectorAll('.media-start button').length === 2 &&
       document.querySelectorAll('.media-tools button').length === 3`);
     console.log('  OK  Isolated gallery frame and empty library');
+    await click('.side-nav-row[data-page=video]');
+    await until('video studio', `document.querySelector('.video-studio [name=dramaTitle]')?.clientWidth > 0 &&
+      document.querySelector('[data-drama=create]')?.disabled && document.querySelector('[data-drama=plan]')?.disabled`);
+    await evaluate(`(() => {
+      const input = document.querySelector('[name=dramaTitle]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input, 'Offline smoke');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await click('[data-drama=create]');
+    await until('saved project', `window.pi.video.load().then(lib => lib.projects[0]?.title === 'Offline smoke')`);
+    await click('[data-step=shots]');
+    await click('[data-drama=add-shot]');
+    await until('manual shot', `window.pi.video.load().then(lib => lib.projects[0].episodes[0].shots.length === 1)`);
+    await click('[data-step=edit]');
+    await until('edit workspace', `document.querySelector('[data-drama=cut]')?.clientWidth > 0`);
+    console.log('  OK  Packaged video studio, project storage, shots and timeline');
     await click('.side-brand-btn');
     await until('return home', `Boolean(document.querySelector('.home-toolbar'))`);
     assert.deepEqual(errors, []);

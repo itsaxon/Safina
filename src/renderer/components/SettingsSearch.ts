@@ -33,6 +33,12 @@ const targets: Record<SettingsTab, Target[]> = {
     ['steer', '补充指令的发送方式', 'Steering queue mode', '逐条'],
     ['follow', '排队追问的发送方式', 'Follow-up queue mode', '逐条'],
   ],
+  videos: [
+    ['video-model', '默认模型', 'Default model', '视频创作 短剧'],
+    ['provider', '供应商', 'Provider', '火山方舟 阿里百炼 Wan MiniMax Seedance'],
+    ['key', 'API 密钥', 'API key', '凭据 token credential'],
+    ['writers', '创作指令', 'Writing instructions', '剧本 分镜 提示词'],
+  ],
   images: [
     ['image-model', '默认模型', 'Default model', '图像创作 图片模型 生图'],
     ['budget', '单次运行费用上限', 'Spend limit per launch', '预算 花费 限额 成本 budget cost'],

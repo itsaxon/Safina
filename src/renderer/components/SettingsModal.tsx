@@ -10,6 +10,7 @@ import {
   FolderOpen,
   FolderPlus,
   Images,
+  Clapperboard,
   Keyboard,
   Loader2,
   Package,
@@ -37,6 +38,7 @@ import { findModel, selectedThinking } from '../model-catalog';
 import { Dropdown } from './Dropdown';
 import { ModelSelect } from './ModelSelect';
 import type { WorkspaceEntry } from './Sidebar';
+import { VideoPreferences } from './video/VideoPreferences';
 import { ImagePreferences, TextCredentials } from './ModelSettings';
 import ThemeSettings from './ThemeSettings';
 import { searchSettings } from './SettingsSearch';
@@ -47,6 +49,7 @@ export type SettingsTab =
   | 'appearance'
   | 'models'
   | 'images'
+  | 'videos'
   | 'instructions'
   | 'workspaces'
   | 'packages'
@@ -62,6 +65,7 @@ type SettingsModalProps = {
   runtimeInfo: RuntimeInfo | null;
   globalModels: ModelMenuState;
   onLoadModels(): void;
+  videoSettings?: boolean;
   imageProvider?: 'openai' | 'ark';
   onHistory(action: 'restore' | 'clear'): Promise<boolean>;
   onCredentialsChanged(): void;
@@ -99,6 +103,7 @@ export default function SettingsModal({
   globalModels,
   onLoadModels,
   imageProvider,
+  videoSettings,
   onHistory,
   onCredentialsChanged,
   workspaces,
@@ -179,11 +184,11 @@ export default function SettingsModal({
   }, [open, configRevision, isZh]);
 
   useLayoutEffect(() => {
-    if (open && imageProvider) {
+    if (open && (imageProvider || videoSettings)) {
       setQuery('');
-      setActiveTab('images');
+      setActiveTab(videoSettings ? 'videos' : 'images');
     }
-  }, [open, imageProvider]);
+  }, [open, imageProvider, videoSettings]);
 
   // Loading packages can spawn pi. Defer it until needed and never reset an unsaved draft.
   useEffect(() => {
@@ -334,6 +339,13 @@ export default function SettingsModal({
         label: isZh ? '图像模型' : 'Image models',
         keywords: 'images api keys budget history providers 图像创作 图片模型 密钥 费用 预算 历史 火山方舟 OpenAI',
         icon: Images,
+      },
+      {
+        id: 'videos',
+        group: isZh ? '模型与扩展' : 'Models & extensions',
+        label: isZh ? '视频模型' : 'Video models',
+        keywords: '短剧 视频创作 分镜 视频模型 video seedance wan minimax',
+        icon: Clapperboard,
       },
       {
         id: 'instructions',
@@ -746,6 +758,8 @@ export default function SettingsModal({
                 </div>
               </div>
             ) : null}
+
+            {activeTab === 'videos' && <VideoPreferences zh={isZh} toast={showToast} />}
 
             {activeTab === 'images' && (
               <ImagePreferences zh={isZh} initialProvider={imageProvider} onHistory={onHistory} toast={showToast} />

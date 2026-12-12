@@ -38,8 +38,10 @@ import { getWorkspaceDiff, listWorkspaceFiles, previewWorkspaceFile, resolveWork
 import { registerTasks, type TaskController } from './tasks';
 import { registerTextCredentials } from './text-credentials';
 import { registerMedia, registerMediaScheme } from './media';
+import { registerVideo } from './video';
 
 registerMediaScheme();
+let video: ReturnType<typeof registerVideo> | undefined;
 let taskController: TaskController | undefined;
 let media: ReturnType<typeof registerMedia> | undefined;
 
@@ -613,12 +615,12 @@ async function createWindow(): Promise<BrowserWindow> {
   };
 
   win.on('close', (event) => {
-    if (quitting || (!media?.busy() && !taskController?.running)) return;
+    if (quitting || (!media?.busy() && !video?.busy() && !taskController?.running)) return;
     const zh = app.getLocale().startsWith('zh');
     const choice = dialog.showMessageBoxSync(win, {
       type: 'warning',
       title: 'Safina',
-      message: zh ? '仍有任务或图片操作正在进行，确定退出吗？' : 'Tasks or image operations are still running. Quit Safina?',
+      message: zh ? '仍有任务在运行，确定退出吗？' : 'Tasks are still running. Quit Safina?',
       detail: zh ? '退出会中断当前操作。已提交的模型请求可能仍会计费。' :
         'Quitting interrupts active work. Providers may charge for requests already sent.',
       buttons: zh ? ['继续运行', '退出 Safina'] : ['Keep running', 'Quit Safina'],
@@ -663,6 +665,7 @@ if (primary) app
     await registerTextCredentials(path.join(app.getPath('userData'), 'text-models'), () => sessionManager.clearWarmPool(true));
     registerIpc();
     media = registerMedia();
+    video = registerVideo(media);
     taskController = registerTasks(sessionManager);
     await createWindow();
     app.on('activate', () => {
@@ -680,8 +683,8 @@ app.on('before-quit', (event) => {
   if (quitting || !primary) return;
   event.preventDefault();
   quitting = true;
-  void Promise.all([taskController?.close(), media?.flush()])
-    .catch(() => console.error('Failed to close task scheduler'))
+  void Promise.all([taskController?.close(), media?.flush(), video?.close()])
+    .catch(() => console.error('Failed to flush outstanding work'))
     .then(() => sessionManager.closeAll())
     .finally(() => app.quit());
 });

@@ -390,6 +390,7 @@ export type MediaSettings = {
 };
 
 export type PiApi = {
+  video: import('./video').VideoApi;
   textKeys(provider?: TextProvider, key?: string | null): Promise<TextKeyState>;
   mediaSettings(patch?: MediaSettingsPatch): Promise<MediaSettings>;
   mediaKeys(provider?: MediaProvider, key?: string | null): Promise<MediaKeyState>;

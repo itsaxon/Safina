@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { X } from 'lucide-react';
 import { DeleteChatDialog } from './components/DeleteChatDialog';
@@ -70,6 +70,8 @@ import { basename, errorText, isRecord, modelRef, normalizeCwdKey } from './util
 const EMPTY_ITEMS: TranscriptItem[] = [];
 const EMPTY_PENDING: PendingMessage[] = [];
 const EMPTY_QUEUE: SessionQueue = { steering: [], followUp: [] };
+const VideoStudio = lazy(() => import('./components/video/VideoStudio'));
+
 const WORKSPACES_KEY = 'pi-studio:workspaces';
 const HIDDEN_SCOPES_KEY = 'pi-studio:hidden-workspaces';
 const RAIL_WIDTH_KEY = 'pi-studio:rail-width';
@@ -104,6 +106,9 @@ function loadSidebarConfig(): SidebarConfig {
           : [];
         if (!rawNavOrder.some((id) => ['board', 'schedule', 'media'].includes(id))) {
           rawNavOrder.splice(rawNavOrder.indexOf('newChat') + 1, 0, 'board', 'schedule', 'media');
+        }
+        if (!rawNavOrder.includes('video') && rawNavOrder.includes('media')) {
+          rawNavOrder.splice(rawNavOrder.indexOf('media') + 1, 0, 'video');
         }
         const navOrder: SidebarNavItemId[] = [
           ...new Set([...rawNavOrder, ...DEFAULT_SIDEBAR_CONFIG.navOrder]),
@@ -144,6 +149,7 @@ function loadSidebarConfig(): SidebarConfig {
             board: visNav.board !== false,
             schedule: visNav.schedule !== false,
             media: visNav.media !== false,
+            video: visNav.video !== false,
             newChat:
               typeof visNav.newChat === 'boolean'
                 ? visNav.newChat
@@ -463,6 +469,8 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [videoLoaded, setVideoLoaded] = useState(false);
+  const [videoSettings, setVideoSettings] = useState(false);
   const [mediaLoaded, setMediaLoaded] = useState(false);
   const [mediaSettings, setMediaSettings] = useState<'ark' | 'openai'>();
   const [historyAction, setHistoryAction] = useState<{ id: number; action: 'restore' | 'clear' }>();
@@ -494,6 +502,7 @@ export default function App() {
   }, []);
   const openPage = useCallback((next: StudioPage, panel: 'generate' | 'gallery' = 'generate') => {
     setBanner(null);
+    if (next === 'video') setVideoLoaded(true);
     if (next === 'media') {
       setMediaLoaded(true);
       setMediaRequest({ panel });
@@ -1816,6 +1825,7 @@ export default function App() {
   const closeSettings = useCallback(() => {
     setSettingsOpen(false);
     setMediaSettings(undefined);
+    setVideoSettings(false);
   }, []);
   const openPackages = useCallback(() => setPage('packages'), []);
   const returnToChat = useCallback(() => setPage(null), []);
@@ -2490,8 +2500,8 @@ export default function App() {
       <main className="main">
         <Titlebar
           session={page ? null : activeSession}
-          pageTitle={page === 'media' ? dict.mediaStudio : undefined}
-          onReturnChat={page && page !== 'media' ? returnToChat : undefined}
+          pageTitle={page === 'video' ? dict.videoStudio : page === 'media' ? dict.mediaStudio : undefined}
+          onReturnChat={page && page !== 'media' && page !== 'video' ? returnToChat : undefined}
           onNewChat={newInScope}
           onSearch={showSearch}
           projectName={projectCwd ? basename(projectCwd) : undefined}
@@ -2539,7 +2549,11 @@ export default function App() {
             }}
           />
         )}
-        {page === 'media' ? null : page === 'board' || page === 'schedule' ? (
+        {videoLoaded && <Suspense fallback={null}>
+          <VideoStudio visible={page === 'video'} zh={locale === 'zh'} model={homeModel}
+            openSettings={() => { setVideoSettings(true); setSettingsOpen(true); }} />
+        </Suspense>}
+        {page === 'media' || page === 'video' ? null : page === 'board' || page === 'schedule' ? (
           <TaskBoard key={page} view={page} dict={dict}
             projects={visibleWorkspaces.map(project => project.cwd)}
             cwd={activeCwd || runtimeInfo?.homeDir || ''} onOpenSession={openTaskSession} />
@@ -2702,6 +2716,7 @@ export default function App() {
       <SettingsModal
         open={settingsOpen}
         imageProvider={mediaSettings}
+        videoSettings={videoSettings}
         onHistory={manageHistory}
         onCredentialsChanged={() => {
           loadingModels.current.clear();

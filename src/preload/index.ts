@@ -11,9 +11,11 @@ import type {
 } from '../shared/types';
 import { CH } from '../shared/types';
 
+import { video } from './video';
 import { createTasksApi } from './tasks';
 
 const api: PiApi = {
+  video,
   tasks: createTasksApi(),
   previewWorkspaceFile: (cwd, file) => ipcRenderer.invoke(CH.previewWorkspaceFile, cwd, file),
   openWorkspaceFile: (cwd, file) => ipcRenderer.invoke(CH.openWorkspaceFile, cwd, file),

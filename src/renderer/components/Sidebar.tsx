@@ -4,6 +4,7 @@ import {
   CalendarClock,
   Columns3,
   Images,
+  Clapperboard,
   ArrowDown,
   ArrowUp,
   Check,
@@ -523,6 +524,8 @@ const Sidebar = memo(function Sidebar({
         return { label: dict.taskBoard, icon: <Columns3 size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'schedule':
         return { label: dict.schedules, icon: <CalendarClock size={16} />, active: page === id, onClick: () => onOpenPage(id) };
+      case 'video':
+        return { label: dict.videoStudio, icon: <Clapperboard size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'media':
         return { label: dict.mediaStudio, icon: <Images size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'packages':
@@ -1103,7 +1106,7 @@ const Sidebar = memo(function Sidebar({
           <SidebarMenu anchor={moreButton} label={dict.navMore} placement="right"
             onClose={() => setMoreExpanded(false)}
             items={[
-              ...(['board', 'schedule', 'media'] as const)
+              ...(['board', 'schedule', 'media', 'video'] as const)
                 .filter(id => !sidebarConfig.visibleNavItems[id])
                 .map(id => {
                   const { icon, label, onClick } = navItemMeta(id);

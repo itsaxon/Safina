@@ -18,6 +18,9 @@ export function registerMediaScheme() {
   protocol.registerSchemesAsPrivileged([{
     scheme: 'safina-media',
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+  }, {
+    scheme: 'safina-video',
+    privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true },
   }]);
 }
 
@@ -84,6 +87,7 @@ export function registerMedia(resources = path.join(app.isPackaged ? process.res
   });
 
   return {
+    async request(req: Request) { return (await getStudio()).request(req); },
     busy() {
       const stats = current?.jobStats();
       return Boolean(importing || stats?.activeCount || stats?.queued);

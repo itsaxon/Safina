@@ -31,7 +31,7 @@ button.danger,button.danger:enabled:hover,.danger { color:var(--danger); }
 header,footer { display:flex; align-items:center; gap:8px; }
 header h2 { margin-right:auto; }
 .icon { width:32px; padding:0; flex:none; }
-.workspace { display:flex; flex-direction:column; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable both-edges; }
+.workspace { display:flex; flex-direction:column; overflow:auto; overscroll-behavior:contain; }
 ::-webkit-scrollbar { width:6px; height:6px; }
 ::-webkit-scrollbar-thumb { background:var(--rim); border-radius:10px; }
 /* The viewport owns both columns. Output dimensions only affect the image inside. */
@@ -42,12 +42,14 @@ header h2 { margin-right:auto; }
   --paper:color-mix(in srgb,var(--ink) 3%,var(--page));
   display:grid;
   flex:none;
-  width:min(1360px,100% - clamp(24px,20vw - 120px,230px));
-  height:clamp(440px,100% - max(24px,30vh - 150px),820px);
+  /* Align with the host's tab strip. Give extra space to the canvas without
+     stretching the prompt beyond a comfortable line length. */
+  width:calc(100% - clamp(24px,4vw,44px));
+  height:max(440px,100% - clamp(24px,3.2vh,32px));
   margin:auto;
   grid-template-columns:minmax(0,1fr) clamp(292px,37.5%,510px);
   grid-template-rows:minmax(0,1fr);
-  gap:clamp(18px,3vw,48px);
+  gap:clamp(16px,2vw,24px);
 }
 .gen-stage {
   position:relative;
@@ -269,10 +271,9 @@ button.gen-refthumb__rm { position:absolute; top:-7px; right:-7px; border-radius
 #gen-count:focus-visible,#gen-negative:focus-visible { outline:1px solid var(--muted); }
 #gen-submit { flex:1; min-height:44px; border-radius:13px; font-size:14px; gap:8px; }
 #gen-submit:disabled { opacity:.58; }
-.gen-cost { font-size:12px; font-weight:var(--weight-regular); padding-left:14px; margin-left:6px; border-left:1px solid currentColor; opacity:.85; font-variant-numeric:tabular-nums; }
 .gen-statusbar b { font-weight:var(--weight-medium); }
 #gen-status { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; flex-wrap:wrap; min-width:0; }
-#gen-status[data-state=idle], .gen-cost.is-unknown { display:none; }
+#gen-status[data-state=idle] { display:none; }
 .gen-retry,.actions button:not(.primary),.dialog footer button:not(.destructive),.prompt-actions button { border:1px solid var(--rim); }
 [data-unavailable]::before { content:attr(data-unavailable); position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); font-size:12px; }
 .overlay { position:fixed; inset:0; z-index:10; background:#10101766; display:grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items:center; padding:19px; }
@@ -326,7 +327,6 @@ dd { overflow-wrap:anywhere; text-align:right; }
   .gen-composer__meta button { padding-inline:5px; }
 }
 @media (max-width:558px) {
-  .workspace { scrollbar-gutter:auto; }
   .content {
     display:flex;
     flex-direction:column;
