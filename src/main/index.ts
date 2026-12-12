@@ -36,6 +36,7 @@ import {
 } from './session-store';
 import { getWorkspaceDiff, listWorkspaceFiles, previewWorkspaceFile, resolveWorkspaceFile } from './workspace-tools';
 import { registerTasks, type TaskController } from './tasks';
+import { registerTextCredentials } from './text-credentials';
 import { registerMedia, registerMediaScheme } from './media';
 
 registerMediaScheme();
@@ -659,6 +660,7 @@ app.on('second-instance', () => {
 if (primary) app
   .whenReady()
   .then(async () => {
+    await registerTextCredentials(path.join(app.getPath('userData'), 'text-models'), () => sessionManager.clearWarmPool(true));
     registerIpc();
     media = registerMedia();
     taskController = registerTasks(sessionManager);

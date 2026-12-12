@@ -47,11 +47,14 @@ exports.openStudio = async function openStudio(root, keys = new Map()) {
     .catch((error) => { if (error.code !== 'EEXIST') throw error; });
   (await import('./server/storage.mjs')).setStoragePath(root);
   (await import('./server/config.mjs')).setDesktopKeys(keys);
+  const { loadPreferences, settings } = await import('./server/preferences.mjs');
+  loadPreferences();
   const { handleApi } = await import('./server/api.mjs');
   const { finishArchiveWrites, jobStats } = await import('./server/jobs.mjs');
   const { readGallery } = await import('./server/gallery.mjs');
   const { importFiles } = await import('./server/import.mjs');
   return {
+    settings,
     importFiles,
     finishArchiveWrites,
     jobStats,
@@ -63,9 +66,18 @@ exports.openStudio = async function openStudio(root, keys = new Map()) {
         // Provider URLs and environment variable names may only be set by editing
         // the local non-secret config. A frame cannot repoint existing keys.
         if (/^api\/providers\/(?:config|test)\/*$/.test(name)) return new Response(null, { status: 403 });
+        if (name === 'api/session/spend' && req.method !== 'GET') return new Response(null, { status: 403 });
         return proxy(handleApi, req, url);
       }
       if (!['GET', 'HEAD'].includes(req.method)) return new Response(null, { status: 405 });
+      if (name === 'inter.woff2') {
+        const bundled = path.join(__dirname, name);
+        const data = await fs.readFile(bundled).catch(error => {
+          if (error.code !== 'ENOENT') throw error;
+          return fs.readFile(require.resolve('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'));
+        });
+        return new Response(req.method === 'HEAD' ? null : data, { headers: headers(types['.woff2']) });
+      }
       if (name === 'works.js') {
         // Never execute code from a user-selected project or a writable folder.
         const json = JSON.stringify(readGallery());

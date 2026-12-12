@@ -1,6 +1,15 @@
 import type { PiModelInfo } from '@shared/types';
 import { modelRef, shortModel } from './utils';
 
+/** Drop levels from another provider/model. A boolean adapter treats any
+ * native enabled level in an older chat as the same on switch. */
+export function selectedThinking(model?: PiModelInfo, level?: string): string | undefined {
+  const levels = model?.thinkingLevels;
+  if (!levels?.length || !level) return;
+  if (levels.includes(level)) return level;
+  if (model?.thinkingToggle && level !== 'off' && levels.includes('medium')) return 'medium';
+}
+
 export function findModel(models: PiModelInfo[], value?: string): PiModelInfo | undefined {
   if (!value) return;
   const exact = models.find((model) => modelRef(model) === value);

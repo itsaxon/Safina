@@ -139,6 +139,8 @@ async function verify(light) {
     await press('ArrowRight');
     await until("$('.mp-submenu')?.dataset.side === 'left'");
     assert.equal(await run("$('.mp-effort-option[aria-selected=true]').dataset.value"), 'high');
+    // Match the image picker. Selecting or hovering never changes the type weight.
+    assert.deepEqual(await run("[...new Set(all('.mp-option, .mp-effort-option').map(item => getComputedStyle(item).fontWeight))]"), ['500']);
     await snap(light ? 'models-home-light' : 'models-home');
     await press('ArrowLeft');
     await until("!$('.mp-submenu') && $('.mp-popover')");

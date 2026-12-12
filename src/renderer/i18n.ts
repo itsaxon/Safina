@@ -111,7 +111,8 @@ export const MESSAGES = {
     renameSession: '重命名',
     generatingTitle: '正在生成标题…',
     deleteSession: '删除对话',
-    deleteChatNotice: '已保存的本地对话记录将移至回收站。',
+    deletePrefix: '确定删除「',
+    deleteSuffix: '」吗？',
     deletingChat: '正在删除…',
     loadingChat: '正在加载对话…',
     retryLoad: '重新加载',
@@ -160,20 +161,23 @@ export const MESSAGES = {
     noMatchingModels: '没有匹配的模型',
     searchModels: '搜索模型…',
     thinkingOff: '关闭',
+    thinkingOn: '开启',
     thinkingMinimal: '极简',
     thinkingLow: '低',
     thinkingMedium: '中',
     thinkingHigh: '高',
-    thinkingXHigh: '很高',
+    thinkingXHigh: '超高',
     thinkingMax: '最高',
     thinkingUltra: '极致',
     thinkingSliderTitle: '思考强度',
-    thinkingDescOff: '直接输出，不进行显式推理，响应最快',
+    thinkingDescOff: '关闭模型的显式思考模式',
+    thinkingDescOn: '启用模型的思考模式',
     thinkingDescMinimal: '轻量快速思考，适合简单问答与微调',
     thinkingDescLow: '适度推演，平衡响应速度与准确度',
     thinkingDescMedium: '标准推理深度，适合日常编码与重构',
     thinkingDescHigh: '深度分析，适合复杂逻辑与多文件改动',
-    thinkingDescMax: '极限推理预算，攻克高难度架构与疑难排错',
+    thinkingDescXHigh: '使用超高推理强度',
+    thinkingDescMax: '使用模型支持的最高推理强度',
     thinkingDescUltra: '最高推理档位，全力深度思考',
     // Packages
     packages: '扩展市场',
@@ -247,9 +251,7 @@ export const MESSAGES = {
     // Motion & Settings
     motionSection: '动效',
     composerMotionLabel: '输入框边框动效',
-    composerMotionDesc: '让柔和的光晕沿输入框边缘缓慢移动',
     desktopNotifyLabel: '长任务完成通知',
-    desktopNotifyDesc: '窗口最小化且回复用时达到 15 秒时发送桌面通知',
     confirmBtn: '确认',
     cancelBtn: '取消',
     submitBtn: '提交',
@@ -285,7 +287,6 @@ export const MESSAGES = {
     usageTurnsSteps: (turns: number, steps: number) => `${turns} 轮 · 调用工具 ${steps} 次`,
     usageTitle: '对话用量与上下文',
     usageContextWindow: '上下文窗口',
-    usageContextAutoHint: '可压缩较早的消息以节省空间',
     usageCompactNow: '立即压缩',
     usageInput: '输入',
     usageOutput: '输出',
@@ -425,7 +426,8 @@ export const MESSAGES = {
     renameSession: 'Rename',
     generatingTitle: 'Generating title…',
     deleteSession: 'Delete chat',
-    deleteChatNotice: 'Saved local chat history will move to the Recycle Bin.',
+    deletePrefix: 'Delete “',
+    deleteSuffix: '”?',
     deletingChat: 'Deleting…',
     loadingChat: 'Loading chat…',
     retryLoad: 'Reload',
@@ -471,6 +473,7 @@ export const MESSAGES = {
     noMatchingModels: 'No matching models',
     searchModels: 'Search models…',
     thinkingOff: 'Off',
+    thinkingOn: 'On',
     thinkingMinimal: 'Minimal',
     thinkingLow: 'Low',
     thinkingMedium: 'Medium',
@@ -479,12 +482,14 @@ export const MESSAGES = {
     thinkingMax: 'Max',
     thinkingUltra: 'Ultra',
     thinkingSliderTitle: 'Reasoning Effort',
-    thinkingDescOff: 'Direct answer with no explicit reasoning — fastest response',
+    thinkingDescOff: 'Disable explicit thinking',
+    thinkingDescOn: 'Enable thinking',
     thinkingDescMinimal: 'Light quick pass for simple edits and Q&A',
     thinkingDescLow: 'Balanced reasoning speed and accuracy',
     thinkingDescMedium: 'Standard depth for everyday coding and refactors',
     thinkingDescHigh: 'Deep analysis for multi-file changes and tricky bugs',
-    thinkingDescMax: 'Maximum reasoning budget for hard architecture & debugging',
+    thinkingDescXHigh: 'Use extra-high reasoning effort',
+    thinkingDescMax: 'Use the highest supported reasoning effort',
     thinkingDescUltra: 'Peak reasoning tier for the toughest tasks',
     // Packages
     packages: 'Packages',
@@ -557,9 +562,7 @@ export const MESSAGES = {
     bashHint: 'Run shell command directly (output added to next turn context)',
     motionSection: 'Motion',
     composerMotionLabel: 'Animated input border',
-    composerMotionDesc: 'Show a soft glow moving slowly around the input border',
     desktopNotifyLabel: 'Completion notifications',
-    desktopNotifyDesc: 'Get a desktop alert when a reply takes at least 15 seconds and the window is minimized',
     confirmBtn: 'Confirm',
     cancelBtn: 'Cancel',
     submitBtn: 'Submit',
@@ -593,7 +596,6 @@ export const MESSAGES = {
     usageTurnsSteps: (turns: number, steps: number) => `${turns} turn${turns === 1 ? '' : 's'} · ${steps} tool call${steps === 1 ? '' : 's'}`,
     usageTitle: 'Chat usage & context',
     usageContextWindow: 'Context window',
-    usageContextAutoHint: 'Compact older messages to free space',
     usageCompactNow: 'Compact',
     usageInput: 'Input',
     usageOutput: 'Output',
@@ -673,8 +675,9 @@ export function localizeNotice(text: string, dict: Dict): string {
       });
 }
 
-export function thinkingLabel(level: string | undefined, dict: Dict): string {
+export function thinkingLabel(level: string | undefined, dict: Dict, model?: { thinkingToggle?: boolean }): string {
   if (!level) return dict.defaultLabel;
+  if (model?.thinkingToggle && level !== 'off') return dict.thinkingOn;
   switch (level.toLowerCase()) {
     case 'off':
       return dict.thinkingOff;
@@ -697,7 +700,8 @@ export function thinkingLabel(level: string | undefined, dict: Dict): string {
   }
 }
 
-export function thinkingDescription(level: string | undefined, dict: Dict): string {
+export function thinkingDescription(level: string | undefined, dict: Dict, model?: { thinkingToggle?: boolean }): string {
+  if (model?.thinkingToggle && level && level !== 'off') return dict.thinkingDescOn;
   switch ((level ?? '').toLowerCase()) {
     case 'off':
       return dict.thinkingDescOff;
@@ -710,6 +714,7 @@ export function thinkingDescription(level: string | undefined, dict: Dict): stri
     case 'high':
       return dict.thinkingDescHigh;
     case 'xhigh':
+      return dict.thinkingDescXHigh;
     case 'max':
       return dict.thinkingDescMax;
     case 'ultra':

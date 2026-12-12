@@ -104,7 +104,6 @@ export default function ThemeSettings(props: Props) {
         <div className="st-row">
           <div className="st-row-text">
             <div className="st-row-title">{zh ? '颜色模式' : 'Color mode'}</div>
-            <div className="st-row-desc">{zh ? '选择浅色、深色，或跟随系统切换' : 'Choose a light or dark interface, or follow your system.'}</div>
           </div>
           <div className="st-theme-grid">
             {([
@@ -149,14 +148,13 @@ export default function ThemeSettings(props: Props) {
           </div>
         </div>
         {([
-          ['accent', zh ? '强调色' : 'Accent', zh ? '用于主要按钮、选中项和开关，自动调整对比度' : 'Buttons, selections, and switches adapt for contrast.'],
-          ['background', zh ? '背景' : 'Background', zh ? '应用内容区域的底色' : 'Background of the main workspace'],
-          ['foreground', zh ? '前景' : 'Foreground', zh ? '主要文字和图标的颜色' : 'Primary text and icons'],
-        ] as const).map(([key, label, hint]) => (
+          ['accent', zh ? '强调色' : 'Accent'],
+          ['background', zh ? '背景' : 'Background'],
+          ['foreground', zh ? '前景' : 'Foreground'],
+        ] as const).map(([key, label]) => (
           <div key={key} className="st-row">
             <div className="st-row-text">
               <div className="st-row-title">{label}</div>
-              <div className="st-row-desc">{hint}</div>
             </div>
             <div className="st-color-controls">
               {key === 'accent' && (
@@ -183,7 +181,6 @@ export default function ThemeSettings(props: Props) {
         <div className="st-row">
           <div className="st-row-text">
             <div className="st-row-title">{zh ? '界面字体' : 'Interface font'}</div>
-            <div className="st-row-desc">{zh ? '用于菜单、控件和对话正文' : 'Menus, controls, and chat messages'}</div>
           </div>
           <Dropdown
             className="st-select" name="font" label={zh ? '界面字体' : 'Interface font'} align="right"

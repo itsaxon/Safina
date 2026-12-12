@@ -33,6 +33,24 @@
   }
   window.RealMedia = { toast };
 
+  let currentIdea = 0;
+  function showIdea(index) {
+    currentIdea = (index + ideas.length) % ideas.length;
+    [...id('ideas').children].forEach((button, i) => { button.hidden = i !== currentIdea; });
+    const pad = n => String(n).padStart(2, '0');
+    id('idea-index').textContent = pad(currentIdea + 1) + ' / ' + pad(ideas.length);
+  }
+
+  id('idea-prev').addEventListener('click', () => showIdea(currentIdea - 1));
+  id('idea-next').addEventListener('click', () => showIdea(currentIdea + 1));
+  id('idea-view').addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    const focusIdea = id('ideas').contains(event.target);
+    showIdea(currentIdea + (event.key === 'ArrowLeft' ? -1 : 1));
+    if (focusIdea) id('ideas').children[currentIdea].focus({ preventScroll: true });
+  });
+
   function localize(lang, theme) {
     page.dataset.theme = theme === 'dark' ? 'dark' : 'light';
     if (lang !== 'zh' && lang !== 'en') return;
@@ -40,16 +58,21 @@
     page.dataset.language = lang;
     if (!labels.set(lang)) labels.apply();
     const zh = lang === 'zh';
-    id('ideas').replaceChildren(...ideas.map((idea, index) => {
+    id('ideas').replaceChildren(...ideas.map(idea => {
       const button = document.createElement('button');
       button.type = 'button';
       const art = document.createElement('span');
       art.className = 'sample';
       art.setAttribute('aria-hidden', 'true');
-      const title = document.createElement('span');
+      const caption = document.createElement('span');
+      caption.className = 'idea-caption';
+      const title = document.createElement('strong');
       title.textContent = idea[zh ? 0 : 1];
+      const reuse = document.createElement('span');
+      reuse.textContent = labels.tx('useIdea');
+      caption.append(title, reuse);
       button.title = idea[zh ? 2 : 3];
-      button.append(art, title);
+      button.append(art, caption);
       button.addEventListener('click', () => {
         // Keep an existing draft. Only replace it if it is an unedited example.
         const replace = !prompt.value.trim() || ideas.some(item => item.slice(2).includes(prompt.value));
@@ -64,19 +87,15 @@
       });
       return button;
     }));
+    showIdea(currentIdea);
   }
 
   const toggle = id('toggle-ideas');
-  toggle.setAttribute('aria-controls', 'ideas');
   toggle.addEventListener('click', () => stage.classList.toggle('expand-ideas'));
   new MutationObserver(() => {
     toggle.setAttribute('aria-expanded', String(stage.classList.contains('expand-ideas')));
   }).observe(stage, { attributes: true, attributeFilter: ['class'] });
 
-  id('edit-key').addEventListener('click', () => {
-    id('gen-drawer-close').click();
-    id('gen-keystate').click();
-  });
   id('gen-attach').addEventListener('click', async event => {
     const button = event.currentTarget;
     const src = id('gen-lb-image').currentSrc;
@@ -96,7 +115,7 @@
   localize(query.get('lang'), query.get('theme'));
   generator.mount(document.querySelector('[data-view=generate]'));
   addEventListener('message', event => {
-    if (event.source !== parent) return;
+    if (parent === window || event.source !== parent) return;
     const msg = event.data;
     if (msg?.type === 'studio:lang') {
       localize(msg.lang, msg.theme);

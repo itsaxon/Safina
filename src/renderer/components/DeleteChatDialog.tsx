@@ -39,13 +39,14 @@ export function DeleteChatDialog({ name, dict, onConfirm, onClose }: Props) {
 
   return (
     <dialog className="delete-chat" ref={ref} aria-labelledby="delete-title"
-      aria-describedby="delete-name delete-notice" aria-busy={busy}
+      aria-describedby="delete-notice" aria-busy={busy}
       onCancel={event => { event.preventDefault(); if (!submitting.current) onClose(); }}
       onClick={event => { if (event.target === event.currentTarget && !submitting.current) onClose(); }}>
       <div>
         <h2 id="delete-title"><Trash2 size={18} />{dict.deleteSession}</h2>
-        <p id="delete-name">{name}</p>
-        <p id="delete-notice">{dict.deleteChatNotice}</p>
+        <p id="delete-notice" title={name}>
+          {dict.deletePrefix}<span id="delete-name">{name}</span>{dict.deleteSuffix}
+        </p>
         {failure && <p role="alert">{failure}</p>}
         <footer>
           <button type="button" autoFocus disabled={busy} onClick={onClose}>{dict.cancelBtn}</button>

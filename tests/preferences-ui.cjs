@@ -1,7 +1,7 @@
 // Exercise the real settings renderer with the chat fixture in an isolated Electron partition.
 const { app, BrowserWindow } = require('electron');
 const assert = require('node:assert/strict');
-const { mkdirSync, writeFileSync } = require('node:fs');
+const { mkdirSync, writeFileSync, mkdtempSync, readFileSync, existsSync } = require('node:fs');
 const { join, resolve } = require('node:path');
 
 const output = resolve('.test-build', 'ui');
@@ -9,9 +9,18 @@ const renderer = resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'i
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(output, { recursive: true });
 app.disableHardwareAcceleration();
-app.setPath('userData', join(output, 'preferences-profile'));
+const profile = mkdtempSync(join(output, 'preferences-'));
+app.setPath('userData', profile);
+const root = resolve(process.env.SAFINA_TEST_MAIN || 'dist/main');
+const { registerTextCredentials, piEnvironment } = require(join(root, 'text-credentials.js'));
+const { registerMediaScheme, registerMedia } = require(join(root, 'media.js'));
+registerMediaScheme();
 
 async function verify() {
+  let resets = 0;
+  const folder = join(profile, 'keys');
+  await registerTextCredentials(folder, async () => { resets++; });
+  registerMedia(resolve('resources/real-media'), join(profile, 'images'));
   const window = new BrowserWindow({
     show: false, width: 1320, height: 860, useContentSize: true, frame: false,
     webPreferences: {
@@ -128,6 +137,47 @@ async function verify() {
     assert.equal(await run("!!$('.ui-select-option[data-value=high]')"), false);
     await run("$('.ui-select-option[data-value=low]').click()");
     await until("$('[name=defaultThinking]').value === 'low'");
+    // Use the real encrypted IPC in a temporary profile, with no pi process or external API.
+    await until("!!$('#text-key-input:not(:disabled)')");
+    await run("$('.st-scroll').scrollTop=0");
+    await snap('settings-text');
+    const readCount = await run("fixture.state().modelReads");
+    const previous = process.env.OPENAI_API_KEY;
+    const token = 'offline-safina-test-key';
+    await run("setInput('#text-key-input','offline-safina-test-key'); $('.text-key-editor [type=submit]').click()");
+    await until("!!$('.text-key-editor [name=remove]') && fixture.state().modelReads > " + readCount);
+    assert.equal(resets, 1);
+    assert.equal(readFileSync(join(folder, 'openai.enc')).includes(token), false);
+    assert.equal(await run("$('#text-key-input').value"), '');
+    assert.equal(await run("pi.textKeys().then(data=>JSON.stringify(data).includes('offline-safina-test-key'))"), false);
+    assert.equal(process.env.OPENAI_API_KEY === previous, true);
+    assert.equal(piEnvironment({}).OPENAI_API_KEY, token);
+    await run("$('.text-key-editor [name=remove]').click()");
+    await until("!!$('.text-key-editor [name=confirm-remove]')");
+    await run("$('.text-key-editor [name=confirm-remove]').click()");
+    await until("!!$('#text-key-input:not(:disabled)') && !$('.text-key-editor [name=remove]')");
+    assert.equal(resets, 2);
+    assert.equal(existsSync(join(folder, 'openai.enc')), false);
+    assert.equal(piEnvironment({}).OPENAI_API_KEY, undefined);
+    await run("$('#st-tab-images').click()");
+    await until("!!$('[name=defaultImageModel]:not(:disabled)') && !!$('#studio-key-input:not(:disabled)')");
+    await run("$('[name=defaultImageModel]').click()");
+    await until("all('.ui-select-option').length > 2");
+    const weights = await run("all('.ui-select-option').map(item => getComputedStyle(item).fontWeight)");
+    assert.equal(new Set(weights).size, 1);
+    const model = await run("$('.ui-select-option:nth-child(2)').dataset.value");
+    await run("$('.ui-select-option:nth-child(2)').click()");
+    await until("$('[name=defaultImageModel]').value === " + JSON.stringify(model));
+    await run("setInput('#image-limit','35.75')");
+    await until("!!$('#image-limit').form.querySelector('button:enabled')");
+    await run("$('#image-limit').form.requestSubmit()");
+    await until("pi.mediaSettings().then(s => s.spend.limitCny === 35.75)");
+    await run("$('#st-tab-general').click()");
+    await until("!$('#studio-key-input')");
+    await run("$('#st-tab-images').click()");
+    await until("$('#image-limit')?.value === '35.75'");
+    assert.equal(await run("$('[name=defaultImageModel]').value"), model);
+    await snap('settings-images');
     await run("$('#st-tab-instructions').click()");
     await until("$('.st-instructions-area')?.value === '保留未保存的草稿'");
 
@@ -199,7 +249,7 @@ async function verify() {
     await run("setInput('.st-search input', 'no such preference')");
     await until("!!$('.st-no-results')");
     await run("press('Escape')");
-    await until("!$('.st-no-results') && all('.st-nav-item').length === 8");
+    await until("!$('.st-no-results') && all('.st-nav-item').length === 9");
     await run("press('Escape')");
     await until("!$('.modal-settings') && !$('.main').inert");
     assert.deepEqual(errors, []);

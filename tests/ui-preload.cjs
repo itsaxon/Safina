@@ -42,9 +42,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 localStorage.setItem('pi-studio:theme', process.argv.includes('--dark-test') ? 'dark' : 'light');
 localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({ runningSubmit: 'follow-up', composerRimGlow: true }));
 contextBridge.exposeInMainWorld('pi', {
+  mediaSettings: patch => ipcRenderer.invoke('pi:media:settings', patch),
+  textKeys: (provider, key) => ipcRenderer.invoke('pi:text:keys', provider, key),
   mediaKeys: (provider, key) => ipcRenderer.invoke('pi:media:keys', provider, key),
   importMedia: (kind) => ipcRenderer.invoke('pi:media:import', kind),
-  info: async () => ({ platform: 'win32', homeDir, version: '0.3.5' }),
+  info: async () => ({ platform: 'win32', homeDir, version: '0.3.6' }),
   getWorkspaceDiff: async (cwd) => ({
     cwd, isGitRepo: true, branch: 'main', totalAdditions: 0, totalDeletions: 0, files: [],
   }),

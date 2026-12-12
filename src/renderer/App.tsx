@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { X } from 'lucide-react';
 import { DeleteChatDialog } from './components/DeleteChatDialog';
-import { findModel } from './model-catalog';
+import { findModel, selectedThinking } from './model-catalog';
 import type {
   ExtensionUiRequest,
   ExtensionUiResponsePayload,
@@ -67,7 +67,6 @@ import type {
 } from './ui-types';
 import { basename, errorText, isRecord, modelRef, normalizeCwdKey } from './utils';
 
-const THINKING_FALLBACK = ['off', 'minimal', 'low', 'medium', 'high', 'max'];
 const EMPTY_ITEMS: TranscriptItem[] = [];
 const EMPTY_PENDING: PendingMessage[] = [];
 const EMPTY_QUEUE: SessionQueue = { steering: [], followUp: [] };
@@ -332,7 +331,8 @@ function normalizeModelInfo(raw: unknown): PiModelInfo | null {
       )
     : undefined;
   const contextWindow = typeof raw.contextWindow === 'number' ? raw.contextWindow : undefined;
-  return { id: id || name, name: name || id, provider, thinkingLevels, contextWindow };
+  return { id: id || name, name: name || id, provider, thinkingLevels, contextWindow,
+    thinkingToggle: raw.thinkingToggle === true };
 }
 
 let imageCounter = 0;
@@ -428,8 +428,10 @@ export default function App() {
   const [loadError, setLoadError] = useState<{ id: string; message: string } | null>(null);
   const [loadAttempt, retryLoad] = useReducer((n: number) => n + 1, 0);
   const [homeCwd, setHomeCwd] = useState<string | null>(null);
-  const [homeModel, setHomeModel] = useState<string | undefined>(undefined);
-  const [requestedThinking, setHomeThinking] = useState<string | undefined>(undefined);
+  const [{ model: homeModel, effort: requestedThinking }, setHomeChoice] =
+    useState<{ model?: string; effort?: string }>({});
+  const setHomeThinking = useCallback((effort?: string) =>
+    setHomeChoice(current => ({ ...current, effort })), []);
   const [globalModelMenu, setGlobalModelMenu] = useState<ModelMenuState>({
     status: 'idle',
     items: [],
@@ -442,10 +444,9 @@ export default function App() {
   const [suggestions, setSuggestions] = useState<Record<string, string>>({});
   const [telemetry, setTelemetry] = useState<Record<string, SessionTelemetry>>({});
   const [runningSince, setRunningSince] = useState<Record<string, number>>({});
-  const homeLevels = findModel(globalModelMenu.items, homeModel)?.thinkingLevels;
-  const homeThinkingLevels = homeLevels?.length ? homeLevels : THINKING_FALLBACK;
-  const homeThinking = requestedThinking && homeLevels?.length && !homeLevels.includes(requestedThinking)
-    ? undefined : requestedThinking;
+  const selectedHomeModel = findModel(globalModelMenu.items, homeModel);
+  const homeThinkingLevels = selectedHomeModel?.thinkingLevels ?? [];
+  const homeThinking = selectedThinking(selectedHomeModel, requestedThinking);
   const [switchingModels, setSwitchingModels] = useState<string[]>([]);
   const [modelMenus, setModelMenus] = useState<Record<string, ModelMenuState>>({});
 
@@ -463,6 +464,34 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mediaLoaded, setMediaLoaded] = useState(false);
+  const [mediaSettings, setMediaSettings] = useState<'ark' | 'openai'>();
+  const [historyAction, setHistoryAction] = useState<{ id: number; action: 'restore' | 'clear' }>();
+  const historyId = useRef(0);
+  const manageHistory = useCallback((action: 'restore' | 'clear') => {
+    const id = ++historyId.current;
+    setMediaLoaded(true);
+    setHistoryAction({ id, action });
+    return new Promise<boolean>(resolve => {
+      const finish = (ok: boolean) => {
+        window.removeEventListener('safina:media-history-result', handleResult);
+        setHistoryAction(current => current?.id === id ? undefined : current);
+        resolve(ok);
+      };
+      const handleResult = (event: Event) => {
+        const detail = (event as CustomEvent).detail;
+        if (detail?.id === id) finish(detail.ok === true);
+      };
+      window.addEventListener('safina:media-history-result', handleResult);
+    });
+  }, []);
+  useEffect(() => {
+    const handle = (event: Event) => {
+      setMediaSettings((event as CustomEvent).detail?.provider === 'openai' ? 'openai' : 'ark');
+      setSettingsOpen(true);
+    };
+    window.addEventListener('safina:media-settings', handle);
+    return () => window.removeEventListener('safina:media-settings', handle);
+  }, []);
   const openPage = useCallback((next: StudioPage) => {
     setBanner(null);
     if (next === 'media') setMediaLoaded(true);
@@ -599,7 +628,7 @@ export default function App() {
   const seqRef = useRef(1_000_000_000);
   const pendingSeqRef = useRef(0);
   const loadedTranscripts = useRef<Set<string>>(new Set());
-  const loadingModels = useRef<Set<string>>(new Set());
+  const loadingModels = useRef(new Map<string, symbol>());
   const loadedStats = useRef<Set<string>>(new Set());
   const transcriptAccessOrderRef = useRef<string[]>([]);
 
@@ -735,35 +764,40 @@ export default function App() {
     ]);
   }, []);
 
-  const loadingGlobalModels = useRef(false);
-  const loadGlobalModels = useCallback(async () => {
+  const loadingGlobalModels = useRef<symbol>();
+  const loadGlobalModels = useCallback(async (force = false) => {
     const api = getPi();
-    if (typeof api.listGlobalModels !== 'function' || loadingGlobalModels.current) return;
-    loadingGlobalModels.current = true;
+    if (typeof api.listGlobalModels !== 'function' || (loadingGlobalModels.current && !force)) return;
+    const request = Symbol();
+    loadingGlobalModels.current = request;
     setGlobalModelMenu((prev) =>
       prev.status === 'ready' ? prev : { status: 'loading', items: prev.items },
     );
     try {
       const defaults = await api.listGlobalModels();
+      if (loadingGlobalModels.current !== request) return;
       const items: PiModelInfo[] = Array.isArray(defaults?.models)
         ? defaults.models
             .map((entry) => normalizeModelInfo(entry))
             .filter((entry): entry is PiModelInfo => entry !== null)
         : [];
       setGlobalModelMenu({ status: 'ready', items });
-      setHomeModel(current => {
-        const selected = findModel(items, current) ?? findModel(items, defaults?.model);
-        return selected ? modelRef(selected) : undefined;
+      setHomeChoice(current => {
+        const previous = findModel(items, current.model);
+        const selected = previous ?? findModel(items, defaults?.model);
+        return selected
+          ? { model: modelRef(selected), effort: selectedThinking(selected, previous ? current.effort : defaults?.thinking) }
+          : {};
       });
-      setHomeThinking(current => current ?? defaults?.thinking);
     } catch (error) {
+      if (loadingGlobalModels.current !== request) return;
       setGlobalModelMenu((prev) => ({
         status: 'error',
         items: prev.items,
         message: errorText(error),
       }));
     } finally {
-      loadingGlobalModels.current = false;
+      if (loadingGlobalModels.current === request) loadingGlobalModels.current = undefined;
     }
   }, []);
 
@@ -1397,18 +1431,17 @@ export default function App() {
 
   const loadModels = useCallback(async (sessionId: string) => {
     if (sessionId.startsWith('optimistic-') || loadingModels.current.has(sessionId)) return;
-    loadingModels.current.add(sessionId);
     const api = getPi();
-    if (typeof api.listModels !== 'function') {
-      loadingModels.current.delete(sessionId);
-      return;
-    }
+    if (typeof api.listModels !== 'function') return;
+    const request = Symbol();
+    loadingModels.current.set(sessionId, request);
     setModelMenus((prev) => ({
       ...prev,
       [sessionId]: { status: 'loading', items: prev[sessionId]?.items ?? globalModelMenu.items },
     }));
     try {
       const raw = await api.listModels(sessionId);
+      if (loadingModels.current.get(sessionId) !== request) return;
       const items: PiModelInfo[] = Array.isArray(raw)
         ? raw
             .map((entry) => normalizeModelInfo(entry))
@@ -1417,6 +1450,7 @@ export default function App() {
       loadingModels.current.delete(sessionId);
       setModelMenus((prev) => ({ ...prev, [sessionId]: { status: 'ready', items } }));
     } catch (error) {
+      if (loadingModels.current.get(sessionId) !== request) return;
       loadingModels.current.delete(sessionId);
       setModelMenus((prev) => ({
         ...prev,
@@ -1771,7 +1805,10 @@ export default function App() {
     setSearchQuery('');
   }, []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
-  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false);
+    setMediaSettings(undefined);
+  }, []);
   const openPackages = useCallback(() => setPage('packages'), []);
   const returnToChat = useCallback(() => setPage(null), []);
 
@@ -2333,7 +2370,7 @@ export default function App() {
 
   const sessionCatalog = activeId ? modelMenus[activeId]?.items : undefined;
   const activeLevels = findModel(sessionCatalog?.length ? sessionCatalog : globalModelMenu.items, activeSession?.model)?.thinkingLevels;
-  const thinkingLevels = activeLevels?.length ? activeLevels : THINKING_FALLBACK;
+  const thinkingLevels = activeLevels ?? [];
 
   const isMac =
     runtimeInfo?.platform === 'darwin' ||
@@ -2480,7 +2517,7 @@ export default function App() {
         ) : null}
 
         {mediaLoaded && (
-          <MediaStudio visible={page === 'media'} dict={dict} theme={resolvedTheme} palette={palette} galleryRequest={galleryRequest}
+          <MediaStudio historyAction={historyAction} visible={page === 'media'} dict={dict} theme={resolvedTheme} palette={palette} galleryRequest={galleryRequest}
             onAttach={(file) => {
               setPage(null);
               addDraftImages([file]);
@@ -2631,10 +2668,7 @@ export default function App() {
               onSelectCwd={setHomeCwd}
               onBrowseFolder={() => void browseFolder()}
               onOpenModels={() => void loadGlobalModels()}
-              onSelectModel={(model, effort) => {
-                setHomeModel(model);
-                if (effort) setHomeThinking(effort);
-              }}
+              onSelectModel={(model, effort) => setHomeChoice({ model, effort })}
               onSelectThinking={setHomeThinking}
               onRequestFiles={handleRequestFiles}
               onRequestCommands={handleRequestCommands}
@@ -2653,12 +2687,19 @@ export default function App() {
       )}
       <SettingsModal
         open={settingsOpen}
+        imageProvider={mediaSettings}
+        onHistory={manageHistory}
+        onCredentialsChanged={() => {
+          loadingModels.current.clear();
+          setModelMenus({});
+          void loadGlobalModels(true);
+        }}
         themeMode={themeMode}
         locale={locale}
         prefs={prefs}
         runtimeInfo={runtimeInfo}
         globalModels={globalModelMenu}
-        onLoadModels={loadGlobalModels}
+        onLoadModels={() => void loadGlobalModels()}
         workspaces={workspaces}
         hiddenScopes={hiddenScopes}
         sessionCount={sessions.length}
@@ -2666,7 +2707,7 @@ export default function App() {
         onThemeChange={setThemeMode}
         onLocaleChange={setLocale}
         onPrefsChange={updatePrefs}
-        onDefaultModelChange={setHomeModel}
+        onDefaultModelChange={model => setHomeChoice({ model })}
         onDefaultThinkingChange={setHomeThinking}
         onToggleHiddenScope={toggleHiddenScope}
         onShowAllScopes={showAllScopes}

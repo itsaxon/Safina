@@ -188,11 +188,10 @@ const UsageBar = memo(function UsageBar({
                   {ctxPct !== null ? ` · ${ctxPct}%` : ''}
                 </span>
               </div>
-              <div className="ctx-bar">
-                <div className={ctxBarClass} style={{ width: `${Math.min(100, ctxPct ?? 0)}%` }} />
-              </div>
               <div className="ctx-foot">
-                <span>{dict.usageContextAutoHint}</span>
+                <div className="ctx-bar">
+                  <div className={ctxBarClass} style={{ width: `${Math.min(100, ctxPct ?? 0)}%` }} />
+                </div>
                 <button
                   type="button"
                   className="compact-btn"

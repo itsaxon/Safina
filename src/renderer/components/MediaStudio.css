@@ -5,21 +5,18 @@
   gap: 5px;
 }
 .media-header { min-height: 58px; padding: 9px 22px; justify-content: space-between; flex-wrap: wrap; }
-.media-header > .media-selector { padding: 0; gap: 4px; background: none; border: none; }
+.media-selector { gap: 4px; }
 .media-header > .media-selector button { min-height: 36px; padding: 0 13px; border-radius: 10px; }
-.media-header > .media-selector button[aria-pressed=true] { background: var(--bg-active); box-shadow: none; }
 .media-studio button:focus-visible { outline: 2px solid var(--run); outline-offset: 1px; }
 .media-tools { gap: 2px; }
-.media-selector { background: var(--bg-side); border-radius: 11px; border: 1px solid var(--border); padding: 3px; }
 .media-studio button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  padding: 8px 10px; font-weight: 500; font-size: 13px; border-radius: 8px; color: var(--text-2);
+  padding: 8px 10px; font-weight: var(--weight-medium); font-size: 13px; border-radius: 8px; color: var(--text-2);
 }
 .media-studio button:hover { background: var(--bg-hover); color: var(--text-1); }
 .media-selector button[aria-pressed='true'] {
-  background: var(--bg-elev);
+  background: var(--bg-active);
   color: var(--text-1);
-  box-shadow: 0 1px 4px #0001, 0 0 1px #0002;
 }
 .media-selector small { color: var(--text-3); font-size: 11px; }
 .media-notice { justify-content: center; color: var(--text-2); padding: 4px 18px 10px; font-size: 13px; }
@@ -30,7 +27,7 @@
   justify-content: center; gap: 15px; text-align: center; padding: 20px; font-size: 13px;
   color: var(--text-2); background: var(--bg-main);
 }
-.media-center h2 { font-size: 21px; font-weight: 550; color: var(--text-1); margin: 6px 0 0; }
+.media-center h2 { font-size: 21px; font-weight: var(--weight-semibold); color: var(--text-1); margin: 6px 0 0; }
 .media-center p { line-height: 1.7; max-width: 365px; margin: 0; }
 .media-start { margin-top: 7px; gap: 10px; }
 .media-start button { border: 1px solid var(--border-med); padding: 9px 15px; }
@@ -43,17 +40,3 @@
   .media-header > .media-selector button { padding: 0 9px; }
   .media-tools button { padding: 8px; }
 }
-.studio-key-dialog {
-  padding: 22px; background: var(--bg-elev); color: var(--text-1); border: 1px solid var(--border-med);
-  border-radius: 17px; box-shadow: var(--shadow-pop); width: min(420px, 92vw); margin: auto;
-}
-.studio-key-dialog::backdrop { background: #0006; }
-.studio-key-dialog form { display: grid; gap: 14px; font-size: 13px; }
-.studio-key-dialog h2, .studio-key-dialog footer { display: flex; align-items: center; gap: 8px; margin: 0; }
-.studio-key-dialog h2 { font-size: 17px; font-weight: 550; }
-.studio-key-dialog p { margin: 0; line-height: 1.6; color: var(--text-2); }
-.studio-key-dialog .media-selector button { flex: 1; }
-.studio-key-dialog input { color: var(--text-1); background: var(--bg-main); border: 1px solid var(--border-med); padding: 10px 12px; border-radius: 8px; }
-.studio-key-dialog footer { justify-content: flex-end; }
-.studio-key-dialog .studio-forget, .studio-key-dialog [role=alert] { margin-right: auto; color: var(--err); }
-.studio-key-dialog button[type=submit] { color: var(--cta-ink); background: var(--cta-bg); padding-inline: 16px; }

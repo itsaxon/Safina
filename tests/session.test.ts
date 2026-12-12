@@ -119,7 +119,7 @@ test('global catalog uses ephemeral pi defaults, preserves providers and refresh
   const first = { provider: 'openai', id: 'shared', reasoning: false, headers: { private: 'omit' } };
   const second = {
     provider: 'qwen-token-plan-individual-cn', id: 'shared', name: 'Qwen', contextWindow: 200000,
-    reasoning: true, thinkingLevelMap: { off: null, minimal: null, low: null, medium: null, max: 'max' },
+    reasoning: true, thinkingLevelMap: { off: null, minimal: null, low: null, medium: null, high: 'high', max: 'max' },
   };
   let models = [first, second, first];
   const launched: PiRpcOptions[] = [];
@@ -168,7 +168,7 @@ test('selecting a model uses the provider plus full id and reports the effective
   const manager = new SessionManager(() => {});
   t.after(() => manager.closeAll());
   const choices = await manager.listModels('original');
-  assert.deepEqual(choices[0].thinkingLevels, ['off', 'minimal', 'low', 'medium', 'high']);
+  assert.equal(choices[0].thinkingLevels, undefined);
   await manager.setModel('original', 'second/org/model');
   assert.equal((await manager.listSessions())[0].model, 'second/org/model');
   assert.equal((await manager.listSessions())[0].thinking, 'high');
@@ -183,8 +183,68 @@ test('legacy model tables ignore diagnostics, styling and column padding', () =>
     '\u001b[32mopenai\u001b[0m  model  1.0M  32K  no  yes',
     'qwen\torg/model\t128K\t16K\tyes\tno',
   ].join('\r\n')).map(m => [m.provider, m.id, m.contextWindow, m.thinkingLevels?.length]), [
-    ['openai', 'model', 1000000, 1], ['qwen', 'org/model', 128000, 5],
+    ['openai', 'model', 1000000, 1], ['qwen', 'org/model', 128000, undefined],
   ]);
+});
+
+test('credential changes reload an idle pi writer from disk, without interrupting a running one', async t => {
+  const { manager, launched, file } = await mockSession(t);
+  await manager.listModels('original');
+  await manager.clearWarmPool(true);
+  await manager.listModels('original');
+  assert.deepEqual(launched.map(item => item.sessionFile), [file, file]);
+  assert.equal((await manager.getTranscript('original')).length, 2);
+  launched[1].onEvent?.({ type: 'agent_start' });
+  await manager.clearWarmPool(true);
+  await manager.listModels('original');
+  assert.equal(launched.length, 2);
+});
+
+test('a refreshed credential catalog cannot be overwritten by a previous in-flight lookup', async t => {
+  await fixture(t);
+  const manager = new SessionManager(() => {});
+  t.after(() => manager.closeAll());
+  const calls = new Set<PiRpc>();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  t.mock.method(PiRpc.prototype, 'start', async function (this: PiRpc) { calls.add(this); });
+  t.mock.method(PiRpc.prototype, 'close', async () => {});
+  t.mock.method(PiRpc.prototype, 'send', async function (this: PiRpc, command: RpcCommand) {
+    const stale = calls.values().next().value === this;
+    if (stale) await gate;
+    const model = { provider: 'openai', id: stale ? 'removed' : 'added' };
+    return command.type === 'get_state' ? { model } : { models: [model] };
+  });
+  const old = manager.listGlobalModels();
+  await manager.clearWarmPool(true);
+  const current = await manager.listGlobalModels();
+  release();
+  await assert.rejects(old, /cancelled/);
+  assert.equal(current.model, 'openai/added');
+  assert.equal(calls.size, 2);
+});
+
+test('cold starts restore an explicitly requested or per-model off after pi initially clamped it to low', async t => {
+  const { root } = await fixture(t);
+  const manager = new SessionManager(() => {});
+  t.after(() => manager.closeAll());
+  const model = { provider: 'qwen-token-plan-individual-cn', id: 'deepseek-v4.1-flash-1017',
+    safinaThinkingPatched: true, thinkingLevelMap: { off: 'none', low: 'low', high: 'high', max: 'max' } };
+  const ref = model.provider + '/' + model.id;
+  const levels = new Map<PiRpc, unknown>();
+  t.mock.method(PiRpc.prototype, 'start', async () => {});
+  t.mock.method(PiRpc.prototype, 'send', async function (this: PiRpc, command: RpcCommand) {
+    if (command.type === 'get_state') return { model, thinkingLevel: levels.get(this) ?? 'low' };
+    if (command.type === 'set_thinking_level') levels.set(this, command.level);
+    if (command.type === 'get_available_models') return { models: [model] };
+    return {};
+  });
+  assert.equal((await manager.create({ cwd: root, model: ref, thinking: 'off' })).thinking, 'off');
+  await fs.writeFile(path.join(root, 'settings.json'), JSON.stringify({
+    defaultThinkingLevel: 'max', modelThinkingLevels: { [ref]: 'off' },
+  }));
+  assert.equal((await manager.listGlobalModels()).thinking, 'off');
+  assert.deepEqual([...levels.values()], ['off', 'off']);
 });
 
 test('a failed trash operation preserves both the original file and its sidebar entry', async (t) => {

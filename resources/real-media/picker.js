@@ -14,9 +14,12 @@
     }
     const below = innerHeight - anchor.bottom - 14;
     const above = anchor.top - 14;
-    const up = below < Math.min(menu.scrollHeight + 2, 320) && above > below;
-    menu.style.maxHeight = Math.min(320, Math.max(48, up ? above : below)) + 'px';
-    menu.style.left = Math.max(8, Math.min(anchor.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+    const end = !!details.closest('#gen-composer');
+    const maxHeight = menu.id === 'gen-model-menu' ? 400 : 320;
+    const up = below < Math.min(menu.scrollHeight + 2, maxHeight) && above > below;
+    menu.style.maxHeight = Math.min(maxHeight, Math.max(48, up ? above : below)) + 'px';
+    const left = end ? anchor.right - menu.offsetWidth : anchor.left;
+    menu.style.left = Math.max(8, Math.min(left, innerWidth - menu.offsetWidth - 8)) + 'px';
     menu.style.top = Math.max(8, up ? anchor.top - menu.offsetHeight - 6 : anchor.bottom + 6) + 'px';
   }
   function focusChoice(menu, item) {
@@ -41,6 +44,8 @@
   addEventListener('resize', () => menus.forEach(place));
   addEventListener('message', event => {
     if (event.source !== parent || event.data?.type !== 'studio:lang') return;
+    const family = event.data.fontFamily;
+    if (typeof family === 'string') document.documentElement.style.fontFamily = family;
     for (const key of ['--bg-elev', '--run']) {
       const value = event.data.palette?.[key];
       if (/^#[a-f0-9]{6}$/i.test(value)) document.documentElement.style.setProperty(key, value);
@@ -60,6 +65,7 @@
       trigger.setAttribute('aria-expanded', String(details.open));
       query = '';
       if (!details.open) return;
+      menu.scrollTop = 0;
       place(menu);
       if (list && details.open) {
         const items = options(menu);

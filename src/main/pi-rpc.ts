@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { PiEvent } from '../shared/types';
+import { piEnvironment } from './text-credentials';
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
 const STDERR_LIMIT = 32_768;
@@ -207,9 +208,10 @@ function runPiCommand(
   args: string[],
   cwd: string,
   timeoutMs: number,
+  env = process.env,
 ): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawnPiProcess(binaryPath, args, { cwd, env: process.env });
+    const child = spawnPiProcess(binaryPath, args, { cwd, env });
     let stdout = '';
     let stderr = '';
     let settled = false;
@@ -286,7 +288,7 @@ export function getPiVersion(binaryPath = resolvePiBinary()): Promise<string | u
 }
 
 export async function runPiListModels(binaryPath = resolvePiBinary()): Promise<string> {
-  const { stdout } = await runPiCommand(binaryPath, ['--list-models'], os.homedir(), 15_000);
+  const { stdout } = await runPiCommand(binaryPath, ['--list-models'], os.homedir(), 15_000, piEnvironment());
   return stdout;
 }
 
@@ -378,7 +380,7 @@ export function runPiPrintPrompt(options: PiPrintOptions): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawnPiProcess(binaryPath, args, {
       cwd,
-      env: { ...process.env, PI_OFFLINE: '1' },
+      env: piEnvironment({ ...process.env, PI_OFFLINE: '1' }),
     });
     let stdout = '';
     let stderr = '';
@@ -468,6 +470,10 @@ export class PiRpc {
     this.requestedBinaryPath = options.binaryPath;
   }
 
+  get hasPendingRequests(): boolean {
+    return this.pending.size > 0;
+  }
+
   async start(): Promise<void> {
     if (this.startPromise) return this.startPromise;
     this.startPromise = this.startInternal();
@@ -478,7 +484,11 @@ export class PiRpc {
     if (this.started) throw new Error('pi RPC process has already been started');
 
     const binaryPath = this.requestedBinaryPath ?? resolvePiBinary();
-    const args = ['--mode', 'rpc'];
+    // pi runs under Node and cannot load files inside Electron's app.asar.
+    const extension = process.resourcesPath && __dirname.includes('app.asar' + path.sep)
+      ? path.join(process.resourcesPath, 'pi-thinking.cjs')
+      : path.join(__dirname, 'pi-thinking.js');
+    const args = ['--mode', 'rpc', '--extension', extension];
     if (this.options.sessionFile) {
       args.push('--session', this.options.sessionFile);
     } else if (this.options.noSession) {
@@ -489,7 +499,7 @@ export class PiRpc {
 
     const child = spawnPiProcess(binaryPath, args, {
       cwd: this.options.cwd,
-      env: this.options.env ?? process.env,
+      env: piEnvironment(this.options.env),
     });
     this.child = child;
     this.started = true;

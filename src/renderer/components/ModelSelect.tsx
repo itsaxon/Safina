@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, RefreshCw, Search } from 'lucide-react';
 import type { PiModelInfo } from '@shared/types';
 import { MESSAGES, thinkingDescription, thinkingLabel, type Dict } from '../i18n';
-import { findModel, groupModels, modelLabel } from '../model-catalog';
+import { findModel, groupModels, modelLabel, selectedThinking } from '../model-catalog';
 import { formatTokens, modelRef, shortModel } from '../utils';
 import { useAnchoredPopup } from './Dropdown';
 import { ModelIcon } from './ModelIcon';
@@ -37,9 +37,11 @@ function effortFor(model: PiModelInfo | undefined, isSelected: boolean, thinking
   value?: string;
 } {
   if (!thinking) return { levels: [] };
-  const levels = model?.thinkingLevels?.length ? model.thinkingLevels : isSelected ? thinking.levels : [];
+  const levels = model ? model.thinkingLevels ?? [] : isSelected ? thinking.levels : [];
   const fixed = levels.length === 1 ? levels[0] : undefined;
-  const value = fixed ?? (isSelected && thinking.value && levels.includes(thinking.value) ? thinking.value : undefined);
+  const value = fixed ?? (isSelected && thinking.value
+    ? model ? selectedThinking(model, thinking.value) : levels.find(level => level === thinking.value)
+    : undefined);
   return { levels, value: fixed === 'off' ? undefined : value };
 }
 
@@ -88,7 +90,7 @@ export function ModelSelect({
   const display = selected ? modelLabel(selected) : shortModel(value) || fallback || dict.defaultLabel;
   const selection = effortFor(selected, true, thinking);
   const effort = value ? selection.value : undefined;
-  const effortLabel = value && (effort || selection.levels.length > 1) ? thinkingLabel(effort, dict) : undefined;
+  const effortLabel = value && (effort || selection.levels.length > 1) ? thinkingLabel(effort, dict, selected) : undefined;
   const groups = useMemo(() => open ? groupModels(models, query, zh) : [], [open, models, query, zh]);
   const group = groups.find((g) => g.provider === (provider ?? selected?.provider)) ?? groups[0];
   const items = group?.models ?? [];
@@ -314,7 +316,7 @@ export function ModelSelect({
     const title = modelLabel(model);
     const chosen = ref === selectedRef;
     const fixed = withEffort && model.thinkingLevels?.length === 1 && model.thinkingLevels[0];
-    const rowLabel = chosen ? effortLabel : fixed && fixed !== 'off' && thinkingLabel(fixed, dict);
+    const rowLabel = chosen ? effortLabel : fixed && fixed !== 'off' && thinkingLabel(fixed, dict, model);
     const canChoose = withEffort && (chosen ? selectedLevels : model.thinkingLevels?.length ?? 0) > 1;
     const context = model.contextWindow && model.contextWindow > 0
       ? formatTokens(model.contextWindow).replace(/\.0+([kM])$/, '$1') : undefined;
@@ -449,13 +451,13 @@ export function ModelSelect({
                   <div id={subId} role="listbox" aria-label={dict.thinkingSliderTitle}>
                     {levels.map((level, index) => (
                       <div key={level} id={subId + '-' + index} role="option" data-value={level}
-                        className="ui-select-option mp-effort-option" title={thinkingDescription(level, dict)}
+                        className="ui-select-option mp-effort-option" title={thinkingDescription(level, dict, current)}
                         data-active={index === subIndex} aria-selected={level === currentEffort}
                         onPointerEnter={() => setSub({ model: currentRef, level })}
                         onClick={() => choose(currentRef, level)}>
                         <span className="ui-select-label">
-                          {thinkingLabel(level, dict)}
-                          <span className="ui-select-detail">{thinkingDescription(level, dict)}</span>
+                          {thinkingLabel(level, dict, current)}
+                          {zh && (level === 'xhigh' || level === 'max') && ` (${level})`}
                         </span>
                         {level === currentEffort && <Check className="ui-select-check" size={15} aria-hidden="true" />}
                       </div>

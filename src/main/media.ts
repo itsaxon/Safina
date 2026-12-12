@@ -1,10 +1,10 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, safeStorage, shell } from 'electron';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
-import fs from 'node:fs/promises';
-import { CH, type MediaKeyState, type MediaProvider } from '../shared/types';
+import { CH, type MediaSettings, type MediaProvider } from '../shared/types';
+import { KeyStore } from './key-store';
 
 type Studio = {
+  settings(patch?: unknown): MediaSettings;
   finishArchiveWrites(): Promise<unknown>;
   jobStats(): { activeCount: number; queued: number };
   request(request: Request): Promise<Response>;
@@ -25,38 +25,14 @@ export function registerMediaScheme() {
 // This frame has neither a Node context nor the desktop's preload bridge.
 export function registerMedia(resources = path.join(app.isPackaged ? process.resourcesPath :
   path.join(app.getAppPath(), 'resources'), 'real-media'), storage = path.join(app.getPath('userData'), 'image-studio')) {
-  const keys = new Map<MediaProvider, string>();
-  const inaccessible = new Set<MediaProvider>();
-  const keyFile = (provider: MediaProvider) => path.join(storage, provider + '.enc');
-  const canEncrypt = () => safeStorage.isEncryptionAvailable() &&
-    !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text');
-  const loadKeys = async () => {
-    for (const id of ['ark', 'openai'] as const) {
-      try {
-        const encrypted = await fs.readFile(keyFile(id));
-        if (canEncrypt()) keys.set(id, safeStorage.decryptString(encrypted));
-        else inaccessible.add(id);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') inaccessible.add(id);
-      }
-    }
-  };
-  const keyState = (): MediaKeyState => {
-    const state = (id: MediaProvider, env: string): MediaKeyState['providers'][MediaProvider] =>
-      inaccessible.has(id) ? 'unavailable' : keys.has(id) ? 'stored' :
-        process.env[env]?.trim() ? 'environment' : 'none';
-    return {
-      encryptedStorage: canEncrypt(),
-      providers: { ark: state('ark', 'ARK_API_KEY'), openai: state('openai', 'OPEN_AI_API_KEY') },
-    };
-  };
+  const vault = new KeyStore<MediaProvider>(storage, { ark: 'ARK_API_KEY', openai: 'OPEN_AI_API_KEY' }, safeStorage);
   let current: Studio | undefined;
   let studio: Promise<Studio> | undefined;
   let importing = 0;
   const getStudio = () => {
     if (!studio) {
       const { openStudio } = require(path.join(resources, 'desktop.cjs')) as { openStudio(root: string, keys: ReadonlyMap<MediaProvider, string>): Promise<Studio> };
-      studio = loadKeys().then(() => openStudio(storage, keys))
+      studio = vault.load().then(() => openStudio(storage, vault.keys))
         .then((service) => current = service)
         .catch((error) => { studio = undefined; throw error; });
     }
@@ -73,27 +49,12 @@ export function registerMedia(resources = path.join(app.isPackaged ? process.res
   ipcMain.handle(CH.mediaKeys, async (event, id?: unknown, value?: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame) throw new Error('Invalid request');
     await getStudio();
-    if (id === undefined) return keyState();
-    if (id !== 'ark' && id !== 'openai') throw new Error('Invalid provider');
-    const file = keyFile(id);
-    if (value === null) {
-      await fs.rm(file, { force: true });
-      keys.delete(id);
-    } else {
-      if (!canEncrypt() || typeof value !== 'string' || !/^[\x21-\x7e]{1,4096}$/.test(value.trim())) {
-        throw new Error('Cannot store provider key');
-      }
-      const tmp = file + '.' + randomUUID() + '.tmp';
-      try {
-        await fs.writeFile(tmp, safeStorage.encryptString(value.trim()), { flag: 'wx', mode: 0o600 });
-        await fs.rename(tmp, file);
-      } finally {
-        await fs.unlink(tmp).catch(() => undefined);
-      }
-      keys.set(id, value.trim());
-    }
-    inaccessible.delete(id);
-    return keyState();
+    if (id !== undefined) await vault.update(id, value);
+    return vault.state();
+  });
+  ipcMain.handle(CH.mediaSettings, async (event, patch?: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error('Invalid request');
+    return (await getStudio()).settings(patch);
   });
   ipcMain.handle(CH.openMediaFolder, async (event) => {
     if (event.senderFrame !== event.sender.mainFrame) throw new Error('Invalid request');

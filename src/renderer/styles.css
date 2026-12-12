@@ -3,6 +3,9 @@
    ========================================================================== */
 
 :root {
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
   --font-ui: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-display: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "PingFang SC",
@@ -132,7 +135,7 @@ body {
   color: var(--text-1);
   font-family: var(--font-ui);
   font-size: 14px;
-  font-weight: 430;
+  font-weight: var(--weight-regular);
   line-height: 1.6;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
@@ -365,7 +368,7 @@ kbd {
   color: var(--text-1);
   font-family: var(--font-display);
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -444,7 +447,7 @@ kbd {
   padding: 0 1px;
   color: var(--text-3);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   white-space: nowrap;
   transition: color 120ms ease;
 }
@@ -455,7 +458,7 @@ kbd {
 
 .scope-tab.active {
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .scope-tab.active::after {
@@ -531,7 +534,7 @@ kbd {
   padding: 9px 10px 8px 12px;
   border-bottom: 1px solid var(--border);
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--text-2);
 }
 
@@ -545,7 +548,7 @@ kbd {
   padding: 2px 6px;
   border-radius: 5px;
   font-size: 11px;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   color: var(--text-3);
 }
 
@@ -669,7 +672,7 @@ kbd {
   padding: 0 8px 5px;
   color: var(--text-3);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   letter-spacing: 0.02em;
 }
 
@@ -711,7 +714,7 @@ kbd {
 .thread.active {
   background: var(--bg-active);
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 /* Signature 2px architectural spine notch */
@@ -751,7 +754,7 @@ kbd {
 .tb-title.is-generating {
   color: var(--text-3);
   font-style: italic;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   animation: title-gen-pulse 1.5s ease-in-out infinite;
 }
 
@@ -865,7 +868,7 @@ kbd {
   background: var(--bg-elev);
   color: var(--text-1);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   outline: 0;
 }
 
@@ -954,7 +957,7 @@ kbd {
 
 .tb-title {
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1128,7 +1131,7 @@ kbd {
   height: var(--home-tab-height);
   max-width: 100%;
   color: var(--text-2);
-  font-weight: 510;
+  font-weight: var(--weight-medium);
   font-size: 12.5px;
   border-radius: 14px 14px 0 0;
 }
@@ -1176,7 +1179,7 @@ kbd {
   height: 31px;
   gap: 7px;
   font-size: 12.5px;
-  font-weight: 480;
+  font-weight: var(--weight-medium);
   border-radius: 8px;
   padding: 0 7px;
   flex: none;
@@ -1294,7 +1297,7 @@ kbd {
   background: var(--bg-bubble);
   color: var(--text-1);
   font-size: var(--chat-font-size, 15px);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   line-height: 1.66;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -1317,7 +1320,7 @@ kbd {
   max-width: 100%;
   color: var(--text-1);
   font-size: var(--chat-font-size, 15px);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   line-height: 1.74;
 }
 
@@ -1434,7 +1437,7 @@ kbd {
   background: var(--bg-elev);
   color: var(--text-3);
   font-size: 12.5px;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -1468,7 +1471,7 @@ kbd {
   background: var(--bg-main);
   color: var(--text-1);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   transition: background 110ms ease, border-color 110ms ease;
 }
 
@@ -1515,7 +1518,7 @@ kbd {
   margin: 18px 0 8px;
   color: var(--text-1);
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   letter-spacing: -0.015em;
   line-height: 1.35;
 }
@@ -1547,7 +1550,7 @@ kbd {
 }
 
 .md strong {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--text-1);
 }
 
@@ -1611,7 +1614,7 @@ kbd {
 .md th {
   background: var(--bg-elev);
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .md :not(pre) > code {
@@ -1709,7 +1712,7 @@ kbd {
   background: transparent;
   color: var(--text-3);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   line-height: 1.45;
   text-align: left;
   cursor: pointer;
@@ -1840,7 +1843,7 @@ kbd {
 .wstep-verb {
   flex: none;
   color: var(--text-2);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .wstep-arg {
@@ -1969,7 +1972,7 @@ kbd {
   margin-bottom: 4px;
   color: var(--text-3);
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -2169,7 +2172,7 @@ kbd {
   caret-color: #4f46e5;
   font-family: var(--font-ui);
   font-size: var(--chat-font-size, 15px);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   font-style: normal;
   line-height: 1.58;
 }
@@ -2180,7 +2183,7 @@ kbd {
 
 .composer textarea::placeholder {
   color: var(--text-3);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   font-style: normal;
   opacity: 1;
 }
@@ -2251,7 +2254,7 @@ kbd {
   background: var(--cta-bg);
   color: var(--cta-ink);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   transition: background 110ms ease;
 }
 
@@ -2306,7 +2309,7 @@ kbd {
   background: var(--bg-elev-2);
   color: var(--text-1);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .queue-tag.steer {
@@ -2387,7 +2390,7 @@ kbd {
   padding: 5px 8px 4px;
   color: var(--text-3);
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   letter-spacing: 0.03em;
 }
 
@@ -2411,7 +2414,7 @@ kbd {
 
 .menu-item.active {
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .menu-item.danger {
@@ -2479,7 +2482,7 @@ kbd {
   color: var(--text-3);
   background: color-mix(in srgb, var(--text-1) 4%, var(--bg-elev));
   font-size: 11px;
-  font-weight: 480;
+  font-weight: var(--weight-medium);
   transition: background 140ms ease, color 140ms ease;
 }
 
@@ -2495,7 +2498,7 @@ kbd {
 }
 
 .usage-speed svg { color: var(--run); }
-.usage-unit { font-size: 10px; font-weight: 420; }
+.usage-unit { font-size: 10px; font-weight: var(--weight-regular); }
 
 /* Anchor to the toolbar, not the narrow readout, to keep the entire panel
    inside the chat column when the workbench is open. */
@@ -2527,7 +2530,7 @@ kbd {
 .pop-title {
   color: var(--text-1);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .pop-sub {
@@ -2554,10 +2557,11 @@ kbd {
 
 .ctx-row strong {
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .ctx-bar {
+  flex: 1;
   height: 5px;
   border-radius: 99px;
   background: var(--bg-active);
@@ -2582,10 +2586,7 @@ kbd {
 .ctx-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-top: 8px;
-  color: var(--text-3);
-  font-size: 11px;
+  gap: 14px;
 }
 
 .compact-btn {
@@ -2600,7 +2601,7 @@ kbd {
   background: var(--bg-elev);
   color: var(--text-1);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   transition: background 110ms ease, border-color 110ms ease;
 }
 
@@ -2637,14 +2638,14 @@ kbd {
 .tok-cell .v {
   color: var(--text-1);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .tok-cell .sub {
   margin-left: 5px;
   color: var(--ok);
   font-size: 10.5px;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 
 .pop-foot {
@@ -2661,7 +2662,7 @@ kbd {
 
 .pop-foot strong {
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 /* --------------------------------------------------------- settings modal */
@@ -2700,7 +2701,7 @@ kbd {
   margin: 0;
   color: var(--text-1);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .modal-body {
@@ -2722,7 +2723,7 @@ kbd {
 .setting-label {
   color: var(--text-1);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .seg-ctrl {
@@ -2752,7 +2753,7 @@ kbd {
 .seg-opt.active {
   background: var(--bg-elev);
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
 }
 
@@ -2767,7 +2768,7 @@ kbd {
 .setting-sec-title {
   color: var(--text-3);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   letter-spacing: 0.03em;
 }
 
@@ -2933,7 +2934,7 @@ kbd {
   gap: 6px;
   font-size: var(--chat-font-size, 15px);
   line-height: 1.58;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   white-space: nowrap;
   color: color-mix(in srgb, var(--text-3) 68%, var(--bg-elev));
   pointer-events: none;
@@ -3093,7 +3094,7 @@ kbd {
   border-bottom: 1px solid var(--border);
   color: var(--text-3);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .cmd-palette-hint {
@@ -3135,7 +3136,7 @@ kbd {
 .cmd-name {
   flex: none;
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   font-size: 12px;
 }
 
@@ -3154,7 +3155,7 @@ kbd {
   padding: 1px 6px;
   border-radius: 999px;
   font-size: 10px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   text-transform: uppercase;
   background: var(--bg-hover);
   color: var(--text-3);
@@ -3197,7 +3198,7 @@ kbd {
   background: rgba(245, 158, 11, 0.12);
   color: var(--warn);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .send-btn.is-bash {
@@ -3242,6 +3243,14 @@ kbd {
   color: var(--text-3);
   font-size: 11.5px;
   line-height: 1.5;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.msg-assistant:is(:hover, :focus-within) .msg-turn-stats {
+  visibility: visible;
+  opacity: 1;
 }
 
 .msg-turn-stats > * + *::before {
@@ -3262,7 +3271,7 @@ kbd {
 
 .turn-speed-pill {
   color: var(--text-2);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .user-bubble-wrap {
@@ -3325,7 +3334,7 @@ kbd {
   caret-color: #4f46e5;
   font-family: var(--font-ui);
   font-size: var(--chat-font-size, 15px);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   line-height: 1.62;
 }
 
@@ -3347,7 +3356,7 @@ kbd {
   padding: 0 12px;
   border-radius: 999px;
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .btn-ghost.sm {
@@ -3404,12 +3413,12 @@ kbd {
 
 .dc-add {
   color: var(--add);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .dc-del {
   color: var(--del);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 /* ------------------------------------------- Right Diff Review Drawer */
@@ -3442,7 +3451,7 @@ kbd {
   gap: 7px;
   color: var(--text-1);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .diff-summary {
@@ -3483,7 +3492,7 @@ kbd {
   background: var(--text-1);
   color: var(--bg-main);
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   transition: opacity 120ms ease;
 }
 
@@ -3532,7 +3541,7 @@ kbd {
   place-items: center;
   font-family: var(--font-mono);
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .diff-status.status-M {
@@ -3635,7 +3644,7 @@ kbd {
 .pkg-head-title h2 {
   margin: 0;
   font-size: 14.5px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--text-1);
 }
 
@@ -3682,7 +3691,7 @@ kbd {
   border-radius: 7px;
   color: var(--text-3);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .pkg-tab:hover {
@@ -3721,7 +3730,7 @@ kbd {
 .pkg-scope-toggle button.active {
   background: var(--bg-elev);
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .pkg-scope-toggle button:disabled {
@@ -3809,7 +3818,7 @@ kbd {
   background: var(--text-1);
   border-color: var(--text-1);
   color: var(--bg-main);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 
@@ -3877,7 +3886,7 @@ kbd {
 }
 
 .pkg-card-name {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   font-size: 13px;
   color: var(--text-1);
   text-align: left;
@@ -3900,7 +3909,7 @@ kbd {
   background: var(--add-bg);
   color: var(--add);
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .pkg-card-meta {
@@ -3962,7 +3971,7 @@ kbd {
   padding: 0 11px;
   border-radius: 7px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   transition: opacity 110ms ease, background 110ms ease;
 }
 
@@ -4154,7 +4163,7 @@ kbd {
   background: var(--bg-hover);
   color: var(--text-2);
   font-size: 10px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .tree-fork-btn {
@@ -4257,7 +4266,7 @@ kbd {
 .setting-toggle-title {
   color: var(--text-1);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .setting-toggle-desc {
@@ -4349,7 +4358,7 @@ kbd {
   background: var(--bg-elev);
   color: var(--text-1);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   text-align: left;
   transition: border-color 120ms ease, background 120ms ease;
 }
@@ -4382,7 +4391,7 @@ kbd {
   background: var(--bg-hover);
   color: var(--text-3);
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .ws-trigger-chev {
@@ -4655,7 +4664,7 @@ kbd {
   padding: 0 10px 6px;
   color: var(--text-3);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .st-nav-list {
@@ -4688,7 +4697,7 @@ kbd {
 .st-nav-item.active {
   background: var(--bg-hover);
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .st-nav-foot {
@@ -4706,7 +4715,7 @@ kbd {
 
 .st-foot-name {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--text-1);
 }
 
@@ -4743,7 +4752,7 @@ kbd {
   background: var(--bg-elev);
   color: var(--add);
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   box-shadow: 0 1px 3px rgba(0,0,0,.08);
 }
 
@@ -4762,7 +4771,7 @@ kbd {
   margin: 0;
   color: var(--text-1);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   letter-spacing: -0.015em;
 }
 
@@ -4777,7 +4786,7 @@ kbd {
   margin: 18px 0 8px;
   color: var(--text-1);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .st-group-head {
@@ -4822,7 +4831,7 @@ kbd {
 .st-row-title {
   color: var(--text-1);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .st-row-desc {
@@ -4886,7 +4895,7 @@ kbd {
 
 .st-choice-title {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--text-1);
 }
 
@@ -4935,7 +4944,7 @@ kbd {
   background: var(--bg-hover);
   color: var(--text-3);
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 
@@ -5050,7 +5059,7 @@ kbd {
   white-space: nowrap;
   font-family: var(--font-display);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   letter-spacing: -0.02em;
   color: var(--text-1);
 }
@@ -5115,7 +5124,7 @@ kbd {
   height: 26px;
   border-radius: 7px;
   font-size: 11.8px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--text-3);
   transition: background 110ms ease, color 110ms ease;
 }
@@ -5144,7 +5153,7 @@ kbd {
 
 .sc-label {
   font-size: 11px;
-  font-weight: 550;
+  font-weight: var(--weight-medium);
   color: var(--text-3);
   margin-top: 2px;
 }
@@ -5176,7 +5185,7 @@ kbd {
 .sc-seg-btn.active {
   background: var(--bg-elev);
   color: var(--text-1);
-  font-weight: 520;
+  font-weight: var(--weight-medium);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
@@ -5304,7 +5313,7 @@ kbd {
   border-radius: 8px;
   color: var(--text-2);
   font-size: 13px;
-  font-weight: 450;
+  font-weight: var(--weight-regular);
   text-align: left;
   transition: background 100ms ease, color 100ms ease;
 }
@@ -5322,7 +5331,7 @@ kbd {
 .side-nav-row.active {
   background: var(--bg-active);
   color: var(--text-1);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .side-nav-ico {
@@ -5370,7 +5379,7 @@ kbd {
 }
 .side-shortcuts :is(button:hover,button:focus-visible) { background: var(--bg-hover); }
 .side-shortcuts svg { color: var(--text-2); flex: none; }
-.tb-page-title { font-size: 13px; font-weight: 550; color: var(--text-2); }
+.tb-page-title { font-size: 13px; font-weight: var(--weight-medium); color: var(--text-2); }
 .tb-left-chrome { flex: none; }
 
 .side-sec {
@@ -5389,7 +5398,7 @@ kbd {
   padding: 3px 9px 5px;
   color: var(--text-3);
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   letter-spacing: 0.01em;
 }
 
@@ -5403,7 +5412,7 @@ kbd {
   background: var(--run-soft);
   color: var(--run);
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 /* Flat Minimalist Thread & Generated Rows */
@@ -5413,7 +5422,7 @@ kbd {
   border-radius: 8px;
   gap: 7px;
   font-size: 12.9px;
-  font-weight: 430;
+  font-weight: var(--weight-regular);
 }
 
 .side.density-compact .thread {
@@ -5459,7 +5468,7 @@ kbd {
   border-radius: 7px;
   color: var(--text-3);
   font-size: 12.2px;
-  font-weight: 450;
+  font-weight: var(--weight-regular);
   transition: background 100ms ease, color 100ms ease;
 }
 
@@ -5503,7 +5512,7 @@ kbd {
   border-radius: 8px;
   color: var(--text-2);
   font-size: 13px;
-  font-weight: 450;
+  font-weight: var(--weight-regular);
   transition: background 110ms ease, color 110ms ease;
 }
 
@@ -5561,12 +5570,19 @@ kbd {
 }
 .delete-chat::backdrop { background: var(--bg-backdrop); }
 .delete-chat > div { padding: 23px; }
-.delete-chat h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 17px; font-weight: 630; }
+.delete-chat h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 17px; font-weight: var(--weight-semibold); }
 .delete-chat h2 svg, .delete-chat [role="alert"] { color: var(--err); }
 .delete-chat p { margin: 8px 0 0; color: var(--text-2); line-height: 1.6; font-size: 13px; overflow-wrap: anywhere; }
-.delete-chat #delete-name { margin-top: 18px; font-size: 14px; color: var(--text-1); max-height: 22vh; overflow: auto; }
+.delete-chat #delete-notice {
+  display: flex;
+  margin-top: 16px;
+  color: var(--text-2);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.delete-chat #delete-name { overflow: hidden; text-overflow: ellipsis; color: var(--text-1); }
 .delete-chat footer { display: flex; gap: 9px; margin-top: 24px; justify-content: flex-end; }
-.delete-chat button { border: 1px solid var(--border-med); border-radius: 9px; padding: 8px 15px; font-weight: 520; font-size: 13px; }
+.delete-chat button { border: 1px solid var(--border-med); border-radius: 9px; padding: 8px 15px; font-weight: var(--weight-medium); font-size: 13px; }
 .delete-chat button:hover { background: var(--bg-hover); }
 .delete-chat button.delete-confirm { background: #c33139; color: white; border-color: transparent; }
 .delete-chat .delete-confirm:hover { background: #af252e; }
@@ -5600,7 +5616,7 @@ kbd {
   border-radius: 8px;
   color: var(--text-1);
   font-size: 12.8px;
-  font-weight: 520;
+  font-weight: var(--weight-medium);
   text-align: left;
   min-width: 0;
   transition: background 100ms ease, color 100ms ease;
@@ -5737,7 +5753,7 @@ kbd {
 
 .right-rail-title {
   font-size: 12.5px;
-  font-weight: 560;
+  font-weight: var(--weight-semibold);
   color: var(--text-2);
 }
 
@@ -5774,7 +5790,7 @@ kbd {
 
 .right-rail-card-title {
   font-size: 12.5px;
-  font-weight: 520;
+  font-weight: var(--weight-medium);
   color: var(--text-1);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5914,7 +5930,7 @@ kbd {
   background: var(--bg-active);
   color: var(--text-2);
   font-size: 11px;
-  font-weight: 520;
+  font-weight: var(--weight-medium);
 }
 
 .content-kind-pill.kind-slides {
@@ -5932,7 +5948,7 @@ kbd {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  font-weight: 540;
+  font-weight: var(--weight-medium);
   color: var(--text-1);
 }
 
@@ -6133,7 +6149,7 @@ kbd {
   border-radius: 7px;
   color: var(--text-1);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .tb-title-btn:hover {
@@ -6143,7 +6159,7 @@ kbd {
 .tb-title-btn.is-generating .tb-title {
   color: var(--text-3);
   font-style: italic;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 
 .tb-title-chev {

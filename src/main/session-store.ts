@@ -62,7 +62,7 @@ export function resolveSessionsRoot(): string {
   return path.join(resolveAgentDir(), 'sessions');
 }
 
-export async function readPiSettingsDefaults(): Promise<{
+export async function readPiSettingsDefaults(modelRef?: string): Promise<{
   provider?: string;
   model?: string;
   thinking?: string;
@@ -75,7 +75,8 @@ export async function readPiSettingsDefaults(): Promise<{
     return {
       provider: str(parsed.defaultProvider),
       model: str(parsed.defaultModel),
-      thinking: str(parsed.defaultThinkingLevel),
+      thinking: (modelRef && isRecord(parsed.modelThinkingLevels)
+        ? str(parsed.modelThinkingLevels[modelRef]) : undefined) ?? str(parsed.defaultThinkingLevel),
     };
   } catch {
     return {};
@@ -220,7 +221,8 @@ export function parseListModelsOutput(stdout: string): PiModelInfo[] {
       id,
       name: id,
       ...(contextWindow ? { contextWindow } : {}),
-      thinkingLevels: supportsThinking ? ['off', 'minimal', 'low', 'medium', 'high'] : ['off'],
+      // The legacy table has a yes/no column but no effort-level information.
+      ...(supportsThinking ? {} : { thinkingLevels: ['off'] }),
     });
   }
   return models;

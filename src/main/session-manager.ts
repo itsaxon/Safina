@@ -216,19 +216,29 @@ function parseState(value: unknown): RawState {
   };
 }
 
-function modelThinkingLevels(model: Record<string, unknown>): string[] | undefined {
-  if (model.reasoning === false) return ['off'];
-  const direct = stringList(model.thinkingLevels);
-  if (direct.length > 0) return direct;
+const effortOrder = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
-  // Match pi's getSupportedThinkingLevels. A null mapping disables a level,
-  // and the two extended levels must be explicitly advertised.
+export function modelThinking(model: Record<string, unknown>): Pick<PiModelInfo, 'thinkingLevels' | 'thinkingToggle'> {
+  if (model.reasoning === false) return { thinkingLevels: ['off'] };
+  const direct = stringList(model.thinkingLevels);
+  if (direct.length) return { thinkingLevels: [...new Set(direct)] };
   const map = isRecord(model.thinkingLevelMap) ? model.thinkingLevelMap : {};
-  if (model.reasoning !== true && !Object.keys(map).length) return undefined;
-  return ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].filter(level => {
-    if (map[level] === null || map[level] === false) return false;
-    return (level !== 'xhigh' && level !== 'max') || map[level] !== undefined;
+  const compat = isRecord(model.compat) ? model.compat : {};
+  if (model.reasoning === true && compat.supportsReasoningEffort === false &&
+      ['qwen', 'deepseek', 'zai'].includes(String(compat.thinkingFormat))) {
+    // pi sends a boolean for these adapters. Different enabled levels produce
+    // the same payload, so expose a single enabled choice.
+    return { thinkingToggle: true, thinkingLevels: map.off === null ? ['medium'] : ['off', 'medium'] };
+  }
+  if (!Object.keys(map).length) return {};
+  const thinkingLevels = effortOrder.filter(level => {
+    if (Object.hasOwn(map, level)) return map[level] !== null && map[level] !== false;
+    // Only pi's built-in partial maps are known to inherit these defaults.
+    if (model.provider === 'deepseek' && compat.thinkingFormat === 'deepseek') return level === 'off';
+    return model.provider === 'anthropic' && model.api === 'anthropic-messages' &&
+      level !== 'xhigh' && level !== 'max' && level !== 'minimal';
   });
+  return thinkingLevels.length ? { thinkingLevels } : {};
 }
 
 function mapModelInfo(value: unknown): PiModelInfo | undefined {
@@ -237,7 +247,6 @@ function mapModelInfo(value: unknown): PiModelInfo | undefined {
   const provider = stringValue(value.provider);
   if (!id || !provider) return undefined;
   const name = stringValue(value.name) ?? id;
-  const thinkingLevels = modelThinkingLevels(value);
   const contextWindow =
     typeof value.contextWindow === 'number' &&
     Number.isFinite(value.contextWindow) &&
@@ -249,8 +258,26 @@ function mapModelInfo(value: unknown): PiModelInfo | undefined {
     id,
     name,
     ...(contextWindow ? { contextWindow } : {}),
-    ...(thinkingLevels ? { thinkingLevels } : {}),
+    ...modelThinking(value),
   };
+}
+
+async function startupState(rpc: PiRpc, requested?: string): Promise<RawState> {
+  const raw = await rpc.send({ type: 'get_state' }, 20_000);
+  const state = parseState(raw);
+  if (state.isStreaming || !isRecord(raw) || !isRecord(raw.model) || !raw.model.safinaThinkingPatched) {
+    return state;
+  }
+  // pi resolves --thinking and resumed settings before extension session_start.
+  // Reapply only for corrected descriptors, after the native adapter is ready.
+  const { thinkingLevels: levels = [] } = modelThinking(raw.model);
+  const desired = requested ?? (await readPiSettingsDefaults(`${state.provider}/${state.model}`)).thinking;
+  const level = desired && levels.includes(desired) ? desired : state.thinking;
+  if (level && (level !== state.thinking || !levels.includes(level))) {
+    await rpc.send({ type: 'set_thinking_level', level }, 10_000);
+    return parseState(await rpc.send({ type: 'get_state' }, 10_000));
+  }
+  return state;
 }
 
 async function availableModels(rpc: PiRpc): Promise<PiModelInfo[]> {
@@ -332,6 +359,7 @@ class Session {
   private readonly toolSeqById = new Map<string, number>();
   private readonly manualTools = new Set<string>();
   private readonly isResumed: boolean;
+  private readonly initialThinking?: string;
   private readonly meta: SessionMeta;
   private manuallyNamed: boolean;
   private autoTitleAttempted = false;
@@ -370,12 +398,14 @@ class Session {
     cwd: string,
     emitEvent: (event: SessionEvent) => void,
     resumed?: ResumedSeed,
+    readonly credentialsRevision = 0,
   ) {
     this.id = resumed?.id ?? randomUUID();
     this.cwd = cwd;
     this.createdAt = resumed?.createdAt ?? Date.now();
     this.emitEvent = emitEvent;
     this.isResumed = Boolean(resumed?.sessionFile);
+    this.initialThinking = resumed?.thinking ?? input.thinking;
     const resumedHasHistory = Boolean(
       resumed?.transcript?.some((it) => it.kind === 'message' && it.role === 'user'),
     );
@@ -428,7 +458,7 @@ class Session {
 
   async start(): Promise<void> {
     await this.rpc.start();
-    const state = parseState(await this.rpc.send({ type: 'get_state' }, 20_000));
+    const state = await startupState(this.rpc, this.initialThinking);
     this.applyState(state);
     this.agentActive = state.isStreaming === true;
     if (this.agentActive) this.refreshStatus();
@@ -468,6 +498,13 @@ class Session {
 
   snapshot(): SessionMeta {
     return { ...this.meta };
+  }
+
+  canRefreshCredentials(): boolean {
+    if (this.meta.status !== 'idle' || this.agentActive || this.compacting || this.rpc.hasPendingRequests ||
+        this.queuedSteering.length || this.queuedFollowUps.length || this.manualTools.size || this.pendingDelta) return false;
+    // Never recycle an unsaved chat that only exists in the current process.
+    return !this.transcript.length || Boolean(this.meta.sessionFile && fs.existsSync(this.meta.sessionFile));
   }
 
   getTranscript(): TranscriptItem[] {
@@ -1999,6 +2036,7 @@ export class SessionManager {
   private diskLoaded = false;
   private catalog?: { rpc: PiRpc; request: Promise<PiDefaults> };
   private statsModels?: PiModelInfo[];
+  private credentialsRevision = 0;
 
   constructor(emitEvent: (event: SessionEvent) => void) {
     this.emitEvent = (event) => {
@@ -2043,7 +2081,7 @@ export class SessionManager {
     let active = false;
     const warmSession = new Session({ cwd }, cwd, (event) => {
       if (active) this.emitEvent(event);
-    });
+    }, undefined, this.credentialsRevision);
     const promise = warmSession
       .start()
       .then(() => {
@@ -2110,7 +2148,7 @@ export class SessionManager {
     }
 
     if (!session) {
-      session = new Session(input, cwd, this.emitEvent);
+      session = new Session(input, cwd, this.emitEvent, undefined, this.credentialsRevision);
       try {
         await session.start();
       } catch (error) {
@@ -2361,7 +2399,9 @@ export class SessionManager {
       });
       this.catalog = { rpc, request };
     }
+    const revision = this.credentialsRevision;
     const result = await this.catalog.request;
+    if (revision !== this.credentialsRevision) throw new Error('Model lookup cancelled');
     this.statsModels = result.models;
     return structuredClone(result);
   }
@@ -2371,7 +2411,7 @@ export class SessionManager {
       await rpc.start();
       // get_state resolves the effective default even without a settings file.
       const [state, models] = await Promise.all([
-        rpc.send({ type: 'get_state' }, 15_000).then(parseState),
+        startupState(rpc),
         availableModels(rpc),
       ]);
       return buildPiDefaults(state, models);
@@ -2406,8 +2446,14 @@ export class SessionManager {
     await session.compact();
   }
 
-  async clearWarmPool(): Promise<void> {
+  async clearWarmPool(credentialsChanged = false): Promise<void> {
     this.statsModels = undefined;
+    if (credentialsChanged) {
+      this.credentialsRevision++;
+      const previous = this.catalog;
+      this.catalog = undefined;
+      if (previous) void previous.rpc.close().catch(() => undefined);
+    }
     const warm = this.warmSlot;
     this.warmSlot = null;
     if (warm) {
@@ -2598,7 +2644,9 @@ export class SessionManager {
 
     const existing = this.liveSessions.get(id);
     const status = existing?.snapshot().status;
-    if (existing && status !== 'error' && status !== 'closed') return existing;
+    const refresh = existing && existing.credentialsRevision !== this.credentialsRevision &&
+      existing.canRefreshCredentials();
+    if (existing && status !== 'error' && status !== 'closed' && !refresh) return existing;
 
     // Reserve the slot before the first await. A model lookup and a prompt
     // issued together must never open two writers for the same .jsonl file.
@@ -2613,12 +2661,19 @@ export class SessionManager {
 
       // Retry a crashed child only on the next user action. Never restart an
       // interrupted prompt automatically or silently forget a missing history.
-      await existing?.close(false);
       const fresh = existing && (!sessionFile || !fs.existsSync(sessionFile))
         && !existing.getTranscript().some((item) => item.kind === 'message');
       const detail = sessionFile && !fresh
         ? await this.readDiskDetailCached({ ...source, sessionFile, fileSize: 0 })
         : undefined;
+      if (refresh && existing) {
+        if (!existing.canRefreshCredentials()) return existing;
+        // Never discard an in-memory turn while waiting for pi to flush its log.
+        const sent = (items: TranscriptItem[]) =>
+          items.filter(item => item.kind === 'message' && item.role === 'user').length;
+        if (sent(detail?.transcript ?? []) < sent(existing.getTranscript())) return existing;
+      }
+      await existing?.close(false);
       const session = new Session(
         { cwd, model: source.model, thinking: source.thinking },
         cwd,
@@ -2632,6 +2687,7 @@ export class SessionManager {
           thinking: detail?.thinking ?? source.thinking,
           name: detail?.name ?? source.name,
         },
+        this.credentialsRevision,
       );
       try {
         await session.start();

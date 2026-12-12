@@ -1,16 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderOpen, ImagePlus, Images, Import, KeyRound, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
-import type { MediaKeyState, MediaProvider, ThemeAppearance } from '@shared/types';
+import { FolderOpen, ImagePlus, Images, Import, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
+import type { ThemeAppearance } from '@shared/types';
 import { getPi } from '../api';
 import { MESSAGES, type Dict } from '../i18n';
 import type { ThemePalette } from '../theme';
 import './MediaStudio.css';
 
 const ORIGIN = 'safina-media://studio';
-type Props = { galleryRequest: number; palette: ThemePalette; visible: boolean; dict: Dict; theme: ThemeAppearance; onAttach(file: File): void };
+type Props = {
+  galleryRequest: number;
+  historyAction?: { id: number; action: 'restore' | 'clear' };
+  palette: ThemePalette;
+  visible: boolean;
+  dict: Dict;
+  theme: ThemeAppearance;
+  onAttach(file: File): void;
+};
 type Panel = 'generate' | 'gallery';
+type HistoryRequest = { id: number; status: 'waiting' | 'sent' | 'done' };
 
-export function MediaStudio({ visible, dict, theme, palette, galleryRequest, onAttach }: Props) {
+function finishHistory(request: HistoryRequest, ok: boolean) {
+  request.status = 'done';
+  window.dispatchEvent(new CustomEvent('safina:media-history-result', { detail: { id: request.id, ok } }));
+}
+
+export function MediaStudio({ visible, dict, theme, palette, galleryRequest, historyAction, onAttach }: Props) {
   const zh = dict === MESSAGES.zh;
   const lang = zh ? 'zh' : 'en';
   // A theme or language change must never unload an in-flight generation.
@@ -23,7 +37,8 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, onA
   const [openedGallery, setOpenedGallery] = useState(false);
   const [generationVersion, setGenerationVersion] = useState(0);
   const [count, setCount] = useState<number>();
-  const [keyDialog, setKeyDialog] = useState<MediaProvider | null>(null);
+  const history = useRef<HistoryRequest>();
+  const needsReload = useRef(false);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [timeout, setTimeoutState] = useState(false);
@@ -51,8 +66,9 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, onA
   }, [visible, loaded, panel, galleryRoute, generationVersion]);
 
   useEffect(() => {
+    const fontFamily = getComputedStyle(document.body).fontFamily;
     for (const frame of [generate.current, gallery.current]) {
-      frame?.contentWindow?.postMessage({ type: 'studio:lang', lang, theme, palette }, ORIGIN);
+      frame?.contentWindow?.postMessage({ type: 'studio:lang', lang, theme, palette, fontFamily }, ORIGIN);
     }
     if (ready && generate.current?.contentWindow) {
       for (const message of pending.current.splice(0)) generate.current.contentWindow.postMessage(message, ORIGIN);
@@ -68,8 +84,12 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, onA
       if (type === 'studio:ready') {
         if (fromGallery) setCount(Number(event.data.count) || 0);
         else setReady(true);
-      } else if (type === 'studio:keys' && !fromGallery && visible) {
-        setKeyDialog(event.data.provider === 'openai' ? 'openai' : 'ark');
+      } else if (type === 'studio:settings' && !fromGallery && visible) {
+        const provider = event.data.provider === 'openai' ? 'openai' : 'ark';
+        window.dispatchEvent(new CustomEvent('safina:media-settings', { detail: { provider } }));
+      } else if (type === 'studio:history-result' && !fromGallery) {
+        const request = history.current;
+        if (request?.status === 'sent' && id === request.id) finishHistory(request, event.data.ok === true);
       } else if (type === 'studio:browse' && !fromGallery && visible) {
         showGallery();
       } else if (type === 'studio:sync' && !fromGallery) {
@@ -96,6 +116,37 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, onA
     return () => window.removeEventListener('message', receive);
   }, [visible, isGallery, onAttach, ready]);
 
+  useEffect(() => {
+    const reload = () => {
+      needsReload.current = !ready;
+      if (ready) generate.current?.contentWindow?.postMessage({ type: 'studio:reload' }, ORIGIN);
+    };
+    if (ready && needsReload.current) reload();
+    window.addEventListener('safina:media-reload', reload);
+    return () => window.removeEventListener('safina:media-reload', reload);
+  }, [ready]);
+
+  // Settings can request history maintenance without opening the image workspace.
+  const requestId = historyAction?.id;
+  const action = historyAction?.action;
+  useEffect(() => {
+    if (requestId === undefined || !action) return;
+    if (history.current?.id !== requestId) history.current = { id: requestId, status: 'waiting' };
+    const request = history.current;
+    const timer = window.setTimeout(() => {
+      if (request.status !== 'done') finishHistory(request, false);
+    }, 30000);
+    return () => window.clearTimeout(timer);
+  }, [requestId, action]);
+
+  useEffect(() => {
+    const frame = generate.current?.contentWindow;
+    const request = history.current;
+    if (!ready || !frame || !action || request?.status !== 'waiting' || request.id !== requestId) return;
+    request.status = 'sent';
+    frame.postMessage({ type: 'studio:history', id: requestId, action }, ORIGIN);
+  }, [requestId, action, ready]);
+
   const importFiles = async (kind: 'images' | 'gallery') => {
     setBusy(true);
     setNotice('');
@@ -117,7 +168,6 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, onA
   };
   const add = zh ? '添加图片' : 'Add images';
   const library = zh ? '导入图库' : 'Import gallery';
-  const apiKeys = zh ? 'API 密钥' : 'API keys';
   const folder = zh ? '打开图像创作目录' : 'Open image folder';
   const galleryTitle = zh ? '我的图库' : 'Gallery';
   const createTitle = zh ? '创作' : 'Create';
@@ -141,9 +191,6 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, onA
             disabled={busy} onClick={() => void importFiles('gallery')}>
             <Import size={16} /><span>{library}</span>
           </button>
-          <button type="button" title={apiKeys} className="studio-keys" aria-label={apiKeys} onClick={() => setKeyDialog('ark')}>
-            <KeyRound size={16} /><span>{apiKeys}</span>
-          </button>
           <button type="button" title={folder} aria-label={folder}
             onClick={() => void getPi().openMediaFolder?.().catch(() => setNotice(zh ? '无法打开目录' : 'Cannot open folder'))}>
             <FolderOpen size={16} />
@@ -154,10 +201,6 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, onA
         {busy ? (zh ? '正在导入本地图片…' : 'Importing images…') : notice}
         {!busy && <button type="button" onClick={() => setNotice('')} aria-label={dict.dismiss}><X size={14} /></button>}
       </div>}
-      {visible && keyDialog && <ProviderKeys zh={zh} title={apiKeys} initialProvider={keyDialog}
-        onClose={() => setKeyDialog(null)}
-        onUpdate={() => generate.current?.contentWindow?.postMessage({ type: 'studio:reload' }, ORIGIN)}
-      />}
       <div className="media-panels">
         <iframe ref={generate} title={createTitle} key={'generate-' + generationVersion} hidden={isGallery}
           sandbox="allow-same-origin allow-scripts allow-downloads" allow="clipboard-write"
@@ -174,8 +217,6 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, onA
         {isGallery && count === 0 && <div className="media-center">
           <Images size={34} strokeWidth={1.3} />
           <h2>{zh ? '我的图库' : 'Your gallery'}</h2>
-          <p>{zh ? '可添加本地图片、导入图库，或在创作页将生成结果保存到这里。' :
-            'Add images from your computer, import a gallery or save images from Create.'}</p>
           <div className="media-start">
             <button type="button" disabled={busy} onClick={() => void importFiles('images')}><ImagePlus size={16} />{add}</button>
             <button type="button" disabled={busy} onClick={() => void importFiles('gallery')}><Import size={16} />{library}</button>
@@ -183,79 +224,5 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, onA
         </div>}
       </div>
     </section>
-  );
-}
-
-function ProviderKeys({ zh, title, onClose, onUpdate, initialProvider }: {
-  initialProvider: MediaProvider;
-  zh: boolean; title: string; onClose(): void; onUpdate(): void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [state, setState] = useState<MediaKeyState>();
-  const [id, setId] = useState<MediaProvider>(initialProvider);
-  const [confirm, setConfirm] = useState(false);
-  const [error, setError] = useState(false);
-  const [pending, setPending] = useState(false);
-  const entry = useRef<HTMLInputElement>(null);
-  const status = state?.providers[id];
-  const env = id === 'ark' ? 'ARK_API_KEY' : 'OPEN_AI_API_KEY';
-  useEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    getPi().mediaKeys?.().then(setState).catch(() => setError(true));
-    return () => element.close();
-  }, []);
-  const update = async (key: string | null) => {
-    setPending(true);
-    setError(false);
-    try {
-      const { mediaKeys } = getPi();
-      if (!mediaKeys) throw Error();
-      await mediaKeys(id, key);
-      onUpdate();
-      onClose();
-    } catch {
-      setError(true);
-      setPending(false);
-    }
-  };
-  return (
-    <dialog className="studio-key-dialog" aria-labelledby="studio-key-title" ref={dialog}
-      onCancel={(event) => { event.preventDefault(); if (!pending) onClose(); }}>
-      <form onSubmit={(event) => {
-        event.preventDefault();
-        const key = entry.current?.value.trim();
-        if (confirm) void update(null);
-        else if (key) void update(key);
-      }}>
-        <h2 id="studio-key-title"><KeyRound size={18}/>{title}</h2>
-        <p>{zh ? '内置生图服务按用量计费。密钥由系统加密后保存在本机，优先于环境变量。' :
-          'Built-in providers charge for usage. Keys are encrypted locally using system storage and override environment variables.'}</p>
-        <div className="media-selector">
-          {(['ark', 'openai'] as const).map(provider => <button type="button" key={provider}
-            aria-pressed={provider === id} disabled={pending} onClick={() => {
-              setId(provider); setConfirm(false); setError(false);
-            }}>{provider === 'ark' ? (zh ? '火山方舟' : 'Volcengine Ark') : 'OpenAI'}</button>)}
-        </div>
-        <label htmlFor="studio-key-input">{env} · {status === 'stored' ? (zh ? '本机已保存' : 'Saved locally') :
-          status === 'environment' ? (zh ? '已从环境变量读取' : 'From environment') :
-          status === 'unavailable' ? (zh ? '无法解密' : 'Unavailable') : (zh ? '未配置' : 'Not configured')}</label>
-        {!confirm && <input type="password" id="studio-key-input" maxLength={4096} autoComplete="off" ref={entry}
-          placeholder={zh ? '输入新的 API 密钥' : 'Enter a new API key'} key={id}
-          required disabled={!state?.encryptedStorage || pending} />}
-        {state && !state.encryptedStorage && <p>{zh ? '系统加密不可用，请设置上方环境变量后重启 Safina。' :
-          'Secure storage is unavailable. Set the environment variable and restart Safina.'}</p>}
-        {confirm && <p>{zh ? '移除本机密钥后，将重新读取环境变量。' : 'Removing the saved key restores the environment setting.'}</p>}
-        {error && <p role="alert">{zh ? '无法读写密钥，请检查密钥格式和系统加密服务。' : 'Cannot access credentials. Check the key format and system key storage.'}</p>}
-        <footer>
-          {!confirm && (status === 'stored' || status === 'unavailable') && <button type="button" className="studio-forget"
-            disabled={pending} onClick={() => setConfirm(true)}>{zh ? '移除密钥' : 'Remove key'}</button>}
-          <button disabled={pending} type="button" onClick={onClose}>{zh ? '取消' : 'Cancel'}</button>
-          <button disabled={pending || (!confirm && !state?.encryptedStorage)} type="submit">
-            {confirm ? (zh ? '确认移除' : 'Remove') : (zh ? '保存' : 'Save')}
-          </button>
-        </footer>
-      </form>
-    </dialog>
   );
 }

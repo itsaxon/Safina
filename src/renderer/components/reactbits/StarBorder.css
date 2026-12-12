@@ -12,7 +12,7 @@
   background: var(--star-border-surface);
   color: var(--star-border-text);
   font: inherit;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: 1.25;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;

@@ -9,6 +9,7 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  Images,
   Keyboard,
   Loader2,
   Package,
@@ -32,10 +33,11 @@ import { thinkingDescription, thinkingLabel } from '../i18n';
 import type { Appearance, ThemeMode } from '../theme';
 import type { AppPrefs, ChatFontSize, ModelMenuState, RuntimeInfo } from '../ui-types';
 import { errorText, modelRef } from '../utils';
-import { findModel } from '../model-catalog';
+import { findModel, selectedThinking } from '../model-catalog';
 import { Dropdown } from './Dropdown';
 import { ModelSelect } from './ModelSelect';
 import type { WorkspaceEntry } from './Sidebar';
+import { ImagePreferences, TextCredentials } from './ModelSettings';
 import ThemeSettings from './ThemeSettings';
 import './SettingsModal.css';
 
@@ -43,6 +45,7 @@ export type SettingsTab =
   | 'general'
   | 'appearance'
   | 'models'
+  | 'images'
   | 'instructions'
   | 'workspaces'
   | 'packages'
@@ -58,6 +61,9 @@ type SettingsModalProps = {
   runtimeInfo: RuntimeInfo | null;
   globalModels: ModelMenuState;
   onLoadModels(): void;
+  imageProvider?: 'openai' | 'ark';
+  onHistory(action: 'restore' | 'clear'): Promise<boolean>;
+  onCredentialsChanged(): void;
   workspaces: WorkspaceEntry[];
   hiddenScopes: string[];
   sessionCount: number;
@@ -91,6 +97,9 @@ export default function SettingsModal({
   runtimeInfo,
   globalModels,
   onLoadModels,
+  imageProvider,
+  onHistory,
+  onCredentialsChanged,
   workspaces,
   hiddenScopes,
   sessionCount,
@@ -164,6 +173,13 @@ export default function SettingsModal({
     );
     return () => { cancelled = true; };
   }, [open, configRevision, isZh]);
+
+  useLayoutEffect(() => {
+    if (open && imageProvider) {
+      setQuery('');
+      setActiveTab('images');
+    }
+  }, [open, imageProvider]);
 
   // Loading packages can spawn pi. Defer it until needed and never reset an unsaved draft.
   useEffect(() => {
@@ -291,9 +307,16 @@ export default function SettingsModal({
       {
         id: 'models',
         group: isZh ? '模型与扩展' : 'Models & extensions',
-        label: isZh ? '模型与行为' : 'Models & behavior',
-        keywords: 'models thinking slider default compact retry steering followup 模型 推理 思考 压缩 重试 补充指令 排队追问',
+        label: isZh ? '文本模型' : 'Text models',
+        keywords: '文本 API 密钥 key models thinking slider default compact retry steering followup 模型 推理 思考 压缩 重试 补充指令 排队追问',
         icon: Cpu,
+      },
+      {
+        id: 'images',
+        group: isZh ? '模型与扩展' : 'Models & extensions',
+        label: isZh ? '图像模型' : 'Image models',
+        keywords: 'images api keys budget history providers 图像创作 图片模型 密钥 费用 预算 历史 火山方舟 OpenAI',
+        icon: Images,
       },
       {
         id: 'instructions',
@@ -346,7 +369,8 @@ export default function SettingsModal({
   const hiddenSet = new Set(hiddenScopes);
   const currentDefaultModel = defaultModelRef(piConfig);
   const currentThinking = piConfig?.defaultThinkingLevel ?? '';
-  const thinkingLevels = findModel(globalModels.items, currentDefaultModel)?.thinkingLevels ?? [];
+  const selectedDefault = findModel(globalModels.items, currentDefaultModel);
+  const thinkingLevels = selectedDefault?.thinkingLevels ?? [];
   const configBusy = !piConfig || savingConfig || savingInstructions;
   const settingsDisabled = configBusy || !getPi().updatePiConfig;
   const hasDraft = instructionsDraft !== null && instructionsDraft !== piConfig?.globalInstructions;
@@ -491,22 +515,13 @@ export default function SettingsModal({
             {activeTab === 'general' ? (
               <div className="st-pane">
                 <h2 className="st-title">{isZh ? '通用' : 'General'}</h2>
-                <p className="st-sub">
-                  {isZh
-                    ? '设置发送方式、代码编辑器、后台启动和通知。'
-                    : 'Choose how to send messages and manage your editor, startup, and notifications.'}
-                </p>
+
 
                 <div className="st-group-title">{isZh ? '发送消息' : 'Sending messages'}</div>
                 <div className="st-card">
                   <div className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '发送快捷键' : 'Send message'}</div>
-                      <div className="st-row-desc">
-                        {isZh
-                          ? '选择发送消息的按键组合'
-                          : 'Choose which key sends a message in the chat composer'}
-                      </div>
                     </div>
                     <div className="seg-ctrl">
                       <button
@@ -561,11 +576,6 @@ export default function SettingsModal({
                   <div className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '外部代码编辑器' : 'Code editor'}</div>
-                      <div className="st-row-desc">
-                        {isZh
-                          ? '选择“在编辑器中打开”使用的应用'
-                          : 'Choose the app to use for Open in Editor'}
-                      </div>
                     </div>
                     <Dropdown
                       className="st-select" name="editor" label={isZh ? '外部代码编辑器' : 'Code editor'}
@@ -600,7 +610,6 @@ export default function SettingsModal({
                   <label className="st-row is-clickable">
                     <div className="st-row-text">
                       <div className="st-row-title">{dict.desktopNotifyLabel}</div>
-                      <div className="st-row-desc">{dict.desktopNotifyDesc}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -616,11 +625,7 @@ export default function SettingsModal({
             {activeTab === 'appearance' ? (
               <div className="st-pane">
                 <h2 className="st-title">{isZh ? '外观' : 'Appearance'}</h2>
-                <p className="st-sub">
-                  {isZh
-                    ? '选择应用的配色、字体和动效'
-                    : 'Choose colors, fonts, and animations across Safina.'}
-                </p>
+
 
                 <ThemeSettings
                   locale={locale} dict={dict} themeMode={themeMode} appearance={appearance}
@@ -632,9 +637,6 @@ export default function SettingsModal({
                   <div className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{dict.language}</div>
-                      <div className="st-row-desc">
-                        {isZh ? '切换应用界面显示语言' : 'Switch interface language'}
-                      </div>
                     </div>
                     <div className="seg-ctrl">
                       <button
@@ -657,9 +659,6 @@ export default function SettingsModal({
                   <div className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '对话正文字号' : 'Chat font size'}</div>
-                      <div className="st-row-desc">
-                        {isZh ? '调整对话中的文字大小' : 'Adjust reading size for chat messages'}
-                      </div>
                     </div>
                     <div className="seg-ctrl">
                       {(
@@ -687,7 +686,6 @@ export default function SettingsModal({
                   <label className="st-row is-clickable">
                     <div className="st-row-text">
                       <div className="st-row-title">{dict.composerMotionLabel}</div>
-                      <div className="st-row-desc">{dict.composerMotionDesc}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -701,23 +699,19 @@ export default function SettingsModal({
               </div>
             ) : null}
 
+            {activeTab === 'images' && (
+              <ImagePreferences zh={isZh} initialProvider={imageProvider} onHistory={onHistory} toast={showToast} />
+            )}
+
             {activeTab === 'models' ? (
               <div className="st-pane">
-                <h2 className="st-title">{isZh ? '模型与行为' : 'Models & behavior'}</h2>
-                <p className="st-sub">
-                  {isZh
-                    ? '这些设置与本地 pi 共享，在新对话中生效。'
-                    : 'These settings are shared with your local pi installation and apply to new chats.'}
-                </p>
+                <h2 className="st-title">{isZh ? '文本模型' : 'Text models'}</h2>
 
-                <div className="st-group-title">{isZh ? '默认模型与思考强度' : 'Default Model & Effort'}</div>
+                <div className="st-group-title">{isZh ? '新对话' : 'New chats'}</div>
                 <div className="st-card">
                   <div className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '默认模型' : 'Default model'}</div>
-                      <div className="st-row-desc">
-                        {isZh ? '开始新对话时使用的模型' : 'Model used for new chats'}
-                      </div>
                     </div>
                     <ModelSelect
                       className="st-select st-select-wide" name="defaultModel" dict={dict}
@@ -730,7 +724,7 @@ export default function SettingsModal({
                         if (!model) return;
                         const supported = model.thinkingLevels;
                         // Clear an incompatible override in the same write as the model change.
-                        const reset = currentThinking && supported?.length && !supported.includes(currentThinking);
+                        const reset = currentThinking && !supported?.includes(currentThinking);
                         void patchPiConfig({
                           defaultProvider: model.provider,
                           defaultModel: model.id || model.name,
@@ -743,19 +737,16 @@ export default function SettingsModal({
                   <div className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '默认思考强度' : 'Default reasoning effort'}</div>
-                      <div className="st-row-desc">
-                        {isZh ? '仅适用于支持推理的模型' : 'Applied to reasoning-capable models'}
-                      </div>
                     </div>
                     <Dropdown
                       className="st-select" name="defaultThinking" align="right"
                       label={isZh ? '默认思考强度' : 'Default reasoning effort'}
-                      value={thinkingLevels.includes(currentThinking) ? currentThinking : ''}
+                      value={selectedThinking(selectedDefault, currentThinking) ?? ''}
                       disabled={settingsDisabled || !thinkingLevels.length}
                       options={[
                         { value: '', label: dict.defaultLabel },
                         ...thinkingLevels.map(value => ({
-                          value, label: thinkingLabel(value, dict), title: thinkingDescription(value, dict),
+                          value, label: thinkingLabel(value, dict, selectedDefault), title: thinkingDescription(value, dict, selectedDefault),
                         })),
                       ]}
                       onChange={defaultThinkingLevel => void patchPiConfig({ defaultThinkingLevel })}
@@ -763,16 +754,14 @@ export default function SettingsModal({
                   </div>
                 </div>
 
+                <TextCredentials zh={isZh} toast={showToast} onChange={onCredentialsChanged}
+                  providers={globalModels.items.map(model => model.provider)} />
+
                 <div className="st-group-title">{isZh ? '上下文与可靠性' : 'Context & Reliability'}</div>
                 <div className="st-card">
                   <label className="st-row is-clickable">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '自动压缩上下文' : 'Auto compaction'}</div>
-                      <div className="st-row-desc">
-                        {isZh
-                          ? '接近上下文上限时，自动总结较早的消息'
-                          : 'Automatically summarize older turns when approaching the context window limit'}
-                      </div>
                     </div>
                     <input
                       type="checkbox"
@@ -786,11 +775,6 @@ export default function SettingsModal({
                   <label className="st-row is-clickable">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '自动重试' : 'Auto retry'}</div>
-                      <div className="st-row-desc">
-                        {isZh
-                          ? '遇到限流或临时服务错误时，稍后自动重试'
-                          : 'Automatically retry transient rate-limit and 5xx provider errors'}
-                      </div>
                     </div>
                     <input
                       type="checkbox"
@@ -804,11 +788,6 @@ export default function SettingsModal({
                   <div className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '补充指令的发送方式' : 'Steering queue mode'}</div>
-                      <div className="st-row-desc">
-                        {isZh
-                          ? '有多条补充指令时，逐条发送或一次性发送'
-                          : 'Deliver queued steering messages one-by-one or all at once'}
-                      </div>
                     </div>
                     <div className="seg-ctrl">
                       <button
@@ -833,11 +812,6 @@ export default function SettingsModal({
                   <div className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '排队追问的发送方式' : 'Follow-up queue mode'}</div>
-                      <div className="st-row-desc">
-                        {isZh
-                          ? '有多条追问时，逐条发送或一次性发送'
-                          : 'Deliver queued follow-up messages one-by-one or all at once'}
-                      </div>
                     </div>
                     <div className="seg-ctrl">
                       <button
@@ -911,11 +885,8 @@ export default function SettingsModal({
             {activeTab === 'workspaces' ? (
               <div className="st-pane">
                 <h2 className="st-title">{isZh ? '项目与对话' : 'Projects & chats'}</h2>
-                <p className="st-sub">
-                  {isZh
-                    ? `共有 ${sessionCount} 个本地对话。可在下方选择要在侧栏显示的项目。`
-                    : `${sessionCount} local chat${sessionCount === 1 ? '' : 's'}. Choose which projects to show in the sidebar.`}
-                </p>
+
+                <p className="st-sub">{isZh ? `${sessionCount} 个本地对话` : `${sessionCount} local chats`}</p>
 
                 <div className="st-card">
                   <div className="st-row">
@@ -997,7 +968,7 @@ export default function SettingsModal({
             {activeTab === 'packages' ? (
               <div className="st-pane">
                 <h2 className="st-title">{dict.packagesTitle}</h2>
-                <p className="st-sub">{dict.packagesSubtitle}</p>
+
 
                 <div className="st-card">
                   <div className="st-row">
@@ -1005,11 +976,6 @@ export default function SettingsModal({
                       <div className="st-row-title">
                         {isZh ? '全局扩展包' : 'Global packages'}{' '}
                         <span className="st-pill-cnt num">{installedPackages?.length ?? '—'}</span>
-                      </div>
-                      <div className="st-row-desc">
-                        {isZh
-                          ? '浏览、安装、卸载或更新 pi 扩展、技能、主题与提示模板'
-                          : 'Browse, install, remove, or update pi extensions, skills, themes, and prompts'}
                       </div>
                     </div>
                     <div className="st-row-acts">
@@ -1042,9 +1008,7 @@ export default function SettingsModal({
             {activeTab === 'shortcuts' ? (
               <div className="st-pane">
                 <h2 className="st-title">{dict.shortcuts}</h2>
-                <p className="st-sub">
-                  {isZh ? '查看导航快捷键和输入框操作。' : 'Keyboard navigation and composer triggers.'}
-                </p>
+
 
                 <div className="st-group-title">{isZh ? '导航与对话' : 'Navigation & chats'}</div>
                 <div className="st-card">
@@ -1111,11 +1075,7 @@ export default function SettingsModal({
             {activeTab === 'runtime' ? (
               <div className="st-pane">
                 <h2 className="st-title">{dict.runtime}</h2>
-                <p className="st-sub">
-                  {isZh
-                    ? 'Safina 通过本地 pi 运行，使用你已配置的账号、模型和扩展。'
-                    : 'Powered by your local pi CLI (--mode rpc), reusing your auth, models, and extensions.'}
-                </p>
+
 
                 <div className="st-card">
                   <div className="st-row">

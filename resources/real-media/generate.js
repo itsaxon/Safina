@@ -2,7 +2,7 @@
  * GENERATE — controller for the local image generator.
  *
  * The browser never sees an API key: every request goes through the local proxy,
- * and provider objects only ever expose `keyPresent` (a boolean) plus an env var name.
+ * and only a boolean indicates whether a provider has credentials.
  * IndexedDB holds browser history. Originals can also be recovered from
  * the local proxy's disk archive on explicit request.
  */
@@ -35,7 +35,6 @@
   const SYNC_THUMB_SM = 480;
   const SYNC_THUMB_QUALITY = 0.82;
   const PROMPT_HEIGHT_KEY = 'realmedia.gen.promptHeight';
-  const PROTOCOLS = ['ark-images', 'openai-images'];
   // Custom providers must supply exact sizes to the server. When the compact
   // "model-id, model-id" form is used, these common 1K cells keep it usable;
   // the model list also accepts the full JSON form when a provider differs.
@@ -60,26 +59,20 @@
 
   const EL_IDS = {
     newSession: 'gen-new',
-    settingsOpen: 'gen-settings-open',
-    keystate: 'gen-keystate',
     sheet: 'gen-sheet',
     total: 'gen-total',
     search: 'gen-search',
-    restore: 'gen-restore',
     more: 'gen-more',
-    empty: 'gen-empty',
     noMatch: 'gen-no-match',
     lbNo: 'gen-lb-no',
     lbPrompt: 'gen-lb-prompt',
     metaCreated: 'gen-meta-created',
     status: 'gen-status',
-    model: 'gen-model',
     modelChip: 'gen-model-chip',
     modelMenu: 'gen-model-menu',
     modelName: 'gen-model-current',
     prompt: 'gen-prompt',
     promptCount: 'gen-prompt-count',
-    promptClear: 'gen-prompt-clear',
     promptFromWork: 'gen-prompt-from-work',
     refDock: 'gen-ref-dock',
     refList: 'gen-ref-list',
@@ -95,13 +88,11 @@
     count: 'gen-count',
     countMinus: 'gen-count-minus',
     countPlus: 'gen-count-plus',
-    costUnit: 'gen-cost-unit',
     costTotal: 'gen-cost-total',
     submit: 'gen-submit',
     cancel: 'gen-cancel',
     composer: 'gen-composer',
     advancedToggle: 'gen-advanced-toggle',
-    jobs: 'gen-jobs',
     progress: 'gen-progress',
     elapsed: 'gen-elapsed',
     error: 'gen-error',
@@ -124,11 +115,6 @@
     lbDelete: 'gen-lb-delete',
     lbSync: 'gen-lb-sync',
     lbClose: 'gen-lb-close',
-    drawer: 'gen-drawer',
-    drawerClose: 'gen-drawer-close',
-    drawerKey: 'gen-drawer-key',
-    spendLimit: 'gen-spend-limit',
-    spendUsed: 'gen-spend-used',
     confirm: 'gen-confirm',
     confirmCancel: 'gen-confirm-cancel',
     confirmDelete: 'gen-confirm-delete',
@@ -331,21 +317,8 @@
       id: String(provider.id),
       label: String(provider.label || provider.id),
       billing: provider.billing === 'custom' ? provider.billing : 'metered',
-      envVar: String(provider.envVar || ''),
       keyPresent: !!provider.keyPresent,
-      protocol: PROTOCOLS.includes(provider.protocol) ? provider.protocol : (provider.protocol || 'openai-images'),
-      baseUrl: String(provider.baseUrl || ''),
-      editable: provider.editable !== false,
       models: (Array.isArray(provider.models) ? provider.models : []).map(normalizeModel).filter(Boolean),
-    };
-  }
-
-  function normalizeSpend(spend) {
-    const cny = Number(spend && spend.cny);
-    const limitCny = Number(spend && spend.limitCny);
-    return {
-      cny: Number.isFinite(cny) ? cny : 0,
-      limitCny: Number.isFinite(limitCny) ? limitCny : 0,
     };
   }
 
@@ -482,9 +455,9 @@
 
     const state = {
       providers: [],
-      spend: { cny: 0, limitCny: 0 },
-      providerId: prefs.providerId || null,
-      modelId: prefs.modelId || null,
+      providersLoading: false,
+      providerId: null,
+      modelId: null,
       ratio: prefs.ratio || null,
       tier: prefs.tier || null,
       quality: prefs.quality || null,
@@ -500,12 +473,9 @@
       launching: 0,
       refPending: 0,
       limit: PAGE_SIZE,
-      restoring: false,
       results: [],
       failures: [],
       tickTimer: 0,
-      drawerOpen: false,
-      drawerReturn: null,
       history: [],
       // Gallery sync state keyed by `${jobId}:${imageIndex}`.
       synced: Object.create(null),
@@ -546,11 +516,7 @@
       els.stage = els.sheet.closest('.gen-stage');
       els.search.value = '';
       if (/Mac|iPhone|iPad/.test(navigator.platform)) setText($('.gen-shortcut', root), '⌘ ↵');
-      els.restore.disabled = false;
-      setText($('span', els.restore), tx('genRestore'));
-      els.restore.hidden = location.origin !== 'safina-media://studio';
       els.genView = document.querySelector('[data-view="generate"]');
-      els.historyClear = document.getElementById('gen-history-clear');
       const advancedId = els.advancedToggle && els.advancedToggle.getAttribute('aria-controls');
       els.advancedPanel = (advancedId ? document.getElementById(advancedId) : null)
         || document.getElementById('gen-advanced')
@@ -594,8 +560,6 @@
     function savePrefs() {
       try {
         const data = {
-          providerId: state.providerId,
-          modelId: state.modelId,
           ratio: state.ratio,
           tier: state.tier,
           quality: state.quality || prefs.quality || null,
@@ -622,7 +586,7 @@
     function updateSubmit() {
       if (!els.submit) return;
       const model = currentModel();
-      els.submit.disabled = !els.prompt.value.trim() || !currentProvider()
+      els.submit.disabled = state.providersLoading || !els.prompt.value.trim() || !currentProvider()
         || !model
         || !state.width
         || !state.height
@@ -637,7 +601,6 @@
       const length = (els.prompt && els.prompt.value || '').length;
       els.composer.classList.toggle('has-prompt', !!els.prompt.value.trim());
       updateSubmit();
-      els.promptClear.disabled = !length;
       const over = length > MAX_PROMPT;
       setText(els.promptCount, `${length} / ${MAX_PROMPT}`);
       if (els.promptCount) els.promptCount.dataset.state = over ? 'over' : '';
@@ -671,13 +634,6 @@
       return Math.max(0, Math.round(composer - prompt));
     }
 
-    function promptStatusHeight() {
-      const bar = els.status && els.status.closest ? els.status.closest('.gen-statusbar') : null;
-      const toolbar = $('.gen-toolbar', root);
-      return (bar ? bar.offsetHeight : 0) + (toolbar ? toolbar.offsetHeight : 0)
-        + parseFloat(getComputedStyle(els.composer).marginBottom);
-    }
-
     function promptBounds() {
       const defaultH = Math.max(36, Math.round(state.promptDefaultHeight || 44));
       let cssMin = NaN;
@@ -686,9 +642,11 @@
       }
       const min = Math.max(36, Number.isFinite(cssMin) ? cssMin : Math.min(defaultH, 72));
       const viewport = window.innerHeight || document.documentElement.clientHeight || 800;
-      // Leave room for the history grid even with a long prompt.
-      const sheetMin = clamp(Math.round(viewport * 0.15), 32, 96);
-      const room = Math.floor(viewport - promptStatusHeight() - promptChromeHeight() - sheetMin);
+      // The editor sits beside the preview. On wider displays keep its actions
+      // in the viewport even as the prompt grows or reference images wrap.
+      const compact = window.innerWidth <= 740 && viewport <= 550;
+      const preview = compact ? $('#idea-view', root).offsetHeight : 0;
+      const room = viewport - promptChromeHeight() - (compact ? preview + 34 : 60);
       const max = Math.max(min, Math.min(Math.floor(viewport * 0.5), 520, room));
       return { min, max, defaultH: clamp(defaultH, min, max) };
     }
@@ -1172,11 +1130,9 @@
       const unknown = unit == null;
       els.costTotal.closest('.gen-cost').classList.toggle('is-unknown', unknown);
       if (unknown) {
-        setText(els.costUnit, '—');
         setText(els.costTotal, tx('genCostUnknown'));
         return;
       }
-      setText(els.costUnit, money(unit));
       setText(els.costTotal, money(Number(unit) * state.count));
     }
 
@@ -1285,67 +1241,8 @@
       return provider.label || provider.id;
     }
 
-    function renderKeyState() {
-      const provider = currentProvider();
-      if (els.keystate) {
-        const on = !!(provider && provider.keyPresent);
-        const led = $('.gen-led', els.keystate);
-        if (led) led.className = `gen-led gen-led--${on ? 'on' : 'off'}`;
-        const label = Array.from(els.keystate.children).find((child) => child.tagName === 'SPAN') || null;
-        if (label) {
-          label.dataset.i18n = on ? 'genKeyOn' : 'genKeyOff';
-          setText(label, tx(label.dataset.i18n));
-        } else {
-          setText(els.keystate, provider ? tx(on ? 'genKeyOn' : 'genKeyOff') : '—');
-        }
-        els.keystate.dataset.state = on ? 'on' : 'off';
-        els.keystate.setAttribute('aria-label', tx(on ? 'genKeyOn' : 'genKeyOff'));
-      }
-      if (els.drawerKey) {
-        if (state.providers.length > 1) {
-          els.drawerKey.classList.add('gen-drawer__key--list');
-          els.drawerKey.textContent = '';
-          state.providers.forEach((item) => {
-            const on = !!item.keyPresent;
-            const row = document.createElement('div');
-            row.className = 'gen-drawer__keyrow';
-            row.dataset.state = on ? 'on' : 'off';
-            if (provider && item.id === provider.id) row.dataset.active = 'true';
-            const led = document.createElement('i');
-            led.className = `gen-led gen-led--${on ? 'on' : 'off'}`;
-            led.setAttribute('aria-hidden', 'true');
-            const env = document.createElement('span');
-            env.className = 'gen-drawer__keyenv mono';
-            env.textContent = providerName(item);
-            if (item.envVar) env.title = item.envVar;
-            const label = document.createElement('span');
-            label.className = 'gen-drawer__keyst mono';
-            if (provider && item.id === provider.id) label.dataset.genKeyLabel = '';
-            label.dataset.i18n = on ? 'genKeyOn' : 'keyNotSet';
-            label.textContent = tx(label.dataset.i18n);
-            row.append(led, env, label);
-            els.drawerKey.appendChild(row);
-          });
-        } else {
-          els.drawerKey.classList.remove('gen-drawer__key--list');
-          const led = $('.gen-led', els.drawerKey);
-          if (led) led.className = `gen-led gen-led--${(provider && provider.keyPresent) ? 'on' : 'off'}`;
-          const label = $('[data-gen-key-label]', els.drawerKey);
-          if (label) {
-            const on = !!(provider && provider.keyPresent);
-            label.dataset.i18n = on ? 'genKeyOn' : 'genKeyOff';
-            setText(label, tx(on ? 'genKeyOn' : 'genKeyOff'));
-          }
-        }
-        els.drawerKey.dataset.state = (provider && provider.keyPresent) ? 'on' : 'off';
-      }
-    }
-
     function modelText(model) {
-      if (!model) return '—';
-      return String(model.label || model.id).replace(/^SEEDREAM\b/, 'Seedream')
-        .replace(/^GPT IMAGE\b/, 'GPT Image')
-        .replace(/\b(PRO|FLASH|SUNBURST|FLARE)$/, word => word[0] + word.slice(1).toLowerCase());
+      return model ? model.label || model.id : '—';
     }
 
     function renderModelSelect() {
@@ -1367,13 +1264,7 @@
           const heading = document.createElement('div');
           heading.className = 'gen-model__group mono';
           heading.setAttribute('role', 'presentation');
-          heading.dataset.key = entry.keyPresent ? 'on' : 'off';
-          const dot = document.createElement('i');
-          dot.className = `gen-led gen-led--${entry.keyPresent ? 'on' : 'off'}`;
-          dot.setAttribute('aria-hidden', 'true');
-          const name = document.createElement('span');
-          name.textContent = providerName(entry);
-          heading.append(dot, name);
+          heading.textContent = providerName(entry);
           menu.appendChild(heading);
         }
         entry.models.forEach((model) => {
@@ -1389,85 +1280,66 @@
         });
       });
       setText(els.modelName, modelText(currentModel()));
-      if (els.modelChip) {
-        els.modelChip.dataset.key = provider.keyPresent ? 'on' : 'off';
-        const led = $('.gen-led', els.modelChip);
-        if (led) led.className = `gen-led gen-led--${provider.keyPresent ? 'on' : 'off'}`;
-      }
     }
 
     function syncModel() {
-      renderKeyState();
       renderChoices();
       syncNegative();
       syncAdvanced();
       renderCost();
       updateCount();
       updateSubmit();
-      renderStatus();
       if (currentModel()) savePrefs();
     }
 
-    function applyProviders(data, keepSelection) {
-      const list = data && Array.isArray(data.providers) ? data.providers : [];
-      state.providers = list.map(normalizeProvider).filter(Boolean);
-      if (data && data.spend) applySpend(data.spend);
-      if (!keepSelection) {
-        const preferred = state.providerId || prefs.providerId;
-        let provider = state.providers.find((item) => item.id === preferred);
-        if (!provider) provider = state.providers.find((item) => item.keyPresent);
-        if (!provider) provider = state.providers[0] || null;
-        state.providerId = provider ? provider.id : null;
-        if (provider) {
-          const wantedModel = state.modelId || prefs.modelId;
-          state.modelId = provider.models.some((model) => model.id === wantedModel)
-            ? wantedModel
-            : (provider.models[0] ? provider.models[0].id : null);
-        } else {
-          state.modelId = null;
-        }
-      }
+    // Respect explicit changes made in Settings. A credential refresh alone
+    // must not overwrite the temporary model selected for this draft.
+    let defaultProvider, defaultModel;
+    let hasDraftModel = false;
+    let providerVersion = 0;
+    function applyProviders(data) {
+      const list = Array.isArray(data?.providers) ? data.providers : [];
+      state.providers = list.map(normalizeProvider).filter(item => item?.models.length);
+      if (data.defaultProvider !== defaultProvider || data.defaultModel !== defaultModel) hasDraftModel = false;
+      defaultProvider = data.defaultProvider;
+      defaultModel = data.defaultModel;
+      const draft = hasDraftModel && currentProvider();
+      const provider = draft
+        || state.providers.find(item => item.id === defaultProvider)
+        || state.providers.find(item => item.keyPresent)
+        || state.providers[0];
+      const model = draft ? state.modelId : defaultModel;
+      state.providerId = provider?.id || null;
+      state.modelId = provider?.models.find(item => item.id === model)?.id || provider?.models[0].id || null;
       renderModelSelect();
-      renderDrawer();
       syncModel();
       applyPrefillModel();
     }
 
     async function loadProviders(options = {}) {
+      const version = ++providerVersion;
+      state.providersLoading = true;
+      updateSubmit();
       try {
         const data = options.reload
           ? await api('/api/providers/reload', { method: 'POST' })
           : await api('/api/providers');
-        if (!mounted) return;
-        applyProviders(data, false);
+        if (!mounted || providerVersion !== version) return;
+        applyProviders(data);
       } catch (err) {
-        if (!mounted) return;
+        if (!mounted || providerVersion !== version) return;
         if (!options.quiet) state.lastError = (err && err.code) || 'PROVIDER_ERROR';
         if (state.providers.length) return;
         state.providerId = null;
         state.modelId = null;
         renderModelSelect();
         syncModel();
+      } finally {
+        if (mounted && version === providerVersion) {
+          state.providersLoading = false;
+          updateSubmit();
+        }
       }
-    }
-
-    function applySpend(spend) {
-      state.spend = normalizeSpend(spend);
-      if (els.spendUsed) {
-        const used = money(state.spend.cny);
-        setText(els.spendUsed, state.spend.limitCny > 0 ? `${used} / ${money(state.spend.limitCny)}` : used);
-      }
-      if (els.spendLimit && document.activeElement !== els.spendLimit) {
-        els.spendLimit.value = String(state.spend.limitCny);
-      }
-      renderStatus();
-    }
-
-    async function loadSpend() {
-      try {
-        const spend = await api('/api/session/spend');
-        if (mounted) applySpend(spend);
-      } catch (_) { /* generator may still be starting */ }
     }
 
     function stopJob(job, abort = true) {
@@ -1547,7 +1419,6 @@
             renderProgress(Number(job.job.progress), progress);
           }
         });
-        renderJobs();
       }, 500);
     }
 
@@ -1565,22 +1436,12 @@
     function renderStatus() {
       if (!els.status) return;
       const counts = statusCounts();
-      const provider = currentProvider();
-      const keyOn = !!(provider && provider.keyPresent);
       const setSeg = (name, value) => setText(
         $(`[data-gen-status="${name}"]`, els.status),
         value,
       );
       setSeg('run', `${counts.running}/${MAX_ACTIVE_JOBS}`);
       setSeg('queue', String(counts.queued));
-      setSeg('spend', money(state.spend.cny));
-      setSeg('limit', money(state.spend.limitCny));
-      const key = $('[data-gen-status="key"]', els.status);
-      if (key) {
-        key.classList.toggle('gen-led--on', keyOn);
-        key.classList.toggle('gen-led--off', !keyOn);
-      }
-      els.status.dataset.key = keyOn ? 'on' : 'off';
       els.status.dataset.state = counts.running ? 'running' : (counts.queued ? 'queued' : 'idle');
     }
 
@@ -1588,37 +1449,6 @@
       const timeDiff = (Number(b.startedAt) || 0) - (Number(a.startedAt) || 0);
       if (timeDiff !== 0) return timeDiff;
       return (Number(b.seq) || 0) - (Number(a.seq) || 0);
-    }
-
-    function renderJobs() {
-      const box = els.jobs;
-      if (!box) return;
-      const list = $('.gen-jobs__list', box) || box;
-      const existing = new Map(Array.from(list.children, (row) => [row.dataset.jobId, row]));
-      box.hidden = !state.jobs.length;
-      state.jobs.slice().sort(compareJobsNewestFirst).forEach((job, index) => {
-        let row = existing.get(job.id);
-        if (!row) {
-          row = document.createElement('div');
-          row.className = 'gen-job';
-          row.dataset.jobId = job.id;
-          row.innerHTML = '<span class="gen-job__prompt"></span><span class="gen-job__state"></span>'
-            + '<span class="gen-job__meta mono"></span><button type="button" class="gen-job__cancel">×</button>';
-          $('.gen-job__prompt', row).textContent = String(job.payload.prompt || '').slice(0, 48) || '—';
-          $('button', row).dataset.jobCancel = job.id;
-        }
-        existing.delete(job.id);
-        row.dataset.state = jobState(job);
-        const pct = Math.round(clamp(Number(job.job?.progress) || 0, 0, 1) * 100);
-        setText($('.gen-job__meta', row), duration(jobElapsed(job)) + ' · ' + pct + '%');
-        setText($('.gen-job__state', row), job.canceling ? cancelLabel(job)
-          : tx(jobState(job) === 'armed' ? 'genStatusQueue' : 'genRunning'));
-        $('button', row).disabled = !!job.canceling;
-        $('button', row).setAttribute('aria-label', cancelLabel(job));
-        if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
-      });
-      existing.forEach((row) => row.remove());
-      renderStatus();
     }
 
     function sheetEntries(items) {
@@ -1841,9 +1671,7 @@
       els.more.hidden = items.length <= state.limit;
       if (!els.more.hidden) setText(els.more, tx('genMore', { n: items.length - state.limit }));
       els.noMatch.hidden = !all.length || !!items.length;
-      els.empty.hidden = !!entries.length || !!all.length;
-      els.stage.classList.toggle('has-results', els.empty.hidden);
-      syncHistoryClear();
+      els.stage.classList.toggle('has-results', !!entries.length || !!all.length);
       updateSubmit();
     }
 
@@ -2100,9 +1928,7 @@
 
     function syncModalFocus() {
       for (const section of root.children) {
-        if (section !== els.lightbox && section !== els.drawer) {
-          section.inert = state.lightboxOpen || state.drawerOpen;
-        }
+        if (section !== els.lightbox) section.inert = state.lightboxOpen;
       }
     }
 
@@ -2292,8 +2118,6 @@
       state.lastErrorDetail = null;
       renderSheet();
       renderRefStrip();
-      renderJobs();
-      void loadSpend();
     }
 
     function clearFailures(options = {}) {
@@ -2322,8 +2146,6 @@
       toast(errText(code), true);
       renderSheet();
       renderRefStrip();
-      renderJobs();
-      void loadSpend();
     }
 
     function failJob(job, err) {
@@ -2334,8 +2156,6 @@
       if (err?.code === 'BAD_REQUEST' && err.message === '任务已取消') {
         renderSheet();
         renderRefStrip();
-        renderJobs();
-        void loadSpend();
         toast(I18N.lang === 'zh' ? '已取消生成。' : 'Generation canceled.');
         return;
       }
@@ -2414,7 +2234,6 @@
         const beforeState = jobState(job);
         job.job = data || {};
         const afterState = jobState(job);
-        renderJobs();
         if (beforeState !== afterState) {
           renderSheet();
         } else {
@@ -2480,7 +2299,7 @@
       }
       const provider = state.providers.find((p) => p.id === payload.providerId);
       if (provider && !provider.keyPresent) {
-        parent.postMessage({ type: 'studio:keys', provider: provider.id }, '*');
+        parent.postMessage({ type: 'studio:settings', provider: provider.id }, '*');
         return;
       }
       if (payload.prompt && promptTooLong(payload.prompt)) {
@@ -2498,10 +2317,8 @@
       clearFailures({ render: false });
       resetFilter();
       renderSheet();
-      els.stage.classList.remove('expand-ideas');
       state.launching += 1;
       updateSubmit();
-      renderStatus();
       state.lastError = null;
       state.lastErrorDetail = null;
       const startedAt = Date.now();
@@ -2528,7 +2345,6 @@
           return;
         }
         renderSheet();
-        renderJobs();
         startTick();
         job.timer = setTimeout(() => pollJob(job), 0);
         persistJobs();
@@ -2539,7 +2355,6 @@
         state.launching = Math.max(0, state.launching - 1);
         if (mounted) {
           updateSubmit();
-          renderStatus();
         }
       }
     }
@@ -2576,7 +2391,7 @@
     }
 
     function submit() {
-      if (!mounted) return;
+      if (!mounted || state.providersLoading) return;
       if (state.refPending) {
         toast(tx('genRefProcessing'));
         return;
@@ -2632,7 +2447,6 @@
       job.canceling = true;
       stopJob(job, true);
       renderSheet();
-      renderJobs();
       // POST also returns ok for finished jobs. Keep the session entry until a
       // fresh poll confirms the outcome, even if the POST response was lost.
       try {
@@ -2644,7 +2458,6 @@
       if (!mounted || !state.jobs.includes(job)) return;
       job.canceling = false;
       renderSheet();
-      renderJobs();
       toast(I18N.lang === 'zh' ? '尚未确认取消，将继续检查生成状态。'
         : 'Cancellation was not confirmed. Checking the job again.', true);
     }
@@ -2688,7 +2501,6 @@
       persistJobs();
       renderSheet();
       renderRefStrip();
-      renderJobs();
       startTick();
       state.jobs.forEach((job) => {
         job.timer = setTimeout(() => pollJob(job), 0);
@@ -2731,6 +2543,7 @@
       if (!detail || !state.providers.length) return;
       const match = modelMatch(detail.model || (detail.params && detail.params.Model));
       if (match) {
+        hasDraftModel = true;
         state.providerId = match.provider.id;
         state.modelId = match.model.id;
         renderModelSelect();
@@ -2779,10 +2592,6 @@
       }
     }
 
-    function syncHistoryClear() {
-      if (els.historyClear) els.historyClear.disabled = !state.history.length || state.restoring;
-    }
-
     function historyMatchesItem(record, item) {
       if (!record || !item) return false;
       if (item.recordId != null && String(record.id) === String(item.recordId)) return true;
@@ -2817,18 +2626,16 @@
     }
 
     function openConfirm(item, trigger) {
-      if (!els.confirm) return;
-      const clear = !item;
-      const action = clear ? 'genClear' : 'genDelete';
+      if (!els.confirm || !item) return;
       for (const [el, key] of [
-        [$('#gen-confirm-title'), clear ? 'genHistory' : 'genDelete'],
-        [$('#gen-confirm-text'), clear ? 'genClearConfirm' : 'genDeleteConfirm'],
-        [$('span', els.confirmDelete), action],
+        [$('#gen-confirm-title'), 'genDelete'],
+        [$('#gen-confirm-text'), 'genDeleteConfirm'],
+        [$('span', els.confirmDelete), 'genDelete'],
       ]) {
         el.dataset.i18n = key;
         setText(el, tx(key));
       }
-      els.confirmDelete.setAttribute('aria-label', tx(action));
+      els.confirmDelete.setAttribute('aria-label', tx('genDelete'));
       if (state.confirmOpen) closeConfirm(false);
       state.confirmOpen = true;
       state.confirmItem = item;
@@ -2955,60 +2762,44 @@
         const pending = new Set(state.history.map(recordKeyFor));
         state.history.push(...rows.filter((row) => !pending.has(recordKeyFor(row))));
         renderSheet();
+        return true;
       } catch (_) {
         if (mounted) toast(tx('genStorageError'), true);
+        return false;
       }
     }
 
     async function restoreHistory() {
-      if (state.restoring) return;
-      state.restoring = true;
-      els.restore.disabled = true;
-      setText($('span', els.restore), tx('genRestoring'));
-      syncHistoryClear();
-      let writing = false;
-      try {
-        const [, data] = await Promise.all([historyReady, api('/api/history')]);
-        if (!mounted) return;
-        if (!Array.isArray(data.images)) throw new Error('bad-history');
-        const known = new Set(state.history.map(recordKeyFor));
-        const records = [];
-        for (const image of data.images) {
-          if (!image.jobId || !Number.isInteger(image.index) || image.index < 0) continue;
-          const row = {
-            ...image,
-            ts: Number(image.createdAt) || 0,
-            imageIndex: image.index,
-            url: jobImageUrl(image.jobId, null, image.index),
-          };
-          row.id = recordKeyFor(row);
-          if (known.has(row.id)) continue;
-          known.add(row.id);
-          records.push(row);
-        }
-        writing = true;
-        if (records.length) await historyAddMany(records);
-        if (!mounted) return;
-        if (records.length) {
-          const keys = new Set(state.history.map(recordKeyFor));
-          state.history.push(...records.filter((r) => !keys.has(r.id)));
-          resetFilter();
-          renderSheet();
-        }
-        toast(tx(records.length ? 'genRestored' : 'genUpToDate', { n: records.length }));
-      } catch (_) {
-        if (mounted) toast(tx(writing ? 'genStorageError' : 'genRestoreError'), true);
-      } finally {
-        state.restoring = false;
-        if (mounted) {
-          els.restore.disabled = false;
-          setText($('span', els.restore), tx('genRestore'));
-          syncHistoryClear();
-        }
+      const data = await api('/api/history');
+      if (!mounted) return;
+      if (!Array.isArray(data.images)) throw new Error('bad-history');
+      const known = new Set(state.history.map(recordKeyFor));
+      const records = [];
+      for (const image of data.images) {
+        if (!image.jobId || !Number.isInteger(image.index) || image.index < 0) continue;
+        const row = {
+          ...image,
+          ts: Number(image.createdAt) || 0,
+          imageIndex: image.index,
+          url: jobImageUrl(image.jobId, null, image.index),
+        };
+        row.id = recordKeyFor(row);
+        if (known.has(row.id)) continue;
+        known.add(row.id);
+        records.push(row);
+      }
+      if (records.length) await historyAddMany(records);
+      if (!mounted) return;
+      if (records.length) {
+        const keys = new Set(state.history.map(recordKeyFor));
+        state.history.push(...records.filter((r) => !keys.has(r.id)));
+        resetFilter();
+        renderSheet();
       }
     }
 
     function resetFilter() {
+      els.stage.classList.remove('expand-ideas');
       els.search.value = '';
       state.limit = PAGE_SIZE;
       els.stage.scrollTop = 0;
@@ -3016,13 +2807,10 @@
 
     async function clearHistory() {
       const cleared = new Set(state.history);
-      try {
-        await historyWrite((store) => store.clear());
-      } catch (_) {
-        toast(tx('genStorageError'), true);
-        return;
-      }
+      await historyWrite((store) => store.clear());
       if (!mounted) return;
+      if (state.confirmOpen) closeConfirm(false);
+      if (state.lightboxOpen) closeLightbox();
       // A job may have completed while the browser committed the clear.
       state.history = state.history.filter((row) => !cleared.has(row));
       const remaining = new Set(state.history.map(recordKeyFor));
@@ -3030,7 +2818,23 @@
       cleared.forEach(revokeHistoryThumb);
       resetFilter();
       renderSheet();
-      els.drawerClose.focus({ preventScroll: true });
+    }
+
+    // The isolated parent handles confirmations and all success/error notices.
+    let managingHistory = false;
+    async function manageHistory(action) {
+      if (managingHistory || (action !== 'clear' && action !== 'restore')) return false;
+      managingHistory = true;
+      try {
+        if (!(await historyReady) || !mounted) return false;
+        if (action === 'restore') await restoreHistory();
+        else await clearHistory();
+        return mounted;
+      } catch {
+        return false;
+      } finally {
+        managingHistory = false;
+      }
     }
 
     function newSession() {
@@ -3053,58 +2857,6 @@
       updateCount();
       savePrefs();
       if (els.prompt) els.prompt.focus({ preventScroll: true });
-    }
-
-    function renderDrawer() {
-      renderKeyState();
-    }
-
-    function setDrawer(open) {
-      state.drawerOpen = !!open;
-      syncModalFocus();
-      if (els.drawer) {
-        els.drawer.hidden = false;
-        if (open) els.drawer.removeAttribute('inert');
-        else els.drawer.setAttribute('inert', '');
-        els.drawer.setAttribute('aria-hidden', String(!open));
-        els.drawer.classList.toggle('is-open', !!open);
-      }
-      for (const trigger of [els.keystate, els.settingsOpen]) {
-        trigger.setAttribute('aria-expanded', String(!!open));
-      }
-      if (!open) {
-        const back = state.drawerReturn;
-        const target = back && document.contains(back) ? back : els.settingsOpen;
-        if (target) target.focus({ preventScroll: true });
-      }
-    }
-
-    function openDrawer() {
-      state.drawerReturn = document.activeElement;
-      setDrawer(true);
-      renderDrawer();
-      void loadProviders({ reload: true, quiet: true });
-      els.drawerClose?.focus({ preventScroll: true });
-    }
-
-    async function commitSpendLimit() {
-      if (!els.spendLimit) return;
-      if (els.spendLimit.value.trim() === '') {
-        applySpend(state.spend);
-        return;
-      }
-      const value = Number(els.spendLimit.value);
-      if (!Number.isFinite(value) || value < 0) {
-        applySpend(state.spend);
-        return;
-      }
-      try {
-        const spend = await api('/api/session/spend', { method: 'POST', body: { limitCny: value } });
-        applySpend(spend);
-      } catch (err) {
-        toast(errText(err), true);
-        applySpend(state.spend);
-      }
     }
 
     async function copyPrompt() {
@@ -3131,13 +2883,20 @@
     }
 
     function bind() {
-      on(els.settingsOpen, 'click', () => openDrawer());
-      on(els.drawerClose, 'click', () => setDrawer(false));
-      on(els.keystate, 'click', () => parent.postMessage({ type: 'studio:keys', provider: state.providerId }, '*'));
+      let lastHistoryId;
+      on(window, 'message', async event => {
+        if (!event.isTrusted || parent === window || event.source !== parent) return;
+        const msg = event.data;
+        if (msg?.type !== 'studio:history' || !Number.isSafeInteger(msg.id) || msg.id === lastHistoryId) return;
+        lastHistoryId = msg.id;
+        const ok = await manageHistory(msg.action);
+        parent.postMessage({ type: 'studio:history-result', id: msg.id, ok }, '*');
+      });
       on(els.modelMenu, 'click', (event) => {
         const btn = event.target.closest && event.target.closest('[data-gen-model]');
         if (!btn) return;
         event.preventDefault();
+        hasDraftModel = true;
         if (btn.dataset.genProvider) state.providerId = btn.dataset.genProvider;
         state.modelId = btn.dataset.genModel;
         renderModelSelect();
@@ -3148,13 +2907,6 @@
       on(els.prompt, 'input', onPromptInput);
       on(els.prompt, 'beforeinput', onPromptBeforeInput);
       on(els.prompt, 'paste', onPromptPaste);
-      on(els.promptClear, 'click', () => {
-        if (!els.prompt) return;
-        els.prompt.value = '';
-        updatePromptCount();
-        syncPromptHeight(true);
-        els.prompt.focus();
-      });
       on(els.promptFromWork, 'click', () => {
         parent.postMessage({ type: 'studio:browse' }, '*');
       });
@@ -3223,14 +2975,13 @@
       };
       on(window, 'resize', fitPrompt);
       if (window.ResizeObserver) {
-        // Search and model controls can add a row without a window resize.
+        // Model quality controls or reference images can add a row without a window resize.
         let resizeFrame = 0;
         const observer = new ResizeObserver(() => {
           cancelAnimationFrame(resizeFrame);
           resizeFrame = requestAnimationFrame(fitPrompt);
         });
-        observer.observe($('.gen-toolbar', root));
-        observer.observe($('.gen-composer__params', root));
+        observer.observe($('.quality-row', root));
         observer.observe($('.gen-composer__meta', root));
         listeners.signal.addEventListener('abort', () => {
           observer.disconnect();
@@ -3349,12 +3100,6 @@
         const item = doneItems().find((row) => row.key === cell.dataset.cellKey);
         if (item) openLightbox(item);
       });
-      on(els.jobs, 'click', (event) => {
-        const item = event.target.closest && event.target.closest('[data-job-cancel]');
-        if (item) void cancelJobById(item.dataset.jobCancel);
-      });
-      on(els.historyClear, 'click', () => openConfirm(null, els.historyClear));
-      on(els.restore, 'click', () => void restoreHistory());
       on(els.search, 'input', () => {
         state.limit = PAGE_SIZE;
         els.stage.scrollTop = 0;
@@ -3391,23 +3136,16 @@
         event.preventDefault();
         requestDelete(lightboxCurrent(), els.lbDelete);
       });
-      on(els.spendLimit, 'change', () => void commitSpendLimit());
       on(els.confirmCancel, 'click', () => closeConfirm(true));
       on(els.confirmDelete, 'click', () => {
         const item = state.confirmItem;
         closeConfirm(false);
         if (item) void deleteItem(item);
-        else void clearHistory();
       });
       on(els.confirm, 'click', (event) => {
         if (event.target === els.confirm
           || (event.target.closest && event.target.closest('[data-gen-confirm-close]'))) {
           closeConfirm(true);
-        }
-      });
-      on(els.drawer, 'click', (event) => {
-        if (event.target === els.drawer || (event.target.closest && event.target.closest('[data-gen-drawer-close]'))) {
-          setDrawer(false);
         }
       });
       on(document, 'keydown', (event) => {
@@ -3439,12 +3177,6 @@
             closeLightbox();
             return;
           }
-          if (state.drawerOpen) {
-            event.preventDefault();
-            event.stopPropagation();
-            setDrawer(false);
-            return;
-          }
           const openChip = [els.modelChip, els.ratio, els.tier, els.quality, els.advancedToggle]
             .find((el) => el && el.tagName === 'DETAILS' && el.open);
           if (openChip) {
@@ -3469,7 +3201,7 @@
           return;
         }
         if ((event.metaKey || event.ctrlKey) && event.key === 'Enter'
-          && !state.drawerOpen && !state.lightboxOpen) {
+          && !state.lightboxOpen) {
           if (event.repeat) return;
           event.preventDefault();
           submit();
@@ -3479,11 +3211,8 @@
         if (!mounted) return;
         syncModel();
         syncGripAria();
-        renderDrawer();
         renderRefStrip();
         renderSheet();
-        renderJobs();
-        applySpend(state.spend);
         if (state.lightboxOpen) renderLightbox();
       });
     }
@@ -3501,12 +3230,8 @@
       syncModel();
       setText(els.sizeReadout, '—');
       setAdvanced(false);
-      renderJobs();
-      applySpend(state.spend);
-      renderDrawer();
       setLightbox(false);
       void loadProviders({ quiet: true });
-      void loadSpend();
       historyReady = loadHistory();
       void loadSyncedWorks();
       resumeJob();
@@ -3517,14 +3242,6 @@
       listenCleanup();
       clearTimers();
       persistJobs();
-      if (els.drawer) {
-        els.drawer.classList.remove('is-open');
-        els.drawer.setAttribute('aria-hidden', 'true');
-        els.drawer.setAttribute('inert', '');
-      }
-      state.drawerOpen = false;
-      els.settingsOpen.setAttribute('aria-expanded', 'false');
-      els.keystate.setAttribute('aria-expanded', 'false');
       setLightbox(false);
       thumbUrls.forEach((url) => URL.revokeObjectURL(url));
       thumbUrls.clear();
@@ -3546,7 +3263,6 @@
       prefill(detail) {
         prefill(detail);
       },
-      applyProviders,
       destroy,
     };
   }

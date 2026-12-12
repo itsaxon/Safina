@@ -1,0 +1,33 @@
+.st-window .key-editor { flex-wrap: wrap; gap: 10px; }
+.model-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.model-controls button, .model-controls input {
+  border-radius: 8px;
+  border: 1px solid var(--border-med);
+  color: var(--text-1);
+  background: var(--bg-elev);
+  padding: 0 11px;
+  height: 32px;
+  font-size: 13px;
+}
+.model-controls button { font-weight: var(--weight-medium); }
+.model-controls button.danger { color: var(--err); }
+.model-controls button:disabled { opacity: .5; cursor: default; }
+.model-controls button:hover:enabled { background: var(--bg-hover); }
+.model-controls input:focus { border-color: var(--run); }
+.model-controls input[type=password] { flex: 1 1 220px; min-width: 0; width: 240px; }
+.model-budget { position: relative; display: flex; align-items: center; }
+.model-budget span { position: absolute; left: 10px; pointer-events: none; }
+.model-budget input { width: 116px; padding-left: 25px; }
+@media (max-width: 800px) {
+  .st-window .key-editor { align-items: flex-start; flex-direction: column; }
+  .model-controls { justify-content: flex-start; width: 100%; }
+}

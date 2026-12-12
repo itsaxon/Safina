@@ -31,7 +31,7 @@
   font-family: var(--font-display);
   font-size: 23px;
   letter-spacing: -.03em;
-  font-weight: 610;
+  font-weight: var(--weight-semibold);
 }
 .task-toolbar .task-new { margin-left: auto; }
 .task-progress { font-size: 12px; color: var(--text-3); }
@@ -52,7 +52,7 @@
   height: 32px;
   border-radius: 9px;
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   color: var(--text-2);
   border: 1px solid var(--border-med);
@@ -102,7 +102,7 @@
   color: var(--text-3);
   overflow-wrap: anywhere;
 }
-.task-empty h2 { font-weight: 590; font-size: 18px; color: var(--text-1); }
+.task-empty h2 { font-weight: var(--weight-semibold); font-size: 18px; color: var(--text-1); }
 .task-empty .task-button { margin-top: 5px; }
 .task-board-help, .task-permissions, .task-error {
   display: flex;
@@ -139,7 +139,7 @@
 }
 .task-column.is-drop { background: var(--run-soft); box-shadow: inset 0 0 0 1px var(--run); }
 .task-column > header { padding: 2px 2px 12px 6px; color: var(--text-3); gap: 6px; }
-.task-column > header h2 { font-size: 13px; font-weight: 560; color: var(--text-1); }
+.task-column > header h2 { font-size: 13px; font-weight: var(--weight-semibold); color: var(--text-1); }
 .task-column > header .num {
   font-size: 11.5px;
   line-height: 18px;
@@ -239,7 +239,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.task-title { font-weight: 580; font-size: 14px; }
+.task-title { font-weight: var(--weight-semibold); font-size: 14px; }
 .task-title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .task-main p { margin: 5px 0 10px; font-size: 12.5px; color: var(--text-2); }
 .task-folder, .task-timing > div, .task-result, .task-open-chat, .task-run-status {
@@ -291,7 +291,7 @@
 .task-dialog[open], .task-editor { display: flex; flex-direction: column; min-height: 0; }
 .task-dialog::backdrop { background: var(--bg-backdrop); backdrop-filter: blur(3px); }
 .task-dialog-header { justify-content: space-between; padding: 16px 16px 12px 22px; }
-.task-dialog-header h2 { font-size: 17px; font-weight: 590; }
+.task-dialog-header h2 { font-size: 17px; font-weight: var(--weight-semibold); }
 .task-dialog-footer {
   flex: none;
   padding: 14px 22px 18px;
@@ -325,7 +325,7 @@
 }
 .task-form-fields > * { flex: none; }
 .task-form-fields label { display: block; }
-.task-form-fields label, .task-model-options .task-input-pair, .task-model-options summary { font-size: 12.5px; font-weight: 510; }
+.task-form-fields label, .task-model-options .task-input-pair, .task-model-options summary { font-size: 12.5px; font-weight: var(--weight-medium); }
 .task-form-fields :is(input, textarea), .task-return-field textarea {
   display: block;
   width: 100%;
@@ -333,7 +333,7 @@
   margin-top: 5px;
   padding: 7px 10px;
   font: inherit;
-  font-weight: 420;
+  font-weight: var(--weight-regular);
   font-size: 13px;
   line-height: 1.5;
   background: var(--bg-main);
@@ -380,7 +380,7 @@
   overflow-wrap: anywhere;
 }
 .task-run-body { overflow-wrap: anywhere; font-size: 13px; }
-.task-run-body h3 { font-size: 15px; font-weight: 560; }
+.task-run-body h3 { font-size: 15px; font-weight: var(--weight-semibold); }
 .task-run-body pre { margin: 0; white-space: pre-wrap; font: inherit; user-select: text; }
 .task-run-body .task-folder { font-size: 12px; }
 
@@ -400,7 +400,7 @@
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  font-weight: 450;
+  font-weight: var(--weight-regular);
 }
 .task-checks label { margin-top: 6px; align-items: flex-start; }
 .task-checks input { flex: none; margin: 0; width: 15px; height: 15px; accent-color: var(--cta-bg); }

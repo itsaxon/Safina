@@ -112,11 +112,91 @@ async function verify(dark) {
       page.sendInputEvent({ type: 'mouseMove', x: hovering ? Math.round(left + 25) : Math.round(left - 40), y: Math.round(top + 12) });
       await until("$('.msg-assistant').matches(':hover') === " + hovering);
       assert.deepEqual(await run(parts), expected);
-      assert.ok(await run(isVisible));
+      await until('(' + isVisible + ') === ' + hovering);
+      assert.ok(await run("all('.msg-action-btns > button').length === 2 && all('.msg-action-btns > button').every(el => el.checkVisibility({opacityProperty:true, visibilityProperty:true}))"));
     };
     await move(false);
     await move(true);
+    await snap(dark ? 'reply-hover-dark' : 'reply-hover');
     await move(false);
+    await run("$('.msg-action-btns button').focus()");
+    page.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
+    page.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
+    await until(isVisible);
+    await run("$('.composer textarea').focus()");
+    await until('!(' + isVisible + ')');
+  };
+  const checkTurnNavigation = async () => {
+    assert.equal(await run("$('.turn-nav')"), null);
+    const rounds = [
+      ['想做一本旅行相册，从哪一步开始？', '先按拍摄日期整理原片，再选出最能代表旅程的照片。'],
+      ['怎么筛掉重复的照片？', '把同一场景的照片放在一起，优先保留表情自然、光线清楚的那一张。'],
+      ['给我一个简单的章节顺序。', '可以从出发、抵达、街头漫步写到返程，按时间顺序串起旅程。'],
+      ['封面用哪张照片更好？', '**选一张留白充足的风景照**，把标题放在天空或湖面上，避开画面主体。'],
+      ['照片说明应该写什么？', '记录地名、时间，以及只有你知道的那一小段故事。'],
+      ['横图和竖图怎么搭配？', '横图适合铺满跨页，竖图可以两张并排，中间留出一致的间距。'],
+      ['怎样让整本相册的颜色更统一？', '先确定一张参考图，再把同一组照片的白平衡和对比度调整到接近的范围。'],
+      ['导出时需要保留哪些文件？', '保留原片、编辑后的高质量照片，以及方便家人查看的小尺寸预览图。'],
+      ['发给朋友时，文件名怎么取？', '用拍摄日期、地点和原片编号命名。比如 `2026-10-12-杭州-032.jpg`，方便之后找到原片。'],
+      ['最后帮我列个分享前的检查清单。', '1. 检查照片顺序和说明文字。\n2. 确认分享范围，移除不想公开的位置信息。\n3. 用手机和电脑分别打开预览图，检查画质。'],
+    ];
+    const history = rounds.flatMap(([question, answer], i) => [
+      { kind: 'message', role: 'user', seq: i * 2 + 1, text: question, entryId: 'q' + i },
+      { kind: 'message', role: 'assistant', seq: i * 2 + 2, text: answer },
+    ]);
+    const reset = items => run("fixture.event('transcript_reset', {items:" + JSON.stringify(items) + "})");
+    const current = index => "$('.turn-tick[aria-current]') === all('.turn-tick')[" + index + "]";
+    const atQuestion = id => "Math.abs($('#question-" + id + "').getBoundingClientRect().top - $('.transcript').getBoundingClientRect().top - 20) < 3";
+    const hover = async index => {
+      const r = await run("all('.turn-tick')[" + index + "].getBoundingClientRect().toJSON()");
+      page.sendInputEvent({ type: 'mouseMove', x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) });
+      await until("$('.turn-preview') && all('.turn-tick')[" + index + "].matches(':hover')");
+    };
+    await reset(history);
+    await until("all('.turn-tick').length === 10 && " + current(9));
+    await hover(3);
+    await until("$('.turn-preview strong').textContent === '封面用哪张照片更好？'");
+    assert.ok(await run("$('.turn-preview p').textContent.startsWith('选一张留白充足的风景照')"));
+    await snap(dark ? 'turns-dark' : 'turns');
+    await run("all('.turn-tick')[3].click()");
+    await until(current(3) + ' && ' + atQuestion(7));
+    await run("fixture.event('transcript', {item:{kind:'message',role:'assistant',seq:20,text:'新增内容'.repeat(300),streaming:true}})");
+    await until("all('.md').at(-1).textContent.startsWith('新增内容')");
+    await until(atQuestion(7));
+    page.sendInputEvent({ type: 'mouseMove', x: 50, y: 50 });
+    await run("all('.turn-tick')[3].focus(); press('ArrowUp')");
+    await until("document.activeElement === all('.turn-tick')[2] && $('.turn-preview')");
+    await run("press('Enter')");
+    await until(current(2) + ' && ' + atQuestion(5));
+    await run("$('.transcript').scrollTop = 0");
+    await until(current(0));
+    await run("$('.composer textarea').focus(); $('.jump-pill').click()");
+    await until(current(9));
+    if (!dark) {
+      win.setContentSize(880, 580);
+      await until("innerWidth < 890");
+      await reset(Array.from({ length: 6 }, (_, n) => history.map(item => ({ ...item, seq: n * 20 + item.seq }))).flat());
+      await until("all('.turn-tick').length === 60 && ($('.jump-pill') || " + current(59) + ")");
+      await run("$('.jump-pill')?.click()");
+      await until("all('.turn-tick').length === 60 && " + current(59));
+      assert.ok(await run("$('.turn-rail').scrollTop > 0 && $('.turn-rail').getBoundingClientRect().right <= $('.msg-assistant').getBoundingClientRect().left"));
+      await hover(58);
+      assert.ok(await run("$('.turn-preview').getBoundingClientRect().bottom < $('.transcript').getBoundingClientRect().bottom"));
+      await run("all('.turn-tick')[58].focus(); press('Home')");
+      await until("document.activeElement === $('.turn-tick') && $('.turn-rail').scrollTop === 0");
+      await run("press('Enter')");
+      await until(current(0));
+      await run("all('.turn-tick')[35].click()");
+      await until(current(35) + ' && ' + atQuestion(71));
+      await run("openChat('桌面端性能')");
+      await until("!$('.turn-nav') && $('.work-toggle')");
+      await run("openChat('检查项目')");
+      await until("all('.turn-tick').length === 60 && " + current(59));
+      win.setContentSize(1220, 800);
+      await until("innerWidth > 1200");
+    }
+    await run("pi.getTranscript('chat').then(items => fixture.event('transcript_reset', {items}))");
+    await until("!$('.turn-nav') && $('.work-toggle')");
   };
   const checkSuggestion = async () => {
     const suggestion = '帮我补一个能在提交前自动运行的代码检查脚本';
@@ -244,12 +324,14 @@ async function verify(dark) {
     await run("$('.usage-trigger').click()");
     await until("$('.usage-pop') !== null");
     assert.ok(await run("$('.usage-pop').innerText.includes('$0.0010') && $('.usage-pop').innerText.includes('1.3k')"));
+    assert.equal(await run("$('.ctx-foot').innerText.trim()"), '立即压缩');
     await snap(dark ? 'usage-dark' : 'usage');
     await run("$('.usage-pop .compact-btn').focus(); press('Escape')");
     await until("!$('.usage-pop') && document.activeElement === $('.usage-trigger')");
     await snap(dark ? 'chat-dark' : 'chat');
     await checkSuggestion();
     if (!dark) await checkReadingLayout();
+    await checkTurnNavigation();
     assert.deepEqual(errors, []);
     await checkRim();
     await run("$('.thread-act.danger').click()");
@@ -266,6 +348,9 @@ async function verify(dark) {
       await until("$('.tb-menu .danger')");
       await run("$('.tb-menu .danger').click()");
       await until("$('#delete-name')?.innerText === '检查项目构建结果'");
+      assert.equal(await run("all('.delete-chat p').length"), 1);
+      assert.equal(await run("$('#delete-notice').textContent"), '确定删除「检查项目构建结果」吗？');
+      await snap('delete-chat');
       await run("$('.delete-chat').dispatchEvent(new Event('cancel', { cancelable: true }))");
       await until("!$('.delete-chat')");
       assert.deepEqual(await run("fixture.state().actions"), []);

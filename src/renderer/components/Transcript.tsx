@@ -23,6 +23,7 @@ import Markdown from './Markdown';
 import type { PreviewSnippetPayload } from './Markdown';
 import SafinaLogo from './SafinaLogo';
 import WorkTimeline from './WorkTimeline';
+import TurnNavigator from './TurnNavigator';
 import { createTranscriptSelector, turnSpeed } from '../transcript';
 
 export type EditResendPayload = {
@@ -33,6 +34,7 @@ export type EditResendPayload = {
 };
 
 const InlineUserEditor = memo(function InlineUserEditor({
+  seq,
   initialText,
   initialImages,
   sendKeyMode,
@@ -40,6 +42,7 @@ const InlineUserEditor = memo(function InlineUserEditor({
   onCancel,
   onSubmit,
 }: {
+  seq: number;
   initialText: string;
   initialImages?: ImageAttachment[];
   sendKeyMode: SendKeyMode;
@@ -93,7 +96,7 @@ const InlineUserEditor = memo(function InlineUserEditor({
   };
 
   return (
-    <div className="msg msg-user">
+    <div className="msg msg-user turn-anchor" id={`question-${seq}`}>
       <div className="user-edit-card">
         {images.length > 0 ? (
           <div className="user-edit-images">
@@ -180,7 +183,8 @@ const UserBubble = memo(function UserBubble({
   };
 
   return (
-    <div className={`msg msg-user${pending ? ' msg-pending' : ''}`}>
+    <div className={`msg msg-user ${pending ? 'msg-pending' : 'turn-anchor'}`}
+      id={seq != null ? `question-${seq}` : undefined}>
       <div className="user-bubble-wrap">
         <div className="bubble">
           {images && images.length > 0 ? (
@@ -290,7 +294,8 @@ const AssistantMessage = memo(function AssistantMessage({
       ) : null}
       {!streaming && text ? (
         <div className="msg-actions">
-          <div className="msg-action-btns">
+          <div className="msg-action-btns"
+            onMouseDown={event => { if (event.button === 0) event.preventDefault(); }}>
             <button
               type="button"
               className={`icon-btn sm${copied ? ' is-copied' : ''}`}
@@ -562,6 +567,7 @@ const Transcript = memo(function Transcript({
                   return (
                     <InlineUserEditor
                       key={key}
+                      seq={item.seq}
                       initialText={item.text}
                       initialImages={item.images}
                       sendKeyMode={sendKeyMode}
@@ -621,6 +627,8 @@ const Transcript = memo(function Transcript({
           ) : null}
         </div>
       </div>
+      <TurnNavigator entries={entries} scrollRef={scrollRef} innerRef={innerRef}
+        dict={dict} onNavigate={pauseFollowing} />
       {showJump ? (
         <button type="button" className="jump-pill" onClick={jumpToLatest}>
           <ArrowDown size={13} />

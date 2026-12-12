@@ -6,13 +6,15 @@ import {
   apiKeyFor, getFileEntries, keyPresent, mergedProviders, publicProviders,
   reloadConfigFile, resolveProviderModel, saveFileEntries,
 } from './config.mjs';
+import { imageDefaults } from './preferences.mjs';
 import { getSpend } from './limits.mjs';
 import {
   ApiError, fetchJson, joinUrl, redact,
 } from './util.mjs';
 
 export function listProvidersPayload() {
-  return { providers: publicProviders(), spend: getSpend() };
+  const providers = publicProviders();
+  return { providers, spend: getSpend(), ...imageDefaults(providers) };
 }
 
 export function reloadProvidersPayload() {

@@ -5,7 +5,7 @@ import type { PiModelInfo } from '@shared/types';
 import { getPi } from '../api';
 import { thinkingDescription, thinkingLabel } from '../i18n';
 import { basename, errorText } from '../utils';
-import { findModel } from '../model-catalog';
+import { findModel, selectedThinking } from '../model-catalog';
 import { Dropdown } from './Dropdown';
 import { ModelSelect } from './ModelSelect';
 import { TaskDialog, consumed, running, weekdays, type Labels, type View } from './TaskBoardUi';
@@ -44,8 +44,9 @@ export function TaskEditor({ task, status, cwd, projects, defaultPriority, view,
   const [validation, setValidation] = useState('');
   const [deleting, setDeleting] = useState(false);
   const pick = getPi().pickFolder;
-  const levels = findModel(models, model)?.thinkingLevels ?? [];
-  const effort = !levels.length || levels.includes(thinking) ? thinking : '';
+  const selectedModel = findModel(models, model);
+  const levels = selectedModel?.thinkingLevels ?? [];
+  const effort = !selectedModel ? thinking : selectedThinking(selectedModel, thinking) ?? '';
   const locked = busy || running(task);
 
   useEffect(() => {
@@ -209,7 +210,7 @@ export function TaskEditor({ task, status, cwd, projects, defaultPriority, view,
                     disabled={!levels.length && !thinking} options={[
                       { value: '', label: dict.defaultLabel },
                       ...(levels.length ? levels : [effort]).filter(Boolean).map(value => ({
-                        value, label: thinkingLabel(value, dict), title: thinkingDescription(value, dict),
+                        value, label: thinkingLabel(value, dict, selectedModel), title: thinkingDescription(value, dict, selectedModel),
                       })),
                     ]} />
                 </label>

@@ -174,16 +174,16 @@ function builtinProviders() {
       baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
       editable: false,
       models: [
-        model('doubao-seedream-5-0-pro-260628', 'SEEDREAM 5.0 PRO', sizes(ARK_50_SIZES), {
+        model('doubao-seedream-5-0-pro-260628', 'Seedream 5.0 Pro', sizes(ARK_50_SIZES), {
           unitPriceCny: 0.60,
         }),
-        model('doubao-seedream-5-0-flash-260915', 'SEEDREAM 5.0 FLASH', sizes(ARK_50_SIZES), {
+        model('doubao-seedream-5-0-flash-260915', 'Seedream 5.0 Flash', sizes(ARK_50_SIZES), {
           unitPriceCny: 0.12,
         }),
-        model('doubao-seedream-5-5-261028', 'SEEDREAM 5.5', sizes(ARK_50_SIZES), {
+        model('doubao-seedream-5-5-261028', 'Seedream 5.5', sizes(ARK_50_SIZES), {
           unitPriceCny: 0.23,
         }),
-        model('doubao-seedream-4-0-260415', 'SEEDREAM 4.0', sizes(ARK_40_SIZES), {
+        model('doubao-seedream-4-0-260415', 'Seedream 4.0', sizes(ARK_40_SIZES), {
           unitPriceCny: 0.20,
         }),
       ],
@@ -197,23 +197,23 @@ function builtinProviders() {
       baseUrl: 'https://api.openai.com/v1',
       editable: false,
       models: [
-        model('gpt-image-2.6-sunburst', 'GPT IMAGE 2.6 SUNBURST', sizes(OPENAI_GPT_IMAGE_SIZES), {
+        model('gpt-image-2.6-sunburst', 'GPT Image 2.6 Sunburst', sizes(OPENAI_GPT_IMAGE_SIZES), {
           qualities: GPT_IMAGE_25_QUALITIES,
           defaultQuality: 'max',
         }),
-        model('gpt-image-2.6-flare', 'GPT IMAGE 2.6 FLARE', sizes(OPENAI_GPT_IMAGE_SIZES), {
+        model('gpt-image-2.6-flare', 'GPT Image 2.6 Flare', sizes(OPENAI_GPT_IMAGE_SIZES), {
           qualities: GPT_IMAGE_25_QUALITIES,
           defaultQuality: 'max',
         }),
-        model('gpt-image-2.5-sunburst', 'GPT IMAGE 2.5 SUNBURST', sizes(OPENAI_GPT_IMAGE_SIZES), {
+        model('gpt-image-2.5-sunburst', 'GPT Image 2.5 Sunburst', sizes(OPENAI_GPT_IMAGE_SIZES), {
           qualities: GPT_IMAGE_25_QUALITIES,
           defaultQuality: 'max',
         }),
-        model('gpt-image-2.5-flare', 'GPT IMAGE 2.5 FLARE', sizes(OPENAI_GPT_IMAGE_SIZES), {
+        model('gpt-image-2.5-flare', 'GPT Image 2.5 Flare', sizes(OPENAI_GPT_IMAGE_SIZES), {
           qualities: GPT_IMAGE_25_QUALITIES,
           defaultQuality: 'max',
         }),
-        model('gpt-image-2', 'GPT IMAGE 2', sizes(OPENAI_GPT_IMAGE_SIZES), {
+        model('gpt-image-2', 'GPT Image 2', sizes(OPENAI_GPT_IMAGE_SIZES), {
           qualities: GPT_IMAGE_20_QUALITIES,
           defaultQuality: 'high',
         }),

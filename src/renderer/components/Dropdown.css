@@ -7,7 +7,7 @@
   padding: 0 10px;
   color: var(--text-1);
   font-size: 13px;
-  font-weight: 450;
+  font-weight: var(--weight-medium);
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
@@ -44,7 +44,7 @@
   white-space: nowrap;
 }
 .ui-select-label { flex: 1; }
-.ui-select-detail { margin-top: 2px; color: var(--text-3); font-size: 11.5px; }
+.ui-select-detail { margin-top: 2px; color: var(--text-3); font-size: 11.5px; font-weight: var(--weight-regular); }
 .ui-select-arrow { color: var(--text-3); transition: transform 140ms; }
 .ui-select[aria-expanded="true"] .ui-select-arrow { transform: rotate(180deg); }
 
@@ -69,7 +69,6 @@
   border-radius: 8px;
   scroll-margin: 5px;
 }
-.ui-select-option[aria-selected="true"] { font-weight: 550; }
 .ui-select-option[data-active="true"] { background: var(--bg-hover); }
 .ui-select-check { color: var(--run); }
 @media (prefers-reduced-motion: reduce) {

@@ -196,6 +196,8 @@ export type PiModelInfo = {
   contextWindow?: number;
   /** Reasoning levels the model advertises, if any. */
   thinkingLevels?: string[];
+  /** A boolean provider switch, represented by off/medium in pi. */
+  thinkingToggle?: boolean;
 };
 
 export type PiDefaults = {
@@ -370,12 +372,26 @@ export type ExtensionUiResponsePayload = {
 };
 
 export type MediaProvider = 'ark' | 'openai';
-export type MediaKeyState = {
+export type TextProvider = 'openai' | 'deepseek' | 'anthropic' | 'google' | 'openrouter' |
+  'qwen-token-plan' | 'qwen-token-plan-cn' | 'qwen-token-plan-individual' | 'qwen-token-plan-individual-cn' |
+  'zai' | 'zai-coding-cn' | 'moonshotai-cn';
+export type KeyState<P extends string> = {
   encryptedStorage: boolean;
-  providers: Record<MediaProvider, 'stored' | 'environment' | 'none' | 'unavailable'>;
+  providers: Record<P, 'stored' | 'environment' | 'none' | 'unavailable'>;
+};
+export type MediaKeyState = KeyState<MediaProvider>;
+export type TextKeyState = KeyState<TextProvider>;
+export type MediaSettingsPatch = { defaultProvider: string; defaultModel: string } | { limitCny: number };
+export type MediaSettings = {
+  defaultProvider?: string;
+  defaultModel?: string;
+  providers: Array<{ id: string; label: string; models: Array<{ id: string; label: string }> }>;
+  spend: { cny: number; limitCny: number };
 };
 
 export type PiApi = {
+  textKeys(provider?: TextProvider, key?: string | null): Promise<TextKeyState>;
+  mediaSettings(patch?: MediaSettingsPatch): Promise<MediaSettings>;
   mediaKeys(provider?: MediaProvider, key?: string | null): Promise<MediaKeyState>;
   tasks: import('./tasks').TasksApi;
   previewWorkspaceFile(cwd: string, path: string): Promise<{kind: 'text' | 'image' | 'unsupported'; content: string}>;
@@ -569,6 +585,8 @@ export const CH = {
   openWorkspaceFile: 'pi:workspace:open-file',
   previewWorkspaceFile: 'pi:workspace:preview',
   openTerminal: 'pi:workspace:terminal',
+  textKeys: 'pi:text:keys',
+  mediaSettings: 'pi:media:settings',
   mediaKeys: 'pi:media:keys',
   importMedia: 'pi:media:import',
   openMediaFolder: 'pi:media:folder',

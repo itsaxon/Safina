@@ -1,5 +1,17 @@
 /* The isolated image frames share the host's menu proportions and palette. */
+@font-face {
+  font-family: "Inter Variable";
+  src: url("./inter.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 100 900;
+}
 :root {
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  font: var(--weight-regular) 14px/1.5 "Inter Variable", "Inter", "Segoe UI Variable Text",
+    "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   --picker-bg: var(--bg-elev, var(--surface));
   --picker-accent: var(--run, var(--ink));
   --picker-line: color-mix(in srgb, var(--ink) 15%, transparent);
@@ -18,7 +30,7 @@ details > summary {
   color: var(--ink);
   background: var(--picker-bg);
   font-size: 13px;
-  font-weight: 450;
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   user-select: none;
 }
@@ -57,10 +69,9 @@ summary[aria-expanded=true] :is(svg[width="13"], [data-icon="down"]) { transform
   color: var(--ink);
   text-align: left;
   line-height: 1.4;
-  font-weight: 450;
+  font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
 }
-.picker-menu [role=option][aria-selected=true] { font-weight: 550; }
 .picker-menu [role=option][aria-selected=true]::after {
   content: "";
   flex: none;

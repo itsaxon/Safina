@@ -49,6 +49,10 @@ async function poll(query, ready) {
 async function checkRecovery({ root, jobId }) {
   globalThis.fetch = () => { throw new Error('Unexpected network request during recovery'); };
   const { json, image } = client(await openStudio(root));
+  const prefs = await json('/api/providers');
+  assert.equal(prefs.defaultProvider, params.providerId);
+  assert.equal(prefs.defaultModel, params.modelId);
+  assert.equal(prefs.spend.limitCny, 35.75);
   const job = await json('/api/jobs/' + jobId);
   assert.equal(job.state, 'succeeded');
   await image(job.images[0].url, 'image/png', png);
@@ -109,6 +113,26 @@ if (workerData?.mediaRecovery) {
     const { request, json, image } = client(studio);
     const start = async (extra = {}) => (await json('/api/generate', { ...params, ...extra }, 202)).jobId;
     const finish = id => poll(() => json('/api/jobs/' + id), job => ['succeeded', 'failed'].includes(job.state));
+
+    await t.test('only the desktop bridge can set a valid image model and durable spend cap', async () => {
+      const pref = { defaultProvider: params.providerId, defaultModel: params.modelId };
+      assert.throws(() => studio.settings({ ...pref, defaultModel: 'unknown' }));
+      assert.throws(() => studio.settings({ ...pref, secret: 'not a preference' }));
+      assert.throws(() => studio.settings({ ...pref, limitCny: 1 }));
+      for (const limitCny of [null, NaN, Infinity, -1, 100001, '50']) {
+        assert.throws(() => studio.settings({ limitCny }));
+      }
+      assert.equal(studio.settings(pref).defaultModel, params.modelId);
+      assert.equal(studio.settings({defaultModel:'', defaultProvider:''}).defaultModel, undefined);
+      studio.settings(pref);
+      const result = studio.settings({ limitCny: 35.75 });
+      assert.equal(result.defaultModel, params.modelId);
+      assert.equal(result.spend.limitCny, 35.75);
+      assert.equal(result.providers.some(p => 'envVar' in p || 'baseUrl' in p), false);
+      const blocked = await request('/api/session/spend', {method:'POST', body:'{"limitCny":10000}'});
+      assert.equal(blocked.status, 403);
+      assert.equal((await json('/api/providers')).spend.limitCny, 35.75);
+    });
 
     await t.test('provider discovery and invalid input never send a request', async () => {
       const config = await json('/api/providers');
