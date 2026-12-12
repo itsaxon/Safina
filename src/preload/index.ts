@@ -12,8 +12,12 @@ import type {
 import { CH } from '../shared/types';
 
 import { createTasksApi } from './tasks';
+import { createBotApi } from './bot';
+import { createBotInboxApi } from './bot-inbox';
 
 const api: PiApi = {
+  bot: createBotApi(),
+  botInbox: createBotInboxApi(),
   tasks: createTasksApi(),
   previewWorkspaceFile: (cwd, file) => ipcRenderer.invoke(CH.previewWorkspaceFile, cwd, file),
   openWorkspaceFile: (cwd, file) => ipcRenderer.invoke(CH.openWorkspaceFile, cwd, file),
@@ -46,7 +50,8 @@ const api: PiApi = {
   setModel: (id: string, model: string) => ipcRenderer.invoke(CH.setModel, id, model),
   setThinking: (id: string, level: string) => ipcRenderer.invoke(CH.setThinking, id, level),
   compact: (id: string) => ipcRenderer.invoke(CH.compact, id),
-  setTitlebarTheme: (theme: ThemeAppearance) => ipcRenderer.invoke(CH.titlebarTheme, theme),
+  setTitlebarTheme: (theme: ThemeAppearance, background?: string, foreground?: string) =>
+    ipcRenderer.invoke(CH.titlebarTheme, theme, background, foreground),
   openInExplorer: (cwd: string) => ipcRenderer.invoke(CH.openExplorer, cwd),
   openInEditor: (cwd: string, editorCmd?: string) => ipcRenderer.invoke(CH.openEditor, cwd, editorCmd),
   readPiConfig: () => ipcRenderer.invoke(CH.readPiConfig),

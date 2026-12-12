@@ -61,11 +61,11 @@ i { display: inline-flex; }
   white-space: nowrap;
 }
 .primary, #favorites[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
-  border-color: var(--ink);
+  background: var(--action, var(--ink));
+  color: var(--inverse, var(--paper));
+  border-color: var(--action, var(--ink));
 }
-.primary:enabled:hover { background: var(--ink); opacity: .86; }
+.primary:enabled:hover { background: var(--action, var(--ink)); opacity: .86; }
 [data-icon="heart"][aria-pressed="true"] svg { fill: currentColor; }
 
 /* Keep filters and view controls accessible while browsing long collections. */

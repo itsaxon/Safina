@@ -129,14 +129,27 @@ async function verify() {
     assert.equal(await evaluate('window.pi.tasks.list().then(items => items.length)'), 0,
       'Expected a new, empty smoke profile');
     console.log('  OK  Home, sidebar logo, composer, shortcuts and task IPC');
+    await click('.side-nav-row[data-page=bot]');
+    await until('local Pi bot', `document.querySelector('.bot-compose textarea:not(:disabled)') &&
+      typeof window.pi.bot.createWorker === 'function' && typeof window.pi.botInbox.get === 'function'`);
+    assert.equal(await evaluate('window.pi.botInbox.get().then(state => state.enabled || state.listening)'), false);
+    console.log('  OK  Pi Bot and default-off local inbox');
+    await click('.side-foot-settings');
+    await until('full-width settings', `document.querySelector('.modal-settings')?.clientWidth >= window.innerWidth - 2`);
+    await click('#st-tab-appearance');
+    await until('theme picker', `Boolean(document.querySelector('.st-preset-trigger'))`);
+    await click('.st-close');
+    await click('.side-brand-btn');
     await click('.home-shortcuts button:nth-child(1)');
-    await until('task board', `document.querySelectorAll('.task-board .task-column').length === 3 &&
+    await until('task board', `document.querySelectorAll('.task-board .task-column').length === 5 &&
+      !document.querySelector('.task-tabs') &&
       document.querySelector('.task-board .task-new:not(:disabled)')?.clientWidth > 0 &&
       !document.querySelector('.task-board [role=alert], .task-card')`);
-    console.log('  OK  Task board with three empty columns');
+    console.log('  OK  Task board with five empty columns');
     await click('.side-brand-btn');
     await click('.home-shortcuts button:nth-child(2)');
-    await until('schedule view', `document.querySelector('.task-tabs button:nth-child(2)[aria-pressed=true]') &&
+    await until('schedule view', `document.querySelector('.task-board[data-view=schedule]') &&
+      !document.querySelector('.task-tabs, .task-column') &&
       document.querySelector('.task-empty .task-button:not(:disabled)')?.clientWidth > 0 &&
       !document.querySelector('.task-board [role=alert]')`);
     console.log('  OK  Scheduled tasks and empty state');
@@ -148,6 +161,7 @@ async function verify() {
       document.querySelectorAll('#ideas button').length === 4 &&
       document.querySelector('link[rel=stylesheet]')?.getAttribute('href') === 'creator.css' &&
       (async () => { const sample = new Image(); sample.src = 'inspiration.png'; await sample.decode(); return sample.naturalWidth > 0; })()`);
+    assert.equal(await evaluate("!!document.querySelector('.tb-return')"), false);
     console.log('  OK  Isolated generation frame, prompt and model catalogue');
     await click('.media-selector button:nth-child(2)');
     await studio('prompt', `Boolean(document.querySelector('#grid') && document.querySelector('#favorites'))`);

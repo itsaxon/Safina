@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Cpu,
   ExternalLink,
   Eye,
@@ -10,15 +11,12 @@ import {
   FolderPlus,
   Keyboard,
   Loader2,
-  Monitor,
-  Moon,
   Package,
   Palette,
   RefreshCw,
   Save,
   Search,
   Sliders,
-  Sun,
   Terminal,
   X,
 } from 'lucide-react';
@@ -32,10 +30,12 @@ import { getPi } from '../api';
 import type { Dict, Locale } from '../i18n';
 import SafinaLogo from './SafinaLogo';
 import { thinkingLabel } from '../i18n';
-import type { ThemeMode } from '../theme';
+import type { Appearance, ThemeMode } from '../theme';
 import type { AppPrefs, ChatFontSize, RimSpeed, RuntimeInfo } from '../ui-types';
 import { errorText, formatModelName, formatProviderName, modelBrand, modelRef } from '../utils';
 import type { WorkspaceEntry } from './Sidebar';
+import ThemeSettings from './ThemeSettings';
+import './SettingsModal.css';
 
 export type SettingsTab =
   | 'general'
@@ -50,6 +50,7 @@ export type SettingsTab =
 type SettingsModalProps = {
   open: boolean;
   themeMode: ThemeMode;
+  appearance: Appearance;
   locale: Locale;
   prefs: AppPrefs;
   runtimeInfo: RuntimeInfo | null;
@@ -59,6 +60,7 @@ type SettingsModalProps = {
   sessionCount: number;
   dict: Dict;
   onThemeChange(mode: ThemeMode): void;
+  onAppearanceChange(next: Appearance): void;
   onLocaleChange(locale: Locale): void;
   onPrefsChange(patch: Partial<AppPrefs>): void;
   onDefaultModelChange?(ref: string): void;
@@ -66,7 +68,7 @@ type SettingsModalProps = {
   onToggleHiddenScope(key: string): void;
   onShowAllScopes(): void;
   onAddWorkspace(): void;
-  onRefreshSessions(): void;
+  onRefreshSessions(): Promise<boolean>;
   onOpenPackages(): void;
   onClose(): void;
 };
@@ -82,6 +84,7 @@ function defaultModelRef(config: PiConfigSnapshot | null): string {
 export default function SettingsModal({
   open,
   themeMode,
+  appearance,
   locale,
   prefs,
   runtimeInfo,
@@ -91,6 +94,7 @@ export default function SettingsModal({
   sessionCount,
   dict,
   onThemeChange,
+  onAppearanceChange,
   onLocaleChange,
   onPrefsChange,
   onDefaultModelChange,
@@ -103,6 +107,8 @@ export default function SettingsModal({
   onClose,
 }: SettingsModalProps) {
   const isZh = locale === 'zh';
+  const backdrop = useRef<HTMLDivElement>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const [query, setQuery] = useState('');
   const [piConfig, setPiConfig] = useState<PiConfigSnapshot | null>(null);
@@ -118,6 +124,20 @@ export default function SettingsModal({
   const showToast = useCallback((message: string, error = false) => {
     setStatusNote({ message, error });
   }, []);
+
+  useLayoutEffect(() => {
+    if (!open || !backdrop.current) return;
+    const previous = document.activeElement;
+    // Keep the conversation mounted without exposing its shortcuts, controls or iframes to Tab.
+    const background = Array.from(backdrop.current.parentElement?.children ?? [])
+      .filter((node): node is HTMLElement => node instanceof HTMLElement && !node.inert && !node.matches('.modal-backdrop'));
+    background.forEach((node) => { node.inert = true; });
+    backdrop.current.querySelector<HTMLInputElement>('.st-search input')?.focus();
+    return () => {
+      background.forEach((node) => { node.inert = false; });
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!statusNote) return;
@@ -156,7 +176,10 @@ export default function SettingsModal({
   }, [open, activeTab, updatingPkgs, showToast]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setQuery('');
+      return;
+    }
     const onKey = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
       if (event.key === 'Escape' && !document.querySelector('.modal-tree, .modal-ext-ui, .img-lightbox')) {
@@ -165,9 +188,23 @@ export default function SettingsModal({
         onClose();
       }
     };
-    document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, [open, onClose]);
+
+  const refreshLocalChats = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const ok = await onRefreshSessions();
+      if (ok) showToast(isZh ? '已刷新本地对话' : 'Local chats refreshed');
+      else showToast(isZh ? '无法刷新本地对话，请重试' : 'Could not refresh local chats. Please retry.', true);
+    } catch (error) {
+      showToast(errorText(error), true);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const patchPiConfig = async (patch: PiConfigPatch) => {
     const api = getPi();
@@ -225,53 +262,61 @@ export default function SettingsModal({
   };
 
   const navItems = useMemo<
-    Array<{ id: SettingsTab; label: string; keywords: string; icon: typeof Sliders }>
+    Array<{ id: SettingsTab; group: string; label: string; keywords: string; icon: typeof Sliders }>
   >(
     () => [
       {
         id: 'general',
+        group: isZh ? '应用' : 'Application',
         label: isZh ? '通用' : 'General',
         keywords: 'general send enter ctrl editor vscode cursor notify prewarm 通用 发送 快捷键 补充指令 排队追问 编辑器 通知 预热',
         icon: Sliders,
       },
       {
         id: 'appearance',
-        label: isZh ? '外观与动效' : 'Appearance',
-        keywords: 'appearance theme dark light language font size motion glow 外观 主题 语言 字号 动效 流光',
+        group: isZh ? '应用' : 'Application',
+        label: isZh ? '外观' : 'Appearance',
+        keywords: 'appearance theme accent colors dark light language font size motion glow 外观 主题 颜色 配色 强调色 前景 背景 字体 深色 浅色 语言 字号 动效 流光',
         icon: Palette,
       },
       {
+        id: 'shortcuts',
+        group: isZh ? '应用' : 'Application',
+        label: dict.shortcuts,
+        keywords: 'shortcuts hotkeys slash file bash tab keyboard 快捷键 命令行',
+        icon: Keyboard,
+      },
+      {
         id: 'models',
+        group: isZh ? '智能体' : 'Agent',
         label: isZh ? '模型与行为' : 'Models & behavior',
         keywords: 'models thinking slider default compact retry steering followup 模型 推理 思考 压缩 重试 补充指令 排队追问',
         icon: Cpu,
       },
       {
         id: 'instructions',
+        group: isZh ? '智能体' : 'Agent',
         label: isZh ? '全局指令' : 'Instructions',
         keywords: 'instructions agents.md system prompt rules 全局指令 提示词 规则',
         icon: FileText,
       },
       {
-        id: 'workspaces',
-        label: isZh ? '项目与对话' : 'Projects & chats',
-        keywords: 'projects folders chats storage rescan 工作目录 项目 对话 存储 扫描',
-        icon: Folder,
-      },
-      {
         id: 'packages',
+        group: isZh ? '智能体' : 'Agent',
         label: dict.packages,
         keywords: 'packages extensions skills themes prompts 扩展 市场 插件 技能',
         icon: Package,
       },
       {
-        id: 'shortcuts',
-        label: dict.shortcuts,
-        keywords: 'shortcuts hotkeys slash file bash tab keyboard 快捷键 命令行',
-        icon: Keyboard,
+        id: 'workspaces',
+        group: isZh ? '本地数据与系统' : 'Local data & system',
+        label: isZh ? '项目与对话' : 'Projects & chats',
+        keywords: 'projects folders chats storage rescan refresh local chats sessions 工作目录 项目 刷新本地对话 刷新本地会话 存储 扫描',
+        icon: Folder,
       },
       {
         id: 'runtime',
+        group: isZh ? '本地数据与系统' : 'Local data & system',
         label: dict.runtime,
         keywords: 'runtime pi cli version binary path about 运行时 版本 路径 关于',
         icon: Terminal,
@@ -284,7 +329,7 @@ export default function SettingsModal({
     const q = query.trim().toLowerCase();
     if (!q) return navItems;
     return navItems.filter(
-      (item) => item.label.toLowerCase().includes(q) || item.keywords.toLowerCase().includes(q),
+      (item) => [item.group, item.label, item.keywords].some((text) => text.toLowerCase().includes(q)),
     );
   }, [navItems, query]);
 
@@ -322,24 +367,38 @@ export default function SettingsModal({
   const alternateKey = prefs.sendKey === 'ctrl-enter' ? 'Ctrl+Alt+Enter' : 'Alt+Enter';
 
   return (
-    <div className="modal-backdrop" onMouseDown={onClose} role="presentation">
+    <div ref={backdrop} className="modal-backdrop st-window" role="presentation">
       <div
         className="modal modal-settings"
         role="dialog"
         aria-modal="true"
         aria-label={dict.settingsTitle}
-        onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Left Navigation Column */}
         <aside className="st-nav">
+          <div className="st-nav-top">
+            <button type="button" className="st-close" onClick={onClose} title="Esc">
+              <ArrowLeft size={16} />
+              {isZh ? '返回应用' : 'Back to app'}
+            </button>
+          </div>
           <div className="st-search">
-            <Search size={13} />
+            <Search size={15} />
             <input
               type="text"
               value={query}
-              autoFocus
               aria-label={isZh ? '搜索设置' : 'Search settings'}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                if (event.key === 'Escape' && query) {
+                  event.preventDefault();
+                  setQuery('');
+                } else if (event.key === 'ArrowDown' || event.key === 'Enter') {
+                  event.preventDefault();
+                  backdrop.current?.querySelector<HTMLButtonElement>('.st-nav-item.active')?.focus();
+                }
+              }}
               placeholder={isZh ? '搜索设置…' : 'Search settings…'}
               spellCheck={false}
             />
@@ -347,7 +406,10 @@ export default function SettingsModal({
               <button
                 type="button"
                 className="icon-btn sm"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('');
+                  backdrop.current?.querySelector<HTMLInputElement>('.st-search input')?.focus();
+                }}
                 aria-label={dict.clearSearch}
               >
                 <X size={11.5} />
@@ -355,27 +417,44 @@ export default function SettingsModal({
             ) : null}
           </div>
 
-          <div className="st-nav-heading">{dict.settingsTitle}</div>
-
-          <div className="st-nav-list" role="tablist" aria-orientation="vertical">
+          <div
+            className="st-nav-list" role="tablist" aria-orientation="vertical" aria-label={dict.settingsTitle}
+            onKeyDown={(event) => {
+              if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+              const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]'));
+              const index = tabs.findIndex((tab) => tab === document.activeElement);
+              const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+                : (index + (event.key === 'ArrowUp' ? -1 : 1) + tabs.length) % tabs.length;
+              event.preventDefault();
+              tabs[next]?.focus();
+              tabs[next]?.click();
+            }}
+          >
             {filteredNav.length === 0 ? (
               <div className="menu-empty">{isZh ? '没有匹配的设置' : 'No matching settings'}</div>
             ) : null}
-            {filteredNav.map((item) => {
+            {filteredNav.map((item, index) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`st-nav-item${active ? ' active' : ''}`}
-                  onClick={() => setActiveTab(item.id)}
-                >
-                  <Icon size={14} />
-                  <span>{item.label}</span>
-                </button>
+                <Fragment key={item.id}>
+                  {filteredNav[index - 1]?.group !== item.group && (
+                    <div className="st-nav-heading" role="presentation">{item.group}</div>
+                  )}
+                  <button
+                    type="button"
+                    id={`st-tab-${item.id}`}
+                    role="tab"
+                    aria-selected={active}
+                    aria-controls="st-panel"
+                    tabIndex={active ? 0 : -1}
+                    className={`st-nav-item${active ? ' active' : ''}`}
+                    onClick={() => setActiveTab(item.id)}
+                  >
+                    <Icon size={16} />
+                    <span>{item.label}</span>
+                  </button>
+                </Fragment>
               );
             })}
           </div>
@@ -393,15 +472,7 @@ export default function SettingsModal({
 
         {/* Right Content Pane */}
         <section className="st-content">
-          <button
-            type="button"
-            className="icon-btn st-close"
-            onClick={onClose}
-            title={dict.close}
-            aria-label={dict.close}
-          >
-            <X size={15} />
-          </button>
+          <div className="st-drag-area" aria-hidden="true" />
 
           {statusNote ? (
             <div
@@ -413,7 +484,15 @@ export default function SettingsModal({
             </div>
           ) : null}
 
-          <div className="st-scroll" key={activeTab}>
+          {!filteredNav.length && (
+            <div className="st-no-results">
+              <Search size={22} />
+              <span>{isZh ? '换个关键词试试' : 'Try a different search'}</span>
+              <button type="button" className="tb-btn" onClick={() => setQuery('')}>{dict.clearSearch}</button>
+            </div>
+          )}
+          <div className="st-scroll" key={activeTab} id="st-panel" role="tabpanel" hidden={!filteredNav.length}
+            aria-labelledby={`st-tab-${activeTab}`}>
             {configError && ['models', 'instructions', 'workspaces', 'runtime'].includes(activeTab) ? (
               <div className="st-row" role="alert">
                 <span className="st-row-desc">{configError}</span>
@@ -550,38 +629,17 @@ export default function SettingsModal({
 
             {activeTab === 'appearance' ? (
               <div className="st-pane">
-                <h2 className="st-title">{isZh ? '外观与动效' : 'Appearance & Motion'}</h2>
+                <h2 className="st-title">{isZh ? '外观' : 'Appearance'}</h2>
                 <p className="st-sub">
                   {isZh
-                    ? '调整主题、语言、字号和动效。'
-                    : 'Choose a theme, language, font size, and animations.'}
+                    ? '选择应用的配色、字体和动效'
+                    : 'Choose colors, fonts, and animations across Safina.'}
                 </p>
 
-                <div className="st-group-title">{dict.appearance}</div>
-                <div className="st-theme-grid">
-                  {(
-                    [
-                      { id: 'system', icon: Monitor, title: dict.themeSystem, sub: isZh ? '自动匹配系统外观' : 'Match OS appearance' },
-                      { id: 'light', icon: Sun, title: dict.themeLight, sub: isZh ? '浅色背景，深色文字' : 'Dark text on a light background' },
-                      { id: 'dark', icon: Moon, title: dict.themeDark, sub: isZh ? '深色背景，浅色文字' : 'Light text on a dark background' },
-                    ] as const
-                  ).map((item) => {
-                    const Icon = item.icon;
-                    const active = themeMode === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`st-choice-card${active ? ' active' : ''}`}
-                        onClick={() => onThemeChange(item.id)}
-                      >
-                        <Icon size={16} />
-                        <div className="st-choice-title">{item.title}</div>
-                        <div className="st-choice-sub">{item.sub}</div>
-                      </button>
-                    );
-                  })}
-                </div>
+                <ThemeSettings
+                  locale={locale} dict={dict} themeMode={themeMode} appearance={appearance}
+                  onThemeChange={onThemeChange} onAppearanceChange={onAppearanceChange}
+                />
 
                 <div className="st-group-title">{isZh ? '语言与排版' : 'Language & Typography'}</div>
                 <div className="st-card">
@@ -945,11 +1003,12 @@ export default function SettingsModal({
                     <div className="st-row-acts">
                       <button
                         type="button"
-                        className="pkg-act-btn is-remove"
-                        onClick={onRefreshSessions}
+                        className="pkg-act-btn is-install st-refresh"
+                        onClick={() => void refreshLocalChats()}
+                        disabled={refreshing}
                       >
-                        <RefreshCw size={12} />
-                        <span>{isZh ? '重新扫描' : 'Rescan'}</span>
+                        <RefreshCw size={14} className={refreshing ? 'spin' : undefined} />
+                        <span>{dict.refreshSessions}</span>
                       </button>
                       <button
                         type="button"

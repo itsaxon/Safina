@@ -13,6 +13,7 @@ import SafinaLogo from './SafinaLogo';
 import type { WorkspaceEntry } from './Sidebar';
 
 type HomeViewProps = {
+  mentionBot?: boolean;
   composerRef: RefObject<ComposerHandle>;
   draft: string;
   images: DraftImage[];
@@ -45,6 +46,7 @@ type HomeViewProps = {
 
 export default function HomeView({
   composerRef,
+  mentionBot,
   draft,
   images,
   selectedCwd,
@@ -239,6 +241,7 @@ export default function HomeView({
           </div>
 
           <Composer
+            mentionBot={mentionBot}
             ref={composerRef}
             variant="home-card"
             value={draft}

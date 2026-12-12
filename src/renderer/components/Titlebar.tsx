@@ -9,6 +9,7 @@ import {
   GitBranch,
   Minimize2,
   PanelLeftOpen,
+  SquarePen,
   PanelRight,
   Pencil,
   Pin,
@@ -27,6 +28,10 @@ type TitlebarProps = {
   pinned?: boolean;
   dict: Dict;
   onReturnChat?(): void;
+  pageTitle?: string;
+  botTools?: React.ReactNode;
+  onNewChat(): void;
+  projectName?: string;
   onToggleRail(): void;
   onToggleRightSidebar?(): void;
   onGoBack?(): void;
@@ -50,6 +55,10 @@ const Titlebar = memo(function Titlebar({
   pinned,
   dict,
   onReturnChat,
+  pageTitle,
+  botTools,
+  onNewChat,
+  projectName,
   onToggleRail,
   onToggleRightSidebar,
   onGoBack,
@@ -135,7 +144,7 @@ const Titlebar = memo(function Titlebar({
   };
 
   return (
-    <header className={`titlebar${session || onReturnChat ? '' : ' is-home'}`}>
+    <header className={`titlebar${session || onReturnChat || pageTitle ? '' : ' is-home'}`}>
       {!railOpen ? (
         <div className="tb-left-chrome tb-nodrag">
           <button
@@ -146,6 +155,11 @@ const Titlebar = memo(function Titlebar({
             aria-label={dict.showSidebar}
           >
             <PanelLeftOpen size={15} />
+          </button>
+          <button type="button" className="icon-btn tb-new"
+            title={`${projectName ? dict.newChatInProject + ' · ' + projectName : dict.newSession} (Ctrl+N)`}
+            aria-label={projectName ? dict.newChatInProject : dict.newSession} onClick={onNewChat}>
+            <SquarePen size={15} />
           </button>
           {onGoBack && onGoForward ? (
             <div className="nav-hist-btns">
@@ -380,6 +394,7 @@ const Titlebar = memo(function Titlebar({
           <span className="tb-sp" />
 
           <div className="tb-acts">
+            {botTools}
             {onToggleRightSidebar ? (
               <button
                 type="button"
@@ -396,6 +411,7 @@ const Titlebar = memo(function Titlebar({
         </>
       ) : (
         <>
+          {pageTitle && <span className="tb-page-title">{pageTitle}</span>}
           {onReturnChat && (
             <button className="tb-return tb-nodrag" type="button" onClick={onReturnChat}>
               <ChevronLeft size={15} />{dict.returnChat}
@@ -403,6 +419,7 @@ const Titlebar = memo(function Titlebar({
           )}
           <span className="tb-sp" />
           <div className="tb-acts tb-home-acts">
+            {botTools}
             {onToggleRightSidebar ? (
               <button
                 type="button"

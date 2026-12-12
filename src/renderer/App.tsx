@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { X } from 'lucide-react';
+import { Bot, X } from 'lucide-react';
+import type { BotConfig } from '@shared/bot';
+import { BotPanel } from './components/BotPanel';
+import { useBotInbox } from './components/BotInbox';
+import { BotHome } from './components/BotHome';
+import { botMention, scheduleDraft, visibleRequest, type BotTaskLink } from './bot-jobs';
 import type {
   ExtensionUiRequest,
   ExtensionUiResponsePayload,
@@ -105,6 +110,9 @@ function loadSidebarConfig(): SidebarConfig {
         if (!rawNavOrder.some((id) => ['board', 'schedule', 'media'].includes(id))) {
           rawNavOrder.splice(rawNavOrder.indexOf('newChat') + 1, 0, 'board', 'schedule', 'media');
         }
+        if (!rawNavOrder.includes('bot') && rawNavOrder.includes('more')) {
+          rawNavOrder.splice(rawNavOrder.indexOf('more'), 0, 'bot');
+        }
         const navOrder: SidebarNavItemId[] = [
           ...new Set([...rawNavOrder, ...DEFAULT_SIDEBAR_CONFIG.navOrder]),
         ];
@@ -144,6 +152,7 @@ function loadSidebarConfig(): SidebarConfig {
             board: visNav.board !== false,
             schedule: visNav.schedule !== false,
             media: visNav.media !== false,
+            bot: visNav.bot !== false,
             newChat:
               typeof visNav.newChat === 'boolean'
                 ? visNav.newChat
@@ -417,7 +426,7 @@ type BufferedDelta = {
 };
 
 export default function App() {
-  const { mode: themeMode, resolved: resolvedTheme, setMode: setThemeMode } = useTheme();
+  const { mode: themeMode, resolved: resolvedTheme, setMode: setThemeMode, palette, appearance, setAppearance } = useTheme();
   const [locale, setLocaleState] = useState<Locale>(() => loadLocale());
   const dict = MESSAGES[locale];
 
@@ -448,8 +457,31 @@ export default function App() {
   const [runningSince, setRunningSince] = useState<Record<string, number>>({});
   const [modelMenus, setModelMenus] = useState<Record<string, ModelMenuState>>({});
 
+  const [page, setPage] = useState<StudioPage | 'packages' | null>(null);
+  const [bot, setBot] = useState<BotConfig>();
+  const [botError, setBotError] = useState('');
+  const [botPanelOpen, setBotPanelOpen] = useState(true);
+  const mainRef = useRef<HTMLElement>(null);
+  const widePanel = () => (mainRef.current?.clientWidth ?? 1000) > 780;
+  useEffect(() => {
+    if (!mainRef.current) return;
+    let wide = widePanel();
+    const observer = new ResizeObserver(() => {
+      const next = widePanel();
+      if (wide && !next) setBotPanelOpen(false);
+      wide = next;
+    });
+    observer.observe(mainRef.current);
+    return () => observer.disconnect();
+  }, []);
+  const [botFolder, setBotFolder] = useState<string>();
+  const [taskLink, setTaskLink] = useState<BotTaskLink>();
+  const [galleryRequest, requestGallery] = useReducer((count: number) => count + 1, 0);
+  const inbox = useBotInbox();
+  const botDraft = page === 'bot';
+  const draftId = botDraft ? 'draft:pi' : activeId;
   const { currentDraft, setDraft, setText, updateDraft, removeImage, clearDraft, recoverDraft } =
-    useChatDrafts(activeId);
+    useChatDrafts(draftId);
   const { text: draft, images: draftImages } = currentDraft;
 
   const [railOpen, setRailOpen] = useState(true);
@@ -459,10 +491,12 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [page, setPage] = useState<StudioPage | 'packages' | null>(null);
   const [mediaLoaded, setMediaLoaded] = useState(false);
   const openPage = useCallback((next: StudioPage) => {
+    setBanner(null);
     if (next === 'media') setMediaLoaded(true);
+    if (next === 'bot') setBotPanelOpen(widePanel());
+    setTaskLink(undefined);
     setPage(next);
     setSearchOpen(false);
     setSearchQuery('');
@@ -480,6 +514,8 @@ export default function App() {
     Record<string, WorkspaceFileEntry[]>
   >({});
   const [extUiQueue, setExtUiQueue] = useState<ExtensionUiRequest[]>([]);
+  const request = settingsOpen ? undefined : visibleRequest(extUiQueue, sessions, page ? null : activeId);
+  const botRequests = extUiQueue.filter(req => sessions.some(s => s.id === req.sessionId && s.botId));
   const [extStatusBySession, setExtStatusBySession] = useState<
     Record<string, Record<string, string>>
   >({});
@@ -505,8 +541,8 @@ export default function App() {
     runningSinceRef.current = runningSince;
   }, [runningSince]);
   useEffect(() => {
-    modalsOpenRef.current = settingsOpen || !!page || treeOpen || extUiQueue.length > 0;
-  }, [settingsOpen, page, treeOpen, extUiQueue.length]);
+    modalsOpenRef.current = settingsOpen || treeOpen || !!request;
+  }, [settingsOpen, treeOpen, request]);
   useEffect(() => {
     desktopNotifyRef.current = prefs.desktopNotify;
     editorCmdRef.current = prefs.editorCmd;
@@ -769,6 +805,16 @@ export default function App() {
     }
   }, []);
 
+  const reloadBot = useCallback(async () => {
+    try {
+      const api = getPi().bot;
+      if (!api) throw new Error('Pi Bot API unavailable');
+      setBot(await api.get());
+      setBotError('');
+    } catch (error) { setBotError(errorText(error)); }
+  }, []);
+  useEffect(() => { void reloadBot(); }, [reloadBot, botDraft]);
+
   // Boot: load runtime info, global pi models/defaults, & auto-pull all local pi sessions
   useEffect(() => {
     let alive = true;
@@ -807,17 +853,19 @@ export default function App() {
   const refreshSessions = useCallback(async () => {
     const api = getPi();
     const fn = api.refreshSessions ?? api.listSessions;
-    if (typeof fn !== 'function') return;
+    if (typeof fn !== 'function') return false;
     try {
       const raw = await fn();
       applySessionList(raw);
+      return true;
     } catch (error) {
       setBanner({ level: 'error', text: dictRef.current.errLoadSessions(errorText(error)) });
+      return false;
     }
   }, [applySessionList]);
 
   const attachImages = useCallback(async (files?: File[]) => {
-    const id = activeIdRef.current;
+    const id = botDraft ? 'draft:pi' : activeIdRef.current;
     if (id?.startsWith('optimistic-')) return;
     try {
       let loaded: DraftImage[];
@@ -831,7 +879,7 @@ export default function App() {
         setBanner({ level: 'warn', text: dictRef.current.imageReadError });
       }
       if (!loaded.length) return;
-      if ((files?.length ?? loaded.length) + (activeIdRef.current === id ? draftImagesRef.current.length : 0) > MAX_IMAGES) {
+      if ((files?.length ?? loaded.length) + (botDraft || activeIdRef.current === id ? draftImagesRef.current.length : 0) > MAX_IMAGES) {
         setBanner({ level: 'warn', text: dictRef.current.tooManyImages(MAX_IMAGES) });
       }
       updateDraft(id, (cur) => ({
@@ -841,7 +889,7 @@ export default function App() {
     } catch {
       setBanner({ level: 'warn', text: dictRef.current.imageReadError });
     }
-  }, [updateDraft]);
+  }, [updateDraft, botDraft]);
   const addDraftImages = useCallback((files: File[]) => void attachImages(files), [attachImages]);
   const pasteNativeDraftImage = useCallback(() => void attachImages(), [attachImages]);
 
@@ -1038,6 +1086,9 @@ export default function App() {
       }
 
       if (event.kind === 'meta') {
+        if (event.meta.status === 'closed' || event.meta.status === 'error' || event.meta.status === 'idle') {
+          setExtUiQueue(prev => prev.some(req => req.sessionId === sessionId) ? prev.filter(req => req.sessionId !== sessionId) : prev);
+        }
         if (event.meta.status === 'closed') {
           setSessions((prev) => prev.filter((s) => s.id !== sessionId));
           setSuggestions((prev) => {
@@ -1543,19 +1594,55 @@ export default function App() {
     }
   }, [recoverDraft]);
 
-  // Show the first message immediately, even while pi starts.
+  const openBotTask = useCallback((link: BotTaskLink) => {
+    setBanner(null);
+    setTaskLink({ ...link, fromBotHome: botDraft });
+    setPage(link.view);
+  }, [botDraft]);
+
+  // A fresh bot job follows the normal chat startup and cancellation path.
   const submitFromHome = useCallback(
-    async (text: string) => {
+    async (original: string) => {
+      const mention = botMention(original);
+      const toBot = botDraft || mention !== undefined;
+      const text = mention ?? original;
       const trimmed = text.trim();
-      if (activeIdRef.current !== null) return;
+      if (!toBot && activeIdRef.current !== null) return;
+      if (toBot && !bot?.enabled) {
+        setBanner({ level: 'warn', text: locale === 'zh' ? '请先在智能体设置中启用 Pi。' : 'Enable Pi in Bot settings first.' });
+        return;
+      }
       const capturedDraftImages = draftImagesRef.current;
       const attachments = stripDraftImages(capturedDraftImages);
-      if (!trimmed && !attachments) return;
+      if (!trimmed && !attachments) {
+        if (!botDraft && toBot) {
+          clearDraft(draftId);
+          setBotFolder(sessionsRef.current.find(s => s.id === draftId)?.cwd || homeCwd || undefined);
+          openPage('bot');
+        }
+        return;
+      }
       const api = getPi();
       if (typeof api.createSession !== 'function') return;
 
-      const isProjectChat = Boolean(homeCwd);
-      const cwd = homeCwd || runtimeInfo?.homeDir || '';
+      const isProjectChat = !toBot && Boolean(homeCwd);
+      const current = sessionsRef.current.find(s => s.id === activeIdRef.current);
+      const cwd = (botDraft ? botFolder || bot?.cwd : toBot ? current?.cwd || homeCwd || bot?.cwd : homeCwd) || runtimeInfo?.homeDir || '';
+      const schedule = toBot && !attachments && scheduleDraft(trimmed);
+      if (schedule) {
+        openBotTask({ view: 'schedule', cwd, ...schedule, sourceDraft: { id: draftId, text: original } });
+        return;
+      }
+      const botId = toBot ? 'pi' as const : undefined;
+      const model = !botDraft && current ? current.model : homeModel;
+      const thinking = !botDraft && current ? current.thinking : homeThinking;
+      if (toBot) {
+        setPage(null);
+        setBotPanelOpen(widePanel());
+        setRightRailOpen(false);
+        setActiveContent(null);
+        setDiffOpen(false);
+      }
 
       const now = Date.now();
       const tempId = `optimistic-${now}-${pendingSeqRef.current}`;
@@ -1568,8 +1655,7 @@ export default function App() {
         name: dictRef.current.generatingTitle,
         createdAt: now,
         lastActiveAt: now,
-        model: homeModel,
-        thinking: homeThinking,
+        model, thinking, botId,
         live: true,
         status: 'running',
         titleGenerating: true,
@@ -1584,23 +1670,26 @@ export default function App() {
       }));
       setRunningSince((prev) => ({ ...prev, [tempId]: now }));
       navigateTo(tempId);
-      clearDraft(null);
+      clearDraft(draftId);
       creations.current.set(tempId, () => {
         creations.current.delete(tempId);
         setSessions((prev) => prev.filter((s) => s.id !== tempId));
         setPending((prev) => omitKey(prev, tempId));
         setTranscripts((prev) => omitKey(prev, tempId));
         setRunningSince((prev) => omitKey(prev, tempId));
+        if (activeIdRef.current === tempId && draftId && !botDraft) {
+          dispatchNav({ type: 'step', by: -1 });
+        }
         dispatchNav({ type: 'remove', id: tempId });
-        recoverDraft(null, text, capturedDraftImages);
+        recoverDraft(draftId, original, capturedDraftImages);
+        if (botDraft && activeIdRef.current === tempId) setPage('bot');
       });
       setBanner(null);
 
       try {
         const raw = await api.createSession({
           cwd,
-          model: homeModel,
-          thinking: homeThinking,
+          model, thinking, botId,
         });
         if (!creations.current.has(tempId)) {
           // Stop was pressed during startup. Never submit the cancelled prompt.
@@ -1645,7 +1734,7 @@ export default function App() {
         setBanner({ level: 'error', text: dictRef.current.errCreateSession(errorText(error)) });
       }
     },
-    [clearDraft, recoverDraft, homeCwd, homeModel, homeThinking, navigateTo, rememberFolder, runtimeInfo?.homeDir, sendMessageToSession],
+    [botDraft, bot, botFolder, draftId, openPage, locale, openBotTask, clearDraft, recoverDraft, homeCwd, homeModel, homeThinking, navigateTo, rememberFolder, runtimeInfo?.homeDir, sendMessageToSession],
   );
 
   const abortTurn = useCallback(async () => {
@@ -1770,7 +1859,10 @@ export default function App() {
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const openPackages = useCallback(() => setPage('packages'), []);
-  const returnToChat = useCallback(() => setPage(null), []);
+  const returnToChat = useCallback(() => {
+    setPage(taskLink?.fromBotHome && (page === 'board' || page === 'schedule') ? 'bot' : null);
+    setTaskLink(undefined);
+  }, [taskLink, page]);
 
   const refreshDiff = useCallback(async (cwd?: string | null) => {
     if (!cwd) return;
@@ -1957,16 +2049,16 @@ export default function App() {
 
   const handleRespondExtensionUi = useCallback(
     async (response: ExtensionUiResponsePayload) => {
-      const current = extUiQueue[0];
-      setExtUiQueue((prev) => prev.slice(1));
-      if (!current) return;
+      const current = request;
+      if (!current || response.id !== current.id) return;
       try {
         await getPi().respondExtensionUi?.(current.sessionId, response);
-      } catch {
-        /* ignore */
+        setExtUiQueue(prev => prev.filter(req => req !== current));
+      } catch (error) {
+        setBanner({ level: 'error', text: errorText(error) });
       }
     },
-    [extUiQueue],
+    [request],
   );
 
   const handleStudioCommand = useCallback(
@@ -1997,7 +2089,6 @@ export default function App() {
     },
     [compactSession, goNewChat, handleExport, handleOpenTree],
   );
-  const handleRefreshSessions = useCallback(() => void refreshSessions(), [refreshSessions]);
   const handleAddWorkspace = useCallback(() => void addWorkspace(), [addWorkspace]);
   const handleRenameSession = useCallback(
     (id: string, name: string) => void renameSession(id, name),
@@ -2008,7 +2099,16 @@ export default function App() {
     [deleteSession],
   );
   const handleCompact = useCallback(() => void compactSession(), [compactSession]);
-  const handleSend = useCallback((text: string) => void sendMessage(text), [sendMessage]);
+  const handleSend = useCallback((text: string) => {
+    const session = sessionsRef.current.find(s => s.id === activeIdRef.current);
+    if (!session?.botId && botMention(text) !== undefined) {
+      void submitFromHome(text);
+      return;
+    }
+    const suggestion = session?.botId && !draftImagesRef.current.length && scheduleDraft(text);
+    if (suggestion) openBotTask({view:'schedule', cwd:session.cwd, ...suggestion, sourceDraft:{id:session.id, text}});
+    else void sendMessage(text);
+  }, [sendMessage, submitFromHome, openBotTask]);
   const handleSteer = useCallback((text: string) => void queueMessage('steer', text), [queueMessage]);
   const handleFollowUp = useCallback((text: string) => void queueMessage('followUp', text), [queueMessage]);
   const handleClearQueue = useCallback(() => void clearQueue(), [clearQueue]);
@@ -2029,6 +2129,12 @@ export default function App() {
     [sessions, activeId],
   );
   const activeCwd = activeSession?.cwd || homeCwd || null;
+  const scopeCwd = botDraft ? botFolder || bot?.cwd : activeCwd;
+  const projectCwd = scopeCwd && normalizeCwdKey(scopeCwd) !== homeDirKey ? scopeCwd : null;
+  const newInScope = useCallback(() => {
+    if (projectCwd) handleNewChatInProject(projectCwd);
+    else goNewChat();
+  }, [projectCwd, handleNewChatInProject, goNewChat]);
   const activeDiff = activeCwd ? diffByCwd[activeCwd] ?? null : null;
   const activeWorkspaceFiles = activeCwd ? workspaceFilesByCwd[activeCwd] : undefined;
   const activeExtStatus = useMemo(
@@ -2236,12 +2342,13 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || modalsOpenRef.current) return;
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || modalsOpenRef.current || document.querySelector('dialog[open]')) return;
       const modifier = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       if (modifier && key === 'n') {
         event.preventDefault();
-        goNewChat();
+        if (!railOpen) newInScope();
+        else goNewChat();
         return;
       }
       if (modifier && key === 'b') {
@@ -2255,6 +2362,7 @@ export default function App() {
         if (railOpen || !searchOpen) toggleSearch();
         return;
       }
+      if (page) return;
       if (event.altKey && event.key === 'ArrowLeft') {
         event.preventDefault();
         goBackHistory();
@@ -2285,12 +2393,12 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goNewChat, abortTurn, goBackHistory, goForwardHistory, railOpen, searchOpen, toggleSearch, rightRailOpen, activeContent, diffOpen]);
+  }, [goNewChat, newInScope, page, abortTurn, goBackHistory, goForwardHistory, railOpen, searchOpen, toggleSearch, rightRailOpen, activeContent, diffOpen]);
 
   // Global paste listener so Ctrl+V pastes screenshots/copied image files even if textarea isn't focused yet
   useEffect(() => {
     const onWindowPaste = (event: ClipboardEvent) => {
-      if (event.defaultPrevented || modalsOpenRef.current) return;
+      if (event.defaultPrevented || modalsOpenRef.current || page || document.querySelector('dialog[open]')) return;
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -2326,7 +2434,7 @@ export default function App() {
     };
     window.addEventListener('paste', onWindowPaste);
     return () => window.removeEventListener('paste', onWindowPaste);
-  }, [addDraftImages, pasteNativeDraftImage]);
+  }, [addDraftImages, pasteNativeDraftImage, page]);
 
   const homeThinkingLevels = useMemo(() => {
     const levels = [...THINKING_FALLBACK];
@@ -2387,6 +2495,21 @@ export default function App() {
     else setRightRailOpen(true);
   }, [closeWorkspace, rightSidebarVisible]);
 
+  const showBot = botDraft || (!page && activeSession?.botId === 'pi');
+  const botCwd = (botDraft ? botFolder : activeSession?.cwd) || bot?.cwd || runtimeInfo?.homeDir || '';
+  const requestBotFiles = useCallback(() => void loadWorkspaceFiles(botCwd), [loadWorkspaceFiles, botCwd]);
+  const botPanel = showBot && bot && botPanelOpen && (botDraft || !rightSidebarVisible) && (
+    <BotPanel inbox={inbox} config={bot} zh={locale === 'zh'} cwd={botCwd}
+      current={botDraft ? undefined : activeSession?.id} sessions={sessions} requests={botRequests}
+      onConfig={config => { if (bot.cwd !== config.cwd) setBotFolder(undefined); setBot(config); }}
+      onTask={openBotTask} onClose={() => setBotPanelOpen(false)}
+      onChat={id => { handleSelectSession(id); closeWorkspace(); setBotPanelOpen(widePanel()); }}
+      onNew={() => { setBotFolder(botCwd); openPage('bot'); homeComposerRef.current?.focus(); }}/>
+  );
+  const toggleBotPanel = () => {
+    closeWorkspace();
+    setBotPanelOpen(!botPanel);
+  };
   const workspace = rightSidebarVisible && (
     <RightSidebar
       key={activeSession?.id ?? homeCwd ?? 'home'}
@@ -2443,7 +2566,8 @@ export default function App() {
         recentsFilter={recentsFilter}
         dict={dict}
         onResizeStart={onResizeStart}
-        onRefreshSessions={handleRefreshSessions}
+        botPending={botRequests.length + (inbox.state?.items.length ?? 0)}
+        onGallery={() => { requestGallery(); openPage('media'); }}
         onSelectSession={handleSelectSession}
         onOpenGenerated={handleOpenGenerated}
         onRenameSession={handleRenameSession}
@@ -2462,10 +2586,15 @@ export default function App() {
         onOpenSettings={openSettings}
       />
 
-      <main className="main">
+      <main className="main" ref={mainRef}>
         <Titlebar
           session={page ? null : activeSession}
-          onReturnChat={page ? returnToChat : undefined}
+          botTools={showBot && bot ? <button className="icon-btn tb-nodrag" type="button" aria-pressed={!!botPanel}
+            aria-label={dict.bot} title={dict.bot} onClick={toggleBotPanel}><Bot size={16}/></button> : undefined}
+          pageTitle={page === 'media' ? dict.mediaStudio : page === 'bot' ? dict.bot : undefined}
+          onReturnChat={page && page !== 'media' && page !== 'bot' ? returnToChat : undefined}
+          onNewChat={newInScope}
+          projectName={projectCwd ? basename(projectCwd) : undefined}
           railOpen={railOpen}
           rightSidebarOpen={rightSidebarVisible}
           canGoBack={!page && canGoBack}
@@ -2506,7 +2635,7 @@ export default function App() {
         ) : null}
 
         {mediaLoaded && (
-          <MediaStudio visible={page === 'media'} dict={dict} theme={resolvedTheme}
+          <MediaStudio visible={page === 'media'} dict={dict} theme={resolvedTheme} palette={palette} galleryRequest={galleryRequest}
             onAttach={(file) => {
               setPage(null);
               addDraftImages([file]);
@@ -2515,8 +2644,42 @@ export default function App() {
           />
         )}
         {page === 'media' ? null : page === 'board' || page === 'schedule' ? (
-          <TaskBoard view={page} onView={openPage} dict={dict}
-            cwd={activeCwd || runtimeInfo?.homeDir || ''} onOpenSession={openTaskSession} />
+          <TaskBoard key={page + (taskLink?.id || (taskLink ? '-pi' : ''))} view={page} dict={dict}
+            projects={visibleWorkspaces.map(project => project.cwd)}
+            initialTaskId={taskLink?.id} botEnabled={bot?.enabled ?? true}
+            onCreated={() => {
+              const sent = taskLink?.sourceDraft;
+              if (sent) updateDraft(sent.id, current => current.text === sent.text ? { ...current, text: '' } : current);
+            }}
+            initialNewBotTask={!!taskLink && page === 'board' && !taskLink.id}
+            initialNewBotSchedule={!!taskLink && page === 'schedule' && !taskLink.id}
+            initialPrompt={taskLink?.prompt} initialSchedule={taskLink?.schedule}
+            cwd={taskLink?.cwd || activeCwd || runtimeInfo?.homeDir || ''} onOpenSession={openTaskSession} />
+        ) : page === 'bot' ? (
+          <div className="bot-workspace">
+            {bot ? <BotHome config={bot} cwd={botCwd} dict={dict} onFolder={setBotFolder}
+              onTask={link => {
+                if (draftImages.length) {
+                  setBanner({level: 'warn', text: locale === 'zh' ? '任务只支持文字，请移除附件或直接发送给智能体。' :
+                    'Tasks accept text only. Remove attachments or send them in chat.'});
+                  return;
+                }
+                const proposal = link.view === 'schedule' ? scheduleDraft(draft) : undefined;
+                openBotTask({ ...link, prompt: draft, ...proposal, sourceDraft: { id: draftId, text: draft } });
+              }} onPanel={() => setBotPanelOpen(true)}
+              composer={<Composer key="bot-home" ref={homeComposerRef} value={draft} images={draftImages}
+                onChange={setDraft} onAddImages={addDraftImages} onPasteNativeClipboard={pasteNativeDraftImage}
+                onRemoveImage={removeImage} disabled={!bot.enabled} onSend={text => void submitFromHome(text)}
+                placeholder={locale === 'zh' ? `给 ${bot.name} 分配任务…` : `Give ${bot.name} a job…`}
+                dict={dict} modelValue={homeModel} modelState={globalModelMenu} showModelPicker
+                onOpenModels={() => void loadGlobalModels()} onSelectModel={setHomeModel}
+                thinkingValue={homeThinking} thinkingLevels={homeThinkingLevels} onSelectThinking={setHomeThinking}
+                workspaceFiles={workspaceFilesByCwd[botCwd]} onRequestFiles={requestBotFiles}
+                variant="home-card" theme={resolvedTheme} sendKeyMode={prefs.sendKey}/>}/>
+              : <div className="bot-loading">{botError ? <><p role="alert">{botError}</p>
+                <button className="bot-primary" onClick={() => void reloadBot()}>{locale === 'zh' ? '重试' : 'Retry'}</button></> : '…'}</div>}
+            {botPanel}
+          </div>
         ) : page === 'packages' ? (
           <PackagesModal
             open
@@ -2566,7 +2729,8 @@ export default function App() {
                   <Composer
                     key={activeSession.id}
                     ref={composerRef}
-                    disabled={creating || loading}
+                    mentionBot={!activeSession.botId && bot?.enabled}
+                    disabled={creating || loading || Boolean(activeSession.botId && bot && !bot.enabled)}
                     value={draft}
                     images={draftImages}
                     onChange={setDraft}
@@ -2584,6 +2748,7 @@ export default function App() {
                     extensionWidgets={activeExtWidgets}
                     running={running}
                     placeholder={
+                      activeSession.botId && bot && !bot.enabled ? (locale === 'zh' ? '智能体已停用' : 'Bot disabled') :
                       creating ? dict.composerStarting : loading ? dict.loadingChat :
                         running ? dict.composerRunningPlaceholder : dict.composerPlaceholder
                     }
@@ -2631,11 +2796,13 @@ export default function App() {
               </div>
             </div>
 
+            {botPanel}
             {workspace}
           </div>
         ) : (
           <div className="home-workspace">
             <HomeView
+              mentionBot={bot?.enabled}
               composerRef={homeComposerRef}
               onOpenPage={openPage}
               draft={draft}
@@ -2689,7 +2856,9 @@ export default function App() {
         onToggleHiddenScope={toggleHiddenScope}
         onShowAllScopes={showAllScopes}
         onAddWorkspace={handleAddWorkspace}
-        onRefreshSessions={handleRefreshSessions}
+        onRefreshSessions={refreshSessions}
+        appearance={appearance}
+        onAppearanceChange={setAppearance}
         onOpenPackages={openPackages}
         onClose={closeSettings}
       />
@@ -2706,7 +2875,7 @@ export default function App() {
       />
 
       <ExtensionUiModal
-        request={extUiQueue[0] ?? null}
+        request={request ?? null}
         dict={dict}
         onRespond={(res) => void handleRespondExtensionUi(res)}
       />

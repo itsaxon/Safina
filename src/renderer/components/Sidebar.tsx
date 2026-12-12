@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent } from 'react';
 import {
   CalendarClock,
@@ -22,7 +23,7 @@ import {
   PinOff,
   Plus,
   Presentation,
-  RefreshCw,
+  Bot, ChevronRight, Image, WandSparkles,
   RotateCcw,
   Search,
   Settings,
@@ -114,7 +115,8 @@ type SidebarProps = {
   recentsFilter: RecentsFilter;
   dict: Dict;
   onResizeStart(event: ReactMouseEvent<HTMLDivElement>): void;
-  onRefreshSessions(): void;
+  onGallery(): void;
+  botPending: number;
   onSelectSession(id: string): void;
   onOpenGenerated(item: GeneratedContentItem): void;
   onRenameSession(id: string, name: string): void;
@@ -154,7 +156,8 @@ const Sidebar = memo(function Sidebar({
   recentsFilter,
   dict,
   onResizeStart,
-  onRefreshSessions,
+  onGallery,
+  botPending,
   onSelectSession,
   onOpenGenerated,
   onRenameSession,
@@ -175,7 +178,40 @@ const Sidebar = memo(function Sidebar({
   onOpenSettings,
 }: SidebarProps) {
   const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [moreExpanded, setMoreExpanded] = useState(false);
+  const [more, setMore] = useState<{ left: number; top: number } | null>(null);
+  const moreExpanded = Boolean(more);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!more) return;
+    const outside = (event: Event) => {
+      const el = event.target;
+      if (el instanceof Node && !moreRef.current?.contains(el) && !moreButton.current?.contains(el)) setMore(null);
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMore(null);
+        moreButton.current?.focus();
+      }
+    };
+    const close = () => setMore(null);
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', key, true);
+    document.addEventListener('scroll', outside, true);
+    window.addEventListener('resize', close);
+    moreRef.current?.querySelector('button')?.focus({ preventScroll: true });
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', key, true);
+      document.removeEventListener('scroll', outside, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [more]);
+  useEffect(() => setMore(null), [visible, page, searchOpen]);
   const [sessionsExpanded, setSessionsExpanded] = useState(false);
   const [collapsedProjects, setCollapsedProjects] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -533,6 +569,8 @@ const Sidebar = memo(function Sidebar({
         return { label: dict.taskBoard, icon: <Columns3 size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'schedule':
         return { label: dict.schedules, icon: <CalendarClock size={16} />, active: page === id, onClick: () => onOpenPage(id) };
+      case 'bot':
+        return { label: dict.bot, icon: <Bot size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'media':
         return { label: dict.mediaStudio, icon: <Images size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'packages':
@@ -547,7 +585,13 @@ const Sidebar = memo(function Sidebar({
           label: dict.navMore,
           icon: <LayoutGrid size={16} />,
           active: moreExpanded,
-          onClick: () => setMoreExpanded((v) => !v),
+          onClick: () => {
+            const rect = moreButton.current?.getBoundingClientRect();
+            setMore((value) => value || !rect ? null : {
+              left: Math.min(window.innerWidth - 268, rect.right + 5),
+              top: Math.max(10, Math.min(window.innerHeight - 352, rect.top - 9)),
+            });
+          },
         };
     }
   };
@@ -621,7 +665,7 @@ const Sidebar = memo(function Sidebar({
                   : session.name
             }
           >
-            {isPinned ? (
+            {session.botId ? <Bot size={14} className="thread-lead-ico" aria-label={dict.bot} /> : isPinned ? (
               <span className="thread-lead-ico" aria-hidden="true">
                 {hasGenerated && primaryArtifactKind ? (
                   <ContentKindIcon kind={primaryArtifactKind} size={13} />
@@ -1088,6 +1132,8 @@ const Sidebar = memo(function Sidebar({
                           type="button"
                           className={`side-nav-row${meta.active ? ' active' : ''}`}
                           data-page={navId}
+                          ref={navId === 'more' ? moreButton : undefined}
+                          aria-haspopup={navId === 'more' ? 'dialog' : undefined}
                           aria-current={meta.active && navId !== 'more' ? 'page' : undefined}
                           onClick={meta.onClick}
                           aria-expanded={navId === 'more' ? moreExpanded : undefined}
@@ -1095,43 +1141,9 @@ const Sidebar = memo(function Sidebar({
                         >
                           <span className="side-nav-ico">{meta.icon}</span>
                           <span className="side-nav-label">{meta.label}</span>
+                          {navId === 'bot' && botPending > 0 && <span className="side-bot-count">{botPending}</span>}
+                          {navId === 'more' && <ChevronRight size={13} />}
                         </button>
-                        {navId === 'more' && moreExpanded ? (
-                          <div className="side-more-sub">
-                            {!sidebarConfig.visibleNavItems.packages ? (
-                              <button
-                                type="button"
-                                className="side-nav-row sub"
-                                onClick={onOpenPackages}
-                              >
-                                <span className="side-nav-ico">
-                                  <Package size={13.5} />
-                                </span>
-                                <span className="side-nav-label">{dict.packages}</span>
-                              </button>
-                            ) : null}
-                            <button
-                              type="button"
-                              className="side-nav-row sub"
-                              onClick={onRefreshSessions}
-                            >
-                              <span className="side-nav-ico">
-                                <RefreshCw size={13.5} />
-                              </span>
-                              <span className="side-nav-label">{dict.refreshSessions}</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="side-nav-row sub"
-                              onClick={() => setCustomizeOpen(true)}
-                            >
-                              <span className="side-nav-ico">
-                                <SlidersHorizontal size={13.5} />
-                              </span>
-                              <span className="side-nav-label">{dict.sidebarCustomizeTab}</span>
-                            </button>
-                          </div>
-                        ) : null}
                       </div>
                     );
                   })}
@@ -1244,6 +1256,26 @@ const Sidebar = memo(function Sidebar({
           ) : null}
         </nav>
 
+        {more && createPortal(
+          <div role="dialog" aria-label={dict.navMore} className="side-shortcuts" ref={moreRef} style={more}>
+            <h3>{dict.navigation}</h3>
+            {(['bot', 'board', 'schedule', 'media'] as const).filter(id => !sidebarConfig.visibleNavItems[id]).map((id) => {
+              const meta = navItemMeta(id);
+              return <button type="button" key={id} onClick={() => { setMore(null); meta.onClick(); }}>
+                {id === 'media' ? <WandSparkles size={16} /> : meta.icon}{meta.label}
+              </button>;
+            })}
+            <button type="button" onClick={() => { setMore(null); onGallery(); }}>
+              <Image size={16} /><span>{dict.gallery}<small>{dict.openLibrary}</small></span>
+            </button>
+            {!sidebarConfig.visibleNavItems.packages && <button type="button" onClick={() => { setMore(null); onOpenPackages(); }}>
+              <Package size={16} /><span>{dict.packages}<small>{dict.manageExtensions}</small></span>
+            </button>}
+            <hr />
+            <button type="button" onClick={() => { setMore(null); setCustomizeOpen(true); }}>
+              <SlidersHorizontal size={16} /><span>{dict.customizeSidebar}<small>{dict.organizeSidebar}</small></span>
+            </button>
+          </div>, document.body)}
         {/* Minimal Footer: Settings Only on Far Left */}
         {sidebarConfig.showFooter ? (
           <div className="side-foot">

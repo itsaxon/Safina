@@ -4,7 +4,7 @@ import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { nextTaskTime, TaskController } from '../src/main/tasks';
-import type { Task, TaskInput } from '../src/shared/tasks';
+import { taskHistoryLimit, type Task, type TaskInput } from '../src/shared/tasks';
 import type { CreateSessionInput, SessionMeta, TranscriptItem } from '../src/shared/types';
 
 const local = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
@@ -22,6 +22,7 @@ async function fixture(t: TestContext) {
   const file = path.join(cwd, 'board.json');
   const clock = { now: local(14, 8) };
   const sessions: SessionMeta[] = [];
+  const created: CreateSessionInput[] = [];
   const prompts: string[] = [];
   const closed: string[] = [];
   const stopped: string[] = [];
@@ -32,7 +33,9 @@ async function fixture(t: TestContext) {
   ];
   const changes: Task[][] = [];
   const host = {
+    botEnabled() { return true; },
     async create(input: CreateSessionInput) {
+      created.push(input);
       const id = 'chat-' + sessions.length;
       const session: SessionMeta = {
         id, cwd: input.cwd, name: input.name!, createdAt: clock.now, status: 'idle',
@@ -61,7 +64,7 @@ async function fixture(t: TestContext) {
     await fs.rm(cwd, { recursive: true, force: true });
   });
   const input: TaskInput = { cwd, title: 'Review', prompt: 'task', status: 'todo', schedule: null };
-  return { cwd, file, clock, host, open, input, sessions, prompts, closed, stopped, items, changes };
+  return { cwd, file, clock, host, open, input, sessions, created, prompts, closed, stopped, items, changes };
 }
 
 test('task schedules use local weekdays and advance past the claimed minute', () => {
@@ -69,6 +72,28 @@ test('task schedules use local weekdays and advance past the claimed minute', ()
   assert.equal(nextTaskTime({ kind: 'weekly', weekdays: [0], time: '10:05' }, local(13, 11)), local(20, 10, 5));
   assert.equal(nextTaskTime({ kind: 'daily', time: '00:01' }, local(31, 23)), local(32, 0, 1));
   assert.equal(nextTaskTime({ kind: 'once', at: local(14, 8) }, local(14, 8)), undefined);
+});
+
+test('existing v1 manual cards and schedules retain their status, pause state, and identity', async t => {
+  const { open, input, file, clock } = await fixture(t);
+  const old = { ...input, createdAt: clock.now, updatedAt: clock.now };
+  await fs.writeFile(file, JSON.stringify({ version: 1, tasks: [
+    { ...old, id: 'manual', status: 'done', paused: false },
+    { ...old, id: 'recurring', schedule: { kind: 'daily', time: '08:00' }, paused: true },
+  ] }));
+  const board = open();
+  const [manual, scheduled] = await board.list();
+  assert.equal(manual.id, 'manual');
+  assert.equal(manual.priority, 'normal');
+  assert.equal(manual.status, 'done');
+  assert.equal(manual.schedule, null);
+  assert.equal(scheduled.priority, undefined);
+  await board.save({...scheduled, title: 'Updated'});
+  const [, restored] = await open().list();
+  assert.equal(restored.id, 'recurring');
+  assert.equal(restored.paused, true);
+  assert.equal(restored.nextRunAt, undefined);
+  assert.equal(restored.schedule?.kind, 'daily');
 });
 
 test('board CRUD serializes concurrent saves, validates schedules, and persists only accepted edits', async (t) => {
@@ -79,7 +104,7 @@ test('board CRUD serializes concurrent saves, validates schedules, and persists 
   await assert.rejects(board.save({ ...a, prompt: '   ' }), /prompt/);
   await assert.rejects(board.save({ ...a, schedule: { kind: 'weekly', weekdays: [9], time: '10:30' } }), /weekdays/);
   await assert.rejects(board.save({ ...a, schedule: { kind: 'daily', time: '24:00' } }), /time/);
-  await assert.rejects(board.save({ ...a, schedule: { kind: 'once', at: local(13, 12) } }), /future/);
+  await assert.rejects(board.save({ ...input, schedule: { kind: 'once', at: local(13, 12) } }), /future/);
   await board.move(a.id, 'doing');
   await board.remove(b.id);
   assert.equal(changes.length, 4);
@@ -106,13 +131,80 @@ test('task waits for settlement after prompt acknowledgement, prevents reentry a
   const event = { sessionId: sessions[0].id, kind: 'raw', event: { type: 'agent_settled' } } as const;
   board.onSessionEvent(event);
   board.onSessionEvent(event);
-  await until(async () => (await board.list())[0].status === 'done');
+  await until(async () => (await board.list())[0].status === 'review');
   assert.deepEqual(closed, ['chat-0']);
   sessions[0].id = 'disk-id';
   const [reloaded] = await open().list();
   assert.equal(reloaded.lastRun?.sessionId, 'disk-id');
   assert.equal(reloaded.lastRun?.result, 'finished');
   assert.equal(reloaded.lastRun?.status, 'success');
+});
+
+test('board runs send criteria and feedback, require review, and keep bounded chat history', async t => {
+  const { open, input, prompts, sessions } = await fixture(t);
+  const board = open();
+  const initial = await board.save({
+    ...input, status: 'planning', checklist: [{ text: 'Works offline', done: false }], priority: 'high',
+  });
+  await assert.rejects(board.move(initial.id, 'done'), /incomplete checklist/);
+  await assert.rejects(board.save({ ...initial, status: 'done' }), /incomplete checklist/);
+  await assert.rejects(board.save({ ...initial, priority: 'oops' as any }), /priority/);
+  await assert.rejects(board.save({ ...initial, checklist: [{ text: '', done: true }] }), /checklist/);
+  await board.move(initial.id, 'todo');
+  for (let i = 0; i <= taskHistoryLimit; i++) {
+    const run = await board.run(initial.id);
+    assert.equal(run.status, 'doing');
+    await until(() => prompts.length === i + 1);
+    assert.match(prompts[i], /Works offline/);
+    if (i > 0) assert.match(prompts[i], /Retry on Windows/);
+    board.onSessionEvent({ sessionId: sessions[i].id, kind: 'raw', event: { type: 'agent_settled' } });
+    await until(async () => (await board.list())[0].status === 'review');
+    const [pending] = await board.list();
+    if (i < taskHistoryLimit) await board.save({ ...pending, status: 'todo', feedback: 'Retry on Windows' });
+    else await board.save({ ...pending, status: 'done', checklist: [{text: 'Works offline', done: true}] });
+  }
+  sessions[1].id = 'restored';
+  const [approved] = await open().list();
+  assert.equal(approved.status, 'done');
+  assert.equal(approved.priority, 'high');
+  assert.equal(approved.checklist?.[0].done, true);
+  assert.equal(approved.history?.length, taskHistoryLimit - 1);
+  assert.equal(approved.history?.at(-1)?.sessionId, 'restored');
+});
+
+test('schedules cannot be moved onto the board or accidentally created from a card', async t => {
+  const { open, input, prompts } = await fixture(t);
+  const board = open();
+  const schedule = { kind: 'daily', time: '09:00' } as const;
+  const scheduled = await board.save({ ...input, schedule });
+  const manual = await board.save(input);
+  await assert.rejects(board.save({ ...input, id: manual.id, schedule }), /type/);
+  await assert.rejects(board.save({ ...scheduled, schedule: null }), /type/);
+  await assert.rejects(board.move(scheduled.id, 'review'), /type/);
+  await board.run(scheduled.id);
+  await until(() => prompts.length === 1);
+  board.onSessionEvent({ sessionId: 'chat-0', kind: 'raw', event: { type: 'agent_settled' } });
+  await until(async () => (await board.list()).some(item => item.id === scheduled.id && item.status === 'done'));
+  assert.equal((await board.list()).find(item => item.id === manual.id)?.status, 'todo');
+});
+
+test('a disabled Pi Bot does not create sessions or spin on due schedules, resuming dispatches once', async t => {
+  const { open, input, host, created, clock, prompts } = await fixture(t);
+  host.botEnabled = () => false;
+  const board = open({ autoSchedule: true });
+  await assert.rejects(board.save({ ...input, botId: 'other' as any }), /bot/);
+  const task = await board.save({ ...input, botId: 'pi', schedule: { kind: 'daily', time: '09:00' } });
+  clock.now = local(14, 10);
+  await board.tick();
+  await assert.rejects(board.run(task.id), /disabled/);
+  assert.equal(created.length, 0);
+  host.botEnabled = () => true;
+  board.refreshBotSchedules();
+  await until(() => prompts.length === 1);
+  assert.equal(created[0].botId, 'pi');
+  await board.cancel(task.id);
+  await board.tick();
+  assert.equal(created.length, 1);
 });
 
 test('a missed daily schedule runs once at startup, cancellation and pause never duplicate it', async (t) => {

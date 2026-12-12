@@ -28,6 +28,7 @@ import {
   generateSessionTitle,
 } from './ai-helper';
 import { PiRpc, runPiListModels } from './pi-rpc';
+import { botSessionDir, type BotLaunch, type BotStore } from './bot';
 import {
   appendRenameToDiskSession,
   buildPiDefaults,
@@ -307,6 +308,7 @@ class Session {
   readonly id: string;
   readonly cwd: string;
   readonly createdAt: number;
+  private readonly botRevision?: number;
 
   private readonly rpc: PiRpc;
   private readonly emitEvent: (event: SessionEvent) => void;
@@ -353,7 +355,9 @@ class Session {
     cwd: string,
     emitEvent: (event: SessionEvent) => void,
     resumed?: ResumedSeed,
+    bot?: BotLaunch,
   ) {
+    this.botRevision = bot?.revision;
     this.id = resumed?.id ?? randomUUID();
     this.cwd = cwd;
     this.createdAt = resumed?.createdAt ?? Date.now();
@@ -366,6 +370,7 @@ class Session {
     this.autoTitleAttempted = resumedHasHistory;
     this.meta = {
       id: this.id,
+      ...(input.botId ? { botId: input.botId } : {}),
       cwd,
       name: input.name?.trim() || resumed?.name || defaultSessionName(cwd),
       createdAt: this.createdAt,
@@ -401,6 +406,8 @@ class Session {
 
     this.rpc = new PiRpc({
       cwd,
+      sessionDir: bot?.sessionDir,
+      appendSystemFiles: bot?.appendSystemFiles,
       sessionFile: resumed?.sessionFile,
       model: this.isResumed ? undefined : input.model,
       thinking: this.isResumed ? undefined : input.thinking,
@@ -451,6 +458,11 @@ class Session {
 
   snapshot(): SessionMeta {
     return { ...this.meta };
+  }
+
+  needsBotRefresh(revision: number): boolean {
+    return this.botRevision !== undefined && this.botRevision !== revision && this.meta.status === 'idle'
+      && this.queuedSteering.length === 0 && this.queuedFollowUps.length === 0 && this.manualTools.size === 0;
   }
 
   getTranscript(): TranscriptItem[] {
@@ -2022,7 +2034,7 @@ export class SessionManager {
   private diskLoaded = false;
   private cachedModels: PiModelInfo[] | undefined;
 
-  constructor(emitEvent: (event: SessionEvent) => void) {
+  constructor(emitEvent: (event: SessionEvent) => void, private readonly bot?: BotStore) {
     this.emitEvent = (event) => {
       if (event.kind === 'meta') {
         const disk = this.diskSessions.get(event.sessionId);
@@ -2039,6 +2051,15 @@ export class SessionManager {
         // The main process must keep running if a renderer has already gone away.
       }
     };
+  }
+
+  botEnabled(): boolean {
+    return this.bot?.enabled === true;
+  }
+
+  private prepareBot(): Promise<BotLaunch> {
+    if (!this.bot) throw new Error('Pi Bot is unavailable');
+    return this.bot.prepare();
   }
 
   /** Quietly pre-warm 1 idle pi RPC process for a workspace so Home -> Chat start is ~1ms. */
@@ -2085,8 +2106,10 @@ export class SessionManager {
   private async loadDiskSessions(force = false): Promise<void> {
     if (this.diskLoaded && !force) return;
     const scanned = await scanDiskSessions();
+    const botDir = normalizePathKey(botSessionDir());
     this.diskSessions.clear();
     for (const meta of scanned) {
+      if (normalizePathKey(path.dirname(meta.sessionFile)) === botDir) meta.botId = 'pi';
       // A resumed chat keeps its UI id when pi switches to a new fork file.
       // Keep the original file independently accessible until the next boot.
       let id = meta.id;
@@ -2106,14 +2129,17 @@ export class SessionManager {
   }
 
   async create(input: CreateSessionInput): Promise<SessionMeta> {
-    const cwd = path.resolve(input.cwd);
+    if (input.botId !== undefined && input.botId !== 'pi') throw new Error('Unknown bot');
+    if (input.botId && !this.botEnabled()) throw new Error('Pi Bot is disabled');
+    const cwd = path.resolve(input.botId && this.bot && !input.cwd ? this.bot.cwd : input.cwd);
     const stats = await fs.promises.stat(cwd);
     if (!stats.isDirectory()) throw new Error(`Session cwd is not a directory: ${cwd}`);
 
     const cwdKey = normalizePathKey(cwd);
     let session: Session | null = null;
 
-    if (this.warmSlot?.cwdKey === cwdKey) {
+    // The warmed ordinary pi process has neither the bot identity nor its history directory.
+    if (!input.botId && this.warmSlot?.cwdKey === cwdKey) {
       const slot = this.warmSlot;
       this.warmSlot = null;
       const candidate = await slot.promise;
@@ -2132,9 +2158,11 @@ export class SessionManager {
     }
 
     if (!session) {
-      session = new Session(input, cwd, this.emitEvent);
+      const bot = input.botId ? await this.prepareBot() : undefined;
+      session = new Session(input, cwd, this.emitEvent, undefined, bot);
       try {
         await session.start();
+        if (bot && !this.botEnabled()) throw new Error('Pi Bot is disabled');
       } catch (error) {
         await session.close();
         throw error;
@@ -2307,17 +2335,17 @@ export class SessionManager {
   }
 
   async prompt(id: string, text: string, images?: ImageAttachment[]): Promise<void> {
-    const session = await this.ensureLive(id);
+    const session = await this.workSession(id);
     await session.prompt(text, images);
   }
 
   async steer(id: string, text: string, images?: ImageAttachment[]): Promise<void> {
-    const session = await this.ensureLive(id);
+    const session = await this.workSession(id);
     await session.steer(text, images);
   }
 
   async followUp(id: string, text: string, images?: ImageAttachment[]): Promise<void> {
-    const session = await this.ensureLive(id);
+    const session = await this.workSession(id);
     await session.followUp(text, images);
   }
 
@@ -2422,7 +2450,7 @@ export class SessionManager {
   }
 
   async compact(id: string): Promise<void> {
-    const session = await this.ensureLive(id);
+    const session = await this.workSession(id);
     await session.compact();
   }
 
@@ -2462,7 +2490,7 @@ export class SessionManager {
     id: string,
     command: string,
   ): Promise<{ output: string; exitCode: number; cancelled?: boolean }> {
-    const session = await this.ensureLive(id);
+    const session = await this.workSession(id);
     return session.runBash(command);
   }
 
@@ -2493,7 +2521,7 @@ export class SessionManager {
     id: string,
     entryId: string,
   ): Promise<{ text: string; cancelled: boolean; meta?: SessionMeta }> {
-    const session = await this.ensureLive(id);
+    const session = await this.workSession(id);
     const res = await session.fork(entryId);
     if (res.cancelled) return { text: res.text, cancelled: true };
     await this.listSessions(true);
@@ -2505,13 +2533,14 @@ export class SessionManager {
     input: { entryId?: string; userIndex: number; text: string; images?: ImageAttachment[] },
     trashFile?: (filePath: string) => Promise<void>,
   ): Promise<{ meta: SessionMeta }> {
-    const session = await this.ensureLive(id);
+    const session = await this.workSession(id);
     const { previousSessionFile, isLastTurn } = await session.rewindBefore(
       input.entryId,
       input.userIndex,
     );
     let started: boolean;
     try {
+      if (session.snapshot().botId && !this.botEnabled()) throw new Error('Pi Bot is disabled');
       started = await session.prompt(input.text, input.images);
     } catch (error) {
       // A rejected prompt (e.g. a missing API key) must leave the old chat
@@ -2564,7 +2593,7 @@ export class SessionManager {
   }
 
   async cloneSession(id: string): Promise<{ cancelled: boolean; meta?: SessionMeta }> {
-    const session = await this.ensureLive(id);
+    const session = await this.workSession(id);
     const res = await session.clone();
     if (res.cancelled) return { cancelled: true };
     await this.listSessions(true);
@@ -2611,13 +2640,23 @@ export class SessionManager {
     return detail;
   }
 
-  private async ensureLive(id: string): Promise<Session> {
+  private async workSession(id: string): Promise<Session> {
+    // Re-read edits made by other bot chats. Never restart a running or queued turn.
+    const active = this.liveSessions.get(id)?.snapshot();
+    if (active?.botId && active.status === 'idle') await this.bot?.get();
+    const session = await this.ensureLive(id, true);
+    if (session.snapshot().botId && !this.botEnabled()) throw new Error('Pi Bot is disabled');
+    return session;
+  }
+
+  private async ensureLive(id: string, refreshBot = false): Promise<Session> {
     const inflight = this.startingSessions.get(id);
     if (inflight) return inflight;
 
     const existing = this.liveSessions.get(id);
     const status = existing?.snapshot().status;
-    if (existing && status !== 'error' && status !== 'closed') return existing;
+    const stale = refreshBot && this.bot && existing?.needsBotRefresh(this.bot.revision);
+    if (existing && status !== 'error' && status !== 'closed' && !stale) return existing;
 
     // Reserve the slot before the first await. A model lookup and a prompt
     // issued together must never open two writers for the same .jsonl file.
@@ -2625,6 +2664,7 @@ export class SessionManager {
       await this.loadDiskSessions();
       const source = existing?.snapshot() ?? this.diskSessions.get(id);
       if (!source) throw new Error(`Unknown session: ${id}`);
+      const bot = source.botId ? await this.prepareBot() : undefined;
       const { cwd, sessionFile } = source;
       if (!cwd || !(await fs.promises.stat(cwd)).isDirectory()) {
         throw new Error(`Project folder is unavailable: ${cwd}`);
@@ -2639,7 +2679,7 @@ export class SessionManager {
         ? await this.readDiskDetailCached({ ...source, sessionFile, fileSize: 0 })
         : undefined;
       const session = new Session(
-        { cwd, model: source.model, thinking: source.thinking },
+        { cwd, botId: source.botId, model: source.model, thinking: source.thinking },
         cwd,
         this.emitEvent,
         {
@@ -2651,6 +2691,7 @@ export class SessionManager {
           thinking: detail?.thinking ?? source.thinking,
           name: detail?.name ?? source.name,
         },
+        bot,
       );
       try {
         await session.start();

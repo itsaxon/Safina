@@ -9,7 +9,10 @@ automatic chat titles and follow-up suggestions.
 
 ## What it does
 
-- Use a task board and schedule one-time, daily or weekly pi jobs. Keep Safina running for on-time execution.
+- Track work on a five-column board, review results against a checklist and send feedback on a rerun.
+- Schedule one-time, daily or weekly jobs separately. Keep Safina running for on-time execution.
+- Start a Pi Bot job from the sidebar or with `@pi` at the start of a message. Configure its role and cross-chat memory, review requests and optionally use a dedicated Git worktree. The local webhook inbox is off by default. Third-party events require a local relay and manual review.
+- Choose a theme and customize button, text and background colors in **Settings → Appearance**.
 - Search project files, view changes and inspect sources in the tabbed workspace.
 - In **Create images**, start with a prompt or a local example, add references and choose model settings. Browse and favorite images, import a REAL MEDIA gallery, or attach a result to a chat.
 - Start chats in a project folder or reopen a saved pi chat.

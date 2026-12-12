@@ -1,0 +1,143 @@
+const { app, BrowserWindow } = require('electron');
+const assert = require('node:assert/strict');
+const { mkdirSync,writeFileSync } = require('node:fs');
+const { join, resolve } = require('node:path');
+const { setTimeout: wait } = require('node:timers/promises');
+const out = resolve('.test-build/ui');
+mkdirSync(out, {recursive:true});
+app.disableHardwareAcceleration();
+app.setPath('userData', join(out,'bot-profile'));
+async function verify() {
+  const win = new BrowserWindow({
+    show:false,frame:false,width:1360,height:820,useContentSize:true,
+    webPreferences:{ partition:'bot-ui', preload:join(__dirname,'bot-ui-preload.cjs'),offscreen:true,backgroundThrottling:false },
+  });
+  const page = win.webContents;
+  const errors = [];
+  page.on('console-message', (_,level,message) => { if (level >= 3) errors.push(message); });
+  const run = js => page.executeJavaScript(js);
+  const until = async js => {
+    for (let i=0;i<120;i++) {
+      if (await run('Boolean('+js+')')) return;
+      await wait(30);
+    }
+    throw Error(js+' timed out\n'+await run('document.body.innerText')+'\n'+errors.join('\n'));
+  };
+  const click = async selector => {
+    const el = '$('+JSON.stringify(selector)+')';
+    await until(el+' && !'+el+'.disabled');
+    await run(el+'.click()');
+  };
+  const snap = async name => {
+    await wait(280); page.invalidate(); await wait(100);
+    writeFileSync(join(out,name+'.png'),(await page.capturePage()).toPNG());
+  };
+  await win.loadFile(resolve('dist/renderer/index.html'));
+  await run(`
+    window.$ = sel => document.querySelector(sel);
+    window.all = sel => [...document.querySelectorAll(sel)];
+    window.setInput = (selector,value) => {
+      const el = $(selector);
+      el.focus();
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value);
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    window.openTitle = name => all('.thread').find(t => t.textContent.includes(name)).click();
+    void 0;
+  `);
+  await until("all('.thread').length === 4");
+  await click('[data-page=more]');
+  await until("$('.side-shortcuts')");
+  assert.ok(!await run("$('.side-shortcuts').innerText.includes('刷新')"));
+  await snap('more');
+  await run("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  await run("openTitle('界面设计规范')");
+  await click('.side-head-tools [title*="Ctrl+B"]');
+  await until("$('.tb-new')?.title.includes('pi-studio')");
+  await snap('collapsed');
+  await click('.tb-new');
+  await until("$('.home-scope-tab-label')?.textContent === 'pi-studio'");
+  await click('.tb-left-chrome button');
+  await run("openTitle('本周日程')");
+  await click('.side-head-tools [title*="Ctrl+B"]');
+  await until("$('.tb-new') && !$('.tb-new').title.includes('pi-studio')");
+  await click('.tb-new');
+  await until("$('.home-scope-tab.active')?.textContent.includes('本机') || $('.home-scope-tab:first-child[aria-pressed=true]')");
+  await click('.tb-left-chrome button');
+  await run("setInput('.home textarea','家目录草稿')");
+  await click('[data-page=bot]');
+  await until("$('.bot-settings') && $('.bot-action')");
+  assert.equal(await run("$('.bot-home textarea').value"), '');
+  await snap('bot');
+  await click('.bot-settings');
+  await until("$('.bot-profile fieldset:not(:disabled)')");
+  await run("setInput('.bot-profile textarea','检查项目变更并整理交付清单')");
+  await run("setInput('.bot-profile label:last-child textarea','使用中文回复。')");
+  await snap('bot-profile');
+  await click('.bot-profile [type=submit]');
+  await until("!$('.bot-profile') && fixture.state().bot.memory === '使用中文回复。'");
+  await click('.bot-panel [data-tab=files]');
+  await until("$('.bot-panel').innerText.includes('README.md')");
+  await click('.bot-panel [data-tab=home]');
+  await click('.bot-action .icon-btn');
+  await until("fixture.state().tasks[2].paused");
+  await run("setInput('.bot-compose textarea','@READ'); $('.bot-compose textarea').dispatchEvent(new FocusEvent('focusin', {bubbles:true}))");
+  await until("$('.cmd-palette-list')?.innerText.includes('README.md')");
+  await wait(250);
+  assert.ok(await run("fixture.state().fileLoads <= 3"));
+  await run("setInput('.bot-compose textarea','每个工作日 09:15 整理本周提交')");
+  await click('.bot-compose .send-btn');
+  await until("$('.task-editor [name=time]')?.value === '09:15'");
+  assert.equal(await run("$('.task-editor [name=prompt]').value"), '整理本周提交');
+  assert.equal(await run("all('.task-week [aria-pressed=true]').length"),5);
+  assert.ok(await run("$('.task-editor [name=bot]').checked"));
+  await click('.task-submit');
+  await until("fixture.state().tasks.length === 4 && !$('.task-editor')");
+  assert.equal(await run("fixture.state().created.length"),0);
+  await click('.tb-return');
+  await until("$('.bot-home textarea')");
+  assert.equal(await run("$('.bot-home textarea').value"), '');
+  await run("setInput('.bot-compose textarea','检查构建')");
+  await click('.bot-compose .send-btn');
+  await until("fixture.state().prompts.length === 1 && $('.chat-workspace .bot-panel')");
+  assert.equal(await run("fixture.state().created[0].botId"),'pi');
+  assert.equal(await run("fixture.state().created[0].cwd"),'C:/Demo/pi-studio');
+  await click('[data-page=newChat]');
+  await until("$('.home textarea')?.value === '家目录草稿'");
+  await run("fixture.ask()");
+  await until("$('.side-bot-count')");
+  assert.equal(await run("!!$('.modal-ext-ui')"),false);
+  await click('[data-page=bot]');
+  await until("$('.bot-panel').innerText.includes('确认变更范围')");
+  await run("all('.bot-row').find(el => el.innerText.includes('确认变更范围')).click()");
+  await click('.modal-ext-ui .is-install');
+  await until("fixture.state().responses[0]?.value.confirmed");
+  assert.equal(await run("fixture.state().responses[0].id"),'b');
+  await run("openTitle('界面设计规范')");
+  await until("$('.chat-workspace textarea:not(:disabled)')");
+  await run("setInput('.chat-workspace textarea','@pi 检查构建')");
+  await click('.send-btn');
+  await until("fixture.state().prompts.length === 2");
+  assert.equal(await run("fixture.state().created[1].botId"),'pi');
+  assert.equal(await run("fixture.state().created[1].cwd"),'C:/Demo/pi-studio');
+  assert.equal(await run("fixture.state().prompts[1].text"),'检查构建');
+  await click('[data-page=bot]');
+  await run("fixture.event()");
+  await click('[data-tab=inbox]');
+  await until("$('.bot-inbox article')?.innerText.includes('! test')");
+  await snap('bot-inbox');
+  await click('.bot-inbox article button');
+  await until("$('.task-editor [name=prompt]')?.value.includes('! test')");
+  assert.equal(await run("$('.task-editor [name=prompt]').value.startsWith('!')"),false);
+  assert.equal(await run("fixture.state().prompts.length"),2);
+  await click('[data-page=bot]');
+  win.setContentSize(865,585);
+  await wait(250);
+  await until("!$('.bot-panel')");
+  await snap('bot-narrow');
+  assert.ok(await run("$('.bot-home').scrollWidth <= $('.bot-home').clientWidth"));
+  assert.deepEqual(errors,[]);
+  win.destroy();
+}
+app.whenReady().then(verify).then(() => { console.log('Bot and navigation UI checks passed'); app.exit(0); },
+  error => { console.error(error); app.exit(1); });

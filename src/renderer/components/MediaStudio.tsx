@@ -3,13 +3,14 @@ import { FolderOpen, ImagePlus, Images, Import, KeyRound, Loader2, RefreshCw, Sp
 import type { MediaKeyState, MediaProvider, ThemeAppearance } from '@shared/types';
 import { getPi } from '../api';
 import { MESSAGES, type Dict } from '../i18n';
+import type { ThemePalette } from '../theme';
 import './MediaStudio.css';
 
 const ORIGIN = 'safina-media://studio';
-type Props = { visible: boolean; dict: Dict; theme: ThemeAppearance; onAttach(file: File): void };
+type Props = { galleryRequest: number; palette: ThemePalette; visible: boolean; dict: Dict; theme: ThemeAppearance; onAttach(file: File): void };
 type Panel = 'generate' | 'gallery';
 
-export function MediaStudio({ visible, dict, theme, onAttach }: Props) {
+export function MediaStudio({ visible, dict, theme, palette, galleryRequest, onAttach }: Props) {
   const zh = dict === MESSAGES.zh;
   const lang = zh ? 'zh' : 'en';
   // A theme or language change must never unload an in-flight generation.
@@ -40,6 +41,10 @@ export function MediaStudio({ visible, dict, theme, onAttach }: Props) {
   };
 
   useEffect(() => {
+    if (galleryRequest > 0) showGallery();
+  }, [galleryRequest]);
+
+  useEffect(() => {
     if (!visible || loaded) return;
     const timer = window.setTimeout(() => setTimeoutState(true), 12000);
     return () => { window.clearTimeout(timer); setTimeoutState(false); };
@@ -47,12 +52,12 @@ export function MediaStudio({ visible, dict, theme, onAttach }: Props) {
 
   useEffect(() => {
     for (const frame of [generate.current, gallery.current]) {
-      frame?.contentWindow?.postMessage({ type: 'studio:lang', lang, theme }, ORIGIN);
+      frame?.contentWindow?.postMessage({ type: 'studio:lang', lang, theme, palette }, ORIGIN);
     }
     if (ready && generate.current?.contentWindow) {
       for (const message of pending.current.splice(0)) generate.current.contentWindow.postMessage(message, ORIGIN);
     }
-  }, [lang, theme, count, ready]);
+  }, [lang, theme, palette, count, ready]);
 
   useEffect(() => {
     const receive = (event: MessageEvent) => {

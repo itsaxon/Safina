@@ -677,7 +677,12 @@
   }
   addEventListener('message', event => {
     if (event.source !== parent || event.data?.type !== 'studio:lang') return;
-    const { lang, theme } = event.data;
+    const { lang, theme, palette } = event.data;
+    const colors = { paper: 'bg-main', surface: 'bg-elev-2', ink: 'text-1', muted: 'text-3', action: 'cta-bg', inverse: 'cta-ink' };
+    for (const [token, key] of Object.entries(colors)) {
+      const value = palette?.['--' + key];
+      if (/^#[a-f0-9]{6}$/i.test(value)) root.style.setProperty('--' + token, value);
+    }
     if (theme === 'dark' || theme === 'light') root.dataset.theme = theme;
     if ((lang === 'zh' || lang === 'en') && zh !== (lang === 'zh')) {
       zh = lang === 'zh';

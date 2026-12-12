@@ -13,6 +13,8 @@ export type RpcCommand = Record<string, unknown> & { type: string };
 export type PiRpcOptions = {
   cwd: string;
   sessionFile?: string;
+  sessionDir?: string;
+  appendSystemFiles?: string[];
   noSession?: boolean;
   model?: string;
   thinking?: string;
@@ -479,6 +481,8 @@ export class PiRpc {
 
     const binaryPath = this.requestedBinaryPath ?? resolvePiBinary();
     const args = ['--mode', 'rpc'];
+    if (this.options.sessionDir) args.push('--session-dir', this.options.sessionDir);
+    for (const file of this.options.appendSystemFiles ?? []) args.push('--append-system-prompt', file);
     if (this.options.sessionFile) {
       args.push('--session', this.options.sessionFile);
     } else if (this.options.noSession) {

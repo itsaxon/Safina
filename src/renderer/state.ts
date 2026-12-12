@@ -76,6 +76,7 @@ export function normalizeMeta(raw: unknown, sessionId: string, base?: SessionMet
 
   return {
     id: sessionId,
+    ...((record.botId === 'pi' || base?.botId === 'pi') ? { botId: 'pi' as const } : {}),
     cwd,
     name,
     createdAt,

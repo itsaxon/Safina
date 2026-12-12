@@ -63,6 +63,7 @@ async function verify() {
   await until("!!$('.home-shortcuts button')");
   await run("$('.home-shortcuts button:last-child').click()");
   await until("$('.media-studio iframe') && !$('.media-center')");
+  assert.equal(await run("!!$('.tb-return')"), false);
   await until("!!window.RealMediaGenerate?.mounted", '#generate');
   assert.equal(await sub('#generate', 'typeof window.pi'), 'undefined');
   assert.equal(await sub('#generate', 'typeof window.require'), 'undefined');
@@ -119,6 +120,11 @@ async function verify() {
   await chooseTheme('light', 1);
   await snap('image-light');
   await chooseTheme('dark', 2);
+  const parentAccent = await run("document.documentElement.style.getPropertyValue('--cta-bg')");
+  assert.ok(parentAccent);
+  assert.equal(await create("document.documentElement.style.getPropertyValue('--action')"), parentAccent);
+  assert.equal(await create("getComputedStyle(document.querySelector('#gen-submit')).backgroundColor"),
+    await run("(() => { const el = document.createElement('span'); el.style.color = '" + parentAccent + "'; document.body.append(el); const value = getComputedStyle(el).color; el.remove(); return value; })()"));
   await sub('#generate', "document.querySelector('#gen-keystate').click()");
   await until("!!$('#studio-key-input:not(:disabled)')");
   await run("$('#studio-key-input').value = 'safina-synthetic-key'; $('.studio-key-dialog button[type=submit]').click()");

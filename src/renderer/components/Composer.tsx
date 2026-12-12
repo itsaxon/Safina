@@ -20,6 +20,7 @@ import {
   ClipboardPaste,
   CornerDownLeft,
   FileCode2,
+  Bot,
   Folder,
   FolderPlus,
   ImagePlus,
@@ -97,6 +98,7 @@ type ComposerProps = {
   onSelectThinking?(level: string): void;
   commands?: PiCommandInfo[];
   workspaceFiles?: WorkspaceFileEntry[];
+  mentionBot?: boolean;
   onRequestFiles?(): void;
   onRequestCommands?(): void;
   onStudioCommand?(name: string): void;
@@ -278,7 +280,7 @@ const Composer = memo(
         .slice(0, 10);
     }, [trigger, studioCommands, props.commands]);
 
-    const fileMatches = useMemo(() => {
+    const matchingFiles = useMemo(() => {
       if (trigger?.kind !== 'file') return [];
       const q = trigger.query;
       const all = props.workspaceFiles ?? [];
@@ -295,6 +297,10 @@ const Composer = memo(
       return scored.slice(0, 12).map((s) => s.file);
     }, [trigger, props.workspaceFiles]);
 
+    const botOption = trigger?.kind === 'file' && props.mentionBot && !props.running &&
+      trigger.start === 0 && 'pi'.startsWith(trigger.query)
+      ? {name: '@pi', dir: props.dict.bot, path: 'pi'} : null;
+    const fileMatches = botOption ? [botOption, ...matchingFiles] : matchingFiles;
     const paletteOpen =
       (trigger?.kind === 'slash' && slashMatches.length > 0) ||
       (trigger?.kind === 'file' && fileMatches.length > 0);
@@ -820,7 +826,7 @@ const Composer = memo(
 
             <button
               type="button"
-              className="send-btn is-accent"
+              className="send-btn"
               onClick={submitPrimary}
               disabled={!canSendIdle}
               title={`${props.dict.send} (${primaryKey})`}
@@ -1039,7 +1045,7 @@ const Composer = memo(
               ) : (
                 <>
                   <FileCode2 size={11.5} />
-                  <span>{props.dict.fileMentionHeader}</span>
+                  <span>{botOption ? props.dict.bot + ' · ' : ''}{props.dict.fileMentionHeader}</span>
                 </>
               )}
               <span className="cmd-palette-hint mono">↑↓ · Tab / Enter</span>
@@ -1066,7 +1072,7 @@ const Composer = memo(
                   ))
                 : fileMatches.map((file, idx) => (
                     <button
-                      key={file.path}
+                      key={file === botOption ? 'bot:pi' : 'file:' + file.path}
                       type="button"
                       role="option"
                       aria-selected={idx === paletteIdx}
@@ -1077,7 +1083,7 @@ const Composer = memo(
                       }}
                       onMouseEnter={() => setPaletteIdx(idx)}
                     >
-                      <FileCode2 size={13} className="cmd-file-ico" />
+                      {file === botOption ? <Bot size={14} /> : <FileCode2 size={13} className="cmd-file-ico" />}
                       <span className="cmd-name mono">{file.name}</span>
                       {file.dir ? <span className="cmd-desc mono">{file.dir}</span> : null}
                     </button>

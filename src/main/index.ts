@@ -5,6 +5,7 @@ import {
   dialog,
   ipcMain,
   shell,
+  type IpcMainInvokeEvent,
   type OpenDialogOptions,
 } from 'electron';
 import { spawn } from 'node:child_process';
@@ -20,6 +21,10 @@ import type {
   PiConfigPatch,
 } from '../shared/types';
 import { CH } from '../shared/types';
+import { botChannels } from '../shared/bot';
+import { inboxChannels } from '../shared/bot-inbox';
+import { BotInbox } from './bot-inbox';
+import { BotStore } from './bot';
 import {
   fetchPackageCatalog,
   installPackage,
@@ -46,6 +51,13 @@ const isDev = process.env.PI_STUDIO_DEV === '1';
 
 type RuntimeInfo = Awaited<ReturnType<PiApi['info']>>;
 
+const botRoot = path.join(app.getPath('userData'), 'bots', 'pi');
+const bot = new BotStore(botRoot);
+const inbox = new BotInbox(path.join(botRoot, 'inbox.json'), () => bot.enabled, state => {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(inboxChannels.change, state);
+  }
+});
 const sessionManager = new SessionManager((event) => {
   taskController?.onSessionEvent(event);
   for (const win of BrowserWindow.getAllWindows()) {
@@ -56,7 +68,7 @@ const sessionManager = new SessionManager((event) => {
       // A window can close between the checks above and this send.
     }
   }
-});
+}, bot);
 
 let runtimeInfoPromise: Promise<RuntimeInfo> | undefined;
 let ipcRegistered = false;
@@ -163,9 +175,11 @@ function readNativeClipboardImage(): (ImageAttachment & { name?: string }) | nul
 
 function parseCreateInput(value: unknown): CreateSessionInput {
   if (!isRecord(value)) throw new Error('createSession input must be an object');
+  if (value.botId !== undefined && value.botId !== 'pi') throw new Error('Unknown bot');
   const rawCwd = optionalString(value.cwd, 'cwd');
   return {
-    cwd: rawCwd && rawCwd.trim() ? rawCwd.trim() : os.homedir(),
+    botId: value.botId,
+    cwd: rawCwd?.trim() || (value.botId === 'pi' ? bot.cwd : os.homedir()),
     name: optionalString(value.name, 'name'),
     model: optionalString(value.model, 'model'),
     thinking: optionalString(value.thinking, 'thinking'),
@@ -202,6 +216,25 @@ function registerIpc(): void {
   ipcRegistered = true;
 
   ipcMain.handle(CH.info, async () => runtimeInfo());
+  function checkFrame(event: IpcMainInvokeEvent): void {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error('Invalid request');
+  }
+  ipcMain.handle(inboxChannels.get, event => { checkFrame(event); return inbox.get(); });
+  ipcMain.handle(inboxChannels.enabled, (event, enabled) => { checkFrame(event); return inbox.setEnabled(enabled); });
+  ipcMain.handle(inboxChannels.rotate, event => { checkFrame(event); return inbox.rotateKey(); });
+  ipcMain.handle(inboxChannels.remove, (event, id) => { checkFrame(event); return inbox.remove(requiredString(id, 'id')); });
+  ipcMain.handle(botChannels.get, event => { checkFrame(event); return bot.get(); });
+  ipcMain.handle(botChannels.createWorker, (event, cwd: unknown) => {
+    checkFrame(event);
+    return bot.createWorker(requiredString(cwd, 'cwd'));
+  });
+  ipcMain.handle(botChannels.save, async (event, patch) => {
+    checkFrame(event);
+    const config = await bot.save(patch);
+    taskController?.refreshBotSchedules();
+    await inbox.sync().catch(() => console.error('Could not update Pi Bot inbox'));
+    return config;
+  });
 
   ipcMain.handle(CH.pickFolder, async (event) => {
     const options: OpenDialogOptions = { properties: ['openDirectory'] };
@@ -278,16 +311,17 @@ function registerIpc(): void {
   ipcMain.handle(CH.compact, async (_event, id: unknown) => {
     await sessionManager.compact(requiredString(id, 'session id'));
   });
-  ipcMain.handle(CH.titlebarTheme, (event, theme: unknown) => {
+  ipcMain.handle(CH.titlebarTheme, (event, theme: unknown, background?: unknown, foreground?: unknown) => {
     if (theme !== 'dark' && theme !== 'light') return;
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || win.isDestroyed()) return;
-    win.setBackgroundColor(theme === 'dark' ? '#161619' : '#ffffff');
+    const validColor = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+    win.setBackgroundColor(validColor(background) ? background : theme === 'dark' ? '#161619' : '#ffffff');
     if (process.platform !== 'darwin' && typeof win.setTitleBarOverlay === 'function') {
       try {
         win.setTitleBarOverlay({
           color: '#00000000',
-          symbolColor: theme === 'dark' ? '#a0a0aa' : '#52525c',
+          symbolColor: validColor(foreground) ? foreground : theme === 'dark' ? '#a0a0aa' : '#52525c',
           height: 44,
         });
       } catch {
@@ -661,6 +695,7 @@ if (primary) app
     registerIpc();
     media = registerMedia();
     taskController = registerTasks(sessionManager);
+    await inbox.sync().catch(() => console.error('Could not start Pi Bot inbox'));
     await createWindow();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
@@ -677,7 +712,7 @@ app.on('before-quit', (event) => {
   if (quitting || !primary) return;
   event.preventDefault();
   quitting = true;
-  void Promise.all([taskController?.close(), media?.flush()])
+  void Promise.all([taskController?.close(), media?.flush(), inbox.close()])
     .catch(() => console.error('Failed to close task scheduler'))
     .then(() => sessionManager.closeAll())
     .finally(() => app.quit());

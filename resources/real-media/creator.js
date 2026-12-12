@@ -116,7 +116,17 @@
   addEventListener('message', event => {
     if (event.source !== parent) return;
     const msg = event.data;
-    if (msg?.type === 'studio:lang') localize(msg.lang, msg.theme);
+    if (msg?.type === 'studio:lang') {
+      localize(msg.lang, msg.theme);
+      const colors = {
+        page: 'bg-main', surface: 'bg-elev', soft: 'bg-elev-2', ink: 'text-1', secondary: 'text-2',
+        muted: 'text-3', action: 'cta-bg', inverse: 'cta-ink',
+      };
+      for (const [token, key] of Object.entries(colors)) {
+        const value = msg.palette?.['--' + key];
+        if (/^#[a-f0-9]{6}$/i.test(value)) page.style.setProperty('--' + token, value);
+      }
+    }
     if (msg?.type === 'studio:reload') generator.reloadProviders();
     if (msg?.type === 'studio:reference' && msg.file instanceof File) generator.addReference(msg.file);
     if (msg?.type === 'studio:apply') generator.prefill(msg.detail);

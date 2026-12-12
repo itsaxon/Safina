@@ -67,7 +67,7 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
 };
 
 export type SidebarSectionId = 'nav' | 'pinned' | 'projects' | 'sessions';
-export type StudioPage = 'board' | 'schedule' | 'media';
+export type StudioPage = 'board' | 'schedule' | 'media' | 'bot';
 export type SidebarNavItemId = 'newChat' | 'packages' | 'more' | StudioPage;
 export type SidebarDensity = 'compact' | 'comfortable';
 export type RecentsFilter = 'all' | 'chats' | 'generated';
@@ -92,12 +92,13 @@ export const DEFAULT_SIDEBAR_CONFIG: SidebarConfig = {
     projects: true,
     sessions: true,
   },
-  navOrder: ['newChat', 'board', 'schedule', 'media', 'packages', 'more'],
+  navOrder: ['newChat', 'board', 'schedule', 'media', 'bot', 'packages', 'more'],
   visibleNavItems: {
     newChat: true,
     board: true,
     schedule: true,
     media: true,
+    bot: true,
     packages: false,
     more: true,
   },

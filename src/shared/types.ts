@@ -44,6 +44,8 @@ export type GeneratedContentItem = {
 };
 
 export type SessionMeta = {
+  /** Chats from the dedicated bot session directory keep their identity on resume. */
+  botId?: 'pi';
   /** Stable id for this session inside the app. */
   id: string;
   /** Working directory pi runs in. */
@@ -103,6 +105,7 @@ export type SessionStats = {
 };
 
 export type CreateSessionInput = {
+  botId?: 'pi';
   cwd: string;
   name?: string;
   model?: string;
@@ -376,6 +379,8 @@ export type MediaKeyState = {
 };
 
 export type PiApi = {
+  bot: import('./bot').BotApi;
+  botInbox: import('./bot-inbox').BotInboxApi;
   mediaKeys(provider?: MediaProvider, key?: string | null): Promise<MediaKeyState>;
   tasks: import('./tasks').TasksApi;
   previewWorkspaceFile(cwd: string, path: string): Promise<{kind: 'text' | 'image' | 'unsupported'; content: string}>;
@@ -450,7 +455,7 @@ export type PiApi = {
   getStats(id: string): Promise<SessionStats | null>;
 
   /** Sync native Windows titlebar overlay color with dark/light theme. */
-  setTitlebarTheme(theme: ThemeAppearance): Promise<void>;
+  setTitlebarTheme(theme: ThemeAppearance, background?: string, foreground?: string): Promise<void>;
 
   /** Reveal a folder in the OS file manager. */
   openInExplorer(cwd: string): Promise<void>;
