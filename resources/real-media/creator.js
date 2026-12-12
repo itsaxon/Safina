@@ -6,22 +6,6 @@
   const generator = window.RealMediaGenerate;
   const page = document.documentElement;
   const query = new URLSearchParams(location.search);
-  const prompt = id('gen-prompt');
-  const stage = document.querySelector('.gen-stage');
-  const ideas = [
-    ['落日灯塔', 'Lighthouse at sunset',
-      '暮色下的海角，一座红顶白色灯塔亮起暖灯。海浪撞上深色礁石，海鸥飞过珊瑚色的天空。长焦胶片摄影，暖橙色落日与深青色海水形成对比。',
-      'A white lighthouse with a red roof glows on a rocky headland at sunset. Gulls cross a coral sky above crashing teal waves. Cinematic telephoto film photography.'],
-    ['黏土小店', 'Clay bakery',
-      '用手工黏土做一间微缩街角面包店，奶油色墙面，橙白条纹遮阳棚，橱窗里有刚出炉的面包。门前摆着绿植和小花，暖杏色背景，柔和棚拍光。',
-      'A miniature handmade clay bakery with a striped orange and cream awning, fresh loaves in the window and potted flowers by the door. Soft studio light on an apricot backdrop.'],
-    ['山野插画', 'Alpine gouache',
-      '复古丝网印刷风格的水粉插画。阿尔卑斯雪山与蓬松白云下，一座黄色小木屋坐落在草甸上。前景有珊瑚红色野花和冷杉，用大块群青与翠绿色表现明暗，保留纸张颗粒。',
-      'A gouache travel print of the snowy Alps and billowing clouds. A yellow cabin on a meadow with coral poppies and firs. Crisp ultramarine shadows, emerald greens and paper grain.'],
-    ['香氛静物', 'Fragrance study',
-      '商业静物摄影，一瓶浅绿色切面香水摆在象牙色石台上，圆形银色瓶盖，一枝白花。鼠尾草绿背景，斜射阳光穿过瓶身，在石台上投下清晰的光影。无文字。',
-      'A pale green faceted perfume bottle with a round silver cap and a single white flower on ivory stone. Sage backdrop, diagonal sunlight, luminous caustics. Premium product photography, no text.'],
-  ];
   let toastTimer;
   function toast(text, error = false) {
     const notice = id('notice');
@@ -33,68 +17,27 @@
   }
   window.RealMedia = { toast };
 
-  let currentIdea = 0;
-  function showIdea(index) {
-    currentIdea = (index + ideas.length) % ideas.length;
-    [...id('ideas').children].forEach((button, i) => { button.hidden = i !== currentIdea; });
-    const pad = n => String(n).padStart(2, '0');
-    id('idea-index').textContent = pad(currentIdea + 1) + ' / ' + pad(ideas.length);
-  }
-
-  id('idea-prev').addEventListener('click', () => showIdea(currentIdea - 1));
-  id('idea-next').addEventListener('click', () => showIdea(currentIdea + 1));
-  id('idea-view').addEventListener('keydown', event => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-    event.preventDefault();
-    const focusIdea = id('ideas').contains(event.target);
-    showIdea(currentIdea + (event.key === 'ArrowLeft' ? -1 : 1));
-    if (focusIdea) id('ideas').children[currentIdea].focus({ preventScroll: true });
-  });
-
   function localize(lang, theme) {
     page.dataset.theme = theme === 'dark' ? 'dark' : 'light';
     if (lang !== 'zh' && lang !== 'en') return;
     if (page.dataset.language === lang) return;
     page.dataset.language = lang;
     if (!labels.set(lang)) labels.apply();
-    const zh = lang === 'zh';
-    id('ideas').replaceChildren(...ideas.map(idea => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      const art = document.createElement('span');
-      art.className = 'sample';
-      art.setAttribute('aria-hidden', 'true');
-      const caption = document.createElement('span');
-      caption.className = 'idea-caption';
-      const title = document.createElement('strong');
-      title.textContent = idea[zh ? 0 : 1];
-      const reuse = document.createElement('span');
-      reuse.textContent = labels.tx('useIdea');
-      caption.append(title, reuse);
-      button.title = idea[zh ? 2 : 3];
-      button.append(art, caption);
-      button.addEventListener('click', () => {
-        // Keep an existing draft. Only replace it if it is an unedited example.
-        const replace = !prompt.value.trim() || ideas.some(item => item.slice(2).includes(prompt.value));
-        const draft = replace ? '' : prompt.value.trimEnd() + '\n';
-        const text = draft + button.title;
-        if (text.length > prompt.maxLength) return toast(zh ? '提示词最多 8000 字符。' : 'Use up to 8,000 characters.', true);
-        prompt.value = text;
-        prompt.dispatchEvent(new Event('input', { bubbles: true }));
-        prompt.focus();
-        prompt.setSelectionRange(text.length, text.length);
-        prompt.scrollIntoView({ block: 'nearest' });
-      });
-      return button;
-    }));
-    showIdea(currentIdea);
   }
 
-  const toggle = id('toggle-ideas');
-  toggle.addEventListener('click', () => stage.classList.toggle('expand-ideas'));
-  new MutationObserver(() => {
-    toggle.setAttribute('aria-expanded', String(stage.classList.contains('expand-ideas')));
-  }).observe(stage, { attributes: true, attributeFilter: ['class'] });
+  id('gen-empty').addEventListener('click', () => id('gen-ref-input').click());
+
+  // Keep the original aspect ratio unless the user explicitly fills the canvas.
+  const fit = id('gen-fit');
+  const stage = document.querySelector('.gen-stage');
+  fit.addEventListener('click', () => {
+    const fill = stage.classList.toggle('fill');
+    fit.setAttribute('aria-pressed', String(fill));
+    const label = fill ? 'canvasFit' : 'canvasFill';
+    fit.dataset.i18nAttr = 'title:' + label + ',aria-label:' + label;
+    fit.title = labels.tx(label);
+    fit.setAttribute('aria-label', fit.title);
+  });
 
   id('gen-attach').addEventListener('click', async event => {
     const button = event.currentTarget;

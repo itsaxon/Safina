@@ -11,7 +11,6 @@
 
   const I18N = window.REAL_MEDIA_I18N || { tx: (key) => key, lang: 'en' };
   const tx = (key, vars) => I18N.tx(key, vars);
-  const REDUCE = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
   const JOB_KEY = 'realmedia.gen.job';
   const PREF_KEY = 'realmedia.gen.prefs';
   const DB_NAME = 'realmedia-generate';
@@ -21,7 +20,6 @@
   const COUNT_MAX = 4;
   // Mirrors server LIMITS.maxConcurrentJobs; the status bar shows n/6.
   const MAX_ACTIVE_JOBS = 6;
-  const PAGE_SIZE = 30;
   const MAX_PROMPT = 8000;
   const MAX_REF_IMAGES = 4;
   const MAX_REF_BYTES = 8 * 1024 * 1024;
@@ -34,7 +32,6 @@
   const SYNC_THUMB_MD = 960;
   const SYNC_THUMB_SM = 480;
   const SYNC_THUMB_QUALITY = 0.82;
-  const PROMPT_HEIGHT_KEY = 'realmedia.gen.promptHeight';
   // Custom providers must supply exact sizes to the server. When the compact
   // "model-id, model-id" form is used, these common 1K cells keep it usable;
   // the model list also accepts the full JSON form when a provider differs.
@@ -53,6 +50,7 @@
     TIMEOUT: 'errTimeout',
     RATE_LIMITED: 'errRate',
     SPEND_LIMIT: 'errSpend',
+    PARTIAL_IMAGE: 'genPartial',
     PROVIDER_ERROR: 'errProvider',
     BAD_REQUEST: 'errBadRequest',
   };
@@ -60,10 +58,6 @@
   const EL_IDS = {
     newSession: 'gen-new',
     sheet: 'gen-sheet',
-    total: 'gen-total',
-    search: 'gen-search',
-    more: 'gen-more',
-    noMatch: 'gen-no-match',
     lbNo: 'gen-lb-no',
     lbPrompt: 'gen-lb-prompt',
     metaCreated: 'gen-meta-created',
@@ -78,7 +72,6 @@
     refList: 'gen-ref-list',
     refClear: 'gen-ref-clear',
     refInput: 'gen-ref-input',
-    grip: 'gen-grip',
     negativeWrap: 'gen-negative-wrap',
     negative: 'gen-negative',
     ratio: 'gen-ratio',
@@ -90,14 +83,8 @@
     countPlus: 'gen-count-plus',
     costTotal: 'gen-cost-total',
     submit: 'gen-submit',
-    cancel: 'gen-cancel',
     composer: 'gen-composer',
     advancedToggle: 'gen-advanced-toggle',
-    progress: 'gen-progress',
-    elapsed: 'gen-elapsed',
-    error: 'gen-error',
-    errorMsg: 'gen-error-msg',
-    retry: 'gen-retry',
     lightbox: 'gen-lightbox',
     lbImage: 'gen-lb-image',
     lbMeta: 'gen-lb-meta',
@@ -246,28 +233,9 @@
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
   }
 
-  // The clock is text first: at contact-sheet scale a 5x7 dot numeral is texture,
-  // not information. The four 3px LEDs next to it tick once per second as
-  // decoration; the mono text carries the whole meaning by itself.
-  const ELAPSED_PIPS = 4;
-  const MOTION_QUERY = window.matchMedia
-    ? window.matchMedia('(prefers-reduced-motion: reduce)')
-    : null;
-  const reducedMotion = () => REDUCE || !!(MOTION_QUERY && MOTION_QUERY.matches);
-
   function paintElapsed(node, ms) {
-    if (!node) return;
     const label = duration(ms);
-    const text = $('.gen-cell__elapsed-text', node);
-    const target = text || node;
-    if (target.textContent !== label) target.textContent = label;
-    if (node.getAttribute('aria-label') !== label) node.setAttribute('aria-label', label);
-    const pips = $('.gen-cell__pips', node);
-    if (!pips) return;
-    const seconds = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
-    const step = reducedMotion() ? -1 : seconds % ELAPSED_PIPS;
-    const value = String(step);
-    if (pips.dataset.step !== value) pips.dataset.step = value;
+    if (node.textContent !== label) node.textContent = label;
   }
 
   function cellNo(number) {
@@ -448,9 +416,8 @@
     let failureSeq = 0;
     let jobSeq = 0;
     let refSeq = 0;
-    let gripDrag = null;
     let promptWarnAt = 0;
-    const doneCells = new Map();
+    const canvasCells = new Map();
     const thumbUpgrades = new Set();
 
     const state = {
@@ -464,15 +431,11 @@
       width: null,
       height: null,
       count: clamp(Math.round(Number(prefs.count)) || 1, 1, COUNT_MAX),
-      promptHeight: 0,
-      promptDefaultHeight: 0,
-      promptBaseHeight: 0,
       advancedOpen: false,
       jobs: [],
       refImages: [],
-      launching: 0,
       refPending: 0,
-      limit: PAGE_SIZE,
+      batchId: null,
       results: [],
       failures: [],
       tickTimer: 0,
@@ -481,8 +444,6 @@
       synced: Object.create(null),
       syncing: new Set(),
       stale: new Set(),
-      lastError: null,
-      lastErrorDetail: null,
       prefill: null,
       lightboxOpen: false,
       lightboxItems: [],
@@ -514,7 +475,6 @@
       // keep the i18n innerHTML pass from replacing them on a language switch.
       if (els.lbSync) els.lbSync.removeAttribute('data-i18n');
       els.stage = els.sheet.closest('.gen-stage');
-      els.search.value = '';
       if (/Mac|iPhone|iPad/.test(navigator.platform)) setText($('.gen-shortcut', root), '⌘ ↵');
       els.genView = document.querySelector('[data-view="generate"]');
       const advancedId = els.advancedToggle && els.advancedToggle.getAttribute('aria-controls');
@@ -538,7 +498,7 @@
     }
 
     function activeCount() {
-      return state.jobs.length + state.launching;
+      return state.jobs.length;
     }
 
     function atCapacity() {
@@ -568,19 +528,6 @@
         Object.assign(prefs, data);
         localStorage.setItem(PREF_KEY, JSON.stringify(data));
       } catch (_) { /* private mode */ }
-    }
-
-    function renderProgress(value, element) {
-      const progress = clamp(Number(value) || 0, 0, 1);
-      const target = element || els.progress;
-      if (!target) return;
-      if (target.tagName === 'PROGRESS') {
-        target.max = 1;
-        target.value = progress;
-      }
-      target.style.setProperty('--p', String(progress));
-      target.dataset.progress = String(Math.round(progress * 100));
-      target.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
     }
 
     function updateSubmit() {
@@ -620,138 +567,6 @@
       if (els.prompt) {
         els.prompt.setAttribute('aria-invalid', 'true');
         els.prompt.focus({ preventScroll: true });
-      }
-    }
-
-    // Height of everything the composer holds besides the textarea itself:
-    // grip, prompt row padding/border, meta row, chips, composer padding.
-    // Measured instead of hard-coded because the chip row wraps on narrow
-    // windows and labels change width with the language.
-    function promptChromeHeight() {
-      if (!els.composer || !els.prompt) return 0;
-      const composer = els.composer.getBoundingClientRect().height;
-      const prompt = els.prompt.getBoundingClientRect().height;
-      return Math.max(0, Math.round(composer - prompt));
-    }
-
-    function promptBounds() {
-      const defaultH = Math.max(36, Math.round(state.promptDefaultHeight || 44));
-      let cssMin = NaN;
-      if (els.composer) {
-        cssMin = parseFloat(window.getComputedStyle(els.composer).getPropertyValue('--gen-prompt-min'));
-      }
-      const min = Math.max(36, Number.isFinite(cssMin) ? cssMin : Math.min(defaultH, 72));
-      const viewport = window.innerHeight || document.documentElement.clientHeight || 800;
-      // The editor sits beside the preview. On wider displays keep its actions
-      // in the viewport even as the prompt grows or reference images wrap.
-      const compact = window.innerWidth <= 740 && viewport <= 550;
-      const preview = compact ? $('#idea-view', root).offsetHeight : 0;
-      const room = viewport - promptChromeHeight() - (compact ? preview + 34 : 60);
-      const max = Math.max(min, Math.min(Math.floor(viewport * 0.5), 520, room));
-      return { min, max, defaultH: clamp(defaultH, min, max) };
-    }
-
-    function promptContentHeight() {
-      if (!els.prompt) return 0;
-      const style = window.getComputedStyle(els.prompt);
-      const border = (parseFloat(style.borderTopWidth) || 0)
-        + (parseFloat(style.borderBottomWidth) || 0);
-      return Math.ceil(els.prompt.scrollHeight + border);
-    }
-
-    function syncGripAria() {
-      if (!els.grip) return;
-      const { min, max } = promptBounds();
-      const value = clamp(Math.round(state.promptHeight || min), min, max);
-      els.grip.setAttribute('aria-label', tx('genGripAria'));
-      els.grip.setAttribute('aria-orientation', 'horizontal');
-      els.grip.setAttribute('aria-valuemin', String(min));
-      els.grip.setAttribute('aria-valuemax', String(max));
-      els.grip.setAttribute('aria-valuenow', String(value));
-      els.grip.setAttribute('aria-valuetext', `${value}px`);
-    }
-
-    function applyPromptHeight(height, grow) {
-      if (!els.prompt) return;
-      const { min, max } = promptBounds();
-      let target = clamp(Math.round(Number(height) || state.promptHeight || min), min, max);
-      els.prompt.style.maxHeight = `${max}px`;
-      els.prompt.style.height = `${target}px`;
-      if (grow) {
-        const content = promptContentHeight();
-        if (content > target) target = clamp(content, min, max);
-        els.prompt.style.height = `${target}px`;
-      }
-      // Always leave the textarea scrollable. Toggling this to `hidden` used
-      // to freeze overflowing text: the old check compared scrollHeight with
-      // clientHeight in the same task as the height write, but Chrome only
-      // updates clientHeight on the next layout pass, so the decision could
-      // come out wrong. `auto` draws a scrollbar only when content overflows.
-      els.prompt.style.overflowY = 'auto';
-      els.prompt.style.overscrollBehavior = 'contain';
-      state.promptHeight = target;
-      syncGripAria();
-    }
-
-    // Typing at the end makes the browser scroll to the caret before the
-    // input event runs, i.e. against the previous box height; after a growth
-    // the last line can still sit outside the visible box until the next
-    // keystroke. Re-assert the bottom on the next frame in that case.
-    function revealPromptCaret() {
-      const el = els.prompt;
-      if (!el || document.activeElement !== el) return;
-      if (el.selectionStart !== el.value.length || el.selectionEnd !== el.value.length) return;
-      const settle = () => {
-        const node = els.prompt;
-        if (!node || document.activeElement !== node) return;
-        if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = node.scrollHeight;
-      };
-      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(settle);
-      else settle();
-    }
-
-    function syncPromptHeight(grow) {
-      const base = state.promptBaseHeight || state.promptDefaultHeight;
-      applyPromptHeight(grow ? base : state.promptHeight || base, grow !== false);
-    }
-
-    function savePromptHeight() {
-      state.promptBaseHeight = state.promptHeight;
-      try {
-        localStorage.setItem(PROMPT_HEIGHT_KEY, String(Math.round(state.promptHeight)));
-      } catch (_) { /* private mode */ }
-    }
-
-    function currentPromptHeight() {
-      if (!els.prompt) return state.promptHeight || 0;
-      return Math.round(parseFloat(els.prompt.style.height)
-        || els.prompt.offsetHeight
-        || state.promptHeight
-        || 0);
-    }
-
-    function initPromptHeight() {
-      if (!els.prompt) return;
-      if (els.prompt.maxLength !== MAX_PROMPT) els.prompt.maxLength = MAX_PROMPT;
-      els.prompt.style.removeProperty('height');
-      els.prompt.style.removeProperty('max-height');
-      const computed = Math.round(parseFloat(window.getComputedStyle(els.prompt).height)
-        || els.prompt.offsetHeight
-        || 44);
-      state.promptDefaultHeight = Math.max(36, computed);
-      let stored = 0;
-      try { stored = Number(localStorage.getItem(PROMPT_HEIGHT_KEY)); } catch (_) { stored = 0; }
-      const { min, max, defaultH } = promptBounds();
-      const initial = Number.isFinite(stored) && stored > 0
-        ? clamp(stored, min, max)
-        : defaultH;
-      state.promptBaseHeight = initial;
-      applyPromptHeight(initial, true);
-      if (els.grip) {
-        if (!els.grip.hasAttribute('role')) els.grip.setAttribute('role', 'separator');
-        if (!els.grip.hasAttribute('tabindex')) els.grip.setAttribute('tabindex', '0');
-        els.grip.style.touchAction = 'none';
-        syncGripAria();
       }
     }
 
@@ -931,7 +746,6 @@
       updateSubmit();
       if (hitLimit) toast(tx('genRefMax'), true);
       renderRefStrip();
-      syncPromptHeight(false);
     }
 
     async function useItemAsReference(item) {
@@ -965,7 +779,6 @@
           name: String(item.modelLabel || 'ref'),
         });
         renderRefStrip();
-        syncPromptHeight(false);
         closeLightbox();
       } catch (_) {
         toast(errText('PROVIDER_ERROR'), true);
@@ -973,70 +786,6 @@
         state.refPending--;
         if (mounted) updateSubmit();
       }
-    }
-
-    function onPromptInput() {
-      updatePromptCount();
-      syncPromptHeight(true);
-      revealPromptCaret();
-    }
-
-    function startGripDrag(event) {
-      if (!els.grip || !els.prompt) return;
-      if (event.button != null && event.button !== 0) return;
-      event.preventDefault();
-      gripDrag = {
-        id: event.pointerId,
-        startY: event.clientY,
-        startH: currentPromptHeight(),
-        cursor: document.documentElement.style.cursor,
-        select: document.body.style.userSelect,
-      };
-      try { els.grip.setPointerCapture(event.pointerId); } catch (_) { /* ignore */ }
-      els.grip.dataset.dragging = 'true';
-      if (els.composer) {
-        els.composer.dataset.resizing = 'true';
-        els.composer.classList.add('is-resizing');
-      }
-      document.documentElement.style.cursor = 'ns-resize';
-      document.body.style.userSelect = 'none';
-    }
-
-    function moveGripDrag(event) {
-      if (!gripDrag || !els.grip) return;
-      if (event.pointerId != null && event.pointerId !== gripDrag.id) return;
-      event.preventDefault();
-      applyPromptHeight(gripDrag.startH + (gripDrag.startY - event.clientY), false);
-    }
-
-    function endGripDrag(event) {
-      if (!gripDrag || !els.grip) return;
-      if (event && event.pointerId != null && event.pointerId !== gripDrag.id) return;
-      const drag = gripDrag;
-      gripDrag = null;
-      els.grip.dataset.dragging = 'false';
-      if (els.composer) {
-        delete els.composer.dataset.resizing;
-        els.composer.classList.remove('is-resizing');
-      }
-      document.documentElement.style.cursor = drag.cursor;
-      document.body.style.userSelect = drag.select;
-      try { els.grip.releasePointerCapture(drag.id); } catch (_) { /* ignore */ }
-      savePromptHeight();
-    }
-
-    function resetPromptHeight() {
-      const { defaultH } = promptBounds();
-      applyPromptHeight(defaultH, false);
-      savePromptHeight();
-    }
-
-    function onGripKeydown(event) {
-      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-      event.preventDefault();
-      const step = event.key === 'ArrowUp' ? 16 : -16;
-      applyPromptHeight(currentPromptHeight() + step, false);
-      savePromptHeight();
     }
 
     function updateCount() {
@@ -1097,7 +846,7 @@
     }
 
     function closeOtherChips(except) {
-      [els.modelChip, els.ratio, els.tier, els.quality, els.advancedToggle].forEach((el) => {
+      [els.modelChip, els.tier, els.quality, els.advancedToggle].forEach((el) => {
         if (el && el !== except) closeChip(el);
       });
     }
@@ -1146,8 +895,38 @@
       button.setAttribute('aria-selected', String(selected));
     }
 
+    function renderRatios(container, values) {
+      const options = values.map(value => {
+        const [w, h] = value.split(':').map(Number);
+        return { value, aspect: w > 0 && h > 0 ? w / h : 1 };
+      }).sort((a, b) => a.aspect - b.aspect);
+      const focused = container.contains(document.activeElement) ? document.activeElement : null;
+      const buttons = new Map($$('button[data-ratio]', container).map(button => [button.dataset.ratio, button]));
+      options.forEach(({ value, aspect }, index) => {
+        let button = buttons.get(value);
+        if (!button) {
+          button = document.createElement('button');
+          button.type = 'button';
+          button.tabIndex = 0;
+          button.dataset.ratio = value;
+          button.textContent = value;
+          button.style.setProperty('--shape-width', Math.min(20, 20 * aspect) + 'px');
+          button.style.setProperty('--shape-height', Math.min(20, 20 / aspect) + 'px');
+        }
+        button.setAttribute('aria-pressed', String(value === state.ratio));
+        buttons.delete(value);
+        if (container.children[index] !== button) container.insertBefore(button, container.children[index] || null);
+      });
+      buttons.forEach(button => button.remove());
+      if (focused && focused !== document.activeElement) {
+        const target = focused.isConnected ? focused : $('[aria-pressed=true]', container);
+        target?.focus({ preventScroll: true });
+      }
+    }
+
     function fillChoices(container, attr, values) {
       if (!container) return;
+      if (container === els.ratio) return renderRatios(container, values);
       const dataKey = attr.slice(5);
       const menu = $('.gen-chip__menu', container) || container;
       const present = new Set($$(`[${attr}]`, menu).map((btn) => btn.getAttribute(attr)));
@@ -1214,9 +993,7 @@
       }
       fillChoices(els.ratio, 'data-ratio', ratios);
       fillChoices(els.tier, 'data-tier', tiers);
-      const ratioValue = $('.gen-chip__v', els.ratio);
       const tierValue = $('.gen-chip__v', els.tier);
-      if (ratioValue) setText(ratioValue, state.ratio || '—');
       if (tierValue) setText(tierValue, state.tier || '—');
       renderQualityChoice(model);
       updateSize();
@@ -1328,7 +1105,7 @@
         applyProviders(data);
       } catch (err) {
         if (!mounted || providerVersion !== version) return;
-        if (!options.quiet) state.lastError = (err && err.code) || 'PROVIDER_ERROR';
+        if (!options.quiet) toast(errText(err?.code || 'PROVIDER_ERROR'), true);
         if (state.providers.length) return;
         state.providerId = null;
         state.modelId = null;
@@ -1357,7 +1134,6 @@
       state.tickTimer = 0;
       state.jobs.forEach((job) => stopJob(job, true));
       closeConfirm(false);
-      if (gripDrag) endGripDrag();
     }
 
     function stripRefImages(payload) {
@@ -1368,310 +1144,191 @@
       return copy;
     }
 
+    // Persist accepted jobs, never the reference image bytes or requests still
+    // waiting for an id. A reload can rejoin other results from the same batch.
     function persistJobs() {
-      if (!state.jobs.length) {
-        safeSession(JOB_KEY, null);
-        return;
-      }
-      const jobs = state.jobs.slice(0, MAX_ACTIVE_JOBS).map((job) => ({
+      const jobs = state.jobs.filter(job => job.id).map(job => ({
         jobId: job.id,
+        seq: job.seq,
         payload: stripRefImages(job.payload),
         startedAt: job.startedAt,
         ratio: job.ratio,
         tier: job.tier,
       }));
-      safeSession(JOB_KEY, JSON.stringify({ jobs }));
+      safeSession(JOB_KEY, jobs.length ? JSON.stringify({ batchId: state.batchId, jobs }) : null);
     }
 
     function jobElapsed(job) {
-      if (!job) return 0;
       if (job.job && Number.isFinite(Number(job.job.elapsedMs))) return Number(job.job.elapsedMs);
       return Math.max(0, Date.now() - job.startedAt);
     }
 
     function jobState(job) {
-      const raw = job && job.job && job.job.state;
-      if (raw === 'running') return 'running';
-      return 'armed';
-    }
-
-    function cancelLabel(job) {
-      if (!job.canceling) return tx('genCancel');
-      return I18N.lang === 'zh' ? '正在取消…' : 'Canceling…';
+      return job.job?.state === 'running' ? 'running' : 'armed';
     }
 
     function startTick() {
-      clearInterval(state.tickTimer);
+      if (state.tickTimer) return;
       state.tickTimer = setInterval(() => {
-        if (!mounted) return;
         if (!state.jobs.length) {
           clearInterval(state.tickTimer);
           state.tickTimer = 0;
           return;
         }
-        state.jobs.forEach((job) => {
-          const cell = jobCell(job.id);
-          if (!cell) return;
-          const elapsed = $('.gen-cell__elapsed', cell);
-          if (elapsed) paintElapsed(elapsed, jobElapsed(job));
-          const progress = $('.gen-progress', cell);
-          if (progress && Number.isFinite(Number(job.job && job.job.progress))) {
-            renderProgress(Number(job.job.progress), progress);
-          }
-        });
+        for (const job of state.jobs) {
+          const shell = canvasCells.get('active:' + job.seq);
+          if (shell) paintElapsed(shell.elapsed, jobElapsed(job));
+        }
       }, 500);
-    }
-
-    function jobCell(id) {
-      return $$('[data-job-id]', els.sheet || root).find((cell) => cell.dataset.jobId === String(id)) || null;
-    }
-
-    function statusCounts() {
-      const running = state.jobs.filter((job) => job.job && job.job.state === 'running').length
-        + state.launching;
-      const queued = state.jobs.filter((job) => !job.job || job.job.state === 'queued').length;
-      return { running, queued };
     }
 
     function renderStatus() {
       if (!els.status) return;
-      const counts = statusCounts();
-      const setSeg = (name, value) => setText(
-        $(`[data-gen-status="${name}"]`, els.status),
-        value,
-      );
-      setSeg('run', `${counts.running}/${MAX_ACTIVE_JOBS}`);
-      setSeg('queue', String(counts.queued));
-      els.status.dataset.state = counts.running ? 'running' : (counts.queued ? 'queued' : 'idle');
+      const queued = state.jobs.filter(job => job.id && jobState(job) === 'armed').length;
+      const running = state.jobs.length - queued;
+      setText($('[data-gen-status="run"]', els.status), running + '/' + MAX_ACTIVE_JOBS);
+      setText($('[data-gen-status="queue"]', els.status), String(queued));
+      els.status.dataset.state = running ? 'running' : (queued ? 'queued' : 'idle');
     }
 
-    function compareJobsNewestFirst(a, b) {
-      const timeDiff = (Number(b.startedAt) || 0) - (Number(a.startedAt) || 0);
-      if (timeDiff !== 0) return timeDiff;
-      return (Number(b.seq) || 0) - (Number(a.seq) || 0);
+    // Jobs keep their launch order even if later requests finish first.
+    function sheetEntries() {
+      const entries = [
+        ...state.jobs.map(job => ({ key: 'active:' + job.seq, seq: job.seq, job })),
+        ...doneItems().map(item => ({ key: item.key, seq: item.seq, item })),
+        ...state.failures.map(failure => ({ key: 'error:' + failure.id, seq: failure.seq, failure })),
+      ];
+      return entries.sort((a, b) => a.seq - b.seq);
     }
 
-    function sheetEntries(items) {
-      const jobs = state.jobs
-        .slice()
-        .sort(compareJobsNewestFirst)
-        .map((job) => ({
-          kind: 'job',
-          key: `job:${job.id}`,
-          state: jobState(job),
-          job,
-        }));
-      const done = items.map((item) => ({
-        kind: 'item',
-        key: item.key,
-        state: 'done',
-        item,
-      }));
-      const errors = state.failures
-        .slice()
-        .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))
-        .map((failure) => ({
-          kind: 'error',
-          key: `error:${failure.id}`,
-          state: 'error',
-          failure,
-        }));
-      // Failures are the loudest thing on the sheet: newest first, ahead of
-      // live jobs and finished/history work. Cell numbers follow this order.
-      return errors.concat(jobs, done);
+    function canvasElement(tag, className) {
+      const el = document.createElement(tag);
+      el.className = className;
+      return el;
     }
 
-    function cellShell(number, cellState) {
-      const cell = document.createElement('article');
-      cell.className = 'gen-cell';
+    function cellShell(entry) {
+      const cell = canvasElement('article', 'gen-cell');
       cell.dataset.genCell = '';
-      cell.dataset.state = cellState;
-      cell.dataset.cellNo = cellNo(number);
-      cell.dataset.cellIndex = String(Math.max(0, Number(number) - 1));
-      const label = document.createElement('span');
-      label.className = 'gen-cell__no mono';
-      label.textContent = cellNo(number);
-      label.setAttribute('aria-hidden', 'true');
-      cell.append(label);
-      if (cellState === 'done') {
-        const image = document.createElement('img');
-        image.className = 'gen-cell__img';
-        image.alt = '';
+      if (entry.item) {
+        const backdrop = canvasElement('img', 'gen-cell__backdrop');
+        backdrop.alt = '';
+        backdrop.draggable = false;
+        backdrop.setAttribute('aria-hidden', 'true');
+        const image = canvasElement('img', 'gen-cell__img');
         image.draggable = false;
-        image.loading = 'lazy';
         image.decoding = 'async';
-        cell.append(image);
-        return { cell, image, label };
+        cell.append(backdrop, image);
+        renderDoneCell({ cell, image, backdrop }, entry.item);
+        return { cell };
       }
-      const running = document.createElement('div');
-      running.className = 'gen-cell__running';
-      const elapsed = document.createElement('span');
-      elapsed.className = 'gen-cell__elapsed mono';
+      if (entry.failure) {
+        const error = canvasElement('div', 'gen-cell__error');
+        const errorMsg = canvasElement('p', 'gen-error__msg');
+        const retry = canvasElement('button', 'gen-retry');
+        retry.type = 'button';
+        error.append(errorMsg, retry);
+        cell.dataset.state = 'error';
+        cell.append(error);
+        return { cell, errorMsg, retry };
+      }
+      const running = canvasElement('div', 'gen-cell__running');
+      const motion = canvasElement('div', 'gen-motion');
+      motion.setAttribute('aria-hidden', 'true');
+      const controls = canvasElement('div', 'gen-job-controls');
+      const status = canvasElement('span', 'gen-cell__status');
+      status.setAttribute('role', 'status');
+      const elapsed = canvasElement('span', 'gen-cell__elapsed mono');
       elapsed.setAttribute('role', 'timer');
-      elapsed.setAttribute('aria-label', '0:00');
-      const elapsedText = document.createElement('span');
-      elapsedText.className = 'gen-cell__elapsed-text';
-      elapsedText.textContent = '0:00';
-      const pips = document.createElement('span');
-      pips.className = 'gen-cell__pips';
-      pips.dataset.step = '-1';
-      pips.setAttribute('aria-hidden', 'true');
-      for (let i = 0; i < ELAPSED_PIPS; i += 1) pips.appendChild(document.createElement('i'));
-      elapsed.append(elapsedText, pips);
-      const progress = document.createElement('progress');
-      progress.className = 'gen-progress';
-      progress.max = 1;
-      progress.value = 0;
-      progress.setAttribute('aria-label', tx('genProgress'));
-      const cancel = document.createElement('button');
+      const cancel = canvasElement('button', 'gen-cancel');
       cancel.type = 'button';
-      cancel.className = 'gen-cancel';
-      cancel.dataset.i18n = 'genCancel';
-      cancel.textContent = tx('genCancel');
-      running.append(elapsed, progress, cancel);
-
-      const error = document.createElement('div');
-      error.className = 'gen-cell__error';
-      const errorLed = document.createElement('i');
-      errorLed.className = 'gen-error__led';
-      errorLed.setAttribute('aria-hidden', 'true');
-      const errorMsg = document.createElement('p');
-      errorMsg.className = 'gen-error__msg';
-      errorMsg.dataset.i18n = 'errProvider';
-      errorMsg.textContent = tx('errProvider');
-      const retry = document.createElement('button');
-      retry.type = 'button';
-      retry.className = 'gen-retry';
-      retry.dataset.i18n = 'genRetry';
-      retry.textContent = tx('genRetry');
-      error.append(errorLed, errorMsg, retry);
-
-      if (cellState === 'error') cell.append(error);
-      else cell.append(running);
-      return { cell, running, elapsed, progress, cancel, error, errorMsg, retry };
+      controls.append(status, elapsed, cancel);
+      running.append(motion, controls);
+      cell.append(running);
+      return { cell, elapsed, cancel, status };
     }
 
-    function renderDoneCell(shell, item) {
-      const { cell, image } = shell;
+    function renderDoneCell({ cell, image, backdrop }, item) {
+      cell.dataset.state = 'done';
       cell.dataset.cellKey = item.key;
       cell.tabIndex = 0;
       cell.setAttribute('role', 'button');
       image.alt = itemPrompt(item).slice(0, 160);
-      const caption = document.createElement('span');
-      caption.className = 'caption';
-      caption.textContent = image.alt;
-      cell.appendChild(caption);
-      const { record, url } = item;
+      // Prefer the original on the large canvas. A cached preview is a fallback
+      // if an older file has been moved or the service no longer has the job.
       image.onload = () => {
-        if (record && !record.thumb) void cachePreview(record, image);
+        backdrop.src = image.src;
+        if (item.record && !item.record.thumb) void cachePreview(item.record, image);
       };
       image.onerror = () => {
-        if (url && image.getAttribute('src') !== url) {
-          image.src = url;
-        } else {
-          image.hidden = true;
-          cell.dataset.unavailable = tx('genUnavailable');
+        const preview = item.thumbSrc;
+        if (preview && image.getAttribute('src') !== preview) {
+          image.src = preview;
+          return;
         }
+        image.hidden = backdrop.hidden = true;
+        cell.dataset.unavailable = tx('genUnavailable');
       };
-      image.src = item.thumbSrc || item.url;
+      image.src = item.url || item.thumbSrc;
     }
 
     function renderJobCell(shell, job) {
-      const cell = shell.cell;
-      cell.dataset.jobId = job.id;
-      const stateName = jobState(job);
-      cell.dataset.state = stateName;
-      cell.setAttribute(
-        'aria-label',
-        `${cell.dataset.cellNo} · ${stateName === 'running' ? tx('genRunning') : tx('genIdle')}`,
-      );
-      if (stateName === 'armed') {
-        const queued = document.createElement('span');
-        queued.textContent = tx('genStatusQueue');
-        shell.running.prepend(queued);
+      const { cell, status, elapsed, cancel } = shell;
+      const phase = jobState(job);
+      cell.dataset.state = phase;
+      if (job.id) {
+        cell.dataset.jobId = job.id;
+        cancel.dataset.jobCancel = job.id;
       }
-      if (stateName === 'running') {
-        renderProgress(Number(job.job && job.job.progress) || 0, shell.progress);
-        paintElapsed(shell.elapsed, jobElapsed(job));
-      }
-      shell.cancel.dataset.jobCancel = job.id;
-      shell.cancel.disabled = !!job.canceling;
-      setText(shell.cancel, cancelLabel(job));
-      shell.cancel.setAttribute('aria-label', cancelLabel(job));
+      const text = tx(!job.id ? 'genStarting' : phase === 'running' ? 'genRunning' : 'genQueued');
+      cell.setAttribute('aria-label', cell.dataset.cellNo + ' · ' + text);
+      setText(status, text);
+      setText(cancel, tx(job.canceling ? 'genCanceling' : 'genCancel'));
+      cancel.disabled = !job.id || !!job.canceling;
+      paintElapsed(elapsed, jobElapsed(job));
     }
 
-    function renderErrorCell(shell, failure) {
-      const cell = shell.cell;
+    function renderErrorCell({ cell, errorMsg, retry }, failure) {
       cell.dataset.failureId = failure.id;
-      cell.setAttribute('aria-label', `${cell.dataset.cellNo} · ${errText(failure.code)}`);
-      const msg = shell.errorMsg;
-      msg.dataset.i18n = errKey(failure.code);
-      setText(msg, errText(failure.code));
+      cell.setAttribute('aria-label', cell.dataset.cellNo + ' · ' + errText(failure.code));
+      errorMsg.textContent = errText(failure.code);
       if (failure.detail) {
-        const detail = document.createElement('small');
-        detail.className = 'gen-error__detail gen-cell__error-detail mono';
+        const detail = canvasElement('small', 'gen-error__detail gen-cell__error-detail mono');
         detail.textContent = failure.detail;
-        msg.appendChild(detail);
+        errorMsg.append(detail);
       }
-      const retry = shell.retry;
       retry.dataset.retryFailure = String(failure.id);
-      retry.setAttribute('aria-label', tx('genRetry'));
+      setText(retry, tx('genRetry'));
     }
 
     function renderSheet() {
       const box = els.sheet;
       if (!mounted || !box) return;
-      const all = doneItems();
-      const items = filterHistory(all);
-      const entries = sheetEntries(items.slice(0, state.limit));
-      const cells = [];
-      const visible = new Set();
-      let runningPrimary = false;
-      let errorPrimary = false;
+      const entries = sheetEntries();
+      const visible = new Set(entries.map(entry => entry.key));
+      for (const [key, shell] of canvasCells) {
+        if (visible.has(key)) continue;
+        shell.cell.remove();
+        canvasCells.delete(key);
+      }
+      // Keep the same motion node from submission through queuing and polling.
+      // Completed images and focused controls stay mounted during sibling updates.
       entries.forEach((entry, index) => {
-        const shell = doneCells.get(entry.key) || cellShell(index + 1, entry.state);
-        if (entry.kind === 'item') {
-          if (!doneCells.has(entry.key)) {
-            renderDoneCell(shell, entry.item);
-            doneCells.set(entry.key, shell);
-          }
-          visible.add(entry.key);
-          shell.cell.dataset.cellNo = cellNo(index + 1);
-          shell.cell.dataset.cellIndex = String(index);
-          setText(shell.label, cellNo(index + 1));
-          shell.cell.setAttribute('aria-label', [tx('genOutput'), cellNo(index + 1), entry.item.modelLabel].join(' · '));
-        } else if (entry.kind === 'job') {
+        const shell = canvasCells.get(entry.key) || cellShell(entry);
+        canvasCells.set(entry.key, shell);
+        const { cell } = shell;
+        cell.dataset.cellNo = cellNo(index + 1);
+        if (entry.item) {
+          cell.setAttribute('aria-label', [tx('genOutput'), cell.dataset.cellNo, entry.item.modelLabel].join(' · '));
+        } else if (entry.job) {
           renderJobCell(shell, entry.job);
-          if (!runningPrimary && entry.state === 'running') {
-            shell.elapsed.id = 'gen-elapsed';
-            shell.progress.id = 'gen-progress';
-            shell.cancel.id = 'gen-cancel';
-            runningPrimary = true;
-          }
         } else {
           renderErrorCell(shell, entry.failure);
-          if (!errorPrimary) {
-            shell.error.id = 'gen-error';
-            shell.errorMsg.id = 'gen-error-msg';
-            shell.retry.id = 'gen-retry';
-            errorPrimary = true;
-          }
         }
-        cells.push(shell.cell);
+        if (box.children[index] !== cell) box.insertBefore(cell, box.children[index] || null);
       });
-      // Retain decoded images, keyboard focus and scroll position across updates.
-      for (const key of doneCells.keys()) if (!visible.has(key)) doneCells.delete(key);
-      const keep = new Set(cells);
-      for (const cell of Array.from(box.children)) if (!keep.has(cell)) cell.remove();
-      cells.forEach((cell, i) => {
-        if (box.children[i] !== cell) box.insertBefore(cell, box.children[i] || null);
-      });
-      setText(els.total, all.length === items.length ? String(all.length) : items.length + ' / ' + all.length);
-      els.search.parentElement.hidden = !all.length && !els.search.value;
-      els.more.hidden = items.length <= state.limit;
-      if (!els.more.hidden) setText(els.more, tx('genMore', { n: items.length - state.limit }));
-      els.noMatch.hidden = !all.length || !!items.length;
-      els.stage.classList.toggle('has-results', !!entries.length || !!all.length);
+      box.dataset.count = String(entries.length);
+      els.stage.classList.toggle('has-content', entries.length > 0);
       updateSubmit();
     }
 
@@ -1699,6 +1356,7 @@
       const imageIndex = Number(record.imageIndex) || 0;
       return {
         key: recordKeyFor(record),
+        seq: Number(record.seq) || 0,
         recordId: record.id,
         jobId: record.jobId ? String(record.jobId) : '',
         imageIndex,
@@ -1729,24 +1387,42 @@
     }
 
     function doneItems() {
-      const map = new Map();
-      state.results.forEach((item) => {
-        if (item && item.key) map.set(item.key, item);
-      });
-      state.history.forEach((record) => {
-        const item = historyItem(record);
-        const live = map.get(item.key);
-        if (live) item.payload = live.payload;
-        map.set(item.key, item);
-      });
-      return Array.from(map.values()).sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+      return state.results.slice().sort((a, b) => a.seq - b.seq || a.imageIndex - b.imageIndex);
     }
 
-    function filterHistory(items) {
-      const q = els.search.value.trim().toLowerCase();
-      if (!q) return items;
-      return items.filter((item) => [item.modelLabel, item.modelId, itemPrompt(item)]
-        .some((value) => value && value.toLowerCase().includes(q)));
+    // Old rows predate batch ids. Group those by job, keeping unrelated
+    // legacy single images separate even if they share a timestamp.
+    function batchFor(record) {
+      return record.batchId || (record.jobId ? 'job:' + record.jobId : recordKeyFor(record));
+    }
+
+    function selectStoredBatch() {
+      if (!state.batchId) {
+        let latest;
+        for (const row of state.history) {
+          if (!latest || (Number(row.ts) || 0) > (Number(latest.ts) || 0)) latest = row;
+        }
+        if (!latest) return;
+        state.batchId = batchFor(latest);
+      }
+      const present = new Set(state.results.map(item => item.key));
+      for (const record of state.history) {
+        if (batchFor(record) !== state.batchId || present.has(recordKeyFor(record))) continue;
+        const item = historyItem(record);
+        state.results.push(item);
+        present.add(item.key);
+        jobSeq = Math.max(jobSeq, item.seq);
+      }
+    }
+
+    function replaceBatch(id) {
+      // Persisted records retain their own thumbnail blobs. Release URLs and
+      // full reference payloads when leaving the canvas that owned them.
+      thumbUrls.forEach(url => URL.revokeObjectURL(url));
+      thumbUrls.clear();
+      state.batchId = id;
+      state.results = [];
+      state.failures = [];
     }
 
     function itemCostLabel(item) {
@@ -1950,7 +1626,7 @@
         setLightbox(false);
         return;
       }
-      setText(els.lbNo, (state.lightboxIndex + 1) + ' / ' + state.lightboxItems.length);
+      updateLightboxNav();
       setText(els.lbPrompt, itemPrompt(item));
       els.lbPrompt.scrollTop = 0;
       setText(els.metaCreated, item.ts ? new Date(item.ts).toLocaleString(I18N.lang, {
@@ -1992,6 +1668,10 @@
       }
       setText(els.lbAgain, tx(needsReferenceReview(item) ? 'genRefReview' : 'genAgain'));
       updateLightboxSync(item);
+    }
+
+    function updateLightboxNav() {
+      setText(els.lbNo, (state.lightboxIndex + 1) + ' / ' + state.lightboxItems.length);
       const many = state.lightboxItems.length > 1;
       if (els.lbPrev) els.lbPrev.disabled = !many;
       if (els.lbNext) els.lbNext.disabled = !many;
@@ -1999,7 +1679,7 @@
 
     function openLightbox(item) {
       if (!item) return;
-      const list = filterHistory(doneItems());
+      const list = doneItems();
       let index = list.findIndex((row) => row.key === item.key);
       if (index < 0) {
         list.unshift(item);
@@ -2090,9 +1770,10 @@
       const results = images.map((image, index) => ({
         key: `job:${job.id}:${index}`,
         jobId: job.id,
+        seq: job.seq,
         imageIndex: index,
         url: jobImageUrl(job.id, image, index),
-        thumbSrc: '',
+        get thumbSrc() { return thumbUrl(this.record); },
         mime: image.mime || '',
         width: Number(image.width) || Number(payload.width) || 0,
         height: Number(image.height) || Number(payload.height) || 0,
@@ -2110,33 +1791,38 @@
         count: Number(payload.count) || state.count,
         source: 'result',
       }));
-      // Keep only the latest batch's reference data in memory. The persistent
-      // row carries a flag so older jobs never silently repeat without their refs.
-      state.results = results;
+      // A resumed job may have been committed immediately before a reload.
+      const current = new Set(results.map(item => item.key));
+      state.results = state.results.filter(item => !current.has(item.key)).concat(results);
       void saveResults(results);
-      state.lastError = null;
-      state.lastErrorDetail = null;
+      // Make a completed sibling navigable without reloading the image in view.
+      const viewing = lightboxCurrent();
+      if (viewing) {
+        const list = doneItems();
+        const index = list.findIndex(item => item.key === viewing.key);
+        if (index >= 0) {
+          state.lightboxItems = list;
+          state.lightboxIndex = index;
+          updateLightboxNav();
+        }
+      }
+      const missing = Number(payload.count) - images.length;
+      if (missing > 0) {
+        addFailure({ ...job, payload: { ...payload, count: missing } }, { code: 'PARTIAL_IMAGE' });
+        return;
+      }
       renderSheet();
       renderRefStrip();
     }
 
-    function clearFailures(options = {}) {
-      const had = state.failures.length > 0;
-      state.failures = [];
-      state.lastError = null;
-      state.lastErrorDetail = null;
-      if (had && options.render !== false) renderSheet();
-    }
-
     function addFailure(source, err) {
       const code = (err && err.code) || 'PROVIDER_ERROR';
-      state.lastError = code;
       const message = err && err.message ? String(err.message) : '';
-      state.lastErrorDetail = message ? safeErrorDetail(message) : null;
       state.failures.unshift({
         id: ++failureSeq,
+        seq: source?.seq || ++jobSeq,
         code,
-        detail: state.lastErrorDetail,
+        detail: message ? safeErrorDetail(message) : null,
         payload: (source && source.payload) || {},
         ratio: (source && source.ratio) || state.ratio || '',
         tier: (source && source.tier) || state.tier || '',
@@ -2154,6 +1840,10 @@
       persistJobs();
       // jobs.mjs also reports a canceled job as failed, including after a reload.
       if (err?.code === 'BAD_REQUEST' && err.message === '任务已取消') {
+        if (!state.jobs.length && !state.results.length && !state.failures.length) {
+          state.batchId = null;
+          selectStoredBatch();
+        }
         renderSheet();
         renderRefStrip();
         toast(I18N.lang === 'zh' ? '已取消生成。' : 'Generation canceled.');
@@ -2188,6 +1878,8 @@
 
     async function saveResults(results) {
       const records = results.map((result, index) => ({
+        batchId: state.batchId,
+        seq: result.seq,
         ts: Number(result.ts) || (Date.now() - index),
         prompt: (result.payload && result.payload.prompt) || '',
         negative: (result.payload && result.payload.negative) || '',
@@ -2213,7 +1905,11 @@
       }));
       // Make metadata available immediately and commit independently of image
       // loading, thumbnail encoding and whether the user stays in this view.
-      state.history.unshift(...records);
+      const known = new Map(state.history.map(record => [recordKeyFor(record), record]));
+      records.forEach((record, index) => {
+        results[index].record = known.get(record.id) || record;
+        if (!known.has(record.id)) state.history.push(record);
+      });
       try {
         await historyAddMany(records);
       } catch (_) {
@@ -2233,20 +1929,6 @@
         job.failures = 0;
         const beforeState = jobState(job);
         job.job = data || {};
-        const afterState = jobState(job);
-        if (beforeState !== afterState) {
-          renderSheet();
-        } else {
-          const cell = jobCell(job.id);
-          if (cell) {
-            const progress = $('.gen-progress', cell);
-            if (progress && Number.isFinite(Number(job.job.progress))) {
-              renderProgress(Number(job.job.progress), progress);
-            }
-            const elapsed = $('.gen-cell__elapsed', cell);
-            if (elapsed) paintElapsed(elapsed, jobElapsed(job));
-          }
-        }
         if (job.job.state === 'succeeded') {
           finishJob(job, job.job);
           if (job.canceling) toast(I18N.lang === 'zh' ? '图片已生成，已保留结果。' : 'Generation finished before cancellation. The image was kept.');
@@ -2256,6 +1938,7 @@
           failJob(job, job.job.error || { code: 'PROVIDER_ERROR' });
           return;
         }
+        if (beforeState !== jobState(job)) renderSheet();
         job.timer = setTimeout(() => pollJob(job), POLL_MS);
       } catch (err) {
         if (!mounted || abort.signal.aborted || !state.jobs.includes(job)) return;
@@ -2290,7 +1973,7 @@
       return clean;
     }
 
-    async function launch(payload, ratio, tier) {
+    async function launch(payload, ratio, tier, retry) {
       if (!mounted || !payload) return;
       if (payload.hadReferences && !payload.images?.length) {
         prefill({ ...payload, model: payload.modelId });
@@ -2312,50 +1995,38 @@
       }
       const requestPayload = cleanPayload(payload);
       if (!requestPayload) return;
-      // A new generation starts on a clean sheet: previous failures and their
-      // status-row residue go away before the request even leaves the page.
-      clearFailures({ render: false });
-      resetFilter();
+      // Overlapping requests share a canvas. A later, independent submission
+      // replaces it. Retrying one failure never discards successful siblings.
+      if (retry) {
+        state.failures = state.failures.filter(entry => entry !== retry);
+      } else if (!state.jobs.length) {
+        replaceBatch(crypto.randomUUID());
+      }
+      const job = {
+        id: null,
+        payload: requestPayload,
+        ratio,
+        tier,
+        startedAt: Date.now(),
+        seq: ++jobSeq,
+        job: null,
+        failures: 0,
+        timer: 0,
+        abort: null,
+      };
+      state.jobs.push(job);
       renderSheet();
-      state.launching += 1;
-      updateSubmit();
-      state.lastError = null;
-      state.lastErrorDetail = null;
-      const startedAt = Date.now();
-      const seq = ++jobSeq;
+      startTick();
       try {
         const data = await api('/api/generate', { method: 'POST', body: requestPayload });
-        if (!data || !data.jobId) throw { code: 'PROVIDER_ERROR' };
-        const job = {
-          id: String(data.jobId),
-          payload: requestPayload,
-          ratio,
-          tier,
-          startedAt,
-          seq,
-          job: null,
-          failures: 0,
-          timer: 0,
-          abort: null,
-        };
-        state.jobs.unshift(job);
-        state.jobs.sort(compareJobsNewestFirst);
-        if (!mounted) {
-          persistJobs();
-          return;
-        }
-        renderSheet();
-        startTick();
-        job.timer = setTimeout(() => pollJob(job), 0);
+        if (!data?.jobId) throw { code: 'PROVIDER_ERROR' };
+        job.id = String(data.jobId);
         persistJobs();
+        if (!mounted) return;
+        renderSheet();
+        job.timer = setTimeout(() => pollJob(job), 0);
       } catch (err) {
-        if (!mounted || (err && err.name === 'AbortError')) return;
-        addFailure({ payload: requestPayload, ratio, tier, startedAt: Date.now() }, err);
-      } finally {
-        state.launching = Math.max(0, state.launching - 1);
-        if (mounted) {
-          updateSubmit();
-        }
+        if (mounted) failJob(job, err);
       }
     }
 
@@ -2481,8 +2152,10 @@
         const id = String(entry.jobId);
         if (seen.has(id)) return;
         seen.add(id);
+        jobSeq = Math.max(jobSeq + 1, Number(entry.seq) || 0);
         state.jobs.push({
           id,
+          seq: jobSeq,
           payload: entry.payload || {},
           ratio: entry.ratio || null,
           tier: entry.tier || null,
@@ -2497,7 +2170,7 @@
         safeSession(JOB_KEY, null);
         return false;
       }
-      state.jobs.sort(compareJobsNewestFirst);
+      state.batchId = saved.batchId || crypto.randomUUID();
       persistJobs();
       renderSheet();
       renderRefStrip();
@@ -2577,7 +2250,6 @@
       if (els.prompt && detail.prompt != null) {
         els.prompt.value = String(detail.prompt);
         updatePromptCount();
-        syncPromptHeight(true);
       }
       if (els.negative && detail.negative != null) els.negative.value = String(detail.negative);
       if (detail.count != null) {
@@ -2613,7 +2285,7 @@
 
     function refreshLightboxAfterDelete(previousKey, oldIndex) {
       if (!state.lightboxOpen) return;
-      const list = filterHistory(doneItems());
+      const list = doneItems();
       if (!list.length) {
         closeLightbox();
         return;
@@ -2744,10 +2416,6 @@
           };
         });
         record.thumb = thumb;
-        const shell = doneCells.get(recordKeyFor(record));
-        if (mounted && shell?.image === image && state.history.includes(record)) {
-          image.src = thumbUrl(record);
-        }
       } catch (_) {
         // Thumbnail caching is optional. A quota error must keep the metadata.
       } finally {
@@ -2761,6 +2429,7 @@
         if (!mounted) return;
         const pending = new Set(state.history.map(recordKeyFor));
         state.history.push(...rows.filter((row) => !pending.has(recordKeyFor(row))));
+        selectStoredBatch();
         renderSheet();
         return true;
       } catch (_) {
@@ -2793,16 +2462,12 @@
       if (records.length) {
         const keys = new Set(state.history.map(recordKeyFor));
         state.history.push(...records.filter((r) => !keys.has(r.id)));
-        resetFilter();
+        if (!state.jobs.length && !state.failures.length && !state.lightboxOpen) {
+          replaceBatch(null);
+          selectStoredBatch();
+        }
         renderSheet();
       }
-    }
-
-    function resetFilter() {
-      els.stage.classList.remove('expand-ideas');
-      els.search.value = '';
-      state.limit = PAGE_SIZE;
-      els.stage.scrollTop = 0;
     }
 
     async function clearHistory() {
@@ -2816,7 +2481,7 @@
       const remaining = new Set(state.history.map(recordKeyFor));
       state.results = state.results.filter((item) => remaining.has(item.key));
       cleared.forEach(revokeHistoryThumb);
-      resetFilter();
+      if (!state.jobs.length && !state.results.length && !state.failures.length) state.batchId = null;
       renderSheet();
     }
 
@@ -2842,10 +2507,7 @@
       if (els.prompt) els.prompt.value = '';
       if (els.negative) els.negative.value = '';
       state.prefill = null;
-      state.lastError = null;
-      state.lastErrorDetail = null;
-      state.results = [];
-      state.failures = [];
+      if (!state.jobs.length) replaceBatch(null);
       refEpoch++;
       state.refImages = [];
       renderRefStrip();
@@ -2853,7 +2515,6 @@
       setAdvanced(false);
       renderSheet();
       updatePromptCount();
-      syncPromptHeight(true);
       updateCount();
       savePrefs();
       if (els.prompt) els.prompt.focus({ preventScroll: true });
@@ -2904,7 +2565,7 @@
         savePrefs();
         closeChip(els.modelChip);
       });
-      on(els.prompt, 'input', onPromptInput);
+      on(els.prompt, 'input', updatePromptCount);
       on(els.prompt, 'beforeinput', onPromptBeforeInput);
       on(els.prompt, 'paste', onPromptPaste);
       on(els.promptFromWork, 'click', () => {
@@ -2921,7 +2582,6 @@
         refEpoch++;
         state.refImages = [];
         renderRefStrip();
-        syncPromptHeight(false);
       });
       on(els.refList, 'click', (event) => {
         const rm = event.target.closest && event.target.closest('[data-ref-remove]');
@@ -2929,7 +2589,6 @@
           const id = Number(rm.dataset.refRemove);
           state.refImages = state.refImages.filter((item) => item.id !== id);
           renderRefStrip();
-          syncPromptHeight(false);
           return;
         }
         const addMore = event.target.closest && event.target.closest('[data-ref-add-more]');
@@ -2941,53 +2600,29 @@
           if (els.refInput) els.refInput.click();
         }
       });
-      on(els.composer, 'dragover', (event) => {
-        const dt = event.dataTransfer;
-        if (!dt || !Array.from(dt.types || []).includes('Files')) return;
-        event.preventDefault();
-        if (els.composer) els.composer.dataset.dragOver = 'true';
-      });
-      on(els.composer, 'dragleave', (event) => {
-        if (!els.composer) return;
-        if (event.relatedTarget && els.composer.contains(event.relatedTarget)) return;
-        delete els.composer.dataset.dragOver;
-      });
-      on(els.composer, 'drop', (event) => {
-        if (els.composer) delete els.composer.dataset.dragOver;
-        const files = event.dataTransfer && event.dataTransfer.files;
-        if (!files || !files.length) return;
-        const images = Array.from(files).filter((file) => String(file.type || '').startsWith('image/'));
-        if (!images.length) return;
-        event.preventDefault();
-        void addReferenceFiles(images);
-      });
-      on(els.grip, 'pointerdown', startGripDrag, { passive: false });
-      on(els.grip, 'pointermove', moveGripDrag, { passive: false });
-      on(window, 'pointerup', endGripDrag);
-      on(window, 'pointercancel', endGripDrag);
-      on(els.grip, 'dblclick', (event) => {
-        event.preventDefault();
-        resetPromptHeight();
-      });
-      on(els.grip, 'keydown', onGripKeydown);
-      const fitPrompt = () => {
-        if (mounted && els.prompt) syncPromptHeight(false);
-      };
-      on(window, 'resize', fitPrompt);
-      if (window.ResizeObserver) {
-        // Model quality controls or reference images can add a row without a window resize.
-        let resizeFrame = 0;
-        const observer = new ResizeObserver(() => {
-          cancelAnimationFrame(resizeFrame);
-          resizeFrame = requestAnimationFrame(fitPrompt);
-        });
-        observer.observe($('.quality-row', root));
-        observer.observe($('.gen-composer__meta', root));
-        listeners.signal.addEventListener('abort', () => {
-          observer.disconnect();
-          cancelAnimationFrame(resizeFrame);
-        }, { once: true });
+      const content = $('.content', root);
+      function dragOver(active) {
+        for (const el of [content, els.composer]) {
+          if (active) el.dataset.dragOver = 'true';
+          else delete el.dataset.dragOver;
+        }
       }
+      on(content, 'dragover', event => {
+        if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return;
+        event.preventDefault();
+        dragOver(true);
+      });
+      on(content, 'dragleave', event => {
+        if (!(event.relatedTarget instanceof Node) || !content.contains(event.relatedTarget)) dragOver(false);
+      });
+      on(content, 'drop', event => {
+        dragOver(false);
+        const files = Array.from(event.dataTransfer?.files || []);
+        if (!files.length) return;
+        event.preventDefault();
+        const images = files.filter(file => String(file.type || '').startsWith('image/'));
+        if (images.length) void addReferenceFiles(images);
+      });
       on(els.advancedToggle, 'click', (event) => {
         if (els.advancedToggle && els.advancedToggle.tagName === 'DETAILS') return;
         event.preventDefault();
@@ -2998,10 +2633,10 @@
           setAdvanced(!!els.advancedToggle.open);
         }
       });
-      [els.modelChip, els.ratio, els.tier, els.quality, els.advancedToggle].forEach(bindChipDismiss);
+      [els.modelChip, els.tier, els.quality, els.advancedToggle].forEach(bindChipDismiss);
       on(document, 'pointerdown', (event) => {
         const target = event.target;
-        [els.modelChip, els.ratio, els.tier, els.quality, els.advancedToggle].forEach((el) => {
+        [els.modelChip, els.tier, els.quality, els.advancedToggle].forEach((el) => {
           if (el && el.tagName === 'DETAILS' && el.open && !el.contains(target)) closeChip(el);
         });
         if (els.advancedToggle && els.advancedToggle.tagName !== 'DETAILS' && state.advancedOpen) {
@@ -3020,7 +2655,6 @@
         state.ratio = btn.dataset.ratio;
         renderChoices();
         savePrefs();
-        if (els.ratio && els.ratio.tagName === 'DETAILS') els.ratio.open = false;
       });
       on(els.tier, 'click', (event) => {
         const btn = event.target.closest && event.target.closest('[data-tier]');
@@ -3077,11 +2711,9 @@
             toast(errText('RATE_LIMITED'), true);
             return;
           }
-          state.failures = state.failures.filter((row) => row !== failure);
-          renderSheet();
           if (failure.payload && failure.payload.providerId && failure.payload.modelId
             && failure.payload.width && failure.payload.height) {
-            void launch(failure.payload, failure.ratio, failure.tier);
+            void launch(failure.payload, failure.ratio, failure.tier, failure);
           } else {
             submit();
           }
@@ -3099,17 +2731,6 @@
         event.preventDefault();
         const item = doneItems().find((row) => row.key === cell.dataset.cellKey);
         if (item) openLightbox(item);
-      });
-      on(els.search, 'input', () => {
-        state.limit = PAGE_SIZE;
-        els.stage.scrollTop = 0;
-        renderSheet();
-      });
-      on(els.more, 'click', () => {
-        const previous = state.limit;
-        state.limit += PAGE_SIZE;
-        renderSheet();
-        $$('[data-cell-key]', els.sheet)[previous]?.focus({ preventScroll: true });
       });
       on(els.lightbox, 'click', (event) => {
         if (event.target === els.lightbox) {
@@ -3177,7 +2798,7 @@
             closeLightbox();
             return;
           }
-          const openChip = [els.modelChip, els.ratio, els.tier, els.quality, els.advancedToggle]
+          const openChip = [els.modelChip, els.tier, els.quality, els.advancedToggle]
             .find((el) => el && el.tagName === 'DETAILS' && el.open);
           if (openChip) {
             event.preventDefault();
@@ -3210,7 +2831,6 @@
       on(document, 'realmedia:lang', () => {
         if (!mounted) return;
         syncModel();
-        syncGripAria();
         renderRefStrip();
         renderSheet();
         if (state.lightboxOpen) renderLightbox();
@@ -3220,7 +2840,7 @@
     function init() {
       cacheElements();
       if (!root) root = document.querySelector('[data-view="generate"]');
-      initPromptHeight();
+      els.prompt.maxLength = MAX_PROMPT;
       bind();
       renderRefStrip();
       renderSheet();
@@ -3245,11 +2865,9 @@
       setLightbox(false);
       thumbUrls.forEach((url) => URL.revokeObjectURL(url));
       thumbUrls.clear();
-      doneCells.clear();
+      canvasCells.clear();
       els.sheet.replaceChildren();
       closeAllChips();
-      state.lastError = null;
-      state.lastErrorDetail = null;
     }
 
     function listenCleanup() {
