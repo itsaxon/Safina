@@ -66,7 +66,7 @@ export function registerMedia(resources = path.join(app.isPackaged ? process.res
     try {
       return await (await getStudio()).request(request);
     } catch {
-      return new Response('Cannot open the image studio. Check local storage.', { status: 500 });
+      return new Response('Cannot open image tools. Check local storage.', { status: 500 });
     }
   });
 
@@ -107,7 +107,7 @@ export function registerMedia(resources = path.join(app.isPackaged ? process.res
       throw new Error('Invalid media request');
     }
     const result = await dialog.showOpenDialog(win, kind === 'gallery' ? {
-      properties: ['openDirectory'], title: 'REAL MEDIA · works.js',
+      properties: ['openDirectory'], title: '导入图库 · 选择包含 works.js 的文件夹',
     } : {
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'PNG, JPEG, WebP', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],

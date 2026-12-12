@@ -144,10 +144,13 @@ async function verify() {
     await click('.home-shortcuts button:nth-child(3)');
     await studio('generate', `document.querySelector('#gen-prompt')?.clientHeight > 0 &&
       document.querySelector('#gen-submit')?.clientWidth > 0 &&
-      document.querySelectorAll('#gen-model-menu button[data-gen-model]').length > 0`);
+      document.querySelectorAll('#gen-model-menu button[data-gen-model]').length > 0 &&
+      document.querySelectorAll('#ideas button').length === 4 &&
+      document.querySelector('link[rel=stylesheet]')?.getAttribute('href') === 'creator.css' &&
+      (async () => { const sample = new Image(); sample.src = 'inspiration.png'; await sample.decode(); return sample.naturalWidth > 0; })()`);
     console.log('  OK  Isolated generation frame, prompt and model catalogue');
     await click('.media-selector button:nth-child(2)');
-    await studio('prompt', `Boolean(document.querySelector('#grid'))`);
+    await studio('prompt', `Boolean(document.querySelector('#grid') && document.querySelector('#favorites'))`);
     await until('empty gallery', `document.querySelectorAll('.media-start button').length === 2`);
     console.log('  OK  Isolated gallery frame and empty library');
     await click('.side-brand-btn');

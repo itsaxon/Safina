@@ -6,6 +6,15 @@
    * from the values passed to t(). Elements carry data-i18n="key" (inner HTML) and
    * data-i18n-attr="attr:key,attr:key". Anything drawn by script listens for the realmedia:lang event. */
   const D = {
+    createImages: ['Create images', '画像を作成', '图像创作'],
+    imageSettings: ['Generation settings', '生成設定', '生成设置'],
+    resetDraft: ['Reset', 'リセット', '重新开始'],
+    chooseGallery: ['From gallery', 'ギャラリーから選択', '从图库选择'],
+    inspiration: ['Ideas', 'アイデア', '灵感示例'],
+    estimate: ['Est.', '見積もり', '预计'],
+    providers: ['Image providers', '画像サービス', '图像服务'],
+    setKeys: ['Manage API keys', 'API キー管理', '管理 API 密钥'],
+    attachChat: ['Attach to chat', 'チャットに添付', '添加到对话'],
     // home
     index: ['Index', 'トップ', '首页'],
     live: ['Live', '公開中', '开放中'],
@@ -95,8 +104,9 @@
 
     // generate workbench
     genSettings: ['Settings', '設定', '设置'],
+    keyNotSet: ['Not configured', '未設定', '未配置'],
     genKeyOn: ['Key detected', 'キー検出済み', '密钥已配置'],
-    genKeyOff: ['Key missing', 'キー未設定', '未配置密钥'],
+    genKeyOff: ['Set up API key', 'キー未設定', '配置 API 密钥'],
     genNew: ['New', '新規', '新建'],
     genComposerAria: ['Prompt composer', 'プロンプト入力', '提示词输入'],
     genJobs: ['Jobs', '生成状況', '生成任务'],
@@ -114,7 +124,7 @@
     genModel: ['Model', 'モデル', '模型'],
     genSize: ['Size', 'サイズ', '尺寸'],
     genPrompt: ['Prompt', 'プロンプト', '提示词'],
-    genPromptPh: ['Describe the image you want…', '画像の内容を書いてください…', '描述你想要的图片…'],
+    genPromptPh: ['Describe the image you want to create…', '画像の内容を書いてください…', '描述画面、风格和细节，或拖入参考图…'],
     genPaste: ['Paste', '貼り付け', '粘贴'],
     genClearPrompt: ['Clear', 'クリア', '清空'],
     genFromWork: ['Browse gallery', '作品を見る', '浏览作品'],
@@ -171,7 +181,7 @@
     genRestoring: ['Restoring…', '復元中…', '正在恢复…'],
     genRestored: ['Restored {n} images', '{n} 枚を復元しました', '已恢复 {n} 张图片'],
     genUpToDate: ['No additional images on disk', '復元できる画像はありません', '本机没有需要补回的图片'],
-    genRestoreError: ['Could not read local images. Check the studio folder.', '端末の画像を読み取れません。サーバーを確認してください。', '无法读取本机存档，请检查工作室目录及其权限。'],
+    genRestoreError: ['Could not read local images. Check the image folder.', '端末の画像を読み取れません。サーバーを確認してください。', '无法读取本机存档，请检查图像创作目录及其权限。'],
     genStorageError: ['Generation history unavailable. Check storage space and permissions.', 'ブラウザーの保存容量と権限を確認してください。', '无法读写生成历史，请检查存储空间和权限。'],
     genClearConfirm: ['Clear all generation history in Safina? Originals saved on disk will be kept.', 'このブラウザーの生成履歴をすべて消去しますか？ディスクに保存済みの元画像は残ります。', '清空 Safina 中的全部生成历史？已存到本机的原图会保留。'],
     genSearch: ['Search prompts or models', 'プロンプトやモデルを検索', '搜索提示词或模型'],
@@ -191,13 +201,13 @@
     genSpend: ['Spend', '使用額', '花费'],
     genSpendLimit: ['Session limit', 'セッション上限', '会话上限'],
     genSpendUsed: ['Spent this session', '今回の使用額', '本次已用'],
-    genDrawerNote: ['Use API keys in the studio toolbar to configure the built-in providers.',
+    genDrawerNote: ['Use API keys in the image toolbar to configure the built-in providers.',
       'ツールバーから API キーを設定できます。',
-      '请在工作室顶部的「API 密钥」中配置内置服务。'],
-    errKeyMissing: ['Set an API key in the studio toolbar or provide the environment variable.',
+      '请在图像创作顶部的「API 密钥」中配置内置服务。'],
+    errKeyMissing: ['Set an API key in the image toolbar or provide the environment variable.',
       'API キーを設定してください。',
-      '请在工作室顶部配置 API 密钥，或设置对应环境变量。'],
-    errAuth: ['The key was rejected. Check it and try again.', 'キーが拒否されました。確認して再試行してください。', 'Key 被拒绝了，请检查后重试。'],
+      '请在图像创作顶部配置 API 密钥，或设置对应环境变量。'],
+    errAuth: ['The key was rejected. Check it and try again.', 'キーが拒否されました。確認して再試行してください。', 'API 密钥无效，请检查后重试。'],
     errQuota: ['The account has no quota left.', 'アカウントの利用枠が残っていません。', '账户额度已用完。'],
     errBlocked: ['The model declined this prompt. Try rephrasing it.', 'モデルがこのプロンプトを拒否しました。表現を変えてお試しください。', '模型拒绝了这个提示词，换个说法试试。'],
     errTimeout: ['The provider timed out. Try again.', 'プロバイダーがタイムアウトしました。もう一度お試しください。', '提供商响应超时，请重试。'],
@@ -308,7 +318,6 @@
     t, tx, has, apply, errText, failText,
     // the English tagline and intro live in data.js
     setEn(key, text) { if (D[key] && text) D[key][0] = text; },
-    // swap the words; the switch in app.js wraps this in the transition
     set(next) {
       if (!LANGS.includes(next) || next === lang) return false;
       lang = next;

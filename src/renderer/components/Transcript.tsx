@@ -18,9 +18,10 @@ import type {
 } from '@shared/types';
 import { localizeNotice, type Dict } from '../i18n';
 import type { PendingMessage, SendKeyMode } from '../ui-types';
-import { basename, formatTokens, shortModel } from '../utils';
+import { formatTokens, shortModel } from '../utils';
 import Markdown from './Markdown';
 import type { PreviewSnippetPayload } from './Markdown';
+import SafinaLogo from './SafinaLogo';
 import WorkTimeline from './WorkTimeline';
 import { createTranscriptSelector } from '../transcript';
 
@@ -443,8 +444,6 @@ const Transcript = memo(function Transcript({
     setEditingSeq(seq);
   }, [pauseFollowing]);
 
-  const folder = basename(session.cwd);
-
   if (isEmpty) {
     return (
       <div className="transcript-area">
@@ -459,10 +458,9 @@ const Transcript = memo(function Transcript({
               </span>
             </>
           ) : (
-            <>
-              <h2 className="empty-title">{dict.homeGreeting}</h2>
-              {folder ? <p className="empty-hint mono">{folder}</p> : null}
-            </>
+            <h2 className="home-avatar-wrap">
+              <SafinaLogo className="home-avatar" alt={dict.appName} />
+            </h2>
           )}
         </div>
       </div>

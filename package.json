@@ -1,6 +1,6 @@
 {
   "name": "pi-studio",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Safina — minimalist desktop studio for the local pi coding agent",
   "author": "itsaxon",
@@ -93,8 +93,9 @@
         "from": "resources/real-media",
         "to": "real-media",
         "filter": [
-          "*.js", "*.css", "*.html", "*.svg", "*.png", "desktop.cjs",
-          "assets/**/*", "prompts/*.json", "server/**/*.mjs",
+          "desktop.cjs", "server/**/*.mjs",
+          "index.html", "generate.js", "i18n.js", "creator.js", "creator.css", "inspiration.png",
+          "gallery.html", "gallery.js", "gallery.css",
           "LICENSE", "NOTICE", "providers.local.example.json", "!works.js"
         ]
       }

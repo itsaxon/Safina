@@ -155,10 +155,9 @@ export default function HomeView({
       ) : null}
 
       <div className="home-center">
-        <div className="home-avatar-wrap">
+        <h1 className="home-avatar-wrap">
           <SafinaLogo className="home-avatar" alt={dict.appName} />
-          <h1 className="home-greeting">{dict.homeGreeting}</h1>
-        </div>
+        </h1>
         <div className="home-dock">
           <div className="home-scope-shelf" ref={projMenuRef}>
             <button

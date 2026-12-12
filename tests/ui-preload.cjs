@@ -33,7 +33,10 @@ localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({ runningSubmit: 'foll
 contextBridge.exposeInMainWorld('pi', {
   mediaKeys: (provider, key) => ipcRenderer.invoke('pi:media:keys', provider, key),
   importMedia: (kind) => ipcRenderer.invoke('pi:media:import', kind),
-  info: async () => ({ platform: 'win32', homeDir, version: '0.1.0' }),
+  info: async () => ({ platform: 'win32', homeDir, version: '0.2.1' }),
+  getWorkspaceDiff: async (cwd) => ({
+    cwd, isGitRepo: true, branch: 'main', totalAdditions: 0, totalDeletions: 0, files: [],
+  }),
   listGlobalModels: async () => defaults,
   listModels: async () => defaults.models,
   listSessions: async () => sessions,

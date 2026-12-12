@@ -69,7 +69,6 @@
     more: 'gen-more',
     empty: 'gen-empty',
     noMatch: 'gen-no-match',
-    example: 'gen-example',
     lbNo: 'gen-lb-no',
     lbPrompt: 'gen-lb-prompt',
     metaCreated: 'gen-meta-created',
@@ -80,7 +79,6 @@
     modelName: 'gen-model-current',
     prompt: 'gen-prompt',
     promptCount: 'gen-prompt-count',
-    promptPaste: 'gen-prompt-paste',
     promptClear: 'gen-prompt-clear',
     promptFromWork: 'gen-prompt-from-work',
     refDock: 'gen-ref-dock',
@@ -466,67 +464,6 @@
     }
   }
 
-  // The PROMPT grid is built once during page start, so a newly synced work is
-  // not in the DOM yet. Never reload under the user: wait until PROMPT opens.
-  let galleryNeedsRefresh = false;
-
-  // works.js is served with max-age=3600. Warm it with a cache-bypassing fetch
-  // before reloading, otherwise the new work is missing from the fresh page.
-  async function reloadAfterGallerySync() {
-    try {
-      await fetch('works.js', { cache: 'reload' });
-    } catch (_) { /* reload anyway; the next navigation can retry */ }
-    location.reload();
-  }
-
-  // A static two-ink halftone for the empty sheet. Vary dot radii along
-  // successive ridgelines, fading to the paper at the edges. Draw only once.
-  function drawLandscape(canvas) {
-    if (canvas.dataset.ready) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    canvas.dataset.ready = 'true';
-    const { sin, cos, pow, PI } = Math;
-    const dot = (x, y, radius) => {
-      ctx.moveTo(x + radius, y);
-      ctx.arc(x, y, radius, 0, 2 * PI);
-    };
-    ctx.translate(900, 0);
-    ctx.fillStyle = '#ff7346';
-    ctx.beginPath();
-    for (let y = -122; y <= 122; y += 5) {
-      for (let x = -122; x <= 122; x += 5) {
-        if (x * x + y * y < 14884) dot(x, y + 161, 2.8 - 0.85 * (y / 122));
-      }
-    }
-    ctx.fill();
-    for (let layer = 0; layer < 5; layer++) {
-      const ridge = (x) => {
-        const t = x / 165 + layer * 1.63;
-        return 187 + layer * 47 + 51 * cos(t) + 20 * sin(2.65 * t + layer)
-          + 9 * cos(4.9 * t + layer) + 4 * sin(t * 10.2) + 2 * sin(t * 19);
-      };
-      ctx.fillStyle = '#101011';
-      ctx.beginPath();
-      ctx.moveTo(-900, 500);
-      for (let x = -900; x <= 900; x += 2) ctx.lineTo(x, ridge(x));
-      ctx.lineTo(900, 500);
-      ctx.fill();
-      ctx.fillStyle = ['#89888a', '#b9b9b9', '#dad9d6', '#ecebe7', '#bdbdbb'][layer];
-      ctx.beginPath();
-      for (let i = 0; i < 55; i++) {
-        for (let x = -900 + (i % 2) * 4; x < 900; x += 8) {
-          const y = ridge(x) + 5 + i * 6;
-          const light = .79 + .17 * sin(x / 52 + layer * 3.4 - i * .12);
-          const fade = pow(cos(x / 1800 * PI), .84) * clamp((490 - y) / 92, 0, 1);
-          const r = (3.9 - i * .11) * light * fade;
-          if (r > .42) dot(x, y, r);
-        }
-      }
-      ctx.fill();
-    }
-  }
-
   function createController(root) {
     const els = {};
     const listeners = new AbortController();
@@ -611,7 +548,7 @@
       if (/Mac|iPhone|iPad/.test(navigator.platform)) setText($('.gen-shortcut', root), '⌘ ↵');
       els.restore.disabled = false;
       setText($('span', els.restore), tx('genRestore'));
-      els.restore.hidden = !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+      els.restore.hidden = location.origin !== 'safina-media://studio';
       els.genView = document.querySelector('[data-view="generate"]');
       els.historyClear = document.getElementById('gen-history-clear');
       const advancedId = els.advancedToggle && els.advancedToggle.getAttribute('aria-controls');
@@ -685,7 +622,7 @@
     function updateSubmit() {
       if (!els.submit) return;
       const model = currentModel();
-      els.submit.disabled = !currentProvider()
+      els.submit.disabled = !els.prompt.value.trim() || !currentProvider()
         || !model
         || !state.width
         || !state.height
@@ -698,7 +635,8 @@
 
     function updatePromptCount() {
       const length = (els.prompt && els.prompt.value || '').length;
-      els.example.hidden = !!els.prompt.value.trim();
+      els.composer.classList.toggle('has-prompt', !!els.prompt.value.trim());
+      updateSubmit();
       els.promptClear.disabled = !length;
       const over = length > MAX_PROMPT;
       setText(els.promptCount, `${length} / ${MAX_PROMPT}`);
@@ -941,27 +879,6 @@
       }
     }
 
-    function makeRefIcon() {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('class', 'gen-refslot__ico');
-      svg.setAttribute('viewBox', '0 0 24 24');
-      svg.setAttribute('aria-hidden', 'true');
-      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      rect.setAttribute('x', '3.5');
-      rect.setAttribute('y', '4.5');
-      rect.setAttribute('width', '17');
-      rect.setAttribute('height', '15');
-      rect.setAttribute('rx', '1.5');
-      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      dot.setAttribute('cx', '9');
-      dot.setAttribute('cy', '9.5');
-      dot.setAttribute('r', '1.35');
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', 'M4.5 16.5l4.5-4.5 3.4 3.4 2.6-2.6 4.5 4.2');
-      svg.append(rect, dot, path);
-      return svg;
-    }
-
     function renderRefStrip() {
       const items = state.refImages;
       if (els.refClear) els.refClear.hidden = !items.length;
@@ -978,7 +895,11 @@
         lbl.className = 'gen-refslot__lbl mono';
         lbl.dataset.i18n = 'genRefImage';
         lbl.textContent = tx('genRefImage');
-        slot.append(makeRefIcon(), lbl);
+        const plus = document.createElement('span');
+        plus.textContent = '+';
+        plus.className = 'ref-plus';
+        plus.setAttribute('aria-hidden', 'true');
+        slot.append(plus, lbl);
         els.refList.appendChild(slot);
         return;
       }
@@ -1353,6 +1274,11 @@
       updateSubmit();
     }
 
+    function providerName(provider) {
+      if (provider.id === 'ark' && I18N.lang === 'en') return 'Volcengine Ark';
+      return provider.label || provider.id;
+    }
+
     function renderKeyState() {
       const provider = currentProvider();
       if (els.keystate) {
@@ -1362,7 +1288,7 @@
         const label = Array.from(els.keystate.children).find((child) => child.tagName === 'SPAN') || null;
         if (label) {
           label.dataset.i18n = on ? 'genKeyOn' : 'genKeyOff';
-          setText(label, tx(on ? 'genKeyOn' : 'genKeyOff'));
+          setText(label, tx(label.dataset.i18n));
         } else {
           setText(els.keystate, provider ? tx(on ? 'genKeyOn' : 'genKeyOff') : '—');
         }
@@ -1384,12 +1310,13 @@
             led.setAttribute('aria-hidden', 'true');
             const env = document.createElement('span');
             env.className = 'gen-drawer__keyenv mono';
-            env.textContent = item.envVar || item.label || item.id;
+            env.textContent = providerName(item);
+            if (item.envVar) env.title = item.envVar;
             const label = document.createElement('span');
             label.className = 'gen-drawer__keyst mono';
             if (provider && item.id === provider.id) label.dataset.genKeyLabel = '';
-            label.dataset.i18n = on ? 'genKeyOn' : 'genKeyOff';
-            label.textContent = tx(on ? 'genKeyOn' : 'genKeyOff');
+            label.dataset.i18n = on ? 'genKeyOn' : 'keyNotSet';
+            label.textContent = tx(label.dataset.i18n);
             row.append(led, env, label);
             els.drawerKey.appendChild(row);
           });
@@ -1410,7 +1337,9 @@
 
     function modelText(model) {
       if (!model) return '—';
-      return String(model.label || model.id).toUpperCase();
+      return String(model.label || model.id).replace(/^SEEDREAM\b/, 'Seedream')
+        .replace(/^GPT IMAGE\b/, 'GPT Image')
+        .replace(/\b(PRO|FLASH|SUNBURST|FLARE)$/, word => word[0] + word.slice(1).toLowerCase());
     }
 
     function renderModelSelect() {
@@ -1436,7 +1365,7 @@
           dot.className = `gen-led gen-led--${entry.keyPresent ? 'on' : 'off'}`;
           dot.setAttribute('aria-hidden', 'true');
           const name = document.createElement('span');
-          name.textContent = entry.label || entry.id;
+          name.textContent = providerName(entry);
           heading.append(dot, name);
           menu.appendChild(heading);
         }
@@ -1586,6 +1515,11 @@
       return 'armed';
     }
 
+    function cancelLabel(job) {
+      if (!job.canceling) return tx('genCancel');
+      return I18N.lang === 'zh' ? '正在取消…' : 'Canceling…';
+    }
+
     function startTick() {
       clearInterval(state.tickTimer);
       state.tickTimer = setInterval(() => {
@@ -1669,8 +1603,10 @@
         row.dataset.state = jobState(job);
         const pct = Math.round(clamp(Number(job.job?.progress) || 0, 0, 1) * 100);
         setText($('.gen-job__meta', row), duration(jobElapsed(job)) + ' · ' + pct + '%');
-        setText($('.gen-job__state', row), tx(jobState(job) === 'armed' ? 'genStatusQueue' : 'genRunning'));
-        $('button', row).setAttribute('aria-label', tx('genCancel'));
+        setText($('.gen-job__state', row), job.canceling ? cancelLabel(job)
+          : tx(jobState(job) === 'armed' ? 'genStatusQueue' : 'genRunning'));
+        $('button', row).disabled = !!job.canceling;
+        $('button', row).setAttribute('aria-label', cancelLabel(job));
         if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
       });
       existing.forEach((row) => row.remove());
@@ -1783,6 +1719,10 @@
       cell.tabIndex = 0;
       cell.setAttribute('role', 'button');
       image.alt = itemPrompt(item).slice(0, 160);
+      const caption = document.createElement('span');
+      caption.className = 'caption';
+      caption.textContent = image.alt;
+      cell.appendChild(caption);
       const { record, url } = item;
       image.onload = () => {
         if (record && !record.thumb) void cachePreview(record, image);
@@ -1817,7 +1757,9 @@
         paintElapsed(shell.elapsed, jobElapsed(job));
       }
       shell.cancel.dataset.jobCancel = job.id;
-      shell.cancel.setAttribute('aria-label', tx('genCancel'));
+      shell.cancel.disabled = !!job.canceling;
+      setText(shell.cancel, cancelLabel(job));
+      shell.cancel.setAttribute('aria-label', cancelLabel(job));
     }
 
     function renderErrorCell(shell, failure) {
@@ -1892,7 +1834,7 @@
       if (!els.more.hidden) setText(els.more, tx('genMore', { n: items.length - state.limit }));
       els.noMatch.hidden = !all.length || !!items.length;
       els.empty.hidden = !!entries.length || !!all.length;
-      if (!els.empty.hidden) drawLandscape($('.gen-landscape', els.empty));
+      els.stage.classList.toggle('has-results', els.empty.hidden);
       syncHistoryClear();
       updateSubmit();
     }
@@ -2200,7 +2142,7 @@
         image.alt = String(itemPrompt(item) || tx('genImageAlt')).slice(0, 180);
         setText(els.lbDownload, tx(item.url ? 'genDownload' : 'genPreviewOnly'));
       }
-      setText(els.metaModel, String(item.modelLabel || item.modelId || '—').toUpperCase());
+      setText(els.metaModel, modelText({ label: item.modelLabel, id: item.modelId || '—' }));
       setText(
         els.metaSize,
         item.width && item.height ? `${item.width} × ${item.height}` : '—',
@@ -2380,6 +2322,15 @@
       stopJob(job, false);
       state.jobs = state.jobs.filter((item) => item !== job);
       persistJobs();
+      // jobs.mjs also reports a canceled job as failed, including after a reload.
+      if (err?.code === 'BAD_REQUEST' && err.message === '任务已取消') {
+        renderSheet();
+        renderRefStrip();
+        renderJobs();
+        void loadSpend();
+        toast(I18N.lang === 'zh' ? '已取消生成。' : 'Generation canceled.');
+        return;
+      }
       addFailure(job, err);
     }
 
@@ -2444,10 +2395,12 @@
 
     async function pollJob(job) {
       if (!mounted || !job || !state.jobs.includes(job)) return;
-      job.abort = new AbortController();
+      const abort = new AbortController();
+      job.abort = abort;
       try {
-        const data = await api(`/api/jobs/${encodeURIComponent(job.id)}`, { signal: job.abort.signal });
-        if (!mounted || !state.jobs.includes(job)) return;
+        const signal = job.canceling ? AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]) : abort.signal;
+        const data = await api(`/api/jobs/${encodeURIComponent(job.id)}`, { signal });
+        if (!mounted || abort.signal.aborted || !state.jobs.includes(job)) return;
         job.abort = null;
         job.failures = 0;
         const beforeState = jobState(job);
@@ -2469,6 +2422,7 @@
         }
         if (job.job.state === 'succeeded') {
           finishJob(job, job.job);
+          if (job.canceling) toast(I18N.lang === 'zh' ? '图片已生成，已保留结果。' : 'Generation finished before cancellation. The image was kept.');
           return;
         }
         if (job.job.state === 'failed') {
@@ -2477,7 +2431,7 @@
         }
         job.timer = setTimeout(() => pollJob(job), POLL_MS);
       } catch (err) {
-        if (!mounted || !state.jobs.includes(job) || (err && err.name === 'AbortError')) return;
+        if (!mounted || abort.signal.aborted || !state.jobs.includes(job)) return;
         job.abort = null;
         job.failures = (job.failures || 0) + 1;
         if (Number(err && err.status) === 404 || job.failures >= 3) {
@@ -2518,8 +2472,7 @@
       }
       const provider = state.providers.find((p) => p.id === payload.providerId);
       if (provider && !provider.keyPresent) {
-        openDrawer();
-        toast(errText('KEY_MISSING'), true);
+        parent.postMessage({ type: 'studio:keys', provider: provider.id }, '*');
         return;
       }
       if (payload.prompt && promptTooLong(payload.prompt)) {
@@ -2537,6 +2490,7 @@
       clearFailures({ render: false });
       resetFilter();
       renderSheet();
+      els.stage.classList.remove('expand-ideas');
       state.launching += 1;
       updateSubmit();
       renderStatus();
@@ -2666,18 +2620,25 @@
 
     async function cancelJobById(id) {
       const job = state.jobs.find((item) => item.id === id);
-      if (!job) return;
+      if (!mounted || !job || job.canceling) return;
+      job.canceling = true;
       stopJob(job, true);
-      state.jobs = state.jobs.filter((item) => item !== job);
-      persistJobs();
       renderSheet();
-      renderRefStrip();
       renderJobs();
+      // POST also returns ok for finished jobs. Keep the session entry until a
+      // fresh poll confirms the outcome, even if the POST response was lost.
       try {
-        await api(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
-      } catch (_) { /* local stop still wins */ }
-      void loadSpend();
-      updateSubmit();
+        await api(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST', signal: AbortSignal.timeout(10000) });
+      } catch (_) { /* poll below reconciles the server's actual state */ }
+      if (!mounted || !state.jobs.includes(job)) return;
+      job.failures = 0;
+      await pollJob(job);
+      if (!mounted || !state.jobs.includes(job)) return;
+      job.canceling = false;
+      renderSheet();
+      renderJobs();
+      toast(I18N.lang === 'zh' ? '尚未确认取消，将继续检查生成状态。'
+        : 'Cancellation was not confirmed. Checking the job again.', true);
     }
 
     function resumeJob() {
@@ -3161,42 +3122,10 @@
       link.remove();
     }
 
-    function insertAtCursor(textarea, text) {
-      if (!textarea) return;
-      const start = textarea.selectionStart == null ? textarea.value.length : textarea.selectionStart;
-      const end = textarea.selectionEnd == null ? textarea.value.length : textarea.selectionEnd;
-      textarea.value = `${textarea.value.slice(0, start)}${text}${textarea.value.slice(end)}`;
-      const caret = start + text.length;
-      textarea.setSelectionRange(caret, caret);
-      textarea.focus();
-    }
-
-    async function pastePrompt() {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text && els.prompt) {
-          const start = els.prompt.selectionStart == null
-            ? els.prompt.value.length : els.prompt.selectionStart;
-          const end = els.prompt.selectionEnd == null
-            ? els.prompt.value.length : els.prompt.selectionEnd;
-          if (els.prompt.value.length - (end - start) + text.length > MAX_PROMPT) {
-            warnPromptLimit();
-            return;
-          }
-          insertAtCursor(els.prompt, text);
-          updatePromptCount();
-          syncPromptHeight(true);
-          revealPromptCaret();
-        }
-      } catch (_) {
-        if (els.prompt) els.prompt.focus();
-      }
-    }
-
     function bind() {
       on(els.settingsOpen, 'click', () => openDrawer());
       on(els.drawerClose, 'click', () => setDrawer(false));
-      on(els.keystate, 'click', () => parent.postMessage({ type: 'studio:keys' }, '*'));
+      on(els.keystate, 'click', () => parent.postMessage({ type: 'studio:keys', provider: state.providerId }, '*'));
       on(els.modelMenu, 'click', (event) => {
         const btn = event.target.closest && event.target.closest('[data-gen-model]');
         if (!btn) return;
@@ -3211,7 +3140,6 @@
       on(els.prompt, 'input', onPromptInput);
       on(els.prompt, 'beforeinput', onPromptBeforeInput);
       on(els.prompt, 'paste', onPromptPaste);
-      on(els.promptPaste, 'click', () => void pastePrompt());
       on(els.promptClear, 'click', () => {
         if (!els.prompt) return;
         els.prompt.value = '';
@@ -3288,11 +3216,18 @@
       on(window, 'resize', fitPrompt);
       if (window.ResizeObserver) {
         // Search and model controls can add a row without a window resize.
-        const observer = new ResizeObserver(fitPrompt);
+        let resizeFrame = 0;
+        const observer = new ResizeObserver(() => {
+          cancelAnimationFrame(resizeFrame);
+          resizeFrame = requestAnimationFrame(fitPrompt);
+        });
         observer.observe($('.gen-toolbar', root));
         observer.observe($('.gen-composer__params', root));
         observer.observe($('.gen-composer__meta', root));
-        listeners.signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+        listeners.signal.addEventListener('abort', () => {
+          observer.disconnect();
+          cancelAnimationFrame(resizeFrame);
+        }, { once: true });
       }
       on(els.advancedToggle, 'click', (event) => {
         if (els.advancedToggle && els.advancedToggle.tagName === 'DETAILS') return;
@@ -3412,13 +3347,6 @@
       });
       on(els.historyClear, 'click', () => openConfirm(null, els.historyClear));
       on(els.restore, 'click', () => void restoreHistory());
-      on(els.example, 'click', () => {
-        if (!els.prompt.value.trim()) {
-          els.prompt.value = tx('genExampleText');
-          onPromptInput();
-        }
-        els.prompt.focus();
-      });
       on(els.search, 'input', () => {
         state.limit = PAGE_SIZE;
         els.stage.scrollTop = 0;
@@ -3643,24 +3571,6 @@
       pendingPrefill = null;
     }
   }
-
-  document.addEventListener('realmedia:prefill', (event) => {
-    if (!event || !event.detail) return;
-    const view = document.querySelector('[data-view="generate"]');
-    if (view && view.hidden) {
-      if (window.RealMedia && typeof window.RealMedia.go === 'function') window.RealMedia.go('generate');
-      else location.hash = '#generate';
-    }
-    prefill(event.detail);
-  });
-
-  // One refresh is enough for every work synced in this page session. Reload
-  // only when the gallery view is actually opening, never under the generator.
-  document.addEventListener('realmedia:view', (event) => {
-    if (!galleryNeedsRefresh || !event || event.detail !== 'prompt') return;
-    galleryNeedsRefresh = false;
-    void reloadAfterGallerySync();
-  });
 
   window.RealMediaGenerate = {
     mount,

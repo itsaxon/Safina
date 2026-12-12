@@ -22,7 +22,7 @@
 
 .PARAMETER CheckRenderer
     Check the home shortcuts, empty task board, schedules, and the isolated
-    image studio and gallery. No chat, generation or task is submitted.
+    image creation and gallery. No chat, generation or task is submitted.
 
 .PARAMETER Port
     Remote-debugging port. Default: 9445
@@ -230,7 +230,7 @@ try {
     if ($CheckRenderer) {
         & $node.Source (Join-Path $PSScriptRoot "verify-renderer.cjs") $Port $TimeoutSeconds
         if ($LASTEXITCODE -ne 0) { Fail "Renderer checks failed." }
-        Write-Ok "Home, tasks, schedules, image studio and gallery"
+        Write-Ok "Home, tasks, schedules, image creation and gallery"
     }
     Write-Host "PASS  Safina opened its packaged renderer." -ForegroundColor Green
 } finally {

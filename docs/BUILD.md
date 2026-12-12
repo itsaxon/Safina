@@ -60,17 +60,17 @@ The build runs in two stages.
    `Safina.exe` when `rcedit-x64.exe` is available in the electron-builder cache.
 
 The desktop build copies the application code and licensed resources under
-`resources/real-media` separately from the application archive. The image studio
+`resources/real-media` separately from the application archive. The image creation module
 does not need an external Node process, a web server or the original project folder.
 Do not add a local image library, API keys, provider overrides or output caches to
 the packaged resource list.
 
-The output directory includes the following files for version 0.2.0.
+The output directory includes the following files for version 0.2.1.
 
 ```text
 release/
-  Safina-Setup-0.2.0.exe        NSIS installer
-  Safina-Portable-0.2.0.exe     portable exe
+  Safina-Setup-0.2.1.exe        NSIS installer
+  Safina-Portable-0.2.1.exe     portable exe
   latest.yml                    update metadata
   *.blockmap                    differential-update blocks
   win-unpacked/                 unpacked app used by the packagers
@@ -132,7 +132,7 @@ builds with `npm run dist`, checks that both executables are at least 40 MB, the
 
 The workflow assumes the following.
 
-- The tag version matches `package.json` (`v0.2.0` → `0.2.0`). The package version controls
+- The tag version matches `package.json` (`v0.2.1` → `0.2.1`). The package version controls
   the output filenames.
 - `GITHUB_TOKEN` may create releases. In **Settings → Actions → General → Workflow permissions**,
   choose **Read and write permissions** if the repository or organization default is read-only.

@@ -34,6 +34,27 @@ async function verify(dark) {
     await sleep(120);
     fs.writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
+  const checkAvatar = async (scope) => {
+    const selector = scope + ' .home-avatar img.is-' + (dark ? 'dark' : 'light');
+    await until("$('" + selector + "')?.naturalWidth > 0");
+    const avatar = await run(`(() => {
+      const area = $('${scope}');
+      const images = [...area.querySelectorAll('.home-avatar img')].filter(img => img.clientWidth);
+      const rect = $('${selector}').getBoundingClientRect();
+      const target = (area.querySelector('.home-dock') || area).getBoundingClientRect();
+      return {
+        labels: images.map(img => img.alt),
+        heading: area.querySelector('.home-avatar-wrap').textContent.trim(),
+        offset: rect.x + rect.width / 2 - target.x - target.width / 2,
+        size: rect.width,
+        aboveInput: rect.top >= 0 && rect.bottom < $('.composer').getBoundingClientRect().top,
+      };
+    })()`);
+    assert.deepEqual(avatar.labels, ['Safina']);
+    assert.equal(avatar.heading, '');
+    assert.ok(Math.abs(avatar.offset) <= 1 && avatar.size >= 60 && avatar.size <= 68 && avatar.aboveInput,
+      JSON.stringify(avatar));
+  };
   try {
     await win.loadFile(resolve('dist/renderer/index.html'));
     await run(`
@@ -52,13 +73,16 @@ async function verify(dark) {
       void 0;
     `);
     await until("all('.thread').length === 4 && $('.side-brand-logo').naturalWidth > 0");
+    await checkAvatar('.home');
+    assert.equal(await run("getComputedStyle($('.proj-children')).borderLeftWidth"), '0px');
+    assert.equal(await run("all('.proj-children .thread').length"), 1);
     assert.equal(await run("all('.home-shortcuts button').length"), 3);
     assert.ok(await run("$('.side-foot-settings').clientWidth >= $('.side-foot').clientWidth - 24"));
     assert.ok(await run(`(() => {
       const rect = $('.side-foot-settings').getBoundingClientRect();
       return !!document.elementFromPoint(rect.right - 8, rect.y + 12)?.closest('.side-foot-settings');
     })()`));
-    if (!dark) await snap('home');
+    await snap(dark ? 'home-dark' : 'home');
     await run("openChat('检查项目')");
     await until("$('.msg-assistant .md') !== null");
     assert.equal(await run("all('.work-group').length"), 1);
@@ -73,7 +97,12 @@ async function verify(dark) {
     await run("$('.usage-trigger').click()");
     await snap(dark ? 'chat-dark' : 'chat');
     assert.deepEqual(errors, []);
-    if (dark) return;
+    if (dark) {
+      await run("fixture.event('transcript_reset', {items: []})");
+      await checkAvatar('.transcript-empty');
+      assert.deepEqual(errors, []);
+      return;
+    }
     await run("$('.work-toggle').click()");
     await until("$('.work-progress')?.textContent.includes('我先')");
     await run("$('.wstep:has(.wstep-ico.error)').click()");
@@ -153,6 +182,8 @@ async function verify(dark) {
     await snap('narrow');
     await run("$('.tb-acts button').click(); $('.side-brand-btn').click()");
     await until("$('.home') !== null");
+    await checkAvatar('.home');
+    await snap('home-narrow');
     await run("typeText('测试消息')");
     await run("$('.composer textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }))");
     await until("$('.attach-item') !== null");

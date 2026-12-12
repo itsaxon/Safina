@@ -2506,7 +2506,7 @@ export default function App() {
         ) : null}
 
         {mediaLoaded && (
-          <MediaStudio visible={page === 'media'} dict={dict}
+          <MediaStudio visible={page === 'media'} dict={dict} theme={resolvedTheme}
             onAttach={(file) => {
               setPage(null);
               addDraftImages([file]);

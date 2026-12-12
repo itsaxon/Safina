@@ -11,7 +11,7 @@ automatic chat titles and follow-up suggestions.
 
 - Use a task board and schedule one-time, daily or weekly pi jobs. Keep Safina running for on-time execution.
 - Search project files, view changes and inspect sources in the tabbed workspace.
-- Import local images and REAL MEDIA galleries. Generate images with a configured provider, reuse a prompt or attach the result to a chat.
+- In **Create images**, start with a prompt or a local example, add references and choose model settings. Browse and favorite images, import a REAL MEDIA gallery, or attach a result to a chat.
 - Start chats in a project folder or reopen a saved pi chat.
 - Read each reply as it streams. Expand the work log to inspect tool calls, errors and output.
 - Select a model and thinking level, attach images, edit a message or start a branch.

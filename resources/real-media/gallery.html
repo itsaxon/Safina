@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN" data-active-view="prompt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Safina</title>
+  <link rel="stylesheet" href="gallery.css">
+  <script defer src="works.js"></script>
+  <script defer src="gallery.js"></script>
+</head>
+<body>
+  <main id="library">
+    <header id="toolbar">
+      <div class="search">
+        <i data-icon="search"></i>
+        <input id="search" type="search" autocomplete="off" spellcheck="false">
+        <button id="clear" data-icon="close" data-label="clear" hidden></button>
+      </div>
+      <div class="filters">
+        <button id="favorites" class="pill" data-icon="heart" aria-pressed="false"><span data-text="favorites"></span></button>
+        <label class="pill picker">
+          <i data-icon="tag"></i><span id="category-text"></span><i data-icon="down"></i>
+          <select id="category" data-label="category"></select>
+        </label>
+        <label class="pill picker">
+          <i data-icon="sort"></i><span id="order-text"></span><i data-icon="down"></i>
+          <select id="order" data-label="order">
+            <option value="newest" data-text="newest"></option>
+            <option value="oldest" data-text="oldest"></option>
+            <option value="name" data-text="byName"></option>
+          </select>
+        </label>
+        <div class="display">
+          <button id="display" class="pill" data-icon="layout" data-label="display" aria-expanded="false" aria-controls="layouts"></button>
+          <div id="layouts" hidden>
+            <div data-text="layout"></div>
+            <div class="segment" role="group" data-label="layout">
+              <button data-layout="masonry" data-icon="masonry"><span data-text="masonry"></span></button>
+              <button data-layout="rows" data-icon="layout"><span data-text="rows"></span></button>
+            </div>
+            <div data-text="density"></div>
+            <div class="segment" role="group" data-label="density">
+              <button data-density="0" data-text="small"></button>
+              <button data-density="1" data-text="medium"></button>
+              <button data-density="2" data-text="large"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div id="results" hidden>
+      <span id="result-count" role="status"></span>
+      <button id="reset" data-text="reset"></button>
+    </div>
+    <section id="grid" data-label="gallery"></section>
+    <button id="more" class="pill" hidden data-text="more"></button>
+    <div id="empty" hidden>
+      <i data-icon="image"></i>
+      <h2></h2>
+      <p></p>
+    </div>
+  </main>
+
+  <dialog id="viewer" aria-hidden="true" aria-labelledby="v-title">
+    <header class="viewer-bar">
+      <button id="v-close" data-icon="back" data-label="back"><span data-text="back"></span></button>
+      <nav data-label="browse">
+        <button id="v-prev" data-icon="left" data-label="prev"></button>
+        <span id="v-counter" aria-live="polite"></span>
+        <button id="v-next" data-icon="right" data-label="next"></button>
+      </nav>
+      <div>
+        <button id="v-favorite" data-icon="heart"></button>
+        <button id="v-download" data-icon="download" data-label="download"></button>
+        <button id="v-details" data-icon="panel" data-label="details" aria-pressed="true" aria-controls="v-panel"></button>
+      </div>
+    </header>
+    <div class="viewer-content">
+      <section class="preview">
+        <div id="stage">
+          <img id="v-img" alt="" draggable="false">
+          <div id="v-failure" role="status" hidden></div>
+          <div id="v-tools">
+            <button id="v-zoom-out" data-icon="minus" data-label="zoomOut"></button>
+            <button id="v-reset" data-label="fit">100%</button>
+            <button id="v-zoom-in" data-icon="plus" data-label="zoomIn"></button>
+          </div>
+        </div>
+        <div id="v-shots" hidden>
+          <button id="v-shot-prev" data-icon="left" data-label="shotPrev"></button>
+          <div id="v-shot-list"></div>
+          <button id="v-shot-next" data-icon="right" data-label="shotNext"></button>
+        </div>
+      </section>
+      <aside id="v-panel">
+        <div id="v-info">
+          <h1 id="v-title"></h1>
+          <div id="v-summary"></div>
+          <div id="v-tags"></div>
+          <section id="v-positive">
+            <header>
+              <h2 data-text="prompt"></h2>
+              <button id="v-copy" data-icon="copy" data-label="copy"></button>
+            </header>
+            <p id="v-prompt" dir="auto"></p>
+          </section>
+          <section id="v-negative-block">
+            <header>
+              <h2 data-text="negative"></h2>
+              <button id="v-negative-copy" data-icon="copy" data-label="copyNegative"></button>
+            </header>
+            <p id="v-negative" dir="auto"></p>
+          </section>
+          <dl id="v-meta"></dl>
+          <button id="v-source" class="pill" data-label="source">
+            <img alt=""><span data-text="source"></span>
+          </button>
+        </div>
+        <footer>
+          <button id="v-gen" class="primary" data-icon="spark"><span data-text="reuse"></span></button>
+          <button id="v-reference" class="pill" data-icon="image"><span data-text="reference"></span></button>
+          <button id="v-attach" class="pill" data-icon="attach"><span data-text="attach"></span></button>
+        </footer>
+      </aside>
+    </div>
+  </dialog>
+  <dialog id="age" aria-labelledby="age-title" aria-describedby="age-note">
+    <h2 id="age-title" data-text="ageTitle"></h2>
+    <p id="age-note" data-text="ageNote"></p>
+    <footer>
+      <button id="age-cancel" class="pill" data-text="cancel"></button>
+      <button id="age-confirm" class="primary" data-text="ageConfirm"></button>
+    </footer>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+</body>
+</html>

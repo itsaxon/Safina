@@ -1,7 +1,0 @@
-/* Safina Desktop owns navigation, project switching and language. */
-.back, #page > .foot, #page > .masthead, .lang, .globe { display: none !important; }
-#page { padding-top: 24px; }
-#page .toolbar { margin-top: 0; }
-.gen-view .gen-statusbar { min-height: 52px; gap: 12px; }
-.gen-brand { font-size: var(--gen-fs-strong); letter-spacing: .08em; }
-@media (max-width: 840px) { .gen-brand { display: none; } .gen-statusbar__actions { margin-left: auto; } }

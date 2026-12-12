@@ -1055,7 +1055,8 @@ kbd {
   flex: 1;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* The center block uses auto margins so tall drafts can scroll from the top. */
+  justify-content: flex-start;
   min-height: 0;
   overflow: hidden;
   padding: var(--header-h) 28px 84px;
@@ -1114,17 +1115,6 @@ kbd {
   pointer-events: auto;
 }
 
-.home-greeting {
-  margin: 0 0 26px;
-  color: var(--text-1);
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-  text-align: center;
-}
-
 .home-dock {
   width: 100%;
   max-width: 680px;
@@ -1173,15 +1163,6 @@ kbd {
   padding: 24px 28px 64px;
   text-align: center;
   gap: 8px;
-}
-
-.empty-title {
-  margin: 0;
-  color: var(--text-1);
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 500;
-  letter-spacing: -0.015em;
 }
 
 .empty-hint {
@@ -5817,22 +5798,20 @@ kbd {
 }
 
 .home-avatar-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-bottom: 32px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+
+.home-center > .home-avatar-wrap {
+  margin-bottom: clamp(20px, 3.5vh, 30px);
+  pointer-events: none;
 }
 
 .home-avatar {
-  width: 54px;
-  height: 54px;
-}
-
-.home-greeting {
-  margin: 0;
-  font-size: 25px;
-  font-weight: 550;
+  --avatar-size: clamp(60px, min(12cqw, 9vh), 68px);
+  width: var(--avatar-size);
+  height: var(--avatar-size);
 }
 
 .home-dock {
@@ -6073,9 +6052,7 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  margin: 2px 0 4px 14px;
-  padding-left: 8px;
-  border-left: 1px solid var(--border);
+  margin: 2px 0 4px 20px;
 }
 
 .thread.is-proj-child {

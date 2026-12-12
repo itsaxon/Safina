@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { FolderOpen, ImagePlus, Images, Import, KeyRound, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
-import type { MediaKeyState, MediaProvider } from '@shared/types';
+import type { MediaKeyState, MediaProvider, ThemeAppearance } from '@shared/types';
 import { getPi } from '../api';
 import { MESSAGES, type Dict } from '../i18n';
 import './MediaStudio.css';
 
 const ORIGIN = 'safina-media://studio';
-type Props = { visible: boolean; dict: Dict; onAttach(file: File): void };
+type Props = { visible: boolean; dict: Dict; theme: ThemeAppearance; onAttach(file: File): void };
 type Panel = 'generate' | 'gallery';
 
-export function MediaStudio({ visible, dict, onAttach }: Props) {
+export function MediaStudio({ visible, dict, theme, onAttach }: Props) {
   const zh = dict === MESSAGES.zh;
   const lang = zh ? 'zh' : 'en';
-  const initialLang = useRef(lang);
+  // A theme or language change must never unload an in-flight generation.
+  const initialQuery = useRef('?lang=' + lang + '&theme=' + theme);
+  const pending = useRef<Array<{ type: 'studio:apply'; detail: unknown } | { type: 'studio:reference'; file: File }>>([]);
   const generate = useRef<HTMLIFrameElement>(null);
   const gallery = useRef<HTMLIFrameElement>(null);
   const [panel, setPanel] = useState<Panel>('generate');
@@ -20,7 +22,7 @@ export function MediaStudio({ visible, dict, onAttach }: Props) {
   const [openedGallery, setOpenedGallery] = useState(false);
   const [generationVersion, setGenerationVersion] = useState(0);
   const [count, setCount] = useState<number>();
-  const [keyDialog, setKeyDialog] = useState(false);
+  const [keyDialog, setKeyDialog] = useState<MediaProvider | null>(null);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [timeout, setTimeoutState] = useState(false);
@@ -45,9 +47,12 @@ export function MediaStudio({ visible, dict, onAttach }: Props) {
 
   useEffect(() => {
     for (const frame of [generate.current, gallery.current]) {
-      frame?.contentWindow?.postMessage({ type: 'studio:lang', lang }, ORIGIN);
+      frame?.contentWindow?.postMessage({ type: 'studio:lang', lang, theme }, ORIGIN);
     }
-  }, [lang, count, ready]);
+    if (ready && generate.current?.contentWindow) {
+      for (const message of pending.current.splice(0)) generate.current.contentWindow.postMessage(message, ORIGIN);
+    }
+  }, [lang, theme, count, ready]);
 
   useEffect(() => {
     const receive = (event: MessageEvent) => {
@@ -59,7 +64,7 @@ export function MediaStudio({ visible, dict, onAttach }: Props) {
         if (fromGallery) setCount(Number(event.data.count) || 0);
         else setReady(true);
       } else if (type === 'studio:keys' && !fromGallery && visible) {
-        setKeyDialog(true);
+        setKeyDialog(event.data.provider === 'openai' ? 'openai' : 'ark');
       } else if (type === 'studio:browse' && !fromGallery && visible) {
         showGallery();
       } else if (type === 'studio:sync' && !fromGallery) {
@@ -69,14 +74,16 @@ export function MediaStudio({ visible, dict, onAttach }: Props) {
         showGallery();
       } else if (visible && isGallery && fromGallery && type === 'studio:prefill' && detail) {
         setPanel('generate');
-        generate.current?.contentWindow?.postMessage({ type: 'studio:apply', detail }, ORIGIN);
+        if (ready) generate.current?.contentWindow?.postMessage({ type: 'studio:apply', detail }, ORIGIN);
+        else pending.current.push({ type: 'studio:apply', detail });
       } else if (visible && fromGallery === isGallery && ['studio:attach', 'studio:reference'].includes(type) && blob instanceof Blob
         && /^image\/(jpeg|png|webp)$/.test(blob.type) && blob.size && blob.size <= 15 * 1024 * 1024) {
         const file = new File([blob], 'Safina.' + blob.type.split('/')[1], { type: blob.type });
         if (type === 'studio:attach') onAttach(file);
-        else if (ready && fromGallery) {
+        else if (fromGallery) {
           setPanel('generate');
-          generate.current?.contentWindow?.postMessage({ type: 'studio:reference', file }, ORIGIN);
+          if (ready) generate.current?.contentWindow?.postMessage({ type: 'studio:reference', file }, ORIGIN);
+          else pending.current.push({ type: 'studio:reference', file });
         }
       }
     };
@@ -99,16 +106,16 @@ export function MediaStudio({ visible, dict, onAttach }: Props) {
         showGallery();
       }
     } catch {
-      setNotice(zh ? '导入失败。请检查图库目录中的 works.js、图片和磁盘空间。'
-        : 'Import failed. Check works.js, image files and available disk space.');
+      setNotice(zh ? (kind === 'images' ? '添加失败，请检查图片格式和磁盘空间。' : '导入失败，请选择包含 works.js 和图片的图库目录。')
+        : (kind === 'images' ? 'Check the image format and available space.' : 'Choose a folder with works.js and its images.'));
     } finally { setBusy(false); }
   };
   const add = zh ? '添加图片' : 'Add images';
   const library = zh ? '导入图库' : 'Import gallery';
   const apiKeys = zh ? 'API 密钥' : 'API keys';
-  const folder = zh ? '打开图片工作室目录' : 'Open studio folder';
+  const folder = zh ? '打开图像创作目录' : 'Open image folder';
   const galleryTitle = zh ? '我的图库' : 'Gallery';
-  const createTitle = zh ? '生成图片' : 'Generate';
+  const createTitle = zh ? '创作' : 'Create';
 
   return (
     <section className="media-studio" hidden={!visible} aria-label={dict.mediaStudio}>
@@ -125,11 +132,11 @@ export function MediaStudio({ visible, dict, onAttach }: Props) {
           <button type="button" title={add} aria-label={add} disabled={busy} onClick={() => void importFiles('images')}>
             <ImagePlus size={16} /><span>{add}</span>
           </button>
-          <button type="button" title={library + ' · REAL MEDIA'} aria-label={library}
+          <button type="button" title={library} aria-label={library}
             disabled={busy} onClick={() => void importFiles('gallery')}>
             <Import size={16} /><span>{library}</span>
           </button>
-          <button type="button" title={apiKeys} className="studio-keys" aria-label={apiKeys} onClick={() => setKeyDialog(true)}>
+          <button type="button" title={apiKeys} className="studio-keys" aria-label={apiKeys} onClick={() => setKeyDialog('ark')}>
             <KeyRound size={16} /><span>{apiKeys}</span>
           </button>
           <button type="button" title={folder} aria-label={folder}
@@ -142,28 +149,28 @@ export function MediaStudio({ visible, dict, onAttach }: Props) {
         {busy ? (zh ? '正在导入本地图片…' : 'Importing images…') : notice}
         {!busy && <button type="button" onClick={() => setNotice('')} aria-label={dict.dismiss}><X size={14} /></button>}
       </div>}
-      {visible && keyDialog && <ProviderKeys zh={zh} title={apiKeys}
-        onClose={() => setKeyDialog(false)}
+      {visible && keyDialog && <ProviderKeys zh={zh} title={apiKeys} initialProvider={keyDialog}
+        onClose={() => setKeyDialog(null)}
         onUpdate={() => generate.current?.contentWindow?.postMessage({ type: 'studio:reload' }, ORIGIN)}
       />}
       <div className="media-panels">
         <iframe ref={generate} title={createTitle} key={'generate-' + generationVersion} hidden={isGallery}
           sandbox="allow-same-origin allow-scripts allow-downloads" allow="clipboard-write"
-          src={ORIGIN + '/index.html?lang=' + initialLang.current + '#generate'} />
+          src={ORIGIN + '/index.html' + initialQuery.current + '#generate'} />
         {openedGallery && <iframe ref={gallery} title={galleryTitle} key={'gallery-' + galleryRoute.version} hidden={!isGallery}
           sandbox="allow-same-origin allow-scripts allow-downloads" allow="clipboard-write"
-          src={ORIGIN + '/index.html?lang=' + initialLang.current + '#' + galleryRoute.id} />}
+          src={ORIGIN + '/gallery.html' + initialQuery.current + '#' + galleryRoute.id} />}
         {!loaded && <div className="media-center" role="status">
-          {!timeout ? <><Loader2 className="media-spinner" size={22} />{zh ? '正在打开图片工作室…' : 'Opening image studio…'}</> :
-            <><p>{zh ? '工作室加载超时，请检查本地数据目录。' : 'Studio timed out. Check the local storage folder.'}</p>
+          {!timeout ? <><Loader2 className="media-spinner" size={22} />{zh ? '正在打开图像创作…' : 'Opening image tools…'}</> :
+            <><p>{zh ? '加载超时，请检查本地图片目录。' : 'Loading timed out. Check the image folder.'}</p>
               <button type="button" onClick={() => isGallery ? refreshGallery() : setGenerationVersion(v => v + 1)}>
                 <RefreshCw size={15} />{zh ? '重试' : 'Retry'}</button></>}
         </div>}
         {isGallery && count === 0 && <div className="media-center">
           <Images size={34} strokeWidth={1.3} />
-          <h2>{zh ? '把喜欢的图片放在一起' : 'Build your image collection'}</h2>
-          <p>{zh ? '添加本地图片，或选择含 works.js 的 REAL MEDIA 项目文件夹，导入作品、提示词和参数。' :
-            'Choose local images or a REAL MEDIA project folder with works.js to import images, prompts and parameters.'}</p>
+          <h2>{zh ? '我的图库' : 'Your gallery'}</h2>
+          <p>{zh ? '可添加本地图片、导入图库，或在创作页将生成结果保存到这里。' :
+            'Add images from your computer, import a gallery or save images from Create.'}</p>
           <div className="media-start">
             <button type="button" disabled={busy} onClick={() => void importFiles('images')}><ImagePlus size={16} />{add}</button>
             <button type="button" disabled={busy} onClick={() => void importFiles('gallery')}><Import size={16} />{library}</button>
@@ -174,12 +181,13 @@ export function MediaStudio({ visible, dict, onAttach }: Props) {
   );
 }
 
-function ProviderKeys({ zh, title, onClose, onUpdate }: {
+function ProviderKeys({ zh, title, onClose, onUpdate, initialProvider }: {
+  initialProvider: MediaProvider;
   zh: boolean; title: string; onClose(): void; onUpdate(): void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<MediaKeyState>();
-  const [id, setId] = useState<MediaProvider>('ark');
+  const [id, setId] = useState<MediaProvider>(initialProvider);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState(false);
   const [pending, setPending] = useState(false);

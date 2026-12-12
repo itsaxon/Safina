@@ -168,8 +168,24 @@ if (workerData?.mediaRecovery) {
       await json('/api/jobs/' + id + '/cancel', {});
       const stopped = await finish(id);
       assert.equal(stopped.state, 'failed');
+      assert.deepEqual(stopped.error, { code: 'BAD_REQUEST', message: '任务已取消' });
       assert.equal(stopped.images.length, 0);
       assert.equal((await json('/api/history')).images.length, 2);
+    });
+
+    await t.test('a late cancel acknowledges the request but preserves the actual terminal result', async () => {
+      for (const prompt of ['finished before cancel', 'denied']) {
+        const id = await start({ prompt });
+        const before = await finish(id);
+        assert.equal(before.state, prompt === 'denied' ? 'failed' : 'succeeded');
+        assert.deepEqual(await json('/api/jobs/' + id + '/cancel', {}), { ok: true });
+        const after = await json('/api/jobs/' + id);
+        assert.equal(after.state, before.state);
+        assert.deepEqual(after.error, before.error);
+        assert.deepEqual(after.images, before.images);
+        if (after.state === 'succeeded') await image(after.images[0].url, 'image/png', png);
+      }
+      await studio.finishArchiveWrites();
     });
   });
 }

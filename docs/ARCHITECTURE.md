@@ -63,7 +63,7 @@ Chat attachments and references are copied only when the user selects the action
 |---|---|
 | `src/main/index.ts` | Electron windows, application lifecycle and IPC handlers |
 | `src/main/tasks.ts`, `src/shared/tasks.ts`, `src/preload/tasks.ts` | Task scheduler, persistence and IPC |
-| `src/main/media.ts`, `resources/real-media/` | Isolated image studio, local import and provider adapters |
+| `src/main/media.ts`, `resources/real-media/` | Isolated image creation and gallery pages, local import and provider adapters |
 | `src/main/workspace-tools.ts` | File discovery, read-only preview and Git changes |
 | `src/main/pi-rpc.ts` | Find the CLI, launch child processes and handle RPC traffic |
 | `src/main/session-manager.ts` | Manage active sessions, queue state, event processing and branches |
