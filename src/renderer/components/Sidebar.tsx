@@ -1,5 +1,4 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent } from 'react';
 import {
   CalendarClock,
@@ -9,9 +8,6 @@ import {
   ArrowUp,
   Check,
   FileText,
-  Folder,
-  FolderOpen,
-  FolderPlus,
   Globe,
   GripVertical,
   LayoutGrid,
@@ -21,9 +17,8 @@ import {
   Pencil,
   Pin,
   PinOff,
-  Plus,
   Presentation,
-  ChevronRight, Image, WandSparkles,
+  Image,
   RotateCcw,
   Search,
   Settings,
@@ -35,6 +30,8 @@ import {
 } from 'lucide-react';
 import type { GeneratedContentItem, GeneratedContentKind, SessionMeta } from '@shared/types';
 import type { Dict } from '../i18n';
+import { SidebarMenu } from './SidebarMenu';
+import { SidebarProjects, type ProjectMovement } from './SidebarProjects';
 import SafinaLogo from './SafinaLogo';
 import type {
   PinnedEntry,
@@ -176,42 +173,12 @@ const Sidebar = memo(function Sidebar({
   onOpenSettings,
 }: SidebarProps) {
   const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [more, setMore] = useState<{ left: number; top: number } | null>(null);
-  const moreExpanded = Boolean(more);
-  const moreRef = useRef<HTMLDivElement>(null);
+  const [moreExpanded, setMoreExpanded] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!more) return;
-    const outside = (event: Event) => {
-      const el = event.target;
-      if (el instanceof Node && !moreRef.current?.contains(el) && !moreButton.current?.contains(el)) setMore(null);
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setMore(null);
-        moreButton.current?.focus();
-      }
-    };
-    const close = () => setMore(null);
-    document.addEventListener('pointerdown', outside, true);
-    document.addEventListener('focusin', outside);
-    document.addEventListener('keydown', key, true);
-    document.addEventListener('scroll', outside, true);
-    window.addEventListener('resize', close);
-    moreRef.current?.querySelector('button')?.focus({ preventScroll: true });
-    return () => {
-      document.removeEventListener('pointerdown', outside, true);
-      document.removeEventListener('focusin', outside);
-      document.removeEventListener('keydown', key, true);
-      document.removeEventListener('scroll', outside, true);
-      window.removeEventListener('resize', close);
-    };
-  }, [more]);
-  useEffect(() => setMore(null), [visible, page, searchOpen]);
+  const customizeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => setMoreExpanded(false), [visible, page, searchOpen]);
+  useEffect(() => { if (!visible) setCustomizeOpen(false); }, [visible]);
   const [sessionsExpanded, setSessionsExpanded] = useState(false);
-  const [collapsedProjects, setCollapsedProjects] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [dragSectionId, setDragSectionId] = useState<SidebarSectionId | null>(null);
@@ -240,6 +207,7 @@ const Sidebar = memo(function Sidebar({
 
   useEffect(() => {
     if (!customizeOpen) return;
+    customizeRef.current?.querySelector<HTMLInputElement>('.side-custom-pop input')?.focus({ preventScroll: true });
     const onDown = (event: MouseEvent) => {
       if (
         customizeRef.current &&
@@ -254,6 +222,7 @@ const Sidebar = memo(function Sidebar({
         event.preventDefault();
         event.stopPropagation();
         setCustomizeOpen(false);
+        (moreButton.current || customizeButton.current)?.focus({ preventScroll: true });
       }
     };
     document.addEventListener('mousedown', onDown, true);
@@ -340,7 +309,7 @@ const Sidebar = memo(function Sidebar({
     const q = searchQuery.trim().toLowerCase();
     const groups = new Map<
       string,
-      { workspace: WorkspaceEntry; items: FeedEntry[]; latestTs: number; hasRunning: boolean }
+      { workspace: WorkspaceEntry; items: FeedEntry[]; latestTs: number }
     >();
 
     // Seed from visible project workspaces (excluding homeDir)
@@ -351,13 +320,11 @@ const Sidebar = memo(function Sidebar({
         workspace: ws,
         items: [],
         latestTs: 0,
-        hasRunning: false,
       });
     }
 
     for (const s of sessions) {
       if (!isProjectCwd(s.cwd)) continue;
-      if (pinnedKeySet.has(`session:${s.id}`) && sidebarConfig.visibleSections.pinned) continue;
       if (!matchesQuery(s.name, s.cwd)) continue;
       const key = normalizeCwdKey(s.cwd);
       let g = groups.get(key);
@@ -366,11 +333,12 @@ const Sidebar = memo(function Sidebar({
           workspace: { key, cwd: s.cwd, label: basename(s.cwd) || s.cwd, count: 0 },
           items: [],
           latestTs: 0,
-          hasRunning: false,
         };
         groups.set(key, g);
       }
       const ts = s.lastActiveAt ?? s.createdAt;
+      if (ts > g.latestTs) g.latestTs = ts;
+      if (pinnedKeySet.has(`session:${s.id}`) && sidebarConfig.visibleSections.pinned) continue;
       g.items.push({
         kind: 'session',
         key: `session:${s.id}`,
@@ -380,8 +348,6 @@ const Sidebar = memo(function Sidebar({
         timestamp: ts,
         session: s,
       });
-      if (ts > g.latestTs) g.latestTs = ts;
-      if (s.status === 'running') g.hasRunning = true;
     }
 
     // Keep projects that have sessions (or match a project-name search)
@@ -396,21 +362,8 @@ const Sidebar = memo(function Sidebar({
       return true;
     });
 
-    for (const g of list) {
-      g.items.sort((a, b) => {
-        const aRun = a.kind === 'session' && a.session.status === 'running' ? 1 : 0;
-        const bRun = b.kind === 'session' && b.session.status === 'running' ? 1 : 0;
-        if (aRun !== bRun) return bRun - aRun;
-        return b.timestamp - a.timestamp;
-      });
-    }
-
-    list.sort((a, b) => {
-      if (a.hasRunning !== b.hasRunning) return a.hasRunning ? -1 : 1;
-      return b.latestTs - a.latestTs;
-    });
-
-    return list;
+    for (const g of list) g.items.sort((a, b) => b.timestamp - a.timestamp);
+    return list.sort((a, b) => b.latestTs - a.latestTs);
   }, [
     workspaces,
     sessions,
@@ -581,13 +534,7 @@ const Sidebar = memo(function Sidebar({
           label: dict.navMore,
           icon: <LayoutGrid size={16} />,
           active: moreExpanded,
-          onClick: () => {
-            const rect = moreButton.current?.getBoundingClientRect();
-            setMore((value) => value || !rect ? null : {
-              left: Math.min(window.innerWidth - 268, rect.right + 5),
-              top: Math.max(10, Math.min(window.innerHeight - 352, rect.top - 9)),
-            });
-          },
+          onClick: () => setMoreExpanded(value => !value),
         };
     }
   };
@@ -595,7 +542,7 @@ const Sidebar = memo(function Sidebar({
   const renderFeedRow = (
     entry: FeedEntry,
     pinnedMeta?: { index: number; total: number },
-    compactChild = false,
+    movement?: ProjectMovement,
   ) => {
     const isPinned = Boolean(pinnedMeta);
     if (entry.kind === 'session') {
@@ -643,12 +590,13 @@ const Sidebar = memo(function Sidebar({
       const hasGenerated = Boolean(session.artifacts && session.artifacts.length > 0);
       const primaryArtifactKind = session.artifacts?.[0]?.kind;
 
-      const rowClass = `thread${isActive ? ' active' : ''}${isRun ? ' is-run' : ''}${isErr ? ' is-err' : ''}${isPinned ? ' is-pinned-row' : ''}${compactChild ? ' is-proj-child' : ''}`;
+      const rowClass = `thread${isActive ? ' active' : ''}${isRun ? ' is-run' : ''}${isErr ? ' is-err' : ''}${isPinned ? ' is-pinned-row' : ''}${movement ? ' is-proj-child' : ''}`;
 
       return (
         <div className="thread-row" key={entry.key}>
           <button
             type="button"
+            {...movement}
             className={rowClass}
             onClick={() => onSelectSession(session.id)}
             onDoubleClick={() => { if (!session.id.startsWith('optimistic-')) startRename(session); }}
@@ -868,7 +816,7 @@ const Sidebar = memo(function Sidebar({
                 title={dict.settings} aria-label={dict.settings}><Settings size={16} /></button>
             ) : null}
             {!sidebarConfig.visibleSections.nav || !sidebarConfig.visibleNavItems.more ? (
-              <button className="icon-btn sm" type="button" onClick={() => setCustomizeOpen((v) => !v)}
+              <button ref={customizeButton} className="icon-btn sm" type="button" onClick={() => setCustomizeOpen((v) => !v)}
                 title={dict.customizeSidebar} aria-label={dict.customizeSidebar}>
                 <SlidersHorizontal size={16} />
               </button>
@@ -1129,7 +1077,13 @@ const Sidebar = memo(function Sidebar({
                           className={`side-nav-row${meta.active ? ' active' : ''}`}
                           data-page={navId}
                           ref={navId === 'more' ? moreButton : undefined}
-                          aria-haspopup={navId === 'more' ? 'dialog' : undefined}
+                          aria-haspopup={navId === 'more' ? 'menu' : undefined}
+                          onKeyDown={navId === 'more' ? event => {
+                            if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                              event.preventDefault();
+                              setMoreExpanded(true);
+                            }
+                          } : undefined}
                           aria-current={meta.active && navId !== 'more' ? 'page' : undefined}
                           onClick={meta.onClick}
                           aria-expanded={navId === 'more' ? moreExpanded : undefined}
@@ -1137,7 +1091,6 @@ const Sidebar = memo(function Sidebar({
                         >
                           <span className="side-nav-ico">{meta.icon}</span>
                           <span className="side-nav-label">{meta.label}</span>
-                          {navId === 'more' && <ChevronRight size={13} />}
                         </button>
                       </div>
                     );
@@ -1163,65 +1116,12 @@ const Sidebar = memo(function Sidebar({
             if (secId === 'projects') {
               if (searchQuery.trim() && projectGroups.length === 0) return null;
               return (
-                <div className="side-sec" key="projects">
-                  <div className="sec-hdr-row">
-                    <div className="sec-hdr">{dict.sectionProjects}</div>
-                    <button type="button" className="icon-btn sm" onClick={onAddProject}
-                      title={dict.newProject} aria-label={dict.newProject}>
-                      <FolderPlus size={15} />
-                    </button>
-                  </div>
-                  <div className="sec-list proj-list">
-                    {projectGroups.map(({ workspace, items }) => {
-                      const isCollapsed = Boolean(collapsedProjects[workspace.key]) && !searchQuery.trim();
-                      const hasActiveChild = items.some(
-                        (it) => it.kind === 'session' && it.id === activeId && !activeContentId,
-                      );
-                      return (
-                        <div className="proj-group" key={workspace.key}>
-                          <div className="proj-row-wrap">
-                            <button
-                              type="button"
-                              className={`proj-row${hasActiveChild ? ' has-active' : ''}`}
-                              onClick={() => {
-                                if (items.length === 0) onNewChatInProject(workspace.cwd);
-                                else setCollapsedProjects((prev) => ({
-                                  ...prev,
-                                  [workspace.key]: !prev[workspace.key],
-                                }));
-                              }}
-                              title={workspace.cwd}
-                              aria-expanded={items.length ? !isCollapsed : undefined}
-                            >
-                              <span className="proj-ico">
-                                {!isCollapsed ? <FolderOpen size={13.5} /> : <Folder size={13.5} />}
-                              </span>
-                              <span className="proj-name">{workspace.label}</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="proj-add-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onNewChatInProject(workspace.cwd);
-                              }}
-                              title={dict.newChatInProject}
-                              aria-label={dict.newChatInProject}
-                            >
-                              <Plus size={12.5} />
-                            </button>
-                          </div>
-
-                          {!isCollapsed && items.length > 0 ? (
-                            <div className="proj-children">
-                              {items.map((item) => renderFeedRow(item, undefined, true))}
-                            </div>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                <SidebarProjects key="projects" dict={dict} groups={projectGroups}
+                  activeId={activeContentId ? null : activeId}
+                  searching={Boolean(searchQuery.trim())} visible={visible}
+                  onAdd={onAddProject} onNew={onNewChatInProject}
+                  renderThread={(item, movement) => renderFeedRow(item, undefined, movement)}
+                />
               );
             }
 
@@ -1251,26 +1151,26 @@ const Sidebar = memo(function Sidebar({
           ) : null}
         </nav>
 
-        {more && createPortal(
-          <div role="dialog" aria-label={dict.navMore} className="side-shortcuts" ref={moreRef} style={more}>
-            <h3>{dict.navigation}</h3>
-            {(['board', 'schedule', 'media'] as const).filter(id => !sidebarConfig.visibleNavItems[id]).map((id) => {
-              const meta = navItemMeta(id);
-              return <button type="button" key={id} onClick={() => { setMore(null); meta.onClick(); }}>
-                {id === 'media' ? <WandSparkles size={16} /> : meta.icon}{meta.label}
-              </button>;
-            })}
-            <button type="button" onClick={() => { setMore(null); onGallery(); }}>
-              <Image size={16} /><span>{dict.gallery}<small>{dict.openLibrary}</small></span>
-            </button>
-            {!sidebarConfig.visibleNavItems.packages && <button type="button" onClick={() => { setMore(null); onOpenPackages(); }}>
-              <Package size={16} /><span>{dict.packages}<small>{dict.manageExtensions}</small></span>
-            </button>}
-            <hr />
-            <button type="button" onClick={() => { setMore(null); setCustomizeOpen(true); }}>
-              <SlidersHorizontal size={16} /><span>{dict.customizeSidebar}<small>{dict.organizeSidebar}</small></span>
-            </button>
-          </div>, document.body)}
+        {moreExpanded && (
+          <SidebarMenu anchor={moreButton} label={dict.navMore} placement="right"
+            onClose={() => setMoreExpanded(false)}
+            items={[
+              ...(['board', 'schedule', 'media'] as const)
+                .filter(id => !sidebarConfig.visibleNavItems[id])
+                .map(id => {
+                  const { icon, label, onClick } = navItemMeta(id);
+                  return { id, icon, label, onSelect: onClick };
+                }),
+              { id: 'gallery', icon: <Image size={16} />, label: dict.gallery, onSelect: onGallery },
+              ...(!sidebarConfig.visibleNavItems.packages
+                ? [{ id: 'packages', icon: <Package size={16} />, label: dict.packages, onSelect: onOpenPackages }]
+                : []),
+              { id: 'customize', divider: true, icon: <SlidersHorizontal size={16} />,
+                label: dict.customizeSidebar,
+                onSelect: () => setCustomizeOpen(true) },
+            ]}
+          />
+        )}
         {/* Minimal Footer: Settings Only on Far Left */}
         {sidebarConfig.showFooter ? (
           <div className="side-foot">

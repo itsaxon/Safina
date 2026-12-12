@@ -61,7 +61,8 @@ async function verify(dark) {
     })()`);
     assert.deepEqual(avatar.labels, ['Safina']);
     assert.equal(avatar.heading, '');
-    assert.ok(Math.abs(avatar.offset) <= 1 && avatar.size >= 86 && avatar.size <= 116 && avatar.aboveInput,
+    const [min, max] = scope === '.home' ? [108, 144] : [86, 116];
+    assert.ok(Math.abs(avatar.offset) <= 1 && avatar.size >= min && avatar.size <= max && avatar.aboveInput,
       JSON.stringify(avatar));
   };
   try {
@@ -83,6 +84,19 @@ async function verify(dark) {
     `);
     await until("all('.thread').length === 4 && $('.side-brand-logo').naturalWidth > 0");
     await checkAvatar('.home');
+    assert.equal(await run("all('.home-center svg, .home canvas, .home-hero-fx').length"), 0);
+    assert.equal(await run("getComputedStyle($('.home-avatar-wrap'), '::before').content"), 'none');
+    await until("$('.home .mp-trigger .model-icon[data-brand=deepseek]')?.naturalWidth > 0");
+    assert.ok(await run(`(() => {
+      const button = $('.home-image');
+      let opened = false;
+      $('.home input[type=file]').addEventListener('click', event => {
+        event.preventDefault();
+        opened = true;
+      }, { once: true });
+      button.click();
+      return opened && button.querySelector('svg') && !button.textContent.trim() && !!button.ariaLabel;
+    })()`));
     assert.equal(await run("getComputedStyle($('.proj-children')).borderLeftWidth"), '0px');
     assert.equal(await run("all('.proj-children .thread').length"), 1);
     assert.equal(await run("all('.home-shortcuts, .nav-hist-btns, select').length"), 0);

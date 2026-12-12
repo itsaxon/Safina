@@ -1073,44 +1073,6 @@ kbd {
   .home-dismiss-workspace { display: block; }
 }
 
-.home-hero-fx {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 62%;
-  min-height: 360px;
-  max-height: 560px;
-  pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.96) 0%,
-    rgba(0, 0, 0, 0.88) 54%,
-    rgba(0, 0, 0, 0.25) 82%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.96) 0%,
-    rgba(0, 0, 0, 0.88) 54%,
-    rgba(0, 0, 0, 0.25) 82%,
-    transparent 100%
-  );
-}
-
-.home-hero-rays {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.home-hero-threads {
-  position: absolute;
-  inset: 12% -4% 0;
-}
-
 /* The portrait and the dock share a centre line inside the available pane. */
 .home-center {
   display: grid;
@@ -1131,28 +1093,8 @@ kbd {
   width: var(--avatar-size);
   height: var(--avatar-size);
 }
-.home-center .home-avatar-wrap {
-  position: relative;
-  isolation: isolate;
-  width: min(100%, 670px, 280cqh);
-  aspect-ratio: 3.2;
-}
 .home-center .home-avatar {
-  --avatar-size: min(64cqh, clamp(86px, min(22cqw, 15.5vh), 116px));
-}
-.home-center .home-avatar-wrap::before {
-  content: '';
-  position: absolute;
-  inset: -13% 9%;
-  background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--cta-bg) 9%, transparent), transparent);
-  z-index: -1;
-}
-.home-horizon {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  color: var(--cta-bg);
-  z-index: -1;
+  --avatar-size: min(68cqh, clamp(108px, min(28cqw, 19vh), 144px));
 }
 @container home-portrait (max-height: 110px) {
   .home-avatar-wrap { visibility: hidden; }
@@ -1239,7 +1181,14 @@ kbd {
   flex: none;
   color: var(--text-2);
 }
-.home-image svg, .home-mention svg { color: var(--text-3); }
+.home-image {
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+}
+.home-mention svg { color: var(--text-3); }
 .home-image:hover, .home-mention:hover { color: var(--text-1); background: var(--bg-hover); }
 .home-image:hover svg, .home-mention:hover svg { color: var(--run); }
 .composer-home-card .send-btn {
@@ -1267,13 +1216,12 @@ kbd {
     height: auto;
     aspect-ratio: 1;
   }
-  .home-mention span, .home-image span { display: none; }
+  .home-mention span { display: none; }
   .composer-home-card .comp-bar { gap: 3px; }
 }
 @container composer (max-width: 360px) {
   .composer-home-card .comp-bar { gap: 1px; }
-  .composer-home-card .mp-picker .mp-trigger > svg { display: none; }
-  .home-mention, .home-image { padding: 0 5px; }
+  .home-mention { padding: 0 5px; }
 }
 @media (max-height: 550px) {
   .home-avatar { --avatar-size: 72px; }
@@ -5399,7 +5347,6 @@ kbd {
   border-radius: 15px;
   box-shadow: var(--shadow-pop);
 }
-.side-shortcuts h3 { margin: 6px 10px 5px; color: var(--text-3); font-size: 12px; font-weight: 500; }
 .side-shortcuts hr { border: none; border-top: 1px solid var(--border); margin: 5px 8px; }
 .side-shortcuts button {
   display: flex; align-items: center; text-align: left; gap: 13px;
@@ -5407,7 +5354,6 @@ kbd {
 }
 .side-shortcuts :is(button:hover,button:focus-visible) { background: var(--bg-hover); }
 .side-shortcuts svg { color: var(--text-2); flex: none; }
-.side-shortcuts small { display: block; color: var(--text-3); font-size: 11.5px; margin-top: 3px; }
 .tb-page-title { font-size: 13px; font-weight: 550; color: var(--text-2); }
 .tb-left-chrome { flex: none; }
 

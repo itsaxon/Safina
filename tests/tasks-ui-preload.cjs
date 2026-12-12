@@ -4,7 +4,6 @@ const { createTasksApi } = require('../dist/preload/tasks.js');
 const dark = process.argv.includes('--tasks-dark');
 localStorage.setItem('pi-studio:theme', dark ? 'dark' : 'light');
 localStorage.setItem('pi-studio:locale', dark ? 'en' : 'zh');
-localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({ homeHeroFx: false }));
 contextBridge.exposeInMainWorld('pi', {
   tasks: createTasksApi(),
   info: async () => ({ platform: 'win32', version: '0.1.0', homeDir: await ipcRenderer.invoke('fixture:folder') }),

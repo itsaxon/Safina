@@ -1,15 +1,13 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { Folder, FolderPlus, Laptop } from 'lucide-react';
 import { Dropdown } from './Dropdown';
-import type { PiCommandInfo, ThemeAppearance, WorkspaceFileEntry } from '@shared/types';
+import type { PiCommandInfo, WorkspaceFileEntry } from '@shared/types';
 import type { Dict } from '../i18n';
 import type { AppPrefs, DraftImage, ModelMenuState } from '../ui-types';
 import { basename } from '../utils';
 import Composer from './Composer';
 import type { ComposerHandle } from './Composer';
-import LightRays from './reactbits/LightRays';
-import Threads from './reactbits/Threads';
-import { HomeMark } from './HomeMark';
+import SafinaLogo from './SafinaLogo';
 import type { WorkspaceEntry } from './Sidebar';
 
 type HomeViewProps = {
@@ -24,7 +22,6 @@ type HomeViewProps = {
   thinkingLevels: string[];
   commands?: PiCommandInfo[];
   workspaceFiles?: WorkspaceFileEntry[];
-  theme: ThemeAppearance;
   prefs: AppPrefs;
   dict: Dict;
   onDraftChange(value: string): void;
@@ -35,7 +32,7 @@ type HomeViewProps = {
   onBrowseFolder(): void;
   onDismissWorkspace?(): void;
   onOpenModels(): void;
-  onSelectModel(model: string): void;
+  onSelectModel(model: string, effort?: string): void;
   onSelectThinking(level: string): void;
   onRequestFiles?(): void;
   onRequestCommands?(): void;
@@ -55,7 +52,6 @@ export default function HomeView({
   thinkingLevels,
   commands,
   workspaceFiles,
-  theme,
   prefs,
   dict,
   onDraftChange,
@@ -78,7 +74,6 @@ export default function HomeView({
     ? dict.homePlaceholderWithFolder(folder)
     : dict.homePlaceholderNoFolder;
 
-  const isLight = theme === 'light';
   const home = useRef<HTMLDivElement>(null);
   const dismiss = useRef<HTMLButtonElement>(null);
 
@@ -101,52 +96,10 @@ export default function HomeView({
   return (
     <>
       <div className="home" ref={home}>
-        {prefs.homeHeroFx ? (
-          <div className="home-hero-fx" aria-hidden="true">
-            <div className="home-hero-rays">
-              <LightRays
-                raysOrigin="top-center"
-                lightMode={isLight}
-                raysColor={isLight ? '#6366f1' : '#a5b4fc'}
-                raysSpeed={0.55}
-                lightSpread={1.15}
-                rayLength={1.35}
-                rayDensity={1.0}
-                fadeDistance={1.05}
-                saturation={isLight ? 0.65 : 0.7}
-                intensity={isLight ? 0.55 : 0.85}
-                glow={isLight ? 0.45 : 0.75}
-                haze={isLight ? 0.28 : 0.4}
-                followMouse
-                mouseInfluence={0.14}
-                opacity={isLight ? 0.48 : 0.42}
-                maxDevicePixelRatio={1.5}
-              />
-            </div>
-            <div className="home-hero-threads">
-              <Threads
-                color={isLight ? '#334155' : '#94a3b8'}
-                accentColor={isLight ? '#6366f1' : '#e2e8f0'}
-                lineCount={26}
-                amplitude={0.85}
-                distance={0.24}
-                thickness={1.15}
-                softness={0.5}
-                speed={0.42}
-                waves={1.05}
-                parting={0.75}
-                taper={0.92}
-                brightness={isLight ? 0.95 : 1.15}
-                fade={0.4}
-                opacity={isLight ? 0.46 : 0.58}
-                enableMouseInteraction
-              />
-            </div>
-          </div>
-        ) : null}
-
         <div className="home-center">
-          <HomeMark name={dict.appName} />
+          <h1 className="home-avatar-wrap">
+            <SafinaLogo className="home-avatar" alt={dict.appName} />
+          </h1>
         </div>
         <div className="home-dock">
           <div className="home-toolbar">

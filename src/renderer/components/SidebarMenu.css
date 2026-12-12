@@ -1,0 +1,57 @@
+.side-shortcuts.sidebar-menu {
+  width: max-content;
+  min-width: 170px;
+  overflow: visible;
+  padding: 5px;
+  border-radius: 13px;
+  -webkit-app-region: no-drag;
+}
+
+.sidebar-menu.side-shortcuts button {
+  gap: 10px;
+  padding: 0 10px;
+  height: 33px;
+  border-radius: 8px;
+}
+
+.sidebar-menu button > span { flex: 1; white-space: nowrap; }
+.sidebar-menu button > svg:last-child { margin-left: 10px; }
+.sidebar-menu.side-shortcuts button:is(:hover, :focus-visible, [aria-expanded='true']) {
+  outline: none;
+  background: var(--bg-active);
+}
+
+.proj-head .proj-heading {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-block: 0;
+  text-align: left;
+}
+
+.proj-head .proj-heading:hover { color: var(--text-1); }
+.proj-head .proj-heading[aria-expanded='false'] svg { transform: rotate(-90deg); }
+
+.proj-head :is(.icon-btn, .proj-heading svg) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out, transform 120ms ease-out;
+}
+
+.proj-head:is(:hover, :has(:focus-visible), [data-open='true']) :is(.icon-btn, .proj-heading svg) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .proj-head :is(.icon-btn, .proj-heading svg) { opacity: 1; pointer-events: auto; }
+}
+
+.proj-list button[draggable='true'] { cursor: grab; }
+.proj-list button[data-insert='before'] { box-shadow: inset 0 2px var(--cta-bg); }
+.proj-list button[data-insert='after'] { box-shadow: inset 0 -2px var(--cta-bg); }
+.proj-row .proj-ico svg + svg,
+.proj-row[draggable='true']:hover .proj-ico svg:first-child { display: none; }
+.proj-row[draggable='true']:hover .proj-ico svg + svg { display: block; }

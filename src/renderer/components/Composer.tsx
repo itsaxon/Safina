@@ -87,10 +87,11 @@ type ComposerProps = {
   dict: Dict;
   bottomSlot?: ReactNode;
   showModelPicker?: boolean;
+  switchingModel?: boolean;
   modelValue?: string;
   modelState?: ModelMenuState;
   onOpenModels?(): void;
-  onSelectModel?(value: string): void;
+  onSelectModel?(value: string, effort?: string): void;
   thinkingValue?: string;
   thinkingLevels?: string[];
   onSelectThinking?(level: string): void;
@@ -392,17 +393,18 @@ const Composer = memo(
       props.value.trimStart().startsWith('!') &&
       props.value.trimStart().length > 1;
     const hasPayload = props.value.trim().length > 0 || images.length > 0;
-    const canSendIdle = !props.disabled && !props.running && hasPayload;
+    const canSubmit = !props.disabled && !props.switchingModel && hasPayload;
+    const canSendIdle = canSubmit && !props.running;
     const canSteer =
-      !props.disabled && Boolean(props.running) && hasPayload && Boolean(props.onSteer);
+      canSubmit && Boolean(props.running) && Boolean(props.onSteer);
     const canFollowUp =
-      !props.disabled && Boolean(props.running) && hasPayload && Boolean(props.onFollowUp);
+      canSubmit && Boolean(props.running) && Boolean(props.onFollowUp);
 
     const primaryKey = sendKeyMode === 'ctrl-enter' ? 'Ctrl+Enter' : 'Enter';
     const secondaryKey = sendKeyMode === 'ctrl-enter' ? 'Ctrl+Alt+Enter' : 'Alt+Enter';
     const queueFirst = runningSubmitMode === 'follow-up';
     const submitPrimary = () => {
-      if (props.disabled) return;
+      if (props.disabled || props.switchingModel) return;
       if (isBashMode && props.onRunBash) {
         const cmd = props.value.trimStart().slice(1).trim();
         if (cmd) {
@@ -587,9 +589,9 @@ const Composer = memo(
       props.onSelectThinking &&
       props.thinkingLevels ? (
       <ModelThinkingPicker
-        hideIcon={!isHomeCard}
         modelValue={props.modelValue}
         modelState={props.modelState}
+        switching={props.switchingModel}
         thinkingValue={props.thinkingValue}
         thinkingLevels={props.thinkingLevels}
         disabled={props.disabled}
@@ -665,7 +667,7 @@ const Composer = memo(
               {isHomeCard ? (
                 <button type="button" className="home-image" onClick={() => fileInputRef.current?.click()}
                   disabled={props.disabled} title={props.dict.attachImage} aria-label={props.dict.plusAddImage}>
-                  <ImagePlus size={17} /><span>{props.dict.plusAddImage}</span>
+                  <Plus size={19} aria-hidden="true" />
                 </button>
               ) : (
                 <div className="pill-plus-wrap" ref={plusMenuRef}>

@@ -1,0 +1,19 @@
+# Safina 模型图标
+
+图标来自各品牌的官方网站或官方代码仓库，用于标识模型。相关商标归各权利人所有。Safina 将文件随应用打包，打开模型菜单时无需向图标来源网站发送请求。
+
+| 品牌 | 官方来源 | 本地文件 |
+| --- | --- | --- |
+| [OpenAI](https://openai.com/brand/) | [官网图标](https://openai.com/favicon.svg) | openai.svg |
+| [Qwen 千问](https://github.com/QwenLM) | [官方 GitHub 组织头像](https://github.com/QwenLM.png?size=96) | qwen.png |
+| [DeepSeek](https://github.com/deepseek-ai/awesome-deepseek-integration) | [官方集成仓库图标](https://github.com/deepseek-ai/awesome-deepseek-integration/blob/main/docs/_logo%20svg/ICON.svg) | deepseek.svg |
+| [Claude](https://claude.com/) | [官网图标](https://claude.com/icon.svg) | claude.svg |
+| [Gemini](https://gemini.google.com/app) | [Google 图标](https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png) | gemini.png |
+| [GLM 智谱](https://bigmodel.cn/) | [开放平台图标](https://bigmodel.cn/static/images/favicon.png) | glm.png |
+| [Kimi](https://www.kimi.com/en/resources/kimi-brand) | [官网图标](https://www.kimi.com/favicon-light.ico) | kimi.ico |
+| [MiniMax](https://www.minimax.io/) | [官网图标](https://www.minimax.io/favicon.ico) | minimax.ico |
+| [Mistral](https://mistral.ai/brand/) | [官网图标](https://mistral.ai/favicon.ico) | mistral.ico |
+| [Grok](https://grok.com/) | [官网图标](https://grok.com/images/apple-touch-icon.png) | grok.png |
+| [Meta Llama](https://ai.meta.com/) | [Meta AI 官网图标](https://static.xx.fbcdn.net/rsrc.php/yf/r/-7pQO6hUGK_.svg) | meta.svg |
+
+本地文件位于 `src/renderer/assets/models/`。菜单按 pi 返回的供应商分组。图标优先匹配模型 ID、显示名称，再匹配来源和供应商。无法识别的模型使用通用图标。

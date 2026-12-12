@@ -8,11 +8,12 @@ mkdirSync(out, { recursive: true });
 app.disableHardwareAcceleration();
 app.setPath('userData', join(out, 'models-profile'));
 
-async function verify() {
+async function verify(light) {
   const win = new BrowserWindow({
     show: false, frame: false, width: 1140, height: 760, useContentSize: true,
     webPreferences: {
-      partition: 'model-test', preload: join(__dirname, 'models-ui-preload.cjs'),
+      partition: 'model-test-' + light, preload: join(__dirname, 'models-ui-preload.cjs'),
+      additionalArguments: light ? ['--models-light'] : [],
       offscreen: true, backgroundThrottling: false,
     },
   });
@@ -37,61 +38,119 @@ async function verify() {
   try {
     await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run("window.$ = s => document.querySelector(s); window.all = s => Array.from(document.querySelectorAll(s)); void 0");
+
     await until("$('.home .mp-trigger')?.value === 'openai/gpt-test'");
+    assert.equal(await run('document.documentElement.dataset.theme'), light ? 'light' : 'dark');
+    assert.equal(await run("all('.mp-picker button').length"), 1);
+    assert.equal(await run("$('.mp-trigger .mp-current-effort').dataset.value"), 'high');
+    await until("$('.mp-trigger [data-brand=openai]')?.naturalWidth > 0");
     await run("$('.mp-trigger').click()");
     await until("document.activeElement === $('.mp-search input') && all('.mp-option').length === 41");
     assert.deepEqual(await run("all('.mp-provider').map(b => b.dataset.provider)"), ['openai', 'qwen-token-plan-individual-cn']);
     assert.ok(await run("$('.mp-list').scrollHeight > $('.mp-list').clientHeight"));
-    await snap('models-home');
+    assert.equal(await run("!!all('.mp-option')[1].querySelector('.mp-open-effort')"), false);
+    assert.equal(await run("all('.mp-option')[1].querySelector('.mp-current-effort').textContent"), '高');
+    await press('ArrowRight');
+    await until("$('.mp-submenu')?.dataset.side === 'left'");
+    assert.equal(await run("$('.mp-effort-option[aria-selected=true]').dataset.value"), 'high');
+    await snap(light ? 'models-home-light' : 'models-home');
+    await press('ArrowLeft');
+    await until("!$('.mp-submenu') && $('.mp-popover')");
 
     const searchY = await run("$('.mp-search').getBoundingClientRect().y");
-    await press('ArrowRight');
+    await run("all('.mp-provider')[1].click()");
     await until("all('.mp-option').length === 13");
     assert.equal(await run("$('.mp-search').getBoundingClientRect().y"), searchY);
+    assert.equal(await run("!!$('.mp-option').querySelector('.mp-open-effort')"), false);
+    if (light) {
+      await until("all('.mp-option img').length === 13 && all('.mp-option img').every(img => img.naturalWidth > 0)");
+      await run("all('.mp-option')[2].querySelector('.mp-open-effort').click()");
+      await until("all('.mp-effort-option').length === 4");
+      await snap('models-icons-light');
+      assert.deepEqual(errors, []);
+      return;
+    }
     await press('Enter');
     await until("$('.mp-trigger').value.endsWith('/qwen-plus') && !$('.mp-popover')");
-    assert.equal(await run("!!$('.mp-effort')"), false);
+    assert.equal(await run("!!$('.mp-current-effort')"), false);
     await run("failNextRefresh(); $('.mp-trigger').click()");
-    await until("$('.mp-refresh button') && all('.mp-option').length === 13");
-    await run("$('.mp-refresh button').click()");
+    await until("$('.mp-refresh') && all('.mp-option').length === 13");
+    await run("$('.mp-reload').click()");
     await until("!$('.mp-refresh') && document.activeElement === $('.mp-search input')");
     await page.insertText('no-such-model');
     await until("$('.mp-status') && !$('.mp-option')");
     await press('Escape');
     await until("!$('.mp-popover') && document.activeElement === $('.mp-trigger')");
+    await run("$('.mp-trigger').click()");
+    await until("all('.mp-option').length === 13");
+    await run("all('.mp-option')[1].querySelector('.mp-open-effort').click()");
+    await until("$('.mp-effort-option[data-value=max]')");
+    await run("$('.mp-effort-option[data-value=max]').click()");
+    await until("$('.mp-trigger').value.endsWith('/deepseek/x') && $('.mp-current-effort')?.dataset.value === 'max'");
+    assert.deepEqual(await run('modelActions()'), []);
 
     await run("$('.thread').click()");
     await until("$('.mp-trigger')?.value === 'openai/gpt-test' && !$('.home')");
     await run("$('.mp-trigger').click()");
     await until("document.activeElement === $('.mp-search input')");
     await run("all('.mp-provider')[1].click()");
-    await until("all('.mp-option').length === 13");
+    await until("all('.mp-option').length === 13 && all('.mp-option img').every(img => img.naturalWidth > 0)");
+    assert.deepEqual(await run("all('.mp-option .model-icon').slice(0,10).map(icon => icon.dataset.brand)"),
+      ['qwen', 'deepseek', 'claude', 'gemini', 'glm', 'grok', 'kimi', 'meta', 'minimax', 'mistral']);
+    await run("all('.mp-option')[1].dispatchEvent(new PointerEvent('pointerover', {bubbles:true,pointerType:'mouse'}))");
+    await until("all('.mp-effort-option').length === 2");
     await snap('models-chat');
+    await press('Escape');
+    await until("!$('.mp-submenu') && $('.mp-popover')");
     await run("all('.mp-provider')[0].click()");
     await page.insertText('deepseek');
     await until("all('.mp-option').length === 1");
-    await press('Enter');
+    await run("$('.mp-open-effort').click()");
+    await until("all('.mp-effort-option').length === 2");
+    assert.deepEqual(await run("all('.mp-effort-option').map(el => el.dataset.value)"), ['high', 'max']);
+    await run("$('.mp-effort-option[data-value=max]').click()");
     const selected = 'qwen-token-plan-individual-cn/deepseek/x';
-    await until("$('.mp-trigger').value.endsWith('/deepseek/x')");
-    assert.deepEqual(await run('modelActions()'), [['chat', selected]]);
-    await run("$('.mp-effort').click()");
-    await until("all('.ui-select-option').length === 2");
-    assert.deepEqual(await run("all('.ui-select-option').map(el => el.dataset.value)"), ['high', 'max']);
-    await press('ArrowDown');
-    await press('Enter');
-    await until("$('.mp-effort').value === 'max'");
+    // Switch chats in between the two RPCs. The second command belongs to the first chat.
+    await until("$('.mp-trigger:disabled[aria-busy=true]') && !$('.composer textarea').disabled");
+    await run(`$('.side-nav-row[title*="Ctrl+N"]').click()`);
+    await until("$('.home .mp-trigger:not(:disabled)')");
+    await run('finishSwitch()');
+    await until('modelActions().length === 2');
+    await run("$('.thread').click()");
+    await until("!$('.home') && $('.mp-trigger:not(:disabled)')");
+    await until("$('.mp-trigger').value.endsWith('/deepseek/x') && $('.mp-current-effort')?.dataset.value === 'max'");
     assert.deepEqual(await run('modelActions()'), [['chat', selected], ['chat', 'max']]);
 
-    win.setContentSize(750, 500);
-    await until("innerWidth < 770 && !!$('.mp-trigger')");
+    // Switching the current model's reasoning level must not restart that model.
+    win.setContentSize(1780, 820);
+    await until("innerWidth > 1700 && !!$('.mp-trigger')");
     await wait(200);
     await run("$('.mp-trigger').click()");
-    await until("!!$('.mp-popover')");
-    await wait(120);
+    await until("document.activeElement === $('.mp-search input')");
+    await press('ArrowRight');
+    await until("$('.mp-submenu')?.dataset.side === 'right'");
+    assert.equal(await run("$('.mp-effort-option[aria-selected=true]').dataset.value"), 'max');
+    await press('ArrowDown');
+    await press('Enter');
+    await until("$('.mp-trigger .mp-current-effort')?.dataset.value === 'high'");
+    assert.deepEqual(await run('modelActions()'), [['chat', selected], ['chat', 'max'], ['chat', 'high']]);
+
+    win.setContentSize(510, 560);
+    await until("innerWidth < 520 && !!$('.mp-trigger')");
+    await wait(200);
+    await run("$('.mp-trigger').click()");
+    await until("document.activeElement === $('.mp-search input')");
+    await press('ArrowRight');
+    await until("$('.mp-submenu')?.dataset.side === 'inside'");
     await snap('models-small');
-    const bounds = await run("$('.mp-popover').getBoundingClientRect().toJSON()");
+    const bounds = await run("$('.mp-submenu').getBoundingClientRect().toJSON()");
     assert.ok(bounds.left >= 0 && bounds.right <= await run('innerWidth') && bounds.top >= 0 && bounds.bottom <= await run('innerHeight'), JSON.stringify(bounds));
+    await run("$('.mp-back').click()");
+    await until("!$('.mp-submenu') && $('.mp-popover')");
     await press('Escape');
+    win.setContentSize(750, 500);
+    await until("innerWidth > 720 && innerWidth < 770");
+    await wait(180);
 
     // A modal task editor lives in the top layer. Its model list must remain interactive.
     await run("$('.side-nav-row[data-page=board]').click()");
@@ -121,9 +180,14 @@ async function verify() {
     await run("$('.mp-default').click()");
     await until("$('[name=model]').value === '' && $('[name=thinking]').disabled");
     assert.deepEqual(errors, []);
-    console.log('Model picker UI passed');
   } finally {
     win.destroy();
   }
 }
-app.whenReady().then(verify).then(() => app.quit(), (error) => { console.error(error); app.exit(1); });
+app.on('window-all-closed', () => {});
+app.whenReady().then(async () => {
+  await verify(false);
+  await verify(true);
+  console.log('Model picker UI passed');
+  app.exit(0);
+}).catch(error => { console.error(error); app.exit(1); });

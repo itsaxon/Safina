@@ -232,7 +232,6 @@ function loadAppPrefs(): AppPrefs {
       if (isRecord(parsed)) {
         return {
           ...DEFAULT_APP_PREFS,
-          ...(typeof parsed.homeHeroFx === 'boolean' ? { homeHeroFx: parsed.homeHeroFx } : {}),
           ...(typeof parsed.composerRimGlow === 'boolean'
             ? { composerRimGlow: parsed.composerRimGlow }
             : {}),
@@ -452,6 +451,7 @@ export default function App() {
   const homeThinkingLevels = homeLevels?.length ? homeLevels : THINKING_FALLBACK;
   const homeThinking = requestedThinking && homeLevels?.length && !homeLevels.includes(requestedThinking)
     ? undefined : requestedThinking;
+  const [switchingModels, setSwitchingModels] = useState<string[]>([]);
   const [modelMenus, setModelMenus] = useState<Record<string, ModelMenuState>>({});
 
   const [page, setPage] = useState<StudioPage | 'packages' | null>(null);
@@ -1439,27 +1439,29 @@ export default function App() {
     if (sessionId) void loadModels(sessionId);
   }, [loadModels]);
 
-  const selectModel = useCallback(async (model: string) => {
+  const applyModelChoice = useCallback(async (model?: string, effort?: string) => {
     const sessionId = activeIdRef.current;
+    if (!sessionId || sessionId.startsWith('optimistic-') || (!model && !effort)) return;
     const api = getPi();
-    if (!sessionId || sessionId.startsWith('optimistic-') || !model || typeof api.setModel !== 'function') return;
+    // Keep both operations on the original chat. pi may reset the effort when switching models.
+    setSwitchingModels(ids => [...ids, sessionId]);
+    let changingModel = Boolean(model);
     try {
-      await api.setModel(sessionId, model);
-      setBanner(null);
+      if (model) {
+        if (!api.setModel) throw new Error(dictRef.current.modelSwitchUnavailable);
+        await api.setModel(sessionId, model);
+      }
+      changingModel = false;
+      if (effort) {
+        if (!api.setThinking) throw new Error(dictRef.current.modelSwitchUnavailable);
+        await api.setThinking(sessionId, effort);
+      }
+      if (activeIdRef.current === sessionId) setBanner(null);
     } catch (error) {
-      setBanner({ level: 'error', text: dictRef.current.errSwitchModel(errorText(error)) });
-    }
-  }, []);
-
-  const selectThinking = useCallback(async (level: string) => {
-    const sessionId = activeIdRef.current;
-    const api = getPi();
-    if (!sessionId || sessionId.startsWith('optimistic-') || !level || typeof api.setThinking !== 'function') return;
-    try {
-      await api.setThinking(sessionId, level);
-      setBanner(null);
-    } catch (error) {
-      setBanner({ level: 'error', text: dictRef.current.errSwitchThinking(errorText(error)) });
+      const message = changingModel ? dictRef.current.errSwitchModel : dictRef.current.errSwitchThinking;
+      setBanner({ level: 'error', text: message(errorText(error)) });
+    } finally {
+      setSwitchingModels(ids => ids.filter(id => id !== sessionId));
     }
   }, []);
 
@@ -2019,10 +2021,13 @@ export default function App() {
   const handleFollowUp = useCallback((text: string) => void queueMessage('followUp', text), [queueMessage]);
   const handleClearQueue = useCallback(() => void clearQueue(), [clearQueue]);
   const handleAbort = useCallback(() => void abortTurn(), [abortTurn]);
-  const handleSelectModel = useCallback((m: string) => void selectModel(m), [selectModel]);
+  const handleSelectModel = useCallback(
+    (model: string, effort?: string) => void applyModelChoice(model, effort),
+    [applyModelChoice],
+  );
   const handleSelectThinking = useCallback(
-    (lvl: string) => void selectThinking(lvl),
-    [selectThinking],
+    (level: string) => void applyModelChoice(undefined, level),
+    [applyModelChoice],
   );
   const handleRefreshActiveStats = useCallback(() => {
     if (activeIdRef.current && !activeIdRef.current.startsWith('optimistic-')) {
@@ -2564,6 +2569,7 @@ export default function App() {
                     }
                     dict={dict}
                     showModelPicker
+                    switchingModel={switchingModels.includes(activeSession.id)}
                     modelValue={activeSession.model}
                     modelState={
                       activeId
@@ -2622,7 +2628,6 @@ export default function App() {
               thinkingLevels={homeThinkingLevels}
               commands={commands}
               workspaceFiles={activeWorkspaceFiles}
-              theme={resolvedTheme}
               prefs={prefs}
               dict={dict}
               onDraftChange={setDraft}
@@ -2632,7 +2637,10 @@ export default function App() {
               onSelectCwd={setHomeCwd}
               onBrowseFolder={() => void browseFolder()}
               onOpenModels={() => void loadGlobalModels()}
-              onSelectModel={setHomeModel}
+              onSelectModel={(model, effort) => {
+                setHomeModel(model);
+                if (effort) setHomeThinking(effort);
+              }}
               onSelectThinking={setHomeThinking}
               onRequestFiles={handleRequestFiles}
               onRequestCommands={handleRequestCommands}

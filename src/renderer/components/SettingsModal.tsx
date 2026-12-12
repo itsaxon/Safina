@@ -686,23 +686,6 @@ export default function SettingsModal({
                 <div className="st-card">
                   <label className="st-row is-clickable">
                     <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '首页背景动效' : 'Animated background'}</div>
-                      <div className="st-row-desc">
-                        {isZh
-                          ? '在首页显示动态光影和线条'
-                          : 'Animate the light and lines on the home screen'}
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      className="switch-input"
-                      checked={prefs.homeHeroFx}
-                      onChange={(e) => onPrefsChange({ homeHeroFx: e.target.checked })}
-                    />
-                  </label>
-
-                  <label className="st-row is-clickable">
-                    <div className="st-row-text">
                       <div className="st-row-title">{dict.composerMotionLabel}</div>
                       <div className="st-row-desc">{dict.composerMotionDesc}</div>
                     </div>

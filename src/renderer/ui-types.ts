@@ -43,7 +43,6 @@ export type SendKeyMode = 'enter' | 'ctrl-enter';
 export type RunningSubmitMode = 'steer' | 'follow-up';
 
 export type AppPrefs = {
-  homeHeroFx: boolean;
   composerRimGlow: boolean;
   rimSpeed: RimSpeed;
   chatFontSize: ChatFontSize;
@@ -55,7 +54,6 @@ export type AppPrefs = {
 };
 
 export const DEFAULT_APP_PREFS: AppPrefs = {
-  homeHeroFx: false,
   composerRimGlow: typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches,
   rimSpeed: 'gentle',
   chatFontSize: 'standard',
