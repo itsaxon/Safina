@@ -1,52 +1,63 @@
-# Pi Studio
+# Safina
 
-A desktop app for the **[pi](https://pi.dev)** coding agent — a Codex-style, minimal UI on top of
-the `pi` CLI that is already installed on your machine. No account, no cloud, no telemetry: the app
-spawns your local `pi` and talks to it over its RPC protocol.
+Safina is a Windows desktop app for the **[pi](https://pi.dev)** coding agent.
+It runs your local `pi` CLI and uses the models and credentials you configure there.
+Your chosen provider may receive prompts and file contents. Safina also uses pi for
+automatic chat titles and follow-up suggestions.
 
-![Pi Studio](site/screenshots/app.png)
+[中文使用说明](docs/SAFINA-ZH.md)
 
 ## What it does
 
-- **Local by default.** It drives `pi --mode rpc` as a child process; your prompts and files never
-  leave the machine except where `pi` itself sends them.
-- **Sessions in folders.** Every session is bound to a working directory, exactly like running
-  `pi` in that folder.
-- **A transcript you can read.** Messages, tool calls and their output, compaction and retry
-  notices — streamed live, not dumped as terminal scrollback.
-- **Model and thinking pickers.** Whatever `pi` reports as available, without editing config files.
-- **Keyboard-first.** `Ctrl+N` new session, `Ctrl+B` toggle the sidebar, `Ctrl+K` focus the
-  composer, `Esc` to abort a running turn.
+- Use a task board and schedule one-time, daily or weekly pi jobs. Keep Safina running for on-time execution.
+- Search project files, view changes and inspect sources in the tabbed workspace.
+- Import local images and REAL MEDIA galleries. Generate images with a configured provider, reuse a prompt or attach the result to a chat.
+- Start chats in a project folder or reopen a saved pi chat.
+- Read each reply as it streams. Expand the work log to inspect tool calls, errors and output.
+- Select a model and thinking level, attach images, edit a message or start a branch.
+- Use `Ctrl+N` for a new chat, `Ctrl+K` to search chats, and `Ctrl+B` to toggle the sidebar.
+  `Alt+Left` and `Alt+Right` navigate history. `Esc` dismisses open controls or stops a running reply.
 
 ## Requirements
 
 - Windows 10/11 x64
-- `pi` installed and on `PATH` (`npm i -g @earendil-works/pi`), or set `PI_BIN` to the binary
+- A configured [pi CLI](https://pi.dev) on `PATH` or a `PI_BIN` environment variable pointing to it
 
 ## Install
 
-Download the latest build from [Releases](https://github.com/itsaxon/pi-studio/releases/latest):
+Check [Releases](https://github.com/itsaxon/pi-studio/releases/latest) for available builds.
+The current Windows build produces two files.
 
-- `Pi-Studio-Setup-<version>.exe` — installer
-- `Pi-Studio-Portable-<version>.exe` — no install
+- `Safina-Setup-<version>.exe` installs the app for your Windows user.
+- `Safina-Portable-<version>.exe` runs without installation.
 
 ## Build from source
 
-```bash
-npm install
-npm run dev        # Vite + Electron with hot reload
-npm run dist       # Windows installer + portable build into release/
+Install dependencies and start development mode.
+
+```powershell
+npm ci
+npm run dev        # Start Vite and Electron with renderer hot reload
 ```
 
-See [docs/BUILD.md](docs/BUILD.md) for the Windows specifics (Electron's postinstall is blocked by
-newer npm versions — the doc has the fix).
+Use a separate terminal for checks and packaging.
+
+```powershell
+npm run typecheck  # Check the main process and renderer
+npm test           # Run regression tests
+npm run test:ui    # Test the renderer in Electron
+npm run dist       # Build Windows executables in release/
+```
+
+See [Building Safina on Windows](docs/BUILD.md) for prerequisites, packaging and verification.
 
 ## Architecture
 
-Electron main owns one `pi --mode rpc` child per session; the renderer is React over a
-`contextBridge` API. Details, including the exact RPC commands and the file-ownership map:
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Electron manages `pi --mode rpc` processes for active chats. The React renderer communicates
+through a preload bridge. See the [architecture overview](docs/ARCHITECTURE.md).
 
 ## License
 
-MIT
+Safina uses the MIT license. The integrated REAL MEDIA code is distributed under
+[Apache-2.0](resources/real-media/LICENSE) with its [notice](resources/real-media/NOTICE).
+Your personal gallery and model credentials are excluded from the app package.

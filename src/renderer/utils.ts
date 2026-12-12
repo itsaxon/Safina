@@ -1,41 +1,97 @@
 import type { PiModelInfo } from '@shared/types';
+import type { Dict } from './i18n';
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Last path segment of a Windows or POSIX path. Never throws, never returns undefined. */
-export function basename(path: string | null | undefined): string {
-  const raw = typeof path === 'string' ? path : '';
+/** Last path segment of a Windows or POSIX path. */
+export function basename(filePath: string | null | undefined): string {
+  const raw = typeof filePath === 'string' ? filePath : '';
   const trimmed = raw.replace(/[\\/]+$/, '');
   if (!trimmed) return '';
   const parts = trimmed.split(/[\\/]/);
   return parts[parts.length - 1] || trimmed;
 }
 
-/** `provider/model` → `model`, for tight UI chips. */
-export function shortModel(model: string | null | undefined): string {
-  if (typeof model !== 'string' || !model) return '';
-  const idx = model.lastIndexOf('/');
-  return idx >= 0 ? model.slice(idx + 1) : model;
+const MODEL_BRANDS: Array<[string, string]> = [
+  ['deepseek', 'DeepSeek'],
+  ['qwen', 'Qwen'],
+  ['glm', 'GLM'],
+  ['gpt', 'GPT'],
+  ['chatgpt', 'ChatGPT'],
+  ['claude', 'Claude'],
+  ['gemini', 'Gemini'],
+  ['llama', 'Llama'],
+  ['mistral', 'Mistral'],
+  ['kimi', 'Kimi'],
+  ['minimax', 'MiniMax'],
+  ['grok', 'Grok'],
+  ['ernie', 'ERNIE'],
+  ['hunyuan', 'Hunyuan'],
+  ['doubao', 'Doubao'],
+];
+
+/** Brand family of a model id (DeepSeek / Qwen / GLM / ...), or null. */
+export function modelBrand(id: string | null | undefined): string | null {
+  if (typeof id !== 'string' || !id) return null;
+  const base = id.includes('/') ? id.slice(id.lastIndexOf('/') + 1) : id;
+  const first = base.toLowerCase().split('-')[0];
+  const alpha = first.replace(/[^a-z].*$/, '');
+  const hit = MODEL_BRANDS.find(([key]) => key === alpha);
+  return hit ? hit[1] : null;
 }
 
-/** Consistent, JSON-safe reference for a model reported by pi. */
+/** Unified display name: `deepseek-v4-pro` -> `DeepSeek V4 Pro`. */
+export function formatModelName(model: string | null | undefined): string {
+  if (typeof model !== 'string' || !model) return '';
+  const base = model.includes('/') ? model.slice(model.lastIndexOf('/') + 1) : model;
+  const tokens = base.split('-').filter(Boolean);
+  if (tokens.length === 0) return base;
+  const out: string[] = [];
+  tokens.forEach((tok, i) => {
+    const lower = tok.toLowerCase();
+    if (i === 0) {
+      const alpha = lower.replace(/[^a-z].*$/, '');
+      const brand = MODEL_BRANDS.find(([key]) => key === alpha);
+      if (brand) {
+        out.push(brand[1] + tok.slice(alpha.length));
+        return;
+      }
+    }
+    out.push(lower.charAt(0).toUpperCase() + lower.slice(1));
+  });
+  return out.join(' ');
+}
+
+/** Readable provider heading; aggregator ids collapse to their brand. */
+export function formatProviderName(provider: string | null | undefined): string {
+  if (typeof provider !== 'string' || !provider) return '';
+  const brand = modelBrand(provider);
+  if (brand) return brand;
+  const first = provider.split(/[-_]/)[0];
+  return first.charAt(0).toUpperCase() + first.slice(1);
+}
+
+/** `provider/model` -> unified display name, for tight UI chips. */
+export function shortModel(model: string | null | undefined): string {
+  return formatModelName(model);
+}
+
+/** Consistent reference for a model reported by pi. */
 export function modelRef(model: PiModelInfo): string {
   const id = model.id || model.name;
   if (!id) return '';
-  if (id.includes('/') || !model.provider) return id;
+  if (!model.provider) return id;
   return `${model.provider}/${id}`;
 }
 
-/** Collapse whitespace and cut to `max` characters (ellipsis included). */
 export function truncate(text: string, max = 120): string {
   const clean = text.replace(/\s+/g, ' ').trim();
   if (clean.length <= max) return clean;
   return `${clean.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
 }
 
-/** Render anything as text without ever producing `[object Object]`. */
 export function safeText(value: unknown): string {
   if (value === null || value === undefined) return '';
   const kind = typeof value;
@@ -59,7 +115,6 @@ export function safeText(value: unknown): string {
   return '';
 }
 
-/** Multi-line representation for tool input/output panes. */
 export function prettyValue(value: unknown): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'string') return value;
@@ -89,7 +144,6 @@ const SUMMARY_KEYS = [
   'title',
 ];
 
-/** One-line, human-readable gist of a tool call's arguments. */
 export function summarizeInput(input: unknown): string {
   if (input === null || input === undefined) return '';
   if (typeof input === 'string') return truncate(input);
@@ -115,31 +169,148 @@ export function summarizeInput(input: unknown): string {
   return truncate(safeText(input));
 }
 
-export function timeAgo(timestamp: number | null | undefined, now = Date.now()): string {
-  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) || timestamp <= 0) return '';
-  const diff = Math.max(0, now - timestamp);
-  const seconds = Math.floor(diff / 1000);
-  if (seconds < 45) return 'just now';
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${Math.max(1, minutes)}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  try {
-    return new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  } catch {
-    return '';
+export function extractInputPath(input: unknown): string {
+  if (!isRecord(input)) return '';
+  for (const key of ['path', 'file_path', 'filePath', 'target', 'file']) {
+    const value = input[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
   }
+  return '';
+}
+
+export function formatTokens(count: number): string {
+  if (!Number.isFinite(count) || count <= 0) return '0';
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(count >= 10_000_000 ? 1 : 2)}M`;
+  if (count >= 1_000) return `${(count / 1_000).toFixed(count >= 100_000 ? 0 : 1)}k`;
+  return String(Math.round(count));
+}
+
+export function formatCost(cost: number): string {
+  if (!Number.isFinite(cost) || cost <= 0) return '$0.00';
+  if (cost < 0.01) return `$${cost.toFixed(4)}`;
+  return `$${cost.toFixed(2)}`;
+}
+
+export function formatElapsed(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function isToday(timestamp: number, now = Date.now()): boolean {
+  const a = new Date(timestamp);
+  const b = new Date(now);
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+export function formatSessionTime(timestamp: number, dict: Dict, now = Date.now()): string {
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return '';
+  if (isToday(timestamp, now)) {
+    const d = new Date(timestamp);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  const diffDays = Math.floor(Math.max(0, now - timestamp) / 86_400_000);
+  if (diffDays <= 1) return dict.yesterday;
+  if (diffDays < 7) return dict.daysAgo(diffDays);
+  const d = new Date(timestamp);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
 export function errorText(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
-  const text = safeText(error);
-  return text || 'Unknown error';
+  const text = error instanceof Error ? error.message : safeText(error);
+  // Electron prepends an internal IPC channel name to every rejected invocation.
+  return text.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') || 'Unknown error';
 }
 
-/** Collapse a session status to the three states the titlebar displays. */
 export function statusClass(status: string | null | undefined): 'idle' | 'running' | 'error' {
   return status === 'running' || status === 'error' ? status : 'idle';
+}
+
+export type DiffLine = {
+  type: 'ctx' | 'add' | 'del';
+  text: string;
+};
+
+/**
+ * Compute a compact line-level diff between oldText and newText for edit tool previews.
+ * Falls back cleanly to block remove/add if inputs are very large.
+ */
+export function computeEditDiff(oldText: string, newText: string): {
+  lines: DiffLine[];
+  added: number;
+  removed: number;
+} {
+  const a = oldText.replace(/\r\n/g, '\n').split('\n');
+  const b = newText.replace(/\r\n/g, '\n').split('\n');
+
+  if (a.length * b.length > 60_000) {
+    const lines: DiffLine[] = [
+      ...a.slice(0, 40).map((text): DiffLine => ({ type: 'del', text })),
+      ...b.slice(0, 40).map((text): DiffLine => ({ type: 'add', text })),
+    ];
+    return { lines, added: b.length, removed: a.length };
+  }
+
+  // Standard LCS DP for clean minimal unified diff
+  const m = a.length;
+  const n = b.length;
+  const dp: Uint16Array[] = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i -= 1) {
+    for (let j = n - 1; j >= 0; j -= 1) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+
+  const lines: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  let added = 0;
+  let removed = 0;
+  while (i < m && j < n) {
+    if (a[i] === b[j]) {
+      lines.push({ type: 'ctx', text: a[i] });
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      lines.push({ type: 'del', text: a[i] });
+      removed += 1;
+      i += 1;
+    } else {
+      lines.push({ type: 'add', text: b[j] });
+      added += 1;
+      j += 1;
+    }
+  }
+  while (i < m) {
+    lines.push({ type: 'del', text: a[i] });
+    removed += 1;
+    i += 1;
+  }
+  while (j < n) {
+    lines.push({ type: 'add', text: b[j] });
+    added += 1;
+    j += 1;
+  }
+  return { lines, added, removed };
+}
+
+export function extractEditPair(input: unknown): { oldText: string; newText: string } | null {
+  if (!isRecord(input)) return null;
+  const oldCandidates = [input.oldText, input.old_text, input.old_string, input.oldString];
+  const newCandidates = [input.newText, input.new_text, input.new_string, input.newString];
+  const oldText = oldCandidates.find((v): v is string => typeof v === 'string');
+  const newText = newCandidates.find((v): v is string => typeof v === 'string');
+  if (oldText !== undefined && newText !== undefined) {
+    return { oldText, newText };
+  }
+  return null;
+}
+
+export function normalizeCwdKey(cwd: string): string {
+  return cwd.replace(/[\\/]+$/, '').toLowerCase();
 }

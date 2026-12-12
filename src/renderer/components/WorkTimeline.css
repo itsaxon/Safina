@@ -1,0 +1,41 @@
+.work-group .work-toggle {
+  min-height: 26px;
+}
+
+.work-group .work-progress {
+  padding: 4px 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.work-group .work-errors {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.work-group .work-errors svg,
+.work-group .wstep-error-label {
+  color: var(--err);
+}
+
+.work-group .wstep-verb,
+.work-group .diff-top .mono {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-group .tool-pane pre {
+  overscroll-behavior: contain;
+}

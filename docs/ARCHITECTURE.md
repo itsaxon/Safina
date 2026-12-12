@@ -1,88 +1,91 @@
-# Pi Studio — architecture
+# Safina architecture
 
-A Windows desktop app that wraps the **local `pi` CLI** in a Codex-style minimal UI.
-Electron + React + TypeScript + Vite. No cloud, no account: it drives the `pi` binary
-already installed on the user's machine.
+Safina is a Windows desktop app built with Electron, React, TypeScript and Vite.
+It runs the local `pi` CLI in the working directory selected for each chat.
+pi handles provider access. A remote provider can receive prompts and file contents.
 
-```
-┌──────────────────────── Electron main (Node) ────────────────────────┐
-│  SessionManager                                                       │
-│    └─ one child process per session:  pi --mode rpc [--model m]       │
-│         stdin  ← JSONL commands                                       │
-│         stdout → JSONL responses + session events   ──┐               │
-│  IPC handlers (ipcMain.handle)                        │               │
-└───────────────────────────────────────────────────────┼───────────────┘
-                    │ contextBridge (preload)            │ webContents.send
-                    ▼                                    ▼
-┌──────────────────────── Renderer (React) ────────────────────────────┐
-│  sidebar: sessions │ transcript: messages + tool cards │ composer     │
-└──────────────────────────────────────────────────────────────────────┘
-```
+## How a message travels
 
-## Why `pi --mode rpc` and not `pi -p`
+1. The React renderer calls `window.pi` through the preload bridge. Electron's main
+   process handles the IPC request and finds or starts the chat's pi process.
+2. `PiRpc` sends JSON objects over stdin, one per line. It reads responses and events
+   from stdout and matches command responses by request ID.
+3. `SessionManager` turns pi events into transcript items, status updates and deltas.
+   The renderer batches text and thinking deltas per animation frame.
+4. Each user message starts a new turn. The renderer groups the turn's assistant text,
+   thinking and tool results for display. The raw items keep their sequence numbers
+   and saved entry IDs for editing and branching.
+5. `agent_settled` ends an active run. A prompt handled directly by a command can
+   return a `handled` disposition without starting an agent turn.
 
-`pi --mode rpc` is a long-lived subprocess protocol (see pi's `docs/rpc.md`):
-- **JSONL framing**, one JSON object per line, LF terminated.
-- Commands go to stdin; each gets a `{"type":"response","command":…,"success":…}` back,
-  correlated by an optional `id`.
-- Session events stream on stdout: message deltas, tool execution, queue, compaction, retry.
-- `agent_settled` is the only reliable "this turn is truly finished" signal
-  (`agent_end` can be followed by retries, compaction or follow-ups).
+Chats use a long-lived `pi --mode rpc` process. Saved chats can be read from disk
+before resuming a process. Safina can also prepare idle processes for selected folders.
+Title and follow-up suggestions use separate `pi --print` requests with tools and
+session persistence disabled.
 
-`pi -p` is one-shot and cannot stream, so it is unfit for a chat UI.
+## RPC commands
 
-### Commands the app uses
-
-| Command | Purpose |
+| Purpose | Commands |
 |---|---|
-| `prompt` | send a user message (`data.disposition` = `started` / `queued` / `handled`) |
-| `steer` | inject guidance into the running turn |
-| `follow_up` | queue a message after the turn |
-| `abort` | stop the current turn |
-| `new_session` | reset the conversation |
-| `get_state` | model, thinking level, cwd, queue, session id |
-| `get_messages` | full transcript snapshot (used to rehydrate the UI) |
-| `get_available_models` / `set_model` / `cycle_model` | model picker |
-| `get_available_thinking_levels` / `set_thinking_level` | reasoning effort |
-| `compact` | compact the context manually |
+| Send or interrupt a turn | `prompt`, `steer`, `follow_up`, `clear_queue`, `abort` |
+| Inspect a session | `get_state`, `get_session_stats`, `get_commands` |
+| Manage chats and branches | `set_session_name`, `new_session`, `switch_session`, `get_fork_messages`, `fork`, `clone` |
+| Select a model and reasoning effort | `get_available_models`, `set_model`, `set_thinking_level` |
+| Run a shell command or compact context | `bash`, `compact` |
+| Respond to an extension or export HTML | `extension_ui_response`, `export_html` |
 
-Read pi's own docs at
-`C:\Users\dev\.pi\agent\install\releases\1.7.0\node_modules\@earendil-works\pi-coding-agent\docs`
-(`rpc.md`, `rpc-commands.md`, `json.md`, `rpc-extension-ui.md`).
+## Desktop tools
 
-## File ownership (this is enforced — do not write outside your scope)
+The right workspace groups recent tool calls and sources, alongside tabs for file
+previews, project changes, and generated content. File previews validate the real
+path against the selected root, including any directory junctions, then enforce size
+limits of 512 KiB for text and 8 MiB for images. HTTP and HTTPS links open externally.
 
-| Path | Owner |
+One desktop instance per profile owns the task scheduler. The main process serializes
+changes to `tasks.json`, writing a temporary file and replacing the old version.
+Claiming a scheduled run advances the next due time in the same write. A missed
+recurring schedule runs once at startup. An interrupted run stays marked interrupted.
+Scheduled jobs create ordinary pi chats and wait for the turn to settle. They do not
+auto-approve extensions, and they time out after 30 minutes.
+
+The studio uses sandboxed frames on `safina-media://studio`. A private Electron
+protocol routes a fixed list of assets and the REAL MEDIA API without a listening
+socket. The main process reads built-in credentials from Electron safeStorage or the
+existing environment. Imported galleries contribute JSON data and supported local
+images. Code and provider settings in the chosen folder are never executed or copied.
+The app keeps image originals, its own gallery and optional provider configuration
+in the profile's `image-studio` directory. IndexedDB stores the history index.
+Chat attachments and references are copied only when the user selects the action.
+
+## Source map
+
+| Path | Responsibility |
 |---|---|
-| `src/shared/types.ts` | **integrator only** |
-| `src/main/**`, `src/preload/**` | backend worker (codex) |
-| `src/renderer/**` | UI worker (claude) |
-| `build/**`, `.github/**`, `site/**`, `scripts/**`, `docs/**` | release worker (pi) |
-| `package.json`, `vite.config.ts`, `tsconfig*.json` | **integrator only** |
+| `src/main/index.ts` | Electron windows, application lifecycle and IPC handlers |
+| `src/main/tasks.ts`, `src/shared/tasks.ts`, `src/preload/tasks.ts` | Task scheduler, persistence and IPC |
+| `src/main/media.ts`, `resources/real-media/` | Isolated image studio, local import and provider adapters |
+| `src/main/workspace-tools.ts` | File discovery, read-only preview and Git changes |
+| `src/main/pi-rpc.ts` | Find the CLI, launch child processes and handle RPC traffic |
+| `src/main/session-manager.ts` | Manage active sessions, queue state, event processing and branches |
+| `src/main/session-store.ts` | Read pi settings, saved sessions, branch history and usage |
+| `src/main/ai-helper.ts` | Generate chat titles and suggested follow-ups |
+| `src/shared/types.ts`, `src/preload/index.ts` | Typed IPC contract and `window.pi` bridge |
+| `src/renderer/App.tsx`, `src/renderer/state.ts` | Handle live events and merge transcript snapshots |
+| `src/renderer/drafts.ts`, `src/renderer/navigation.ts` | Keep per-chat drafts and navigation history in memory |
+| `src/renderer/transcript.ts` | Group messages and work steps by user turn |
+| `src/renderer/components/` | Render the sidebar, transcript, composer, settings and previews |
 
-If you need a new dependency or a change to `src/shared/types.ts`, stop and message the
-integrator (`orca orchestration send`) with the exact addition. Do not edit those files.
+## Runtime and controls
 
-## Runtime facts already verified
+- `PI_BIN` overrides CLI discovery. Otherwise Safina checks `PATH` and the Windows
+  fallback at `~/.pi/agent/bin/pi.cmd`.
+- `PI_CODING_AGENT_DIR` overrides the default `~/.pi/agent` directory.
+  `PI_CODING_AGENT_SESSION_DIR` overrides the saved sessions directory.
+- `npm run dev` sets `PI_STUDIO_DEV=1` for Electron and loads the Vite renderer at
+  `http://localhost:5273`. Packaged builds load `dist/renderer/index.html`.
+- The default send key is `Enter`. Use `Shift+Enter` for a new line. Settings can change
+  sending to `Ctrl+Enter` and the default action during a running turn.
+- `Ctrl+N` opens a new chat, `Ctrl+K` toggles chat search and `Ctrl+B` toggles the sidebar.
+  `Esc` dismisses open controls or stops a running reply.
 
-- `npm install` is done; `electron@33.4.11` binary is present.
-- `npm run build:renderer` → `dist/renderer/index.html` (Vite, `base: './'`).
-- `npm run build:main` → `dist/main/index.js`, `dist/preload/index.js`, `dist/shared/types.js`.
-- `electron .` launches and loads `dist/renderer/index.html` — the skeleton renders.
-- Dev mode: `PI_STUDIO_DEV=1` makes main load `http://localhost:5273` (vite dev server).
-
-## Design language: Codex-like
-
-- Dark, near-black background (`#0b0b0c`), one accent colour, no gradients or shadows-heavy chrome.
-- Dense but calm: 13px UI text, 14px transcript, monospaced only for code and tool output.
-- The composer is the anchor of the screen: multi-line, grows to a max height, `Enter` sends,
-  `Shift+Enter` newline, `Esc` aborts a running turn.
-- Tool calls render as collapsible rows: name, one-line summary, expandable output,
-  status dot (running / ok / error).
-- Everything must be reachable by keyboard; hover states must not be the only affordance.
-- Windows-first: no macOS-only chrome assumptions; the window uses its own titlebar space.
-
-## Non-goals for v0.1
-
-- No accounts, no telemetry, no auto-update, no Linux/macOS packaging (config may allow it,
-  but the shipped artifact is Windows x64).
+See [Building Safina on Windows](BUILD.md) for tests and packaging.

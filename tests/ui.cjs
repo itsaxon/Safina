@@ -1,0 +1,182 @@
+// Exercise the production renderer inside Electron, using an in-memory partition and a fake bridge.
+const { app, BrowserWindow } = require('electron');
+const { join, resolve } = require('node:path');
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const out = resolve('.test-build', 'ui');
+fs.mkdirSync(out, { recursive: true });
+app.disableHardwareAcceleration();
+app.setPath('userData', join(out, 'profile'));
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+async function verify(dark) {
+  const win = new BrowserWindow({
+    show: false, width: 1220, height: 800, useContentSize: true, frame: false,
+    webPreferences: {
+      preload: join(__dirname, 'ui-preload.cjs'), partition: 'test-' + dark,
+      offscreen: true, backgroundThrottling: false, additionalArguments: dark ? ['--dark-test'] : [],
+    },
+  });
+  const page = win.webContents;
+  const errors = [];
+  page.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
+  const run = (source) => page.executeJavaScript(source);
+  const until = async (condition) => {
+    for (let n = 0; n < 100; n++) {
+      if (await run(condition)) return;
+      await sleep(30);
+    }
+    throw Error('Timed out: ' + condition + '\n' + await run('document.body.innerText') + '\n' + errors.join('\n'));
+  };
+  const snap = async (name) => {
+    await sleep(200);
+    page.invalidate();
+    await sleep(120);
+    fs.writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
+  };
+  try {
+    await win.loadFile(resolve('dist/renderer/index.html'));
+    await run(`
+      window.$ = (sel) => document.querySelector(sel);
+      window.all = (sel) => [...document.querySelectorAll(sel)];
+      window.openChat = (title) => all('.thread').find((t) => t.innerText.includes(title)).click();
+      window.press = (key, extra = {}) => document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key, ...extra, bubbles: true, cancelable: true }));
+      window.typeText = (text, selector = '.composer textarea') => {
+        const el = $(selector);
+        el.focus();
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, text);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      window.confirm = () => false;
+      void 0;
+    `);
+    await until("all('.thread').length === 4 && $('.side-brand-logo').naturalWidth > 0");
+    assert.equal(await run("all('.home-shortcuts button').length"), 3);
+    assert.ok(await run("$('.side-foot-settings').clientWidth >= $('.side-foot').clientWidth - 24"));
+    assert.ok(await run(`(() => {
+      const rect = $('.side-foot-settings').getBoundingClientRect();
+      return !!document.elementFromPoint(rect.right - 8, rect.y + 12)?.closest('.side-foot-settings');
+    })()`));
+    if (!dark) await snap('home');
+    await run("openChat('检查项目')");
+    await until("$('.msg-assistant .md') !== null");
+    assert.equal(await run("all('.work-group').length"), 1);
+    assert.equal(await run("all('.msg-actions').length"), 1);
+    assert.equal(await run("$('.work-toggle').getAttribute('aria-expanded')"), 'false');
+    assert.equal(await run("$('.md').textContent.includes('我先')"), false);
+    assert.equal(await run("document.documentElement.dataset.theme"), dark ? 'dark' : 'light');
+    await until("$('.usage-trigger') !== null");
+    assert.ok(await run("$('.usage-trigger').getBoundingClientRect().top >= $('.composer-shell').getBoundingClientRect().bottom"));
+    await run("$('.usage-trigger').click()");
+    await until("$('.usage-pop') !== null");
+    await run("$('.usage-trigger').click()");
+    await snap(dark ? 'chat-dark' : 'chat');
+    assert.deepEqual(errors, []);
+    if (dark) return;
+    await run("$('.work-toggle').click()");
+    await until("$('.work-progress')?.textContent.includes('我先')");
+    await run("$('.wstep:has(.wstep-ico.error)').click()");
+    await until("$('.tool-pane')?.textContent.includes('Missing script')");
+    assert.equal(await run("$('.tool-pane').textContent.split('Missing script').length"), 2);
+    await snap('details');
+    await run("$('.work-toggle').click(); typeText('保留草稿')");
+    await run(`const transfer = new DataTransfer();
+      transfer.items.add(new File([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='), c => c.charCodeAt(0))], 'test.png', { type: 'image/png' }));
+      $('.composer textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }))`);
+    await until("$('.attach-item') !== null");
+    await run("openChat('整理更新')");
+    await until("fixture.state().slowReads === 1");
+    await run("openChat('检查项目')");
+    await until("$('.composer textarea').value === '保留草稿'");
+    await run("openChat('整理更新')");
+    await until("fixture.state().slowReads === 2 && $('.md') !== null");
+    assert.equal(await run("$('.composer textarea').value"), '');
+    assert.equal(await run("all('.attach-item').length"), 0);
+    await run("openChat('交互设计')");
+    await until("$('.transcript-empty button') !== null");
+    await run("$('.transcript-empty button').click()");
+    await until("$('.md') !== null");
+    await run("press('k', { ctrlKey: true })");
+    await until("$('.side-search input') !== null");
+    await run("typeText('不匹配', '.side-search input')");
+    await until("all('.thread').length === 0");
+    await run("$('.side-head-tools button').click()");
+    await until("all('.thread').length === 4");
+    await run("openChat('检查项目')");
+    await until("$('.composer textarea').value === '保留草稿'");
+    assert.equal(await run("all('.attach-item').length"), 1);
+    await run("$('.attach-remove').click()");
+    await run("fixture.event('meta',{ meta: { status:'running' } })");
+    await until("$('.send-btn.is-stop') !== null");
+    await run("$('.side-foot-settings').click()");
+    await until("$('.modal-settings') !== null");
+    await snap('settings');
+    await run("press('Escape')");
+    await until("$('.modal-settings') === null");
+    assert.deepEqual(await run("fixture.state().actions"), []);
+    await run("$('.queue-btn').click()");
+    await until("fixture.state().actions.includes('steered')");
+    await run("typeText('排队测试')");
+    await run("press('Enter', { isComposing: true })");
+    assert.equal(await run("$('.composer textarea').value"), '排队测试');
+    await run("press('Enter')");
+    await until("fixture.state().actions.includes('queued')");
+    await run(`
+      fixture.event('transcript',{item:{kind:'message', role:'user', seq:7, text:'第二轮'}});
+      fixture.event('delta',{seq:8, text:'开始'});
+      fixture.event('delta',{seq:8, text:'检查'});
+    `);
+    await until("all('.md').at(-1)?.textContent === '开始检查'");
+    await run(`
+      fixture.event('transcript',{item:{kind:'message', role:'assistant', seq:8, text:'开始检查', streaming:false}});
+      fixture.event('transcript',{item:{kind:'tool', seq:9, call:{name:'read', id:'r2', status:'ok'}}});
+      fixture.event('delta',{seq:10, text:'完成'});
+      fixture.event('transcript',{item:{kind:'message', role:'assistant', seq:10, text:'完成', streaming:false}});
+    `);
+    await run("fixture.event('raw',{ event:{ type:'agent_settled' } })");
+    await until("$('.send-btn.is-stop') === null");
+    assert.equal(await run("all('.msg-actions').length"), 2);
+    assert.equal(await run("all('.md').at(-1).textContent"), '完成');
+    await run("fixture.event('suggestion',{ text:'如何添加检查脚本？' })");
+    await until("$('.suggestion-text') !== null");
+    assert.equal(await run("$('.composer textarea').value"), '');
+    await snap('suggestion');
+    await run("$('.composer textarea').focus(); press('Tab')");
+    await until("$('.composer textarea').value === '如何添加检查脚本？'");
+    assert.equal(await run("fixture.state().prompts"), 0);
+    await run("$('.thread-act.danger').click()");
+    assert.equal(await run("fixture.state().actions.includes('deleted')"), false);
+    win.setContentSize(880, 580);
+    await run("$('.tb-acts button').click()");
+    await until("$('.right-rail') !== null");
+    await snap('narrow');
+    await run("$('.tb-acts button').click(); $('.side-brand-btn').click()");
+    await until("$('.home') !== null");
+    await run("typeText('测试消息')");
+    await run("$('.composer textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }))");
+    await until("$('.attach-item') !== null");
+    await run("press('Enter')");
+    await until("$('.send-btn.is-stop') !== null");
+    await run("$('.send-btn.is-stop').click()");
+    await until("fixture.state().actions.includes('closed:new1')");
+    assert.equal(await run("fixture.state().prompts"), 0);
+    assert.equal(await run("$('.home textarea').value"), '测试消息');
+    await run("$('.home .send-btn').click()");
+    await until("$('.notice-error') !== null");
+    assert.equal(await run("$('.composer textarea').value"), '测试消息');
+    assert.equal(await run("all('.attach-item').length"), 1);
+    assert.equal(await run("all('.msg-pending, .send-btn.is-stop').length"), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    win.destroy();
+  }
+}
+
+app.on('window-all-closed', () => {}); // Each theme gets a fresh isolated window.
+app.whenReady().then(async () => {
+  await verify(false);
+  await verify(true);
+  console.log('Electron UI checks passed');
+  app.exit(0);
+}).catch((error) => { console.error(error); app.exit(1); });

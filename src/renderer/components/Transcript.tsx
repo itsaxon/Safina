@@ -1,199 +1,669 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import type { SessionMeta, TranscriptItem } from '@shared/types';
-import type { PendingMessage } from '../ui-types';
-import { basename } from '../utils';
-import { ArrowDownIcon, FolderIcon } from './Icons';
-import RichText from './RichText';
-import ToolRow from './ToolRow';
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import {
+  ArrowDown,
+  Check,
+  Copy,
+  GitBranch,
+  Pencil,
+  RotateCcw,
+  X,
+} from 'lucide-react';
+import type {
+  ImageAttachment,
+  SessionMeta,
+  ThemeAppearance,
+  TranscriptItem,
+  TurnStats,
+} from '@shared/types';
+import { localizeNotice, type Dict } from '../i18n';
+import type { PendingMessage, SendKeyMode } from '../ui-types';
+import { basename, formatTokens, shortModel } from '../utils';
+import Markdown from './Markdown';
+import type { PreviewSnippetPayload } from './Markdown';
+import WorkTimeline from './WorkTimeline';
+import { createTranscriptSelector } from '../transcript';
 
-const EXAMPLES = [
-  'Explain how this project is structured',
-  'Find the most complex function here and walk me through it',
-  'Suggest three small improvements I could make today',
-];
-
-type TranscriptProps = {
-  session: SessionMeta | null;
-  items: TranscriptItem[];
-  pending: PendingMessage[];
-  booting: boolean;
-  hasSessions: boolean;
-  onChooseFolder(): void;
-  onPickExample(text: string): void;
+export type EditResendPayload = {
+  entryId?: string;
+  userIndex: number;
+  text: string;
+  images?: ImageAttachment[];
 };
 
-function itemKey(item: TranscriptItem): string {
-  if (item.kind === 'tool') return `tool-${item.call.id || item.seq}`;
-  return `${item.kind}-${item.seq}`;
-}
+const InlineUserEditor = memo(function InlineUserEditor({
+  initialText,
+  initialImages,
+  sendKeyMode,
+  dict,
+  onCancel,
+  onSubmit,
+}: {
+  initialText: string;
+  initialImages?: ImageAttachment[];
+  sendKeyMode: SendKeyMode;
+  dict: Dict;
+  onCancel(): void;
+  onSubmit(text: string, images?: ImageAttachment[]): void;
+}) {
+  const [draft, setDraft] = useState(initialText);
+  const [images, setImages] = useState<ImageAttachment[]>(initialImages ?? []);
+  const areaRef = useRef<HTMLTextAreaElement | null>(null);
 
-export default function Transcript({
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+  }, [draft]);
+
+  const canSubmit = draft.trim().length > 0 || images.length > 0;
+
+  const submit = () => {
+    if (!canSubmit) return;
+    onSubmit(draft.trim(), images.length > 0 ? images : undefined);
+  };
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    const native = event.nativeEvent as KeyboardEvent & { keyCode?: number };
+    if (native.isComposing || native.keyCode === 229) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onCancel();
+      return;
+    }
+    if (event.key !== 'Enter') return;
+    if (sendKeyMode === 'ctrl-enter') {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
+      submit();
+      return;
+    }
+    if (event.shiftKey) return;
+    event.preventDefault();
+    submit();
+  };
+
+  return (
+    <div className="msg msg-user">
+      <div className="user-edit-card">
+        {images.length > 0 ? (
+          <div className="user-edit-images">
+            {images.map((img, idx) => (
+              <div className="attach-item" key={idx}>
+                <img src={`data:${img.mimeType};base64,${img.data}`} alt={`attachment-${idx + 1}`} />
+                <button
+                  type="button"
+                  className="attach-remove"
+                  onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                  title={dict.removeImage}
+                  aria-label={dict.removeImage}
+                >
+                  <X size={11} />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <textarea
+          ref={areaRef}
+          className="user-edit-area"
+          rows={1}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={onKeyDown}
+          spellCheck={false}
+          aria-label={dict.editMessage}
+        />
+        <div className="user-edit-actions">
+          <button type="button" className="btn-ghost sm" onClick={onCancel}>
+            {dict.cancelBtn}
+          </button>
+          <button
+            type="button"
+            className="btn-primary sm"
+            onClick={submit}
+            disabled={!canSubmit}
+          >
+            {dict.saveAndSend}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+function formatClock(ts: number): string {
+  const d = new Date(ts);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+const UserBubble = memo(function UserBubble({
+  seq,
+  text,
+  images,
+  timestamp,
+  pending,
+  canEdit,
+  dict,
+  onEdit,
+  onPreviewImage,
+}: {
+  seq?: number;
+  text: string;
+  images?: ImageAttachment[];
+  timestamp?: number;
+  pending?: boolean;
+  canEdit?: boolean;
+  dict: Dict;
+  onEdit?(seq: number): void;
+  onPreviewImage?(src: string): void;
+}) {
+  const [copied, setCopied] = useState(false);
+  if (!text && (!images || images.length === 0)) return null;
+
+  const onCopy = () => {
+    if (!text) return;
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    });
+  };
+
+  return (
+    <div className={`msg msg-user${pending ? ' msg-pending' : ''}`}>
+      <div className="user-bubble-wrap">
+        <div className="bubble">
+          {images && images.length > 0 ? (
+            <div className="bubble-images">
+              {images.map((img, i) => {
+                const src = `data:${img.mimeType};base64,${img.data}`;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => onPreviewImage?.(src)}
+                    aria-label={`${dict.previewContent} ${i + 1}`}
+                  >
+                    <img className="bubble-img" src={src} alt="" />
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+          {text ? <div className="bubble-text">{text}</div> : null}
+        </div>
+        {!pending ? (
+          <div className="user-bubble-acts">
+            {timestamp ? (
+              <span className="user-bubble-time num">{formatClock(timestamp)}</span>
+            ) : null}
+            {text ? (
+              <button
+                type="button"
+                className={`icon-btn sm user-act-btn${copied ? ' is-copied' : ''}`}
+                onClick={onCopy}
+                title={copied ? dict.copied : dict.copy}
+                aria-label={copied ? dict.copied : dict.copy}
+              >
+                {copied ? <Check size={12.5} /> : <Copy size={12.5} />}
+              </button>
+            ) : null}
+            {canEdit && onEdit && seq !== undefined ? (
+              <button
+                type="button"
+                className="icon-btn sm user-act-btn"
+                onClick={() => onEdit(seq)}
+                title={dict.editMessage}
+                aria-label={dict.editMessage}
+              >
+                <Pencil size={12.5} />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+});
+const AssistantMessage = memo(function AssistantMessage({
+  text,
+  turnStats,
+  forkEntryId,
+  streaming,
+  theme,
+  dict,
+  onFork,
+  onPreviewSnippet,
+}: {
+  text: string;
+  turnStats?: TurnStats;
+  forkEntryId?: string;
+  streaming?: boolean;
+  theme: ThemeAppearance;
+  dict: Dict;
+  onFork?(entryId: string): void;
+  onPreviewSnippet?(payload: PreviewSnippetPayload): void;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const onCopy = () => {
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    });
+  };
+
+  const statParts: string[] = [];
+  if (turnStats) {
+    const m = shortModel(turnStats.model);
+    if (m) statParts.push(m);
+    if (turnStats.inputTokens && turnStats.inputTokens > 0) {
+      statParts.push(`${dict.turnIn} ${formatTokens(turnStats.inputTokens)}`);
+    }
+    if (turnStats.outputTokens && turnStats.outputTokens > 0) {
+      statParts.push(`${dict.turnOut} ${formatTokens(turnStats.outputTokens)}`);
+    }
+    if (turnStats.cachePercent !== undefined && turnStats.cachePercent > 0) {
+      statParts.push(dict.usageCache(turnStats.cachePercent));
+    }
+    if (turnStats.tokPerSec && turnStats.tokPerSec > 0) {
+      statParts.push(`${Math.round(turnStats.tokPerSec)} tok/s`);
+    }
+  }
+
+  return (
+    <div className="msg msg-assistant">
+      {text ? (
+        <Markdown
+          text={text}
+          theme={theme}
+          streaming={streaming}
+          dict={dict}
+          onPreviewSnippet={onPreviewSnippet}
+        />
+      ) : null}
+      {streaming && !text ? (
+        <span className="thinking-dots" aria-label={dict.working}>
+          <i />
+          <i />
+          <i />
+        </span>
+      ) : null}
+      {!streaming && text ? (
+        <div className="msg-actions">
+          <div className="msg-action-btns">
+            <button
+              type="button"
+              className={`icon-btn sm${copied ? ' is-copied' : ''}`}
+              onClick={onCopy}
+              title={copied ? dict.copied : dict.copy}
+              aria-label={copied ? dict.copied : dict.copy}
+            >
+              {copied ? <Check size={13} /> : <Copy size={13} />}
+            </button>
+            {forkEntryId && onFork ? (
+              <button
+                type="button"
+                className="icon-btn sm"
+                onClick={() => onFork(forkEntryId)}
+                title={dict.forkFromHere}
+                aria-label={dict.forkFromHere}
+              >
+                <GitBranch size={13} />
+              </button>
+            ) : null}
+          </div>
+          {statParts.length > 0 ? (
+            <div className="msg-turn-stats num">
+              {statParts.map((part, idx) => (
+                <span key={idx} className={part.endsWith('tok/s') ? 'turn-speed-pill' : undefined}>
+                  {idx > 0 ? <span className="turn-dot">·</span> : null}
+                  {part}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+});
+
+type TranscriptProps = {
+  session: SessionMeta;
+  items: TranscriptItem[];
+  pending: PendingMessage[];
+  theme: ThemeAppearance;
+  sendKeyMode?: SendKeyMode;
+  dict: Dict;
+  onForkFromEntry?(entryId: string): void;
+  onEditAndResend?(payload: EditResendPayload): void;
+  onPreviewSnippet?(payload: PreviewSnippetPayload): void;
+};
+
+const Transcript = memo(function Transcript({
   session,
   items,
   pending,
-  booting,
-  hasSessions,
-  onChooseFolder,
-  onPickExample,
+  theme,
+  sendKeyMode = 'enter',
+  dict,
+  onForkFromEntry,
+  onEditAndResend,
+  onPreviewSnippet,
 }: TranscriptProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const stickToBottom = useRef(true);
+  const innerRef = useRef<HTMLDivElement | null>(null);
   const [showJump, setShowJump] = useState(false);
+  const [previewSrc, setPreviewSrc] = useState<string | null>(null);
+  const [editingSeq, setEditingSeq] = useState<number | null>(null);
+
+  const isRunning = session.status === 'running' || pending.length > 0;
+  const active = isRunning && pending.length === 0;
+  const selectEntries = useMemo(createTranscriptSelector, []);
+  const entries = useMemo(() => selectEntries(items, active), [items, active, selectEntries]);
+
+  // Cancel any open inline editor if a new run starts
+  useEffect(() => {
+    if (isRunning && editingSeq !== null) {
+      setEditingSeq(null);
+    }
+  }, [isRunning, editingSeq]);
 
   const onScroll = useCallback(() => {
     const element = scrollRef.current;
     if (!element) return;
     const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
-    const atBottom = distance < 48;
+    const atBottom = distance < 18;
     stickToBottom.current = atBottom;
     setShowJump((current) => (current === !atBottom ? current : !atBottom));
   }, []);
 
-  // Streaming should follow the tail, but only while the reader is at the tail.
-  useLayoutEffect(() => {
-    const element = scrollRef.current;
-    if (!element || !stickToBottom.current) return;
-    element.scrollTop = element.scrollHeight;
-  }, [items, pending]);
+  // Escape closes the preview without also aborting the agent in App.
+  useEffect(() => {
+    if (!previewSrc) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPreviewSrc(null);
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [previewSrc]);
 
   const jumpToLatest = useCallback(() => {
     const element = scrollRef.current;
     if (!element) return;
     stickToBottom.current = true;
     setShowJump(false);
-    element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
+    element.scrollTop = element.scrollHeight;
   }, []);
 
-  if (!session) {
-    return (
-      <div className="transcript-area">
-        <div className="transcript-empty">
-          <div className="empty">
-            {booting ? (
-              <>
-                <h2 className="empty-title">Starting Pi Studio</h2>
-                <p className="empty-hint">Looking for sessions…</p>
-              </>
-            ) : (
-              <>
-                <h2 className="empty-title">{hasSessions ? 'Select a session' : 'No session yet'}</h2>
-                <p className="empty-hint">
-                  {hasSessions
-                    ? 'Pick a session from the sidebar, or start a new one in another folder.'
-                    : 'Ask pi anything in this folder. Pi Studio runs your local pi CLI in a directory you choose.'}
-                </p>
-                <button type="button" className="btn-primary" onClick={onChooseFolder}>
-                  <FolderIcon />
-                  <span>Choose folder</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const isEmpty = entries.length === 0 && pending.length === 0;
+  const pendingId = pending.at(-1)?.id;
 
-  const isEmpty = items.length === 0 && pending.length === 0;
+  // Observe actual layout changes, including delayed image loads, code
+  // highlighting, lazy history measurement and the composer changing height.
+  useLayoutEffect(() => {
+    const element = scrollRef.current;
+    const inner = innerRef.current;
+    if (!element || !inner) return;
+    jumpToLatest();
+    const observer = new ResizeObserver(() => {
+      if (stickToBottom.current) element.scrollTop = element.scrollHeight;
+      else onScroll();
+    });
+    observer.observe(element);
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, [isEmpty, jumpToLatest, onScroll]);
+
+  useLayoutEffect(() => {
+    if (pendingId) jumpToLatest();
+  }, [pendingId, jumpToLatest]);
+
+  // Don't jump past the content the user just opened.
+  const pauseFollowing = useCallback(() => {
+    stickToBottom.current = false;
+  }, []);
+
+  const editMessage = useCallback((seq: number) => {
+    pauseFollowing();
+    setEditingSeq(seq);
+  }, [pauseFollowing]);
+
   const folder = basename(session.cwd);
 
   if (isEmpty) {
     return (
       <div className="transcript-area">
         <div className="transcript-empty">
-          <div className="empty">
-            {session.status === 'running' ? (
-              <>
-                <p className="empty-hint">Pi is working…</p>
-                <span className="thinking-dots thinking-dots-large" aria-label="Pi is working">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              </>
-            ) : (
-              <>
-                <h2 className="empty-title">Ask pi anything in this folder</h2>
-                <p className="empty-hint">
-                  {folder ? `Working in ${folder}` : 'Ready for your first message.'}
-                </p>
-                <div className="examples">
-                  {EXAMPLES.map((example) => (
-                    <button
-                      key={example}
-                      type="button"
-                      className="example"
-                      onClick={() => onPickExample(example)}
-                    >
-                      {example}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
+          {isRunning ? (
+            <>
+              <p className="empty-hint">{dict.working}</p>
+              <span className="thinking-dots" aria-label={dict.working}>
+                <i />
+                <i />
+                <i />
+              </span>
+            </>
+          ) : (
+            <>
+              <h2 className="empty-title">{dict.homeGreeting}</h2>
+              {folder ? <p className="empty-hint mono">{folder}</p> : null}
+            </>
+          )}
         </div>
       </div>
     );
   }
 
+  // Show immediate animated waiting indicator if turn is running but no assistant/tool output has started yet
+  const lastItem = items[items.length - 1];
+  const waitingForFirstDelta =
+    isRunning &&
+    (pending.length > 0 ||
+      !lastItem ||
+      (lastItem.kind === 'message' && lastItem.role === 'user'));
+
   return (
     <div className="transcript-area">
       <div className="transcript" ref={scrollRef} onScroll={onScroll}>
-        <div className="transcript-inner">
-          {items.map((item) => {
-            const key = itemKey(item);
-            if (item.kind === 'tool') return <ToolRow key={key} call={item.call} />;
-            if (item.kind === 'notice') {
-              return (
-                <div key={key} className={`notice notice-${item.level}`}>
-                  {item.text}
-                </div>
-              );
-            }
-            if (item.role === 'user') {
-              if (!item.text) return null;
-              return (
-                <div key={key} className="msg msg-user">
-                  <div className="bubble">{item.text}</div>
-                </div>
-              );
-            }
-            if (item.role === 'system') {
-              if (!item.text) return null;
-              return (
+        <div className="transcript-inner" ref={innerRef}>
+          {(() => {
+            let userCounter = 0;
+            let lastUser: {
+              seq: number;
+              userIndex: number;
+              entryId?: string;
+              text: string;
+              images?: ImageAttachment[];
+            } | null = null;
+
+            return entries.map((entry) => {
+              if (entry.kind === 'reply') {
+                return (
+                  <Fragment key={entry.key}>
+                    {entry.steps.length > 0 ? (
+                      <WorkTimeline
+                        steps={entry.steps}
+                        dict={dict}
+                        onInspect={pauseFollowing}
+                      />
+                    ) : null}
+                    {entry.text || (entry.streaming && !entry.steps.length) ? (
+                      <AssistantMessage
+                        text={entry.text}
+                        turnStats={entry.turnStats}
+                        forkEntryId={lastUser?.entryId}
+                        streaming={entry.streaming}
+                        theme={theme}
+                        dict={dict}
+                        onFork={onForkFromEntry}
+                        onPreviewSnippet={onPreviewSnippet}
+                      />
+                    ) : null}
+                  </Fragment>
+                );
+              }
+              const item = entry.item;
+              const key = `${item.kind}-${item.seq}`;
+              if (item.kind === 'notice') {
+                if (!item.text.trim()) return null;
+                const isAborted = item.code === 'aborted' || item.text === 'Assistant response aborted';
+                if (isAborted) {
+                  const targetUser = lastUser;
+                  return (
+                    <div key={key} className="notice notice-aborted">
+                      <span>{dict.responseAborted}</span>
+                      {!isRunning && targetUser && onEditAndResend ? (
+                        <div className="notice-aborted-acts">
+                          <button
+                            type="button"
+                            className="notice-act-btn"
+                            onClick={() => editMessage(targetUser.seq)}
+                          >
+                            <Pencil size={12} />
+                            <span>{dict.editMessage}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="notice-act-btn"
+                            onClick={() =>
+                              onEditAndResend({
+                                entryId: targetUser.entryId,
+                                userIndex: targetUser.userIndex,
+                                text: targetUser.text,
+                                images: targetUser.images,
+                              })
+                            }
+                          >
+                            <RotateCcw size={12} />
+                            <span>{dict.retryMessage}</span>
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                }
+                return (
+                  <div key={key} className={`notice notice-${item.level}`}>
+                    {localizeNotice(item.text, dict)}
+                  </div>
+                );
+              }
+              if (item.role === 'user') {
+                const thisUserIndex = userCounter;
+                userCounter += 1;
+                lastUser = {
+                  seq: item.seq,
+                  userIndex: thisUserIndex,
+                  entryId: item.entryId,
+                  text: item.text,
+                  images: item.images,
+                };
+                if (editingSeq === item.seq && onEditAndResend) {
+                  return (
+                    <InlineUserEditor
+                      key={key}
+                      initialText={item.text}
+                      initialImages={item.images}
+                      sendKeyMode={sendKeyMode}
+                      dict={dict}
+                      onCancel={() => setEditingSeq(null)}
+                      onSubmit={(nextText, nextImages) => {
+                        setEditingSeq(null);
+                        onEditAndResend({
+                          entryId: item.entryId,
+                          userIndex: thisUserIndex,
+                          text: nextText,
+                          images: nextImages,
+                        });
+                      }}
+                    />
+                  );
+                }
+                return (
+                  <UserBubble
+                    key={key}
+                    seq={item.seq}
+                    text={item.text}
+                    images={item.images}
+                    timestamp={item.timestamp}
+                    canEdit={!isRunning && Boolean(onEditAndResend)}
+                    dict={dict}
+                    onEdit={editMessage}
+                    onPreviewImage={setPreviewSrc}
+                  />
+                );
+              }
+              return item.text ? (
                 <div key={key} className="msg-system">
                   {item.text}
                 </div>
-              );
-            }
-            if (!item.text && !item.streaming) return null;
-            return (
-              <div key={key} className="msg msg-assistant">
-                {item.text ? <RichText text={item.text} /> : null}
-                {item.streaming && !item.text ? (
-                  <span className="thinking-dots" aria-label="Pi is thinking">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                ) : null}
-              </div>
-            );
-          })}
+              ) : null;
+            });
+          })()}
           {pending.map((message) => (
-            <div key={message.id} className="msg msg-user msg-pending">
-              <div className="bubble">{message.text}</div>
-            </div>
+            <UserBubble
+              key={message.id}
+              text={message.text}
+              images={message.images}
+              pending
+              dict={dict}
+              onPreviewImage={setPreviewSrc}
+            />
           ))}
+          {waitingForFirstDelta ? (
+            <div className="msg msg-assistant">
+              <span className="thinking-dots" aria-label={dict.working}>
+                <i />
+                <i />
+                <i />
+              </span>
+            </div>
+          ) : null}
         </div>
       </div>
       {showJump ? (
         <button type="button" className="jump-pill" onClick={jumpToLatest}>
-          <ArrowDownIcon />
-          <span>Jump to latest</span>
+          <ArrowDown size={13} />
+          <span>{dict.jumpToLatest}</span>
         </button>
+      ) : null}
+      {previewSrc ? (
+        <div
+          className="img-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={dict.previewContent}
+          onClick={() => setPreviewSrc(null)}
+        >
+          <button
+            type="button"
+            autoFocus
+            className="img-lightbox-close"
+            onClick={() => setPreviewSrc(null)}
+            aria-label={dict.close}
+          >
+            <X size={16} />
+          </button>
+          <img src={previewSrc} alt={dict.previewContent} onClick={(e) => e.stopPropagation()} />
+        </div>
       ) : null}
     </div>
   );
-}
+});
+
+export default Transcript;

@@ -1,15 +1,17 @@
 {
   "name": "pi-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "A desktop app for the pi coding agent — Codex-style minimal UI on top of your local pi CLI",
+  "description": "Safina — minimalist desktop studio for the local pi coding agent",
   "author": "itsaxon",
   "license": "MIT",
   "main": "dist/main/index.js",
   "type": "commonjs",
   "scripts": {
     "dev": "concurrently -k \"vite\" \"npm:dev:electron\"",
-    "dev:electron": "wait-on tcp:5273 && cross-env PI_STUDIO_DEV=1 electron .",
+    "dev:electron": "npm run build:main && wait-on tcp:5273 && cross-env PI_STUDIO_DEV=1 electron .",
+    "test": "tsc -p tsconfig.tests.json && node --test \".test-build/tests/*.test.js\" tests/media.test.cjs",
+    "test:ui": "npm run build && electron tests/ui.cjs && electron tests/workbench.cjs && electron tests/tasks-ui.cjs && electron tests/media-ui.cjs",
     "build": "npm run build:renderer && npm run build:main",
     "build:renderer": "vite build",
     "build:main": "tsc -p tsconfig.main.json",
@@ -32,12 +34,19 @@
     "wait-on": "^8.0.1"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "lucide-react": "^1.89.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "shiki": "^4.6.1"
   },
   "build": {
-    "appId": "dev.itsaxon.pi-studio",
-    "productName": "Pi Studio",
+    "appId": "dev.itsaxon.safina",
+    "productName": "Safina",
+    "afterPack": "build/after-pack.cjs",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -68,17 +77,26 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
-      "artifactName": "Pi-Studio-Setup-${version}.${ext}",
+      "artifactName": "Safina-Setup-${version}.${ext}",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "Pi-Studio-Portable-${version}.${ext}"
+      "artifactName": "Safina-Portable-${version}.${ext}"
     },
     "extraResources": [
       {
         "from": "build/icon.png",
         "to": "icon.png"
+      },
+      {
+        "from": "resources/real-media",
+        "to": "real-media",
+        "filter": [
+          "*.js", "*.css", "*.html", "*.svg", "*.png", "desktop.cjs",
+          "assets/**/*", "prompts/*.json", "server/**/*.mjs",
+          "LICENSE", "NOTICE", "providers.local.example.json", "!works.js"
+        ]
       }
     ]
   },

@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.main.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": ".test-build",
+    "types": ["node", "vite/client"]
+  },
+  "include": ["tests/**/*.test.ts"]
+}

@@ -12,6 +12,8 @@ export type RpcCommand = Record<string, unknown> & { type: string };
 
 export type PiRpcOptions = {
   cwd: string;
+  sessionFile?: string;
+  noSession?: boolean;
   model?: string;
   thinking?: string;
   binaryPath?: string;
@@ -60,7 +62,7 @@ function isExecutableFile(filePath: string): boolean {
   }
 }
 
-function findOnPath(command: string): string | undefined {
+export function findOnPath(command: string): string | undefined {
   const pathValue = process.env.PATH ?? process.env.Path ?? '';
   const directories = pathValue.split(path.delimiter).filter(Boolean);
   const hasExtension = path.extname(command).length > 0;
@@ -128,6 +130,42 @@ export function resolvePiBinary(): string {
   throw new Error('Could not find the pi CLI. Set PI_BIN or install pi on PATH.');
 }
 
+function resolveManagedNodeLaunch(
+  binaryPath: string,
+): { cliPath: string; installRoot: string } | null {
+  try {
+    const binDir = path.dirname(binaryPath);
+    const launcherPath = path.join(binDir, 'pi-launcher.js');
+    if (!fs.existsSync(launcherPath)) return null;
+    const agentDir = path.dirname(binDir);
+    const installRoot = path.join(agentDir, 'install');
+    const currentFile = path.join(installRoot, 'current-version');
+    if (!fs.existsSync(currentFile)) return null;
+    const currentVersion = fs.readFileSync(currentFile, 'utf8').trim();
+    if (!currentVersion || currentVersion === '.' || currentVersion === '..') return null;
+    const packageDir = path.join(
+      installRoot,
+      'releases',
+      currentVersion,
+      'node_modules',
+      '@earendil-works',
+      'pi-coding-agent',
+    );
+    const pkgPath = path.join(packageDir, 'package.json');
+    if (!fs.existsSync(pkgPath)) return null;
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as {
+      bin?: string | Record<string, string>;
+    };
+    const binRel = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.pi;
+    if (!binRel) return null;
+    const cliPath = path.resolve(packageDir, binRel);
+    if (!fs.existsSync(cliPath)) return null;
+    return { cliPath, installRoot };
+  } catch {
+    return null;
+  }
+}
+
 function spawnPiProcess(
   binaryPath: string,
   args: string[],
@@ -140,6 +178,15 @@ function spawnPiProcess(
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe'],
   };
+
+  // Fast path: bypass cmd.exe + pi-launcher.js double-spawn on Windows managed installs.
+  const direct = resolveManagedNodeLaunch(binaryPath);
+  if (direct) {
+    return spawn('node', [direct.cliPath, ...args], {
+      ...common,
+      env: { ...options.env, PI_MANAGED_INSTALL_ROOT: direct.installRoot },
+    });
+  }
 
   if (isWindowsCommandScript(binaryPath)) {
     const commandShell = process.env.ComSpec || `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\cmd.exe`;
@@ -208,6 +255,16 @@ function runPiCommand(
   });
 }
 
+export async function runPiCli(
+  args: string[],
+  options?: { cwd?: string; timeoutMs?: number; binaryPath?: string },
+): Promise<{ stdout: string; stderr: string }> {
+  const binaryPath = options?.binaryPath ?? resolvePiBinary();
+  const cwd = options?.cwd || os.homedir();
+  const timeoutMs = options?.timeoutMs ?? 120_000;
+  return runPiCommand(binaryPath, args, cwd, timeoutMs);
+}
+
 const versionCache = new Map<string, Promise<string | undefined>>();
 
 export function getPiVersion(binaryPath = resolvePiBinary()): Promise<string | undefined> {
@@ -226,6 +283,169 @@ export function getPiVersion(binaryPath = resolvePiBinary()): Promise<string | u
 
   versionCache.set(binaryPath, request);
   return request;
+}
+
+export async function runPiListModels(binaryPath = resolvePiBinary()): Promise<string> {
+  const { stdout } = await runPiCommand(binaryPath, ['--list-models'], process.cwd(), 15_000);
+  return stdout;
+}
+
+export type PiPrintOptions = {
+  cwd?: string;
+  provider?: string;
+  model?: string;
+  systemPrompt?: string;
+  prompt: string;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  binaryPath?: string;
+};
+
+function sanitizeCliArg(value: string): string {
+  return value.replace(/[\r\n"%]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function killAuxiliaryChild(child: ChildProcess): void {
+  if (child.exitCode !== null) return;
+  try {
+    child.kill();
+  } catch {
+    /* ignore */
+  }
+  if (process.platform === 'win32' && child.pid) {
+    const taskkill = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+    try {
+      execFile(taskkill, ['/pid', String(child.pid), '/T', '/F'], {
+        windowsHide: true,
+        timeout: 5_000,
+      });
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/**
+ * Run a lightweight ephemeral one-shot completion via `pi --print` with tools,
+ * extensions, MCP, skills, context files, and session persistence disabled.
+ * The prompt is piped through stdin so arbitrary Unicode, quotes, newlines, and
+ * percent signs never touch cmd.exe argument parsing.
+ */
+export function runPiPrintPrompt(options: PiPrintOptions): Promise<string> {
+  if (options.signal?.aborted) {
+    return Promise.reject(new Error('Aborted'));
+  }
+
+  const binaryPath = options.binaryPath ?? resolvePiBinary();
+  const cwd = options.cwd || os.homedir();
+  const timeoutMs = options.timeoutMs ?? 25_000;
+
+  const args = [
+    '--print',
+    '--no-session',
+    '--no-tools',
+    '--no-extensions',
+    '--no-mcp',
+    '--no-skills',
+    '--no-prompt-templates',
+    '--no-themes',
+    '--no-context-files',
+    '--offline',
+    '--thinking',
+    'off',
+  ];
+
+  const rawModel = options.model?.trim();
+  const rawProvider = options.provider?.trim();
+  if (rawModel) {
+    const safeProvider = rawProvider ? sanitizeCliArg(rawProvider) : '';
+    let modelId = sanitizeCliArg(rawModel);
+    if (safeProvider && modelId.startsWith(`${safeProvider}/`)) {
+      modelId = modelId.slice(safeProvider.length + 1);
+    }
+    if (safeProvider && modelId) {
+      args.push('--provider', safeProvider, '--model', modelId);
+    } else if (modelId) {
+      args.push('--model', modelId);
+    }
+  }
+
+  const safeSystem = options.systemPrompt ? sanitizeCliArg(options.systemPrompt) : '';
+  if (safeSystem) {
+    args.push('--system-prompt', safeSystem);
+  }
+
+  return new Promise((resolve, reject) => {
+    const child = spawnPiProcess(binaryPath, args, {
+      cwd,
+      env: { ...process.env, PI_OFFLINE: '1' },
+    });
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+
+    const finish = (error?: Error): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      options.signal?.removeEventListener('abort', onAbort);
+      if (error) reject(error);
+      else resolve(stdout);
+    };
+
+    const onAbort = (): void => {
+      killAuxiliaryChild(child);
+      finish(new Error('Aborted'));
+    };
+
+    const timer = setTimeout(() => {
+      killAuxiliaryChild(child);
+      finish(new Error(`Timed out after ${timeoutMs}ms waiting for pi --print`));
+    }, timeoutMs);
+
+    if (options.signal) {
+      if (options.signal.aborted) {
+        onAbort();
+        return;
+      }
+      options.signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    child.stdin?.on('error', () => {
+      /* ignore EPIPE if process exited early */
+    });
+    child.stdout?.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString('utf8');
+      if (stdout.length > 262_144) {
+        stdout = stdout.slice(-262_144);
+      }
+    });
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8');
+      if (stderr.length > 65_536) {
+        stderr = stderr.slice(-65_536);
+      }
+    });
+    child.once('error', (error) => finish(error));
+    child.once('close', (code, signal) => {
+      if (code === 0) {
+        finish();
+        return;
+      }
+      const detail = stderr.trim();
+      finish(
+        new Error(
+          `pi --print failed (code=${String(code)}, signal=${String(signal)})${detail ? `: ${detail.slice(-1_000)}` : ''}`,
+        ),
+      );
+    });
+
+    try {
+      child.stdin?.end(options.prompt, 'utf8');
+    } catch (error) {
+      finish(error instanceof Error ? error : new Error(String(error)));
+    }
+  });
 }
 
 export class PiRpc {
@@ -258,7 +478,12 @@ export class PiRpc {
     if (this.started) throw new Error('pi RPC process has already been started');
 
     const binaryPath = this.requestedBinaryPath ?? resolvePiBinary();
-    const args = ['--mode', 'rpc', '--no-session'];
+    const args = ['--mode', 'rpc'];
+    if (this.options.sessionFile) {
+      args.push('--session', this.options.sessionFile);
+    } else if (this.options.noSession) {
+      args.push('--no-session');
+    }
     if (this.options.model) args.push('--model', this.options.model);
     if (this.options.thinking) args.push('--thinking', this.options.thinking);
 
@@ -346,7 +571,10 @@ export class PiRpc {
     });
 
     try {
-      await this.writeRecord(payload);
+      // Attach the rejection handler immediately. With a large image the pipe
+      // can still be draining when pi exits or the request timeout expires.
+      const [, data] = await Promise.all([this.writeRecord(payload), response]);
+      return data as T;
     } catch (error) {
       const pending = this.pending.get(id);
       if (pending) {
@@ -354,12 +582,8 @@ export class PiRpc {
         this.pending.delete(id);
         pending.reject(error instanceof Error ? error : new Error(String(error)));
       }
-      // Consume the response promise's rejection below; the write error is more useful.
-      void response.catch(() => undefined);
       throw error;
     }
-
-    return (await response) as T;
   }
 
   async sendExtensionResponse(response: Record<string, unknown>): Promise<void> {
@@ -386,7 +610,7 @@ export class PiRpc {
   private async closeInternal(): Promise<void> {
     this.expectedExit = true;
     const child = this.child;
-    if (!child || child.exitCode !== null) {
+    if (!child?.pid || child.exitCode !== null || child.signalCode !== null) {
       this.rejectAll(new Error('pi RPC session was closed'));
       this.child = undefined;
       return;
@@ -461,7 +685,7 @@ export class PiRpc {
   }
 
   private waitForExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
-    if (child.exitCode !== null) return Promise.resolve(true);
+    if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
     return new Promise((resolve) => {
       let settled = false;
       const finish = (exited: boolean): void => {
@@ -547,7 +771,15 @@ export class PiRpc {
     }
   }
 
-  private writeRecord(record: Record<string, unknown>): Promise<void> {
+  /** Write a one-way protocol record (such as extension_ui_response) without expecting a correlated response. */
+  async sendUnchecked(record: Record<string, unknown>): Promise<void> {
+    if (!this.child || this.exitError) {
+      throw new Error('pi RPC process is not running');
+    }
+    await this.writeRecord(record);
+  }
+
+  private async writeRecord(record: Record<string, unknown>): Promise<void> {
     const stdin = this.child?.stdin;
     if (!stdin || stdin.destroyed || !stdin.writable) {
       return Promise.reject(new Error(`pi RPC stdin is not writable${this.stderrDetail()}`));

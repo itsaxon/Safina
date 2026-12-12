@@ -1,4 +1,4 @@
-/* Pi Studio landing page — dark, near-black, one accent. No build step. */
+/* Safina landing page — dark, near-black, one accent. No build step. */
 
 :root {
   --bg: #0b0b0c;
@@ -329,6 +329,10 @@ h1 {
   border: 1px solid var(--line-strong);
   border-radius: 14px;
   background: var(--bg-1);
+}
+
+.shot:not(.shot-missing) .shot-stage {
+  aspect-ratio: 1527 / 1000;
 }
 
 .shot-img {

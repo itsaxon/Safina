@@ -1,0 +1,206 @@
+// Offscreen regression test with a real task controller and synthetic sessions.
+const { app, BrowserWindow, ipcMain } = require('electron');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
+const { TaskController } = require('../dist/main/tasks.js');
+const { taskChannels } = require('../dist/shared/tasks.js');
+
+app.disableHardwareAcceleration();
+const out = path.resolve('.test-build', 'ui');
+fs.mkdirSync(out, { recursive: true });
+app.setPath('userData', path.join(out, 'task-profile'));
+app.on('window-all-closed', () => {});
+const root = fs.mkdtempSync(path.join(out, 'task-fixture-'));
+const cwd = path.join(root, 'pi-studio');
+fs.mkdirSync(cwd);
+const calls = [];
+const stopped = [];
+let sequence = 0;
+const host = {
+  async listSessions() { return []; },
+  async create(input) { return { ...input, id: 'chat-' + ++sequence }; },
+  async prompt(id, text) { calls.push({ id, text }); },
+  async getTranscript(id) {
+    return [
+      { kind: 'message', seq: 1, role: 'user', text: calls.find((call) => call.id === id)?.text },
+      { kind: 'message', seq: 2, role: 'assistant', text: '已生成本周的项目进展摘要。' },
+    ];
+  },
+  async closeSession() {},
+  async abort(id) { stopped.push(id); },
+};
+
+async function verify(tasks, dark) {
+  const win = new BrowserWindow({
+    show: false, width: dark ? 840 : 1280, height: dark ? 570 : 800,
+    useContentSize: true, frame: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'tasks-ui-preload.cjs'), sandbox: false, contextIsolation: true,
+      partition: 'test-tasks-' + dark, offscreen: true, backgroundThrottling: false,
+      additionalArguments: dark ? ['--tasks-dark'] : [],
+    },
+  });
+  const page = win.webContents;
+  const errors = [];
+  page.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
+  const run = (js) => page.executeJavaScript(js);
+  const until = async (js) => {
+    for (let n = 0; n < 150; n++) {
+      if (await run('Boolean(' + js + ')')) return;
+      await delay(25);
+    }
+    throw Error(js + ' timed out\n' + await run('document.body.innerText') + '\n' + errors.join('\n'));
+  };
+  const snap = async (name) => {
+    await delay(180);
+    page.invalidate();
+    await delay(100);
+    fs.writeFileSync(path.join(out, name + '.png'), (await page.capturePage()).toPNG());
+  };
+  try {
+    await win.loadFile(path.resolve('dist/renderer/index.html'));
+    await run(`
+      window.$ = (sel) => document.querySelector(sel);
+      window.all = (sel) => [...document.querySelectorAll(sel)];
+      window.fill = (sel, value) => {
+        const el = $(sel);
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value);
+        el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', {bubbles: true}));
+      };
+      window.weekly = () => all('.task-card, .task-schedule-row').find(el => el.innerText.includes('项目进展周报'));
+      window.clickWeekly = sel => weekly().querySelector(sel).click();
+      void 0;
+    `);
+    await until("$('.home-shortcuts button')");
+    await run("$('.home-shortcuts button').click()");
+    await until("$('.task-new:not(:disabled)')");
+    assert.equal(await run("document.documentElement.dataset.theme"), dark ? 'dark' : 'light');
+    assert.equal(await run("all('.task-column').length"), 3);
+    if (dark) {
+      assert.equal(await run("$('.task-tabs button').innerText.trim()"), 'Task board');
+      assert.equal(await run("$('.task-board').scrollWidth <= $('.task-board').clientWidth"), true);
+      await snap('board-narrow-dark');
+      await run("$('.task-tabs button:last-child').click()");
+      await until("$('.task-schedule-row')");
+      await run("$('.task-new').click()");
+      await until("$('.task-dialog[open]')");
+      assert.equal(await run("$('.task-dialog-footer').getBoundingClientRect().bottom <= innerHeight"), true);
+      assert.equal(await run("$('.task-dialog').scrollWidth <= $('.task-dialog').clientWidth"), true);
+      assert.match(await run("$('.task-permissions').innerText"), /permissions/);
+      assert.equal(await run("$('.task-permissions').getBoundingClientRect().bottom <= $('.task-dialog-footer').getBoundingClientRect().top"), true);
+      assert.equal(await run("$('.task-form-scroll').getBoundingClientRect().bottom <= $('.task-permissions').getBoundingClientRect().top"), true);
+      await snap('task-editor-dark');
+      await run("$('.task-form-scroll').scrollTop = $('.task-form-scroll').scrollHeight");
+      await until("$('.task-model-options').getBoundingClientRect().bottom <= $('.task-permissions').getBoundingClientRect().top");
+      await run("$('.task-dialog-header button').click()");
+      await until("!$('.task-dialog')");
+      await run("$('.tb-return').click()");
+      await until("$('.home-shortcuts button')");
+      await run("$('.home-shortcuts button:nth-child(2)').click()");
+      await until("$('.task-schedule-row')");
+      assert.deepEqual(errors, []);
+      return;
+    }
+
+    await run("$('.task-new').click()");
+    await until("$('.task-editor') && $('input[name=cwd]').value");
+    await run(`fill('[name=title]', '整理周报'); fill('[name=prompt]', '汇总本周已合并的变更和待跟进事项。');
+      fill('[name=schedule]', 'once')`);
+    await until("$('[name=at]')");
+    await run("fill('[name=at]', '2001-01-01T11:00'); $('.task-submit').click()");
+    await until("$('.task-dialog-error')");
+    assert.equal((await tasks.list()).length, 0);
+    await run("fill('[name=schedule]', 'weekly')");
+    await until("$('.task-week')");
+    await run(`all('.task-week button').forEach((el,i) => {
+      if ((el.getAttribute('aria-pressed') === 'true') !== (i === 4)) el.click();
+    }); fill('[name=time]', '16:00')`);
+    assert.match(await run("$('.task-permissions').innerText"), /权限/);
+    await run("$('.task-submit').click()");
+    await until("$('.task-card') && !$('.task-editor')");
+    assert.deepEqual((await tasks.list())[0].schedule, { kind: 'weekly', time: '16:00', weekdays: [5] });
+    await run("fill('.task-move','doing')");
+    await until("$('[data-status=doing] .task-card')");
+    await run("$('.task-edit').click()");
+    await until("$('.task-editor')");
+    await run("fill('[name=title]', '项目进展周报'); $('.task-submit').click()");
+    await until("weekly() && !$('.task-editor')");
+    await run("$('.task-tabs button:last-child').click()");
+    await until("$('.task-schedule-row')");
+    await run("clickWeekly('.task-pause')");
+    await until("weekly().innerText.includes('已暂停')");
+    assert.equal((await tasks.list())[0].nextRunAt, undefined);
+    await run("clickWeekly('.task-pause')");
+    await until("weekly().innerText.includes('下次运行')");
+    await run("clickWeekly('.task-run')");
+    await until("$('.task-run-confirm')");
+    assert.equal(calls.length, 0);
+    await run("$('.task-run-confirm').click()");
+    await until("$('.task-cancel') && $('.task-open-chat')");
+    assert.equal(calls[0].text, '汇总本周已合并的变更和待跟进事项。');
+    tasks.onSessionEvent({ sessionId: 'chat-1', kind: 'raw', event: { type: 'agent_settled' } });
+    await until("$('.task-run-status.is-success')");
+    await run("$('.task-result').click()");
+    await until("$('.task-run-body')?.innerText.includes('已生成本周')");
+    await run("$('.task-dialog-header button').click()");
+    await until("!$('.task-dialog')");
+
+    const save = (title, prompt, schedule, status = 'todo') => tasks.save({ title, prompt, cwd, schedule, status });
+    await save('整理使用手册', '更新安装说明，补充 Windows 下的常见问题。', null);
+    await save('检查依赖更新', '列出有新版本的依赖，标注可能不兼容的改动。', {kind:'weekly', time:'10:00', weekdays:[1,3]});
+    const daily = await save('每日构建检查', '检查桌面端构建日志，汇总失败原因和建议。', {kind:'daily', time:'09:00'});
+    await tasks.run(daily.id);
+    await until("all('.task-schedule-row').length === 3 && $('.task-cancel')");
+    await snap('schedule');
+    await run("$('.task-tabs button:first-child').click()");
+    await until("all('.task-card').length === 4");
+    await snap('board');
+    await run("$('.task-cancel').click()");
+    await until("$('.task-run-status.is-cancelled')");
+    assert.deepEqual(stopped, ['chat-2']);
+    await run("fill('.task-search input', '周报')");
+    await until("all('.task-card').length === 1");
+    await run("$('.task-search button').click()");
+    await until("all('.task-card').length === 4");
+    await run("$('.task-edit').click()");
+    await until("$('.task-delete')");
+    await run("$('.task-delete').click()");
+    await until("$('.task-delete-confirm')");
+    assert.equal((await tasks.list()).length, 4);
+    await run("$('.task-delete-confirm').click()");
+    await until("all('.task-card').length === 3");
+    await run("clickWeekly('.task-open-chat')");
+    await until("$('.msg-assistant')?.innerText.includes('已生成本周')");
+    assert.deepEqual(errors, []);
+  } finally {
+    win.destroy();
+  }
+}
+
+app.whenReady().then(async () => {
+  const controller = new TaskController(host, {
+    file: path.join(root, 'tasks.json'), autoSchedule: false,
+    onChange: (items) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send(taskChannels.change, items)),
+  });
+  for (const key of ['list', 'save', 'move', 'remove', 'run', 'cancel', 'setPaused']) {
+    ipcMain.handle(taskChannels[key], (_, ...args) => controller[key](...args));
+  }
+  ipcMain.handle('fixture:folder', () => cwd);
+  ipcMain.handle('fixture:transcript', (_, id) => host.getTranscript(id));
+  try {
+    await verify(controller, false);
+    await verify(controller, true);
+  } finally {
+    await controller.close();
+    assert.equal(path.dirname(root), out);
+    assert.match(path.basename(root), /^task-fixture-/);
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+  }
+  console.log('Task board and schedule UI passed');
+  app.exit(0);
+}).catch((error) => {
+  console.error(error);
+  app.exit(1);
+});

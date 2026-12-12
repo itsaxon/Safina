@@ -66,10 +66,10 @@ jobs:
             throw "No .exe files in release/. Packaging did not produce an installer."
           }
 
-          $setup = @($exes | Where-Object { $_.Name -like "Pi-Studio-Setup-*.exe" })
-          $portable = @($exes | Where-Object { $_.Name -like "Pi-Studio-Portable-*.exe" })
-          if ($setup.Count -eq 0) { throw "Missing Pi-Studio-Setup-*.exe (NSIS target)." }
-          if ($portable.Count -eq 0) { throw "Missing Pi-Studio-Portable-*.exe (portable target)." }
+          $setup = @($exes | Where-Object { $_.Name -like "Safina-Setup-*.exe" })
+          $portable = @($exes | Where-Object { $_.Name -like "Safina-Portable-*.exe" })
+          if ($setup.Count -eq 0) { throw "Missing Safina-Setup-*.exe (NSIS target)." }
+          if ($portable.Count -eq 0) { throw "Missing Safina-Portable-*.exe (portable target)." }
 
           foreach ($exe in $exes) {
             $mb = [math]::Round($exe.Length / 1MB, 1)

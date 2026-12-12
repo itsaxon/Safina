@@ -1,0 +1,175 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const test = require('node:test');
+const { setTimeout: delay } = require('node:timers/promises');
+const { Worker, workerData } = require('node:worker_threads');
+const { openStudio } = require('../resources/real-media/desktop.cjs');
+
+// Solid 256x256 grayscale PNG and a 1x1 WebP thumbnail. No external assets.
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAEAAQAAAAB0CZXLAAAAH0lEQVR4nO3BAQ0AAADCoPdPbQ43oAAAAAAAAAAAvg0hAAAB8Wch7gAAAABJRU5ErkJggg==', 'base64');
+const webp = Buffer.from('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA', 'base64');
+const thumb = 'data:image/webp;base64,' + webp.toString('base64');
+const key = 'offline-media-fixture-only';
+const baseUrl = 'http://127.0.0.1:1/v1';
+const params = { providerId: 'fixture', modelId: 'solid', width: 256, height: 256, prompt: '纯黑色背景' };
+
+function client(studio) {
+  const request = (route, options) => studio.request(new Request('safina-media://studio' + route, options));
+  const json = async (route, body, status = 200) => {
+    const response = await request(route, body === undefined ? {} : {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const raw = await response.text();
+    assert.equal(raw.includes(key), false, 'a renderer payload contained the provider credential');
+    assert.equal(response.status, status, route + ' ' + raw.slice(0, 180));
+    return JSON.parse(raw);
+  };
+  const image = async (route, mime, expected) => {
+    const response = await request(route);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), mime);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), expected);
+  };
+  return { request, json, image };
+}
+
+async function poll(query, ready) {
+  const deadline = Date.now() + 5000;
+  for (;;) {
+    const result = await query();
+    if (ready(result)) return result;
+    assert.ok(Date.now() < deadline, 'timed out waiting for the media job or its archived image');
+    await delay(15);
+  }
+}
+
+// A new JS realm has no cached jobs. Recovery must use only the persisted files.
+async function checkRecovery({ root, jobId }) {
+  globalThis.fetch = () => { throw new Error('Unexpected network request during recovery'); };
+  const { json, image } = client(await openStudio(root));
+  const job = await json('/api/jobs/' + jobId);
+  assert.equal(job.state, 'succeeded');
+  await image(job.images[0].url, 'image/png', png);
+  const { images } = await json('/api/history');
+  assert.ok(images.some(item => item.jobId === jobId && item.prompt === params.prompt));
+  const body = { jobId, index: 0, thumbs: { md: thumb, sm: thumb } };
+  const results = await Promise.all([json('/api/gallery/sync', body), json('/api/gallery/sync', body)]);
+  assert.deepEqual(results.map(result => result.created).sort(), [false, true]);
+  const { work } = results[0];
+  assert.equal(work.prompt, params.prompt);
+  assert.equal(work.width, 256);
+  assert.equal(work.height, 256);
+  await image('/' + work.image, 'image/png', png);
+  await image('/' + work.thumb, 'image/webp', webp);
+  const synced = await json('/api/gallery/synced');
+  assert.equal(synced.total, 1);
+  assert.equal(synced.works[jobId + ':0'], work.id);
+}
+
+if (workerData?.mediaRecovery) {
+  checkRecovery(workerData.mediaRecovery).catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+} else {
+  test('desktop media provider, generation and local library', { timeout: 20000 }, async (t) => {
+    const tmp = os.tmpdir();
+    const root = await fs.mkdtemp(path.join(tmp, 'safina-media-'));
+    const env = process.env;
+    // Isolate the registry before it loads any provider, including built-ins.
+    process.env = { SAFINA_MEDIA_FIXTURE: key };
+    t.after(async () => {
+      process.env = env;
+      assert.equal(path.dirname(root), path.resolve(tmp));
+      await fs.rm(root, { recursive: true, force: true });
+    });
+    const calls = [];
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+      const edit = options.body instanceof FormData;
+      const body = edit ? Object.fromEntries(options.body) : JSON.parse(options.body);
+      calls.push({ url, body, authorization: options.headers.Authorization });
+      if (body.prompt === 'denied') {
+        return Response.json({ error: { message: 'Denied ' + key } }, { status: 401 });
+      }
+      if (body.prompt === 'slow') {
+        return new Promise((_, reject) => {
+          options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+        });
+      }
+      return Response.json({ data: [{ b64_json: png.toString('base64') }] });
+    });
+    const provider = {
+      id: params.providerId, protocol: 'openai-images', baseUrl, envVar: 'SAFINA_MEDIA_FIXTURE',
+      models: [{ id: params.modelId, sizes: [{ ratio: '1:1', tier: 'test', width: 256, height: 256 }] }],
+    };
+    await fs.writeFile(path.join(root, 'providers.local.json'), JSON.stringify({ providers: [provider] }));
+    const studio = await openStudio(root);
+    const { request, json, image } = client(studio);
+    const start = async (extra = {}) => (await json('/api/generate', { ...params, ...extra }, 202)).jobId;
+    const finish = id => poll(() => json('/api/jobs/' + id), job => ['succeeded', 'failed'].includes(job.state));
+
+    await t.test('provider discovery and invalid input never send a request', async () => {
+      const config = await json('/api/providers');
+      assert.equal(config.providers.find(item => item.id === provider.id).keyPresent, true);
+      assert.equal((await json('/api/generate', { ...params, width: 300 }, 400)).error.code, 'BAD_REQUEST');
+      assert.equal((await json('/api/generate', { ...params, images: ['invalid'] }, 400)).error.code, 'BAD_REQUEST');
+      delete process.env.SAFINA_MEDIA_FIXTURE;
+      try {
+        assert.equal((await json('/api/generate', params, 400)).error.code, 'KEY_MISSING');
+      } finally {
+        process.env.SAFINA_MEDIA_FIXTURE = key;
+      }
+      assert.equal(calls.length, 0);
+    });
+
+    await t.test('generated PNG is downloadable and recoverable after an isolated restart', async () => {
+      const jobId = await start();
+      const job = await finish(jobId);
+      assert.equal(job.state, 'succeeded');
+      assert.equal(job.images.length, 1);
+      assert.equal(calls[0].url, baseUrl + '/images/generations');
+      assert.equal(calls[0].body.size, '256x256');
+      assert.equal(calls[0].body.prompt, params.prompt);
+      assert.equal(calls[0].authorization, 'Bearer ' + key);
+      await image(job.images[0].url, 'image/png', png);
+      const head = await request(job.images[0].url, { method: 'HEAD' });
+      assert.equal(head.status, 200);
+      assert.equal(Number(head.headers.get('content-length')), png.length);
+      assert.equal(head.body, null);
+      const history = await poll(() => json('/api/history'), data => data.images.length === 1);
+      assert.equal(history.images[0].jobId, jobId);
+      assert.equal(history.images[0].hadReferences, false);
+      assert.ok(!('filename' in history.images[0]));
+      const worker = new Worker(__filename, { env: {}, workerData: { mediaRecovery: { root, jobId } } });
+      const exit = await new Promise((resolve, reject) => {
+        worker.once('error', reject);
+        worker.once('exit', resolve);
+      });
+      assert.equal(exit, 0);
+      assert.equal((await json('/api/gallery/synced')).total, 1);
+    });
+
+    await t.test('reference bytes use the edits endpoint and are marked in local history', async () => {
+      const id = await start({ images: ['data:image/png;base64,' + png.toString('base64')] });
+      assert.equal((await finish(id)).state, 'succeeded');
+      const call = calls.at(-1);
+      assert.equal(call.url, baseUrl + '/images/edits');
+      assert.deepEqual(Buffer.from(await call.body.image.arrayBuffer()), png);
+      const { images } = await poll(() => json('/api/history'), data => data.images.some(i => i.jobId === id));
+      assert.equal(images.find(i => i.jobId === id).hadReferences, true);
+    });
+
+    await t.test('provider rejection and cancellation preserve previous history', async () => {
+      const failed = await finish(await start({ prompt: 'denied' }));
+      assert.equal(failed.error.code, 'AUTH_FAILED');
+      const id = await start({ prompt: 'slow' });
+      await json('/api/jobs/' + id + '/cancel', {});
+      const stopped = await finish(id);
+      assert.equal(stopped.state, 'failed');
+      assert.equal(stopped.images.length, 0);
+      assert.equal((await json('/api/history')).images.length, 2);
+    });
+  });
+}
