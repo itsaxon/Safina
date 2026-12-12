@@ -130,8 +130,17 @@ async function verify() {
     input.value = ${JSON.stringify(text)};
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
+  // Compare against the empty canvas at each window size. Layout is
+  // independent of the next draft's aspect, the current job and its result.
+  const baselines = new Map();
+  const sameBox = (actual, expected, label, tolerance = 1) => {
+    for (const name of ['x', 'y', 'width', 'height']) {
+      assert.ok(Math.abs(actual[name] - expected[name]) <= tolerance,
+        `${label} ${name}: expected ${expected[name]}, got ${actual[name]}`);
+    }
+  };
   const checkLayout = async () => {
-    const ui = await create(`(() => {
+    const { stage, composer, empty, promptWidth, ...ui } = await create(`(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
       const stage = rect('.gen-stage'), composer = rect('#gen-composer');
       const reachable = selector => {
@@ -141,6 +150,9 @@ async function verify() {
           && !!top?.closest(selector);
       };
       return {
+        stage: stage.toJSON(), composer: composer.toJSON(),
+        empty: document.querySelector('#gen-empty').offsetHeight ? rect('#gen-empty').toJSON() : null,
+        promptWidth: rect('#gen-prompt').width,
         sideBySide: stage.width > 0 && stage.right <= composer.left + 1,
         fitsFrame: stage.width >= 160 && stage.height >= 190 && composer.width >= 230
           && stage.left >= -1 && stage.top >= -1 && stage.bottom <= innerHeight + 1
@@ -161,6 +173,62 @@ async function verify() {
       })]`));
     }
     assert.deepEqual(ui, { sideBySide: true, fitsFrame: true, noOverflow: true, prompt: true, submit: true });
+    const viewport = win.getContentSize().join('x');
+    if (empty) sameBox(empty, stage, 'Empty canvas', 2);
+    const baseline = baselines.get(viewport);
+    if (!baseline) {
+      assert.ok(empty, 'Missing initial empty canvas at ' + viewport);
+      baselines.set(viewport, { stage, composer });
+    } else {
+      sameBox(stage, baseline.stage, viewport + ' canvas');
+      sameBox(composer, baseline.composer, viewport + ' controls');
+    }
+    if (viewport === '1920x1080') {
+      assert.ok(promptWidth > 498, 'The wide editor should expand past its old limit, got ' + promptWidth);
+      assert.ok(stage.width > composer.width && stage.height > 780,
+        'The wide canvas should use available height and remain the larger pane');
+    }
+    return stage;
+  };
+  const checkTiles = async (running, done = 0, ratio) => {
+    const stage = await checkLayout();
+    const tiles = await create(`[...document.querySelectorAll('#gen-sheet .gen-cell')].map(cell => {
+      const media = cell.querySelector('img.gen-cell__img, canvas.gen-motion');
+      const style = getComputedStyle(media);
+      return {
+        box: cell.getBoundingClientRect().toJSON(), media: media.getBoundingClientRect().toJSON(),
+        image: media instanceof HTMLImageElement, fit: style.objectFit, filter: style.filter,
+        size: media.naturalWidth + 'x' + media.naturalHeight,
+      };
+    })`);
+    assert.equal(tiles.length, running + done);
+    assert.equal(tiles.filter(tile => tile.image).length, done);
+    const occupied = tiles.reduce((sum, { box }) => sum + box.width * box.height, 0);
+    assert.ok(occupied >= .8 * stage.width * stage.height, 'Batch should use the available grid');
+    assert.equal(await create("!!document.querySelector('.gen-cell__backdrop,#gen-fit')"), false);
+    for (const [i, tile] of tiles.entries()) {
+      const { box } = tile;
+      sameBox(tile.media, box, 'Image or motion layer ' + i, 2);
+      if (tile.image) {
+        assert.equal(tile.fit, 'contain');
+        assert.ok(!tile.filter.includes('blur('));
+        assert.equal(tile.size, oneK[ratio]);
+      }
+      if (tiles.length === 1) sameBox(box, stage, 'Single cell', 2);
+      else {
+        assert.ok(box.width > 0 && box.height > 0 && box.left >= stage.left - 1 && box.top >= stage.top - 1
+          && box.right <= stage.right + 1 && box.bottom <= stage.bottom + 1, 'Grid cell outside the canvas');
+        for (const { box: other } of tiles.slice(0, i)) {
+          assert.ok(box.left >= other.right - 1 || box.right <= other.left + 1
+            || box.top >= other.bottom - 1 || box.bottom <= other.top + 1, 'Overlapping grid cells');
+        }
+      }
+    }
+  };
+  const resizeDesktop = async (width, height) => {
+    win.setContentSize(width, height);
+    await until(`Math.abs(innerWidth - ${width}) <= 2 && Math.abs(innerHeight - ${height}) <= 2`);
+    await create('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
   };
   const emptyStage = `!!document.querySelector('.gen-stage:not(.has-content) button#gen-empty')?.offsetHeight
     && !document.querySelector('#gen-sheet .gen-cell')`;
@@ -195,7 +263,13 @@ async function verify() {
     return oneK[ratio];
   };
   await chooseFlare();
+  await checkLayout();
   await snap('studio');
+  for (const [width, height] of [[1920, 1080], [2048, 1112]]) {
+    await resizeDesktop(width, height);
+    await checkLayout();
+  }
+  await resizeDesktop(1270, 830);
   await create(`document.querySelector('#gen-ref-input').addEventListener('click', event => {
     event.preventDefault();
     window.refPickerRequested = true;
@@ -235,7 +309,10 @@ async function verify() {
   await click('#gen-new');
   assert.equal(await create("document.querySelector('#gen-prompt').value"), '');
   assert.ok(await create("document.querySelector('#gen-submit').disabled"));
-  await click('#gen-ratio > button[data-ratio="1:1"]:enabled');
+  for (const ratio of ['9:16', '2:3', '3:4', '4:3', '3:2', '16:9', '1:1']) {
+    await click(`#gen-ratio > button[data-ratio="${ratio}"]:enabled`);
+    await checkLayout();
+  }
   await waitStudio("!!document.querySelector('#gen-ratio > button[data-ratio=\"1:1\"][aria-pressed=true]')");
   await click('#gen-count-plus');
   assert.equal(await create("document.querySelector('#gen-count').value"), '2');
@@ -359,6 +436,7 @@ async function verify() {
     assert.equal(requests.at(-1).size, expectedSize);
     assert.equal(await create("document.querySelectorAll('#gen-sheet .gen-cell').length"), jobs);
     assert.equal(await create("document.querySelector('#gen-empty').offsetHeight"), 0);
+    await checkTiles(jobs);
   };
   // Cancel an in-flight request. The server must abort the upstream request
   // and the initial canvas must become available again.
@@ -372,29 +450,10 @@ async function verify() {
   const galleryCount = n => until(`$('.media-selector small')?.textContent === '${n}'`);
   const checkEmpty = async prompt => {
     await waitStudio(emptyStage);
+    await checkLayout();
     assert.equal(await run("!!$('.media-tools')"), false);
     assert.equal(await create("document.querySelector('#gen-prompt').value"), prompt);
   };
-  const checkAspect = async (ratio, completed = false) => {
-    await checkLayout();
-    const [w, h] = ratio.split(':').map(Number);
-    const dimensions = await create(`(() => {
-      const cell = document.querySelector('#gen-sheet .gen-cell');
-      const frame = cell.getBoundingClientRect();
-      const still = cell.querySelector('img.gen-cell__img');
-      return {
-        width: frame.width, height: frame.height,
-        original: still && still.naturalWidth + 'x' + still.naturalHeight,
-        visible: frame.top >= -1 && frame.bottom <= innerHeight + 1 && frame.left >= -1
-          && frame.right <= document.querySelector('#gen-composer').getBoundingClientRect().left + 1,
-        legacy: !!document.querySelector('.gen-cell__backdrop,#gen-fit'),
-      };
-    })()`);
-    assert.ok(dimensions.visible && !dimensions.legacy && dimensions.width > 100 && dimensions.height > 100);
-    assert.ok(Math.abs(dimensions.width - dimensions.height * w / h) <= 1, `${ratio}: ${JSON.stringify(dimensions)}`);
-    assert.equal(dimensions.original, completed ? oneK[ratio] : null);
-  };
-
   // Two overlapping requests share a batch, even if the later one finishes
   // first. One pending cell represents a job, then splits into its results.
   await sub('#prompt', "window.testGalleryMounted = true");
@@ -406,6 +465,7 @@ async function verify() {
   requests[3].finish(lighthouse);
   await waitStudio(`document.querySelector('.gen-cell[data-state=running]')
     && document.querySelector('img.gen-cell__img')?.naturalWidth > 0`);
+  await checkTiles(1, 1, '1:1');
   requests[1].finish(collage.crop({ x: 0, y: 627, width: 627, height: 627 }).toPNG());
   requests[2].finish(collage.crop({ x: 627, y: 0, width: 627, height: 627 }).toPNG());
   await waitStudio(`document.querySelectorAll('#gen-sheet[data-count="3"] img.gen-cell__img').length === 3
@@ -415,11 +475,7 @@ async function verify() {
   await waitStudio("document.querySelector('#notice').hidden");
   await galleryCount(5);
   assert.ok(await sub('#prompt', "window.testGalleryMounted"), 'New batches should refresh the mounted gallery in place');
-  assert.equal(await create("!!document.querySelector('.gen-cell__backdrop,#gen-fit')"), false);
-  assert.ok(await create(`[...document.querySelectorAll('#gen-sheet .gen-cell')].every(cell => {
-    const box = cell.getBoundingClientRect();
-    return box.width > 0 && Math.abs(box.width - box.height) <= 1;
-  })`));
+  await checkTiles(0, 3, '1:1');
   await snap('image-batch');
   // Re-clicking Create (already active) resets only the canvas.
   await run("$('.media-selector button:first-child').click()");
@@ -428,11 +484,10 @@ async function verify() {
   await click('#gen-ratio [data-ratio="16:9"]');
   const sunset = '夕阳下的海岸与灯塔，暖金色的光落在海面上，横幅风景摄影。';
   await submit(sunset, 5);
-  await checkAspect('16:9');
   requests[4].finish(collage.crop({ x: 1, y: 120, width: 624, height: 351 }).toPNG());
   await waitStudio(singleResult);
   await galleryCount(6);
-  await checkAspect('16:9', true);
+  await checkTiles(0, 1, '16:9');
   await snap('image-landscape');
   await click('#gen-home');
   await checkEmpty(sunset);
@@ -457,13 +512,13 @@ async function verify() {
   await run("$('.media-selector button:first-child').click()");
   await checkEmpty(alpine);
 
-  // A new portrait stays 9:16 throughout the job and across theme changes.
+  // The portrait's pixels retain their aspect while the canvas remains fixed.
   await click('#gen-ratio > button[data-ratio="9:16"]:enabled');
   assert.ok(await create(`document.querySelector('#gen-ratio [aria-pressed=true]').dataset.ratio === '9:16'`));
   const description = '斜照的晨光穿过绿叶，在橄榄绿背景上投下光影。一瓶浅绿色玻璃香水与一枝白色小苍兰，浅色石台，竖幅静物摄影。';
   await submit(description, 7);
   const checkMotion = async () => {
-    await checkAspect('9:16');
+    await checkTiles(1);
     const fingerprint = `(() => {
       const surface = document.querySelector('.gen-cell__running canvas.gen-motion');
       if (!surface?.width || !surface?.height || !surface.offsetWidth || !surface.offsetHeight) return 0;
@@ -482,6 +537,8 @@ async function verify() {
   };
   await checkMotion();
   await snap('animation-dark');
+  await resizeDesktop(1920, 1080);
+  await checkMotion();
   win.setContentSize(880, 580);
   await waitStudio("innerHeight < 580 && innerWidth < 880");
   await checkMotion();
@@ -495,7 +552,7 @@ async function verify() {
   await waitStudio(singleResult);
   await galleryCount(8);
   const checkPortrait = async () => {
-    await checkAspect('9:16', true);
+    await checkTiles(0, 1, '9:16');
     assert.equal(await create("document.querySelector('.gen-cell__img').alt"), description);
     assert.equal(await create("!!document.querySelector('.gen-motion')"), false);
   };
@@ -510,10 +567,16 @@ async function verify() {
   await chooseTheme('dark', 2);
   await checkPortrait();
   await snap('generated-dark');
+  // Editing the next request must leave the current portrait intact.
+  await click('#gen-ratio [data-ratio="16:9"]');
+  await checkPortrait();
+  await click('#gen-ratio [data-ratio="9:16"]');
 
   // Keep the last result in view while preparing a long OpenAI draft.
-  win.setContentSize(2048, 1112);
-  await waitStudio("innerWidth > 1600 && innerHeight > 940");
+  await resizeDesktop(1920, 1080);
+  await checkPortrait();
+  await snap('image-desktop');
+  await resizeDesktop(2048, 1112);
   assert.deepEqual(win.getContentSize(), [2048, 1112]);
   await setPrompt(widePrompt);
   await checkPortrait();

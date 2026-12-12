@@ -1009,7 +1009,6 @@
       const size = exact || fallback || null;
       state.width = size ? size.width : null;
       state.height = size ? size.height : null;
-      if (!canvasCells.size) sizeStage([]);
       if (size && size.tier !== state.tier) state.tier = size.tier;
       setText(els.sizeReadout, size ? `${size.width} × ${size.height}` : '—');
       renderCost();
@@ -1210,27 +1209,10 @@
       return el;
     }
 
-    function aspectOf(source) {
-      const ratio = Number(source.width) / Number(source.height);
-      return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
-    }
-
-    // The draft controls the empty canvas. A submitted job owns its dimensions
-    // even if the next draft is already set to a different aspect ratio.
-    function sizeStage(entries) {
-      const aspect = entries.length === 0 ? aspectOf(state)
-        : entries.length === 1 ? canvasCells.get(entries[0].key).aspect : 1.4;
-      els.content.style.setProperty('--stage-aspect', String(aspect));
-    }
-
     function cellShell(entry) {
       const cell = canvasElement('article', 'gen-cell');
       cell.dataset.genCell = '';
-      const slot = canvasElement('div', 'gen-slot');
-      slot.append(cell);
-      const aspect = aspectOf(entry.item || (entry.job || entry.failure).payload);
-      cell.style.setProperty('--aspect', String(aspect));
-      const shell = { slot, cell, aspect };
+      const shell = { cell };
       if (entry.item) {
         const image = canvasElement('img', 'gen-cell__img');
         image.draggable = false;
@@ -1276,10 +1258,6 @@
       // if an older file has been moved or the service no longer has the job.
       image.onload = () => {
         if (canvasCells.get(item.key) !== shell) return;
-        // Providers occasionally round or override the requested dimensions.
-        shell.aspect = image.naturalWidth / image.naturalHeight;
-        cell.style.setProperty('--aspect', String(shell.aspect));
-        if (canvasCells.size === 1) sizeStage([{ key: item.key }]);
         if (item.record && !item.record.thumb) void cachePreview(item.record, image);
       };
       image.onerror = () => {
@@ -1331,7 +1309,7 @@
       for (const [key, shell] of canvasCells) {
         if (visible.has(key)) continue;
         if (shell.motion) window.SafinaMotion.detach(shell.motion);
-        shell.slot.remove();
+        shell.cell.remove();
         canvasCells.delete(key);
       }
       // Keep the same motion node from submission through queuing and polling.
@@ -1348,15 +1326,14 @@
         } else {
           renderErrorCell(shell, entry.failure);
         }
-        if (box.children[index] !== shell.slot) {
-          box.insertBefore(shell.slot, box.children[index] || null);
+        if (box.children[index] !== cell) {
+          box.insertBefore(cell, box.children[index] || null);
           if (shell.motion) window.SafinaMotion.attach(shell.motion);
         }
       });
       box.dataset.count = String(entries.length);
       els.stage.classList.toggle('has-content', entries.length > 0);
       els.home.hidden = !entries.length || state.jobs.length > 0;
-      sizeStage(entries);
       updateSubmit();
     }
 

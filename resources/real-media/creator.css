@@ -34,43 +34,31 @@ header h2 { margin-right:auto; }
 .workspace { overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable both-edges; }
 ::-webkit-scrollbar { width:6px; height:6px; }
 ::-webkit-scrollbar-thumb { background:var(--rim); border-radius:10px; }
-/* A shared top and bottom edge keeps long prompts from shrinking the canvas. */
+/* The viewport owns both columns. Output dimensions only affect the image inside. */
 .content {
   --accent:var(--run,#4261da);
   --wash:color-mix(in srgb,var(--accent) 8%,var(--page));
   --stroke:color-mix(in srgb,var(--ink) 13%,var(--page));
   --paper:color-mix(in srgb,var(--ink) 3%,var(--page));
-  --canvas-height:clamp(560px,86vh,780px);
   display:grid;
-  align-content:center;
-  justify-content:center;
   height:100%;
   min-height:440px;
-  padding-inline:clamp(18px,3.5vw,100px);
-  grid-template-columns:minmax(0,calc(var(--canvas-height) * var(--stage-aspect,1))) clamp(324px,37%,498px);
-  grid-template-rows:min(100%,var(--canvas-height));
-  padding-block:8px 12px;
-  gap:clamp(22px,4.8vw,82px);
+  padding:clamp(8px,1.4vh,22px) clamp(18px,2vw,52px) clamp(12px,2.6vh,40px);
+  grid-template-columns:minmax(0,1fr) max(292px,39%);
+  grid-template-rows:minmax(0,1fr);
+  gap:clamp(20px,2.4vw,56px);
 }
 .gen-stage {
-  container-type:size;
-  display:grid;
-  place-items:center;
   position:relative;
   min-width:0;
   min-height:0;
   --radius:clamp(15px,1.6vw,26px);
   --tile-gap:clamp(7px,1vw,14px);
 }
-#gen-sheet { width:100%; height:100%; min-height:0; min-width:0; }
-#gen-empty, .gen-cell {
-  width:min(100cqw,calc(100cqh * var(--aspect)));
-  aspect-ratio:var(--aspect);
-}
+#gen-sheet, #gen-empty { width:100%; height:100%; }
 .gen-stage.has-content #gen-empty, .gen-stage:not(.has-content) #gen-sheet { display:none; }
 #gen-empty {
-  --aspect:var(--stage-aspect,1);
-  position:relative;
+  display:flex;
   min-height:0;
   flex-direction:column;
   border-radius:var(--radius);
@@ -94,22 +82,17 @@ header h2 { margin-right:auto; }
 }
 #gen-sheet:is([data-count="1"],[data-count="2"]) { grid-template-rows:100%; }
 #gen-sheet[data-count="1"] { grid-template-columns:100%; }
-#gen-sheet[data-count="3"] .gen-slot:first-child { grid-row:span 2; }
-.gen-slot {
-  container-type:size;
-  display:grid;
-  place-items:center;
-  min-width:0;
-  min-height:0;
-}
+#gen-sheet[data-count="3"] .gen-cell:first-child { grid-row:span 2; }
 .gen-cell {
   position:relative;
   min-width:0;
   min-height:0;
   overflow:hidden;
-  border-radius:min(var(--radius),5cqw,5cqh);
+  border-radius:var(--radius);
+  background:var(--paper);
   container-type:size;
 }
+#gen-sheet:not([data-count="1"]) .gen-cell { border-radius:14px; }
 .gen-cell[role=button] { cursor:zoom-in; }
 .gen-cell[role=button]:focus-visible { outline-offset:-3px; }
 .gen-cell__img, .gen-cell__running, .gen-motion {
@@ -118,9 +101,8 @@ header h2 { margin-right:auto; }
   display:block;
   height:100%;
   width:100%;
-  object-fit:contain;
 }
-.gen-cell__running,.gen-cell__error { background:var(--paper); }
+.gen-cell__img { object-fit:contain; }
 .gen-motion { pointer-events:none; }
 #gen-home {
   position:absolute;
@@ -131,10 +113,6 @@ header h2 { margin-right:auto; }
   color:var(--ink);
   border:1px solid var(--line);
   box-shadow:0 2px 8px #0001;
-}
-#gen-sheet[data-count="1"] + #gen-home {
-  top:calc(10px + max(0px,50cqh - 50cqw / var(--stage-aspect)));
-  left:calc(10px + max(0px,50cqw - 50cqh * var(--stage-aspect)));
 }
 #gen-home:hover { color:var(--accent); background:var(--surface); }
 @media (prefers-reduced-motion:no-preference) {
@@ -175,7 +153,7 @@ header h2 { margin-right:auto; }
 #gen-composer {
   display:flex;
   flex-direction:column;
-  gap:clamp(14px,2.6vh,28px);
+  gap:clamp(14px,2.2vh,24px);
   min-width:0;
   min-height:0;
   overflow:auto;
@@ -286,12 +264,11 @@ button.gen-refthumb__rm { position:absolute; top:-7px; right:-7px; border-radius
 #gen-count { width:30px; text-align:center; font-size:14px; }
 #gen-count::-webkit-inner-spin-button { appearance:none; }
 #gen-count:focus-visible,#gen-negative:focus-visible { outline:1px solid var(--muted); }
-#gen-submit { width:100%; min-height:46px; border-radius:13px; font-size:14px; gap:8px; }
+#gen-submit { flex:1; min-height:46px; border-radius:13px; font-size:14px; gap:8px; }
 #gen-submit:disabled { opacity:.58; }
 .gen-cost { font-size:12px; font-weight:var(--weight-regular); padding-left:14px; margin-left:6px; border-left:1px solid currentColor; opacity:.85; font-variant-numeric:tabular-nums; }
-.gen-statusbar { flex-wrap:wrap; justify-content:center; }
 .gen-statusbar b { font-weight:var(--weight-medium); }
-#gen-status { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+#gen-status { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; flex-wrap:wrap; min-width:0; }
 #gen-status[data-state=idle], .gen-cost.is-unknown { display:none; }
 .gen-retry,.actions button:not(.primary),.dialog footer button:not(.destructive),.prompt-actions button { border:1px solid var(--rim); }
 [data-unavailable]::before { content:attr(data-unavailable); position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); font-size:12px; }
@@ -330,12 +307,11 @@ dd { overflow-wrap:anywhere; text-align:right; }
   #gen-submit { min-height:40px; }
 }
 @media (max-width:980px) {
-  .content { padding-inline:18px; gap:20px; }
   .output-options { gap:8px; }
   #gen-ratio { gap:4px; }
 }
 @media (max-width:760px) {
-  .content { grid-template-columns:minmax(0,1fr) 292px; padding-inline:12px; gap:14px; }
+  .content { padding-inline:12px; gap:14px; }
   #gen-composer summary { gap:4px; padding-inline:7px; }
   .gen-composer__meta { gap:3px; }
   .gen-composer__meta button { padding-inline:5px; }
@@ -350,9 +326,7 @@ dd { overflow-wrap:anywhere; text-align:right; }
     gap:16px;
     padding:8px 14px 18px;
   }
-  .gen-stage { width:100%; height:clamp(96px,21vh,184px); }
-  #gen-empty { width:100%; height:100%; aspect-ratio:auto; }
-  .gen-stage.has-content { height:clamp(320px,56vh,740px); }
+  .gen-stage { width:100%; height:clamp(260px,50vh,100vw); }
   #gen-composer { flex:1; overflow:visible; gap:12px; }
   .prompt-editor { min-height:156px; }
   #gen-prompt { max-height:35vh; }
@@ -363,7 +337,6 @@ dd { overflow-wrap:anywhere; text-align:right; }
   .content { gap:10px; }
   #gen-composer { gap:8px; }
   .prompt-editor { min-height:136px; }
-  .gen-stage:not(.has-content) { height:78px; }
   #gen-empty { flex-direction:row; }
   #gen-empty .blank-print { max-height:59px; width:72px; }
   #gen-ratio button { padding:2px 0; }
