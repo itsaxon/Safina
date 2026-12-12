@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownWideNarrow, CalendarClock, CircleCheck, CircleDashed, CircleDot, CircleEllipsis,
-  ClipboardCheck, Flag, Folder, Info, Loader2, Plus, Search, X,
+  ClipboardCheck, Flag, Folder, Loader2, Plus, Search, X,
 } from 'lucide-react';
 import {
   boardColumns, taskPriorities, type Task, type TaskInput, type TaskPriority, type TaskStatus, type TasksApi,
@@ -178,7 +178,6 @@ export function TaskBoard({
           <button type="button" className="task-button is-primary task-new" disabled={!!loadError || loading}
             onClick={() => create()}><Plus size={15} />{board ? text.create : text.newSchedule}</button>
         </header>
-        {!board && <div className="task-board-help"><Info size={14} />{text.scheduleNote}</div>}
         {(board || relevant.length > 0 || filters) && <div className="task-filters">
           <div className="task-search">
             <Search size={15} />
@@ -280,7 +279,6 @@ export function TaskBoard({
           <div className="task-empty">
             <CalendarClock size={32} strokeWidth={1.5} />
             <h2>{t('暂无定时任务', 'No scheduled tasks yet')}</h2>
-            <p>{t('创建一次性、每天或每周运行的任务。', 'Create a task that runs once, daily or weekly.')}</p>
             <button type="button" className="task-button" onClick={() => create()}><Plus size={14} />{text.newSchedule}</button>
           </div>
         )}

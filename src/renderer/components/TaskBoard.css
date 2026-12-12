@@ -104,7 +104,7 @@
 }
 .task-empty h2 { font-weight: var(--weight-semibold); font-size: 18px; color: var(--text-1); }
 .task-empty .task-button { margin-top: 5px; }
-.task-board-help, .task-permissions, .task-error {
+.task-permissions, .task-error {
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -112,7 +112,7 @@
   font-size: 12px;
   line-height: 1.6;
 }
-.task-board-help svg, .task-permissions svg { margin-top: 2px; }
+.task-permissions svg { margin-top: 2px; }
 .task-permissions, .task-error {
   padding: 10px 12px;
   border-radius: 10px;

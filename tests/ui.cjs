@@ -334,7 +334,9 @@ async function verify(dark) {
     await checkTurnNavigation();
     assert.deepEqual(errors, []);
     await checkRim();
-    await run("$('.thread-act.danger').click()");
+    await run("$('.thread-options').click()");
+    await until("$('.sidebar-menu [data-action=delete]')");
+    await run("$('.sidebar-menu [data-action=delete]').click()");
     await until("$('.delete-chat[open]')");
     assert.equal(await run("document.activeElement.textContent"), '取消');
     await snap(dark ? 'delete-dark' : 'delete');
@@ -475,7 +477,9 @@ async function verify(dark) {
     await run("$('.composer textarea').focus(); press('Tab')");
     await until("$('.composer textarea').value === '如何添加检查脚本？'");
     assert.equal(await run("fixture.state().prompts"), 0);
-    await run("$('.thread-act.danger').click()");
+    await run("$('.thread-options').click()");
+    await until("$('.sidebar-menu [data-action=delete]')");
+    await run("$('.sidebar-menu [data-action=delete]').click()");
     await until("$('.delete-chat[open]')");
     const name = await run("$('#delete-name').innerText");
     await run("$('.delete-confirm').click(); $('.delete-confirm').click()");

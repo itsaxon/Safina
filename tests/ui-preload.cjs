@@ -7,7 +7,6 @@ const settingsFixture = process.argv.includes('--settings-fixture');
 let modelReads = 0;
 const settingsConfig = {
   globalInstructions: '', agentDir: homeDir, sessionsDir: homeDir,
-  ...(settingsFixture ? { defaultProvider: 'openai', defaultModel: 'alpha', defaultThinkingLevel: 'high' } : {}),
 };
 const settingsModels = [
   { provider: 'openai', id: 'alpha', name: 'Alpha', thinkingLevels: ['low', 'high'] },
@@ -39,21 +38,26 @@ const items = [
 let listener, creates = 0, prompts = 0, retries = 0, slowReads = 0;
 const actions = [];
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-localStorage.setItem('pi-studio:theme', process.argv.includes('--dark-test') ? 'dark' : 'light');
-localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({ runningSubmit: 'follow-up', composerRimGlow: true }));
+if (!settingsFixture || !localStorage.getItem('pi-studio:theme')) {
+  localStorage.setItem('pi-studio:theme', process.argv.includes('--dark-test') ? 'dark' : 'light');
+}
+if (!settingsFixture || !localStorage.getItem('pi-studio:prefs-v2')) {
+  localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({ runningSubmit: 'follow-up', composerRimGlow: true }));
+}
 contextBridge.exposeInMainWorld('pi', {
   mediaSettings: patch => ipcRenderer.invoke('pi:media:settings', patch),
   textKeys: (provider, key) => ipcRenderer.invoke('pi:text:keys', provider, key),
   mediaKeys: (provider, key) => ipcRenderer.invoke('pi:media:keys', provider, key),
   importMedia: (kind) => ipcRenderer.invoke('pi:media:import', kind),
-  info: async () => ({ platform: 'win32', homeDir, version: '0.3.8' }),
+  info: async () => ({ platform: 'win32', homeDir, version: process.env.npm_package_version || 'dev' }),
   getWorkspaceDiff: async (cwd) => ({
     cwd, isGitRepo: true, branch: 'main', totalAdditions: 0, totalDeletions: 0, files: [],
   }),
   listGlobalModels: async () => {
     if (!settingsFixture) return defaults;
     modelReads++;
-    return { model: 'openai/alpha', models: settingsModels };
+    const config = await ipcRenderer.invoke('pref:config');
+    return { model: config.defaultProvider + '/' + config.defaultModel, thinking: config.defaultThinkingLevel, models: settingsModels };
   },
   listModels: async () => defaults.models,
   listSessions: async () => sessions,
@@ -62,13 +66,10 @@ contextBridge.exposeInMainWorld('pi', {
     if (id === 'slow') { slowReads++; await delay(200); }
     return items;
   },
-  readPiConfig: async () => settingsConfig,
+  readPiConfig: async () => settingsFixture ? ipcRenderer.invoke('pref:config') : settingsConfig,
   ...(settingsFixture ? {
-    updatePiConfig: async patch => {
-      Object.assign(settingsConfig, patch);
-      if (patch.defaultThinkingLevel === '') delete settingsConfig.defaultThinkingLevel;
-      return settingsConfig;
-    },
+    updatePiConfig: patch => ipcRenderer.invoke('pref:update', patch),
+    saveGlobalInstructions: text => ipcRenderer.invoke('pref:save', text),
   } : {}),
   getStats: async () => ({
     userMessages: 1, assistantMessages: 2, toolCalls: 3, cost: 0.001,

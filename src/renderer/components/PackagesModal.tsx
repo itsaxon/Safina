@@ -234,7 +234,6 @@ export default function PackagesModal({
             <Package size={16} />
             <div>
               <h2>{dict.packagesTitle}</h2>
-              <p className="pkg-subtitle">{dict.packagesSubtitle}</p>
             </div>
           </div>
           <div className="pkg-head-actions">

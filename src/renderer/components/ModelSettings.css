@@ -22,6 +22,14 @@
 .model-controls button.danger { color: var(--err); }
 .model-controls button:disabled { opacity: .5; cursor: default; }
 .model-controls button:hover:enabled { background: var(--bg-hover); }
+.model-controls button[type=submit]:enabled {
+  border-color: transparent;
+  color: var(--cta-ink);
+  background: var(--cta-bg);
+}
+.model-controls button[type=submit]:enabled:hover { background: var(--cta-bg-hover); }
+.model-controls input[aria-invalid=true] { border-color: var(--err); }
+.st-window .key-editor [role=alert] { color: var(--err); }
 .model-controls input:focus { border-color: var(--run); }
 .model-controls input[type=password] { flex: 1 1 220px; min-width: 0; width: 240px; }
 .model-budget { position: relative; display: flex; align-items: center; }

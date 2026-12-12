@@ -183,11 +183,16 @@ async function verify() {
       sameBox(stage, baseline.stage, viewport + ' canvas');
       sameBox(composer, baseline.composer, viewport + ' controls');
     }
-    if (viewport === '1920x1080') {
-      assert.ok(promptWidth > 498, 'The wide editor should expand past its old limit, got ' + promptWidth);
-      assert.ok(stage.width > composer.width && stage.height > 780,
-        'The wide canvas should use available height and remain the larger pane');
+    if (viewport === '1920x1080' || viewport === '2048x1112') {
+      assert.ok(promptWidth >= 420 && promptWidth <= 490, 'Bound the prompt line length, got ' + promptWidth);
+      assert.ok(stage.width >= 720 && stage.width <= 840 && stage.height >= 760 && stage.height <= 840,
+        `Unexpected canvas size at ${viewport}: ${stage.width} x ${stage.height}, prompt ${promptWidth}`);
     }
+    assert.ok(await create(`(() => {
+      const rows = [...document.querySelectorAll('.prompt-editor, .model-row, .ratio-row, .output-options .param, #gen-submit')]
+        .filter(el => el.clientHeight).map(el => el.getBoundingClientRect());
+      return rows.length >= 6 && rows.slice(1).every((row, i) => row.top >= rows[i].bottom - 1);
+    })()`), 'Image prompt and output settings should stay in a vertical stack');
     return stage;
   };
   const checkTiles = async (running, done = 0, ratio) => {
@@ -228,9 +233,15 @@ async function verify() {
   const resizeDesktop = async (width, height) => {
     win.setContentSize(width, height);
     await until(`Math.abs(innerWidth - ${width}) <= 2 && Math.abs(innerHeight - ${height}) <= 2`);
-    await create('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+    // The isolated renderer can receive the new viewport after its parent frame.
+    const [w, h] = await run(`new Promise(resolve => requestAnimationFrame(() => {
+      const el = $('.media-studio iframe[src$="#generate"]');
+      resolve([el.clientWidth, el.clientHeight]);
+    }))`);
+    await waitStudio(`Math.abs(innerWidth - ${w}) <= 1 && Math.abs(innerHeight - ${h}) <= 1`);
+    await create('new Promise(resolve => requestAnimationFrame(() => resolve(true)))');
   };
-  const emptyStage = `!!document.querySelector('.gen-stage:not(.has-content) button#gen-empty')?.offsetHeight
+  const emptyStage = `!!document.querySelector('.gen-stage:not(.has-content) div#gen-empty')?.offsetHeight
     && !document.querySelector('#gen-sheet .gen-cell')`;
   await waitStudio(emptyStage + " && !!document.querySelector('[data-gen-model]')");
   await checkLayout();
@@ -268,25 +279,32 @@ async function verify() {
   for (const [width, height] of [[1920, 1080], [2048, 1112]]) {
     await resizeDesktop(width, height);
     await checkLayout();
+    if (width === 1920) await snap('image-composer');
   }
   await resizeDesktop(1270, 830);
   await create(`document.querySelector('#gen-ref-input').addEventListener('click', event => {
     event.preventDefault();
     window.refPickerRequested = true;
   }, { once: true })`);
-  await click('#gen-empty');
+  await create("document.querySelector('#gen-empty').click()");
+  assert.ok(await create("!window.refPickerRequested && !document.querySelector('#gen-empty:is(button,[tabindex]),#gen-empty button')"));
+  await click('.prompt-editor [data-ref-add-more]');
   assert.ok(await create("window.refPickerRequested"));
   const ref = collage.resize({ width: 32 }).toPNG().toString('base64');
-  const dropReference = () => create(`(() => {
+  const dropReference = selector => create(`(() => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([Uint8Array.from(atob('${ref}'), c => c.charCodeAt(0))], 'sample.png', { type: 'image/png' }));
-    const target = document.querySelector('.gen-stage');
+    const target = document.querySelector('${selector}');
     for (const type of ['dragover', 'drop']) {
       target.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+      if (type === 'dragover' && document.querySelector('.prompt-editor').hasAttribute('data-drag-over') !== !!target.closest('.prompt-editor')) return false;
     }
+    return !document.querySelector('[data-drag-over]');
   })()`);
-  await dropReference();
+  assert.ok(await dropReference('.gen-stage'));
+  assert.ok(await dropReference('#gen-prompt'));
   await waitStudio("document.querySelector('#gen-ref-list').dataset.refCount === '1'");
+  await snap('image-references');
   await click('#gen-ref-clear');
   await waitStudio("document.querySelector('#gen-ref-list').dataset.refCount === '0'");
   await setPrompt('一座海边灯塔');
@@ -352,6 +370,16 @@ async function verify() {
   assert.equal(await create("document.documentElement.style.getPropertyValue('--action')"), parentAccent);
   assert.equal(await create("getComputedStyle(document.querySelector('#gen-submit')).backgroundColor"),
     await run("(() => { const el = document.createElement('span'); el.style.color = '" + parentAccent + "'; document.body.append(el); const value = getComputedStyle(el).color; el.remove(); return value; })()"));
+  // The isolated frame must keep host navigation available while typing a prompt.
+  const hostShortcut = key => create(`document.querySelector('#gen-prompt').dispatchEvent(
+    new KeyboardEvent('keydown', {key: '${key}', ctrlKey: true, bubbles: true, cancelable: true}))`);
+  await hostShortcut('k');
+  await until("document.activeElement.matches('.side-search input')");
+  await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true}))");
+  await until("!$('.side-search')");
+  await hostShortcut(',');
+  await until("!!$('.modal-settings') && $('.side-wrap').inert");
+  await closeSettings();
   // The creation frame can only request a jump to host Settings. It never receives secrets.
   await setPrompt('一座海边灯塔');
   await generate();
@@ -621,7 +649,7 @@ async function verify() {
   assert.equal(fs.existsSync(join(profile, 'library', 'openai.enc')), false);
   await until("fetch('/api/providers').then(r => r.json()).then(d => !d.providers.some(p => p.keyPresent))", '#generate');
   await setPrompt('一座海边灯塔');
-  await dropReference();
+  assert.ok(await dropReference('.prompt-editor'));
   await waitStudio("document.querySelector('#gen-ref-list').dataset.refCount === '1'");
   // Ignore forged history requests sent by the frame itself. The parent owns confirmation.
   await create("window.postMessage({ type: 'studio:history', id: 777, action: 'clear' }, '*')");

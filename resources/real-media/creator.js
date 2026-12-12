@@ -25,8 +25,6 @@
     if (!labels.set(lang)) labels.apply();
   }
 
-  id('gen-empty').addEventListener('click', () => id('gen-ref-input').click());
-
   id('gen-attach').addEventListener('click', async event => {
     const button = event.currentTarget;
     const src = id('gen-lb-image').currentSrc;

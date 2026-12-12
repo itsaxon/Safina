@@ -3,6 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { ArrowUpDown, Calendar, Folder, FolderOpen, GripVertical, Maximize2, Minimize2, Plus } from 'lucide-react';
 import { MESSAGES, type Dict } from '../i18n';
 import type { WorkspaceEntry } from './Sidebar';
+import { SidebarRows } from './SidebarRows';
 import { SidebarSectionHeader } from './SidebarMenu';
 
 const STORAGE_KEY = 'pi-studio:project-list-v1';
@@ -50,7 +51,7 @@ type Props<T> = {
   groups: { workspace: WorkspaceEntry; items: T[] }[];
   dict: Dict;
   activeId: string | null;
-  searching: boolean;
+  query: string;
   visible: boolean;
   onAdd(): void;
   onNew(cwd: string): void;
@@ -58,8 +59,9 @@ type Props<T> = {
 };
 
 export function SidebarProjects<T extends { id: string }>({
-  groups, dict, activeId, searching, visible, onAdd, onNew, renderThread,
+  groups, dict, activeId, query, visible, onAdd, onNew, renderThread,
 }: Props<T>) {
+  const searching = Boolean(query);
   const text = dict === MESSAGES.zh ? labels.zh : labels.en;
   const [prefs, setPrefs] = useState(readPreferences);
   const [searchExpansion, setSearchExpansion] = useState(expanded);
@@ -71,7 +73,7 @@ export function SidebarProjects<T extends { id: string }>({
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); } catch { /* Session-only if storage is unavailable. */ }
   }, [prefs]);
-  useEffect(() => setSearchExpansion(expanded), [visible, searching]);
+  useEffect(() => setSearchExpansion(expanded), [visible, query]);
 
   const rows = useMemo(() => {
     if (!manual) return groups;
@@ -81,7 +83,8 @@ export function SidebarProjects<T extends { id: string }>({
     }));
   }, [groups, manual, prefs.order]);
   const projects = rows.map(g => g.workspace.key);
-  const allCollapsed = projects.length > 0 && projects.every(key => collapsed.includes(key));
+  const collapsedKeys = useMemo(() => new Set(collapsed), [collapsed]);
+  const allCollapsed = projects.length > 0 && projects.every(key => collapsedKeys.has(key));
   useEffect(() => {
     if (!manual || searching || !rows.length) return;
     // Saved folders arrive before their sessions at startup. Merge additions
@@ -180,43 +183,49 @@ export function SidebarProjects<T extends { id: string }>({
       />
       {!folded && (
         <div className="sec-list proj-list">
-          {rows.map(({ workspace, items }) => {
-            const { key, cwd } = workspace;
-            const isCollapsed = collapsed.includes(key);
-            const open = () => expand({ collapsed: collapsed.filter(k => k !== key) });
-            const active = items.some(it => it.id === activeId);
-            const move = movement('projects', projects, key);
-            const chats = items.map(item => item.id);
-            return (
-              <div className="proj-group" key={key}>
-                <div className="proj-row-wrap">
-                  <button {...move} className={active ? 'proj-row has-active' : 'proj-row'} type="button"
-                    title={move.draggable ? cwd + '\n' + text.move : cwd}
-                    aria-expanded={items.length ? !isCollapsed : undefined}
-                    onClick={() => {
-                      if (!items.length) { open(); onNew(cwd); }
-                      else if (isCollapsed) open();
-                      else expand({ collapsed: [...collapsed, key] });
-                    }}>
-                    <span className="proj-ico">
-                      {isCollapsed ? <Folder size={14} /> : <FolderOpen size={14} />}
-                      {move.draggable && <GripVertical size={14} />}
-                    </span>
-                    <span className="proj-name">{workspace.label}</span>
-                  </button>
-                  <button type="button" className="proj-add-btn" title={dict.newChatInProject} aria-label={dict.newChatInProject}
-                    onClick={() => { open(); onNew(cwd); }}>
-                    <Plus size={13} />
-                  </button>
-                </div>
-                {!isCollapsed && items.length > 0 && (
-                  <div className="proj-children">
-                    {items.map(item => renderThread(item, movement(key, chats, item.id)))}
+          <SidebarRows key={query} items={rows} dict={dict} limit={14} auto
+            current={activeId ? rows.find(row => row.items.some(it => it.id === activeId)) : undefined}>
+            {({ workspace, items }) => {
+              const { key, cwd } = workspace;
+              const isCollapsed = collapsedKeys.has(key);
+              const open = () => expand({ collapsed: collapsed.filter(k => k !== key) });
+              const active = activeId ? items.find(it => it.id === activeId) : undefined;
+              const move = movement('projects', projects, key);
+              const chats = manual && !isCollapsed && !searching ? items.map(item => item.id) : [];
+              return (
+                <div className="proj-group" key={key}>
+                  <div className="proj-row-wrap">
+                    <button {...move} className={active ? 'proj-row has-active' : 'proj-row'} type="button"
+                      title={move.draggable ? cwd + '\n' + text.move : cwd}
+                      aria-expanded={items.length ? !isCollapsed : undefined}
+                      onClick={() => {
+                        if (!items.length) { open(); onNew(cwd); }
+                        else if (isCollapsed) open();
+                        else expand({ collapsed: [...collapsed, key] });
+                      }}>
+                      <span className="proj-ico">
+                        {isCollapsed ? <Folder size={14} /> : <FolderOpen size={14} />}
+                        {move.draggable && <GripVertical size={14} />}
+                      </span>
+                      <span className="proj-name">{workspace.label}</span>
+                      {isCollapsed && items.length > 0 && <span className="proj-cnt">{items.length}</span>}
+                    </button>
+                    <button type="button" className="proj-add-btn" title={dict.newChatInProject} aria-label={dict.newChatInProject}
+                      onClick={() => { open(); onNew(cwd); }}>
+                      <Plus size={13} />
+                    </button>
                   </div>
-                )}
-              </div>
-            );
-          })}
+                  {!isCollapsed && items.length > 0 && (
+                    <div className="proj-children">
+                      <SidebarRows items={items} current={active} dict={dict} limit={searching ? 20 : 6}>
+                        {item => renderThread(item, movement(key, chats, item.id))}
+                      </SidebarRows>
+                    </div>
+                  )}
+                </div>
+              );
+            }}
+          </SidebarRows>
         </div>
       )}
     </div>

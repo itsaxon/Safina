@@ -18,7 +18,6 @@ function Report({ run, text, onChat }: {
       </div>
       {run.error && <div className="task-error">{taskError(run.error, text)}</div>}
       {run.result && <pre>{run.result}</pre>}
-      {run.status === 'running' && <p>{t('可在对话中查看运行进度。', 'Open the chat to follow this run.')}</p>}
     </div>
   );
 }
@@ -48,14 +47,13 @@ export function TaskDetails({ task, intent, text, busy, error, onClose, onDialog
             <div className="task-permissions"><ShieldCheck size={15} /><div>
               <p>{text.permission}</p>
               {task.schedule && <p>{t('手动运行不改变原定计划。', 'A manual run leaves the schedule unchanged.')}</p>}
-              {!task.schedule && <p>{t('运行成功后进入待验收。', 'Successful runs go to Review.')}</p>}
             </div></div>
           </>
         ) : returning ? (
           <label className="task-return-field">
             {text.feedback}
             <textarea autoFocus rows={4} maxLength={4000} value={feedback} onChange={e => setFeedback(e.target.value)}
-              placeholder={t('说明需要修改的地方。下次运行时会发送给 pi。', 'Describe what needs changing. This will be sent to pi on the next run.')} />
+              placeholder={t('填写修改意见', 'What needs changing?')} />
           </label>
         ) : (
           <>

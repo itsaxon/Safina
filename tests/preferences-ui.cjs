@@ -1,5 +1,5 @@
 // Exercise the real settings renderer with the chat fixture in an isolated Electron partition.
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const assert = require('node:assert/strict');
 const { mkdirSync, writeFileSync, mkdtempSync, readFileSync, existsSync } = require('node:fs');
 const { join, resolve } = require('node:path');
@@ -18,6 +18,15 @@ registerMediaScheme();
 
 async function verify() {
   let resets = 0;
+  const agent = join(profile, 'agent');
+  process.env.PI_CODING_AGENT_DIR = agent;
+  process.env.PI_CODING_AGENT_SESSION_DIR = join(agent, 'sessions');
+  const store = require(join(root, 'session-store.js'));
+  assert.equal(store.resolveAgentDir(), agent);
+  await store.updatePiConfigFile({ defaultProvider: 'openai', defaultModel: 'alpha', defaultThinkingLevel: 'high' });
+  ipcMain.handle('pref:config', () => store.readPiConfigSnapshot());
+  ipcMain.handle('pref:update', (_, patch) => store.updatePiConfigFile(patch));
+  ipcMain.handle('pref:save', (_, text) => store.writeGlobalInstructions(text));
   const folder = join(profile, 'keys');
   await registerTextCredentials(folder, async () => { resets++; });
   registerMedia(resolve('resources/real-media'), join(profile, 'images'));
@@ -73,7 +82,7 @@ async function verify() {
   };
   const settings = async () => {
     await run("$('.side-foot-settings').click()");
-    await until("!!$('.modal-settings') && $('.main').inert");
+    await until("!!$('.modal-settings') && $('.main').inert && $('.side-wrap').inert");
     await run("$('#st-tab-appearance').click()");
     await until("!!$('.st-preset-trigger')");
   };
@@ -121,6 +130,10 @@ async function verify() {
     await run("$('#st-tab-instructions').click()");
     await until("!!$('.st-instructions-area:not(:disabled)')");
     await run("setInput('.st-instructions-area', '保留未保存的草稿')");
+    await until("!!$('#st-tab-instructions .st-draft-dot')");
+    await run("$('.st-discard').click()");
+    await until("$('.st-instructions-area').value === '' && !$('.st-draft-dot')");
+    await run("setInput('.st-instructions-area', '保留未保存的草稿')");
     await run("$('#st-tab-models').click()");
     await until("$('[name=defaultThinking]')?.value === 'high'");
     const reads = await run("fixture.state().modelReads");
@@ -144,6 +157,17 @@ async function verify() {
     const readCount = await run("fixture.state().modelReads");
     const previous = process.env.OPENAI_API_KEY;
     const token = 'offline-safina-test-key';
+    await run("setInput('#text-key-input','   '); $('.text-key-editor [type=submit]').click()");
+    await until("$('.st-toast')?.getAttribute('role') === 'alert'");
+    assert.equal(resets, 0);
+    await run("setInput('#text-key-input','unsaved'); $('[name=textProvider]').click()");
+    await until("!!$('.ui-select-option[data-value=deepseek]')");
+    await run("$('.ui-select-option[data-value=deepseek]').click()");
+    await until("$('[name=textProvider]').value === 'deepseek' && $('#text-key-input').value === ''");
+    await run("$('[name=textProvider]').click()");
+    await until("!!$('.ui-select-option[data-value=openai]')");
+    await run("$('.ui-select-option[data-value=openai]').click()");
+    await until("$('[name=textProvider]').value === 'openai'");
     await run("setInput('#text-key-input','offline-safina-test-key'); $('.text-key-editor [type=submit]').click()");
     await until("!!$('.text-key-editor [name=remove]') && fixture.state().modelReads > " + readCount);
     assert.equal(resets, 1);
@@ -152,6 +176,11 @@ async function verify() {
     assert.equal(await run("pi.textKeys().then(data=>JSON.stringify(data).includes('offline-safina-test-key'))"), false);
     assert.equal(process.env.OPENAI_API_KEY === previous, true);
     assert.equal(piEnvironment({}).OPENAI_API_KEY, token);
+    await run("$('.text-key-editor [name=remove]').click()");
+    await until("!!$('.text-key-editor [name=confirm-remove]')");
+    await run("$('.text-key-editor [name=confirm-remove]').focus(); press('Escape')");
+    await until("!!$('#text-key-input') && !$('.text-key-editor [name=confirm-remove]')");
+    assert.equal(resets, 1);
     await run("$('.text-key-editor [name=remove]').click()");
     await until("!!$('.text-key-editor [name=confirm-remove]')");
     await run("$('.text-key-editor [name=confirm-remove]').click()");
@@ -172,6 +201,11 @@ async function verify() {
     await until("!!$('#image-limit').form.querySelector('button:enabled')");
     await run("$('#image-limit').form.requestSubmit()");
     await until("pi.mediaSettings().then(s => s.spend.limitCny === 35.75)");
+    await until("!!$('#image-limit:not(:disabled)')");
+    await run("setInput('#image-limit','11.117')");
+    await until("!!$('#budget-note[role=alert]') && !!$('#image-limit').form.querySelector('[type=submit]:disabled')");
+    await run("press('Escape')");
+    await until("$('#image-limit')?.value === '35.75' && !$('#budget-note')");
     await run("$('#st-tab-general').click()");
     await until("!$('#studio-key-input')");
     await run("$('#st-tab-images').click()");
@@ -180,6 +214,11 @@ async function verify() {
     await snap('settings-images');
     await run("$('#st-tab-instructions').click()");
     await until("$('.st-instructions-area')?.value === '保留未保存的草稿'");
+    await run(`$('.st-instructions-area').dispatchEvent(new KeyboardEvent('keydown',{
+      key: 's', ctrlKey: true, cancelable: true, bubbles: true
+    }))`);
+    await until("!$('.st-draft-dot') && $('.st-toast')?.textContent.includes('指令已保存')");
+    assert.equal(readFileSync(join(agent, 'AGENTS.md'), 'utf8'), '保留未保存的草稿');
 
     await run("$('#st-tab-appearance').click()");
     await until("!!$('.st-preset-trigger')");
@@ -210,6 +249,16 @@ async function verify() {
     await run(`setInput('.st-hex input[type=text]', '#F19CBB')`);
     await run("press('Enter')");
     await until("variable('--cta-bg') === '#f19cbb'");
+    await run("setInput('.st-hex input[type=text]', '#nope'); press('Enter')");
+    await until("!!$('.st-color-error') && variable('--cta-bg') === '#f19cbb'");
+    await run("press('Escape')");
+    await until("!$('.st-color-error') && $('.st-hex input[type=text]').value === '#F19CBB'");
+    await run("$('.st-preset-trigger').click()");
+    await until("!!$('.ui-select-option[data-value=ocean]')");
+    await run("$('.ui-select-option[data-value=ocean]').click()");
+    await until("!!$('[name=undoColors]') && document.documentElement.dataset.preset === 'ocean'");
+    await run("$('[name=undoColors]').click()");
+    await until("variable('--cta-bg') === '#f19cbb' && document.documentElement.dataset.preset === 'grove'");
     await wait(200);
     assert.equal(await run("colored('.home .send-btn', 'backgroundColor')"), 'rgb(241, 156, 187)');
     assert.equal(await run("colored('.seg-opt.active', 'backgroundColor')"), 'rgb(241, 156, 187)');
@@ -231,15 +280,41 @@ async function verify() {
     await run("all('.st-choice-card')[2].click()");
     await until("variable('--cta-bg') === '#f19cbb'");
     await run("$('.st-close').click()");
-    await until("!$('.modal-settings') && !$('.main').inert");
+    await until("!$('.modal-settings') && !$('.main').inert && !$('.side-wrap').inert");
 
     await load();
     assert.equal(await run('document.documentElement.dataset.preset'), 'grove');
     assert.equal(await run("variable('--cta-bg')"), '#f19cbb');
+    assert.equal(await run(storedPrefs + ".editorCmd"), 'cursor');
     await settings();
     assert.equal(await run("document.documentElement.dataset.uiFont"), 'system');
     await run("$('.st-style-card .icon-btn').click()");
     await until("variable('--cta-bg') === " + JSON.stringify(green));
+    await run("document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true,cancelable:true}))");
+    await until("document.activeElement === $('.st-search input')");
+    await run("setInput('.st-search input', '默认 模型')");
+    await until("all('.st-nav-item').length === 2 && !!$('[data-setting=model][data-match]')");
+    await snap('settings-search');
+    await run("press('ArrowDown'); press('ArrowDown')");
+    await until("!!$('[data-setting=image-model][data-match]') && !!$('#image-limit:not(:disabled)')");
+    assert.equal(await run("$('#image-limit').value"), '35.75');
+    assert.equal(await run("$('[name=defaultImageModel]').value"), model);
+    await run("setInput('.st-search input', '费用 上限')");
+    await until("all('.st-nav-item').length === 1 && !!$('[data-setting=budget][data-match]')");
+    await run("press('Enter')");
+    await until("document.activeElement === $('#image-limit')");
+    await run("press('Escape')");
+    await until("all('.st-nav-item').length === 9 && !$('.st-window [data-match]')");
+    await run("$('#st-tab-instructions').click()");
+    await until("$('.st-instructions-area')?.value === '保留未保存的草稿' && !$('.st-draft-dot')");
+    await run("$('#st-tab-models').click()");
+    await until("$('[name=defaultModel]')?.value === 'qwen/beta' && $('[name=defaultThinking]')?.value === 'low'");
+    await run("setInput('.st-search input', 'api密钥')");
+    await until("all('.st-nav-item').length === 2 && !!$('[data-setting=key][data-match]')");
+    await run("press('Enter')");
+    await until("document.activeElement === $('#text-key-input')");
+    await run("setInput('.st-search input', '输入框动效')");
+    await until("!!$('[data-setting=motion][data-match]') && $('[name=composerRimGlow]').getBoundingClientRect().bottom <= innerHeight");
     await run("setInput('.st-search input', '刷新本地会话')");
     await until("all('.st-nav-item').length === 1 && !!$('.st-refresh')");
     await checkLayout();
@@ -250,6 +325,21 @@ async function verify() {
     await until("!!$('.st-no-results')");
     await run("press('Escape')");
     await until("!$('.st-no-results') && all('.st-nav-item').length === 9");
+    await run("press('Escape')");
+    await until("!$('.modal-settings') && !$('.main').inert");
+    await run("document.dispatchEvent(new KeyboardEvent('keydown',{key:',',code:'Comma',ctrlKey:true,bubbles:true,cancelable:true}))");
+    await until("!!$('.modal-settings') && document.activeElement === $('.st-search input')");
+    await run("$('#st-tab-shortcuts').click()");
+    await until("all('.st-row kbd').some(key => key.textContent === 'Ctrl+,')");
+    await run("$('#st-tab-appearance').click()");
+    await until("!!$('[data-setting=language]')");
+    await run("all('[data-setting=language] button')[1].click()");
+    await until("$('.st-search input').getAttribute('aria-label') === 'Search settings'");
+    await run("setInput('.st-search input', 'completion notifications')");
+    await until("!!$('[data-setting=notify][data-match]')");
+    await checkLayout();
+    await run("press('Escape')");
+    await until("all('.st-nav-item').length === 9");
     await run("press('Escape')");
     await until("!$('.modal-settings') && !$('.main').inert");
     assert.deepEqual(errors, []);

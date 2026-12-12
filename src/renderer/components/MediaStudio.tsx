@@ -14,6 +14,8 @@ type Props = {
   visible: boolean;
   dict: Dict;
   theme: ThemeAppearance;
+  onSearch(): void;
+  onOpenSettings(): void;
   onAttach(file: File): void;
 };
 type Panel = 'generate' | 'gallery';
@@ -24,7 +26,7 @@ function finishHistory(request: HistoryRequest, ok: boolean) {
   window.dispatchEvent(new CustomEvent('safina:media-history-result', { detail: { id: request.id, ok } }));
 }
 
-export function MediaStudio({ visible, dict, theme, palette, mediaRequest, historyAction, onAttach }: Props) {
+export function MediaStudio({ visible, dict, theme, palette, mediaRequest, historyAction, onSearch, onOpenSettings, onAttach }: Props) {
   const zh = dict === MESSAGES.zh;
   const lang = zh ? 'zh' : 'en';
   // A theme or language change must never unload an in-flight generation.
@@ -91,6 +93,10 @@ export function MediaStudio({ visible, dict, theme, palette, mediaRequest, histo
       if (type === 'studio:ready') {
         if (fromGallery) setCount(Number(event.data.count) || 0);
         else setReady(true);
+      } else if (type === 'studio:shortcut' && visible && fromGallery === isGallery) {
+        if (document.querySelector('[aria-modal="true"], dialog[open]')) return;
+        if (event.data.action === 'settings') onOpenSettings();
+        if (event.data.action === 'search') onSearch();
       } else if (type === 'studio:settings' && !fromGallery && visible) {
         const provider = event.data.provider === 'openai' ? 'openai' : 'ark';
         window.dispatchEvent(new CustomEvent('safina:media-settings', { detail: { provider } }));
@@ -125,7 +131,7 @@ export function MediaStudio({ visible, dict, theme, palette, mediaRequest, histo
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [visible, isGallery, onAttach, ready, count]);
+  }, [visible, isGallery, onSearch, onOpenSettings, onAttach, ready, count]);
 
   useEffect(() => {
     const reload = () => {

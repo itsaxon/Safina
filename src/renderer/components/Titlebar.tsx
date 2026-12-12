@@ -9,6 +9,7 @@ import {
   GitBranch,
   Minimize2,
   PanelLeftOpen,
+  Search,
   SquarePen,
   PanelRight,
   Pencil,
@@ -28,6 +29,7 @@ type TitlebarProps = {
   onReturnChat?(): void;
   pageTitle?: string;
   onNewChat(): void;
+  onSearch(): void;
   projectName?: string;
   onToggleRail(): void;
   onToggleRightSidebar?(): void;
@@ -50,6 +52,7 @@ const Titlebar = memo(function Titlebar({
   onReturnChat,
   pageTitle,
   onNewChat,
+  onSearch,
   projectName,
   onToggleRail,
   onToggleRightSidebar,
@@ -145,6 +148,10 @@ const Titlebar = memo(function Titlebar({
             aria-label={dict.showSidebar}
           >
             <PanelLeftOpen size={15} />
+          </button>
+          <button type="button" className="icon-btn tb-search"
+            title={`${dict.shortcutSearch} (Ctrl+K)`} aria-label={dict.shortcutSearch} onClick={onSearch}>
+            <Search size={15} />
           </button>
           <button type="button" className="icon-btn tb-new"
             title={`${projectName ? dict.newChatInProject + ' · ' + projectName : dict.newSession} (Ctrl+N)`}

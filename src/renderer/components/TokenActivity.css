@@ -73,10 +73,12 @@
   min-height: 36px;
   border-radius: var(--cell-radius);
   outline-offset: 4px;
-  --column: calc(100% / var(--weeks));
-  --x: calc(var(--pos) * (100% + var(--gap)) - var(--gap) / 2);
 }
-[data-mode="total"] .activity-chart { --x: calc(var(--pos) * 100%); }
+.token-activity .activity-chart:focus-visible { outline: 1.5px solid color-mix(in srgb, var(--leaf) 75%, transparent); }
+.activity-chart:hover:focus-visible { outline: none; }
+/* The global reduced-motion duration must not interpolate the coordinates
+   of the previous selection, even for the first frame after a key press. */
+.activity-chart, .activity-chart * { transition-property: none; }
 
 .activity-daily, .activity-weekly, .activity-total {
   display: grid;
@@ -102,7 +104,9 @@
 .activity-day[data-level="3"] { background: color-mix(in srgb, #48bf79 72%, var(--bg-main)); }
 .activity-day[data-level="4"] { background: color-mix(in srgb, #31b26a 68%, var(--leaf)); }
 .activity-day[data-level="5"] { background: var(--leaf); }
-.activity-day[data-current] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--leaf) 70%, transparent); }
+.activity-day[data-current] { filter: saturate(1.3); }
+.activity-chart :is(.activity-day, .activity-week)[data-active] { filter: brightness(.8) saturate(1.18); }
+[data-theme="dark"] .activity-chart :is(.activity-day, .activity-week)[data-active] { filter: brightness(1.24) saturate(1.14); }
 
 .activity-week {
   align-self: end;
@@ -112,44 +116,37 @@
 .activity-week[data-tokens="0"] { background: var(--idle); }
 .activity-total { display: block; color: var(--leaf); }
 .activity-total svg { display: block; width: 100%; height: 100%; }
-.activity-marker, .activity-tooltip {
+.activity-marker {
   position: absolute;
   pointer-events: none;
-  left: var(--x);
-  transform: translateX(-50%);
-}
-.activity-marker {
-  top: 0;
-  width: 1px;
-  height: 100%;
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
   background: var(--leaf);
 }
-[data-mode="weekly"] .activity-marker {
-  width: var(--column);
-  border-radius: var(--cell-radius);
-  opacity: .12;
-}
-[data-mode="daily"] .activity-marker {
-  top: calc(var(--row) * (100% + var(--gap)) / 7);
-  width: calc((100% + var(--gap)) / var(--weeks) - var(--gap));
-  height: calc((100% - 6 * var(--gap)) / 7);
-  border-radius: var(--cell-radius);
-  outline: 1.5px solid var(--text-2);
-  background: none;
-}
 .activity-tooltip {
-  --inset: min(108px, 45%);
-  left: clamp(var(--inset), var(--x), 100% - var(--inset));
-  bottom: calc(100% - var(--row) * (100% + var(--gap)) / 7 + 8px);
+  position: absolute;
+  pointer-events: none;
   z-index: 1;
+  width: max-content;
+  max-width: 100%;
+  overflow: hidden;
   white-space: nowrap;
+  font-size: 11.5px;
+  line-height: 16px;
+  padding: 4px 8px;
+  background: #24272c;
+  color: #d5d8de;
+  border-radius: 7px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / .13);
+}
+[data-theme="dark"] .activity-tooltip { background: color-mix(in srgb, var(--bg-elev) 86%, var(--text-1)); }
+.activity-tooltip strong {
+  margin-left: 4px;
   font-size: 12px;
-  font-weight: var(--weight-medium);
-  padding: 5px 10px;
-  background: var(--text-1);
-  color: var(--bg-main);
-  border-radius: 8px;
-  box-shadow: var(--shadow-comp);
+  color: #fff;
+  font-weight: var(--weight-semibold);
 }
 .activity-tooltip:empty { display: none; }
 .activity-months {

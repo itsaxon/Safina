@@ -1807,6 +1807,11 @@ export default function App() {
     setSearchOpen((v) => !v);
     setSearchQuery('');
   }, []);
+  const showSearch = useCallback(() => {
+    setRailOpen(true);
+    setSearchOpen(true);
+  }, []);
+  const openGallery = useCallback(() => openPage('media', 'gallery'), [openPage]);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => {
     setSettingsOpen(false);
@@ -2303,16 +2308,21 @@ export default function App() {
       }
       if (modifier && key === 'k') {
         event.preventDefault();
-        setRailOpen(true);
-        if (railOpen || !searchOpen) toggleSearch();
+        if (railOpen && searchOpen) toggleSearch();
+        else showSearch();
         return;
       }
-      if (page) return;
+      if (modifier && !event.shiftKey && !event.altKey && key === ',') {
+        event.preventDefault();
+        openSettings();
+        return;
+      }
       if (event.key === 'Escape' && searchOpen && railOpen) {
         event.preventDefault();
         toggleSearch();
         return;
       }
+      if (page) return;
       if (event.key === 'Escape' && (rightRailOpen || activeContent || diffOpen)) {
         event.preventDefault();
         setActiveContent(null);
@@ -2328,7 +2338,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goNewChat, newInScope, page, abortTurn, railOpen, searchOpen, toggleSearch, rightRailOpen, activeContent, diffOpen]);
+  }, [goNewChat, newInScope, page, abortTurn, railOpen, searchOpen, toggleSearch, showSearch, openSettings, rightRailOpen, activeContent, diffOpen]);
 
   // Global paste listener so Ctrl+V pastes screenshots/copied image files even if textarea isn't focused yet
   useEffect(() => {
@@ -2458,7 +2468,7 @@ export default function App() {
         recentsFilter={recentsFilter}
         dict={dict}
         onResizeStart={onResizeStart}
-        onGallery={() => openPage('media', 'gallery')}
+        onGallery={openGallery}
         onSelectSession={handleSelectSession}
         onOpenGenerated={handleOpenGenerated}
         onRenameSession={handleRenameSession}
@@ -2483,6 +2493,7 @@ export default function App() {
           pageTitle={page === 'media' ? dict.mediaStudio : undefined}
           onReturnChat={page && page !== 'media' ? returnToChat : undefined}
           onNewChat={newInScope}
+          onSearch={showSearch}
           projectName={projectCwd ? basename(projectCwd) : undefined}
           railOpen={railOpen}
           rightSidebarOpen={rightSidebarVisible}
@@ -2520,7 +2531,7 @@ export default function App() {
         ) : null}
 
         {mediaLoaded && (
-          <MediaStudio historyAction={historyAction} visible={page === 'media'} dict={dict} theme={resolvedTheme} palette={palette} mediaRequest={mediaRequest}
+          <MediaStudio onSearch={showSearch} onOpenSettings={openSettings} historyAction={historyAction} visible={page === 'media'} dict={dict} theme={resolvedTheme} palette={palette} mediaRequest={mediaRequest}
             onAttach={(file) => {
               setPage(null);
               addDraftImages([file]);

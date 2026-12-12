@@ -14,16 +14,28 @@ function KeyEditor<P extends string>({ zh, toast, labels, initial, kind, change,
   known?: string[];
   change(): void;
 }) {
-  const [provider, select] = useState(initial);
+  // Follow the configured model until the user explicitly picks a provider
+  // or begins editing. A late model response must not retarget entered keys.
+  const [chosen, select] = useState<P>();
+  const provider = chosen ?? initial;
   const [state, setState] = useState<KeyState<P>>();
   const [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [revision, setRevision] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const image = kind === 'image';
   const id = image ? 'studio-key-input' : 'text-key-input';
   const status = state?.providers[provider];
   const available = state?.encryptedStorage;
+  const detail = (id: P) => {
+    switch (state?.providers[id]) {
+      case 'stored': return zh ? '已保存' : 'Saved';
+      case 'environment': return zh ? '环境变量' : 'Environment';
+      case 'unavailable': return zh ? '需更新' : 'Replace key';
+      default: return known.includes(id) ? 'pi' : undefined;
+    }
+  };
   const placeholder = status === 'stored' ? (zh ? '已保存 · 输入新密钥替换' : 'Saved · enter a new key to replace')
     : status === 'environment' ? (zh ? '来自环境变量' : 'Using environment variable')
     : status === 'unavailable' ? (zh ? '无法解密，请重新输入' : 'Cannot decrypt · replace key')
@@ -32,6 +44,7 @@ function KeyEditor<P extends string>({ zh, toast, labels, initial, kind, change,
 
   useEffect(() => {
     let current = true;
+    setFailed(false);
     const api = getPi();
     const read = image ? api.mediaKeys : api.textKeys;
     if (!read) { setFailed(true); return; }
@@ -40,11 +53,17 @@ function KeyEditor<P extends string>({ zh, toast, labels, initial, kind, change,
       () => { if (current) setFailed(true); },
     );
     return () => { current = false; };
-  }, [image]);
+  }, [image, revision]);
 
   const save = async (remove: boolean) => {
     const value = remove ? null : input.current?.value.trim();
-    if (pending || (!remove && !value)) return;
+    if (pending || !state) return;
+    if (!remove && !value) {
+      input.current?.focus();
+      toast(zh ? '请输入有效的 API 密钥' : 'Enter an API key', true);
+      return;
+    }
+    select(provider);
     setPending(true);
     try {
       const api = getPi();
@@ -63,31 +82,37 @@ function KeyEditor<P extends string>({ zh, toast, labels, initial, kind, change,
   return <>
     <div className="st-group-title">{zh ? 'API 密钥' : 'API keys'}</div>
     <div className="st-card">
-      <div className="st-row">
+      <div data-setting="provider" className="st-row">
         <span className="st-row-title">{zh ? '供应商' : 'Provider'}</span>
         <Dropdown className="st-select st-select-wide" align="right" minWidth={252}
           label={zh ? '供应商' : 'Provider'} name={kind + 'Provider'} value={provider} disabled={pending}
-          options={(Object.keys(labels) as P[]).map(value => ({ value, label: labels[value] }))}
+          options={(Object.keys(labels) as P[]).map(value => ({ value, label: labels[value], detail: detail(value) }))}
           onChange={next => { select(next); setConfirm(false); }} />
       </div>
-      <form className={'st-row key-editor ' + kind + '-key-editor'} onSubmit={event => {
+      <form data-setting="key" className={'st-row key-editor ' + kind + '-key-editor'} noValidate onKeyDown={event => {
+        if (confirm && event.key === 'Escape' && !pending) { event.preventDefault(); setConfirm(false); }
+      }} onSubmit={event => {
         event.preventDefault();
         if (!confirm) void save(false);
       }}>
         <label htmlFor={id} className="st-row-title">{zh ? '密钥' : 'Key'}</label>
         <div className="model-controls">
-          {confirm ? <>
+          {failed ? <>
+            <span role="alert">{zh ? '无法读取密钥状态' : 'Could not load key status'}</span>
+            <button type="button" onClick={() => setRevision(n => n + 1)}>{zh ? '重试' : 'Retry'}</button>
+          </> : confirm ? <>
             <span>{zh ? '移除本机保存的密钥？' : 'Remove this saved key?'}</span>
-            <button type="button" onClick={() => setConfirm(false)}>{zh ? '取消' : 'Cancel'}</button>
+            <button type="button" disabled={pending} onClick={() => setConfirm(false)}>{zh ? '取消' : 'Cancel'}</button>
             <button type="button" className="danger" name="confirm-remove" disabled={pending}
               onClick={() => void save(true)}>{zh ? '确认移除' : 'Remove key'}</button>
           </> : <>
             <input key={provider} id={id} ref={input} type="password" autoComplete="new-password" spellCheck={false}
-              required maxLength={4096} disabled={!available || pending} placeholder={failed || available === false
+              onFocus={() => select(provider)}
+              required maxLength={4096} disabled={!available || pending} placeholder={available === false
                 ? (zh ? '系统加密存储不可用' : 'Encrypted storage unavailable') : placeholder} />
             <button type="submit" disabled={!available || pending}>{zh ? '保存' : 'Save'}</button>
             {(status === 'stored' || status === 'unavailable') &&
-              <button type="button" name="remove" disabled={pending} onClick={() => setConfirm(true)}>
+              <button type="button" name="remove" disabled={pending} onClick={() => { select(provider); setConfirm(true); }}>
                 {zh ? '移除' : 'Remove'}
               </button>}
           </>}
@@ -97,7 +122,9 @@ function KeyEditor<P extends string>({ zh, toast, labels, initial, kind, change,
   </>;
 }
 
-export function TextCredentials({ zh, toast, onChange, providers }: Common & { onChange(): void; providers: string[] }) {
+export function TextCredentials({ zh, toast, onChange, providers, preferred }: Common & {
+  onChange(): void; providers: string[]; preferred?: string;
+}) {
   const labels: Record<TextProvider, string> = {
     openai: 'OpenAI',
     'qwen-token-plan-individual-cn': zh ? '千问个人版 · 中国内地' : 'Qwen Individual · China',
@@ -108,7 +135,8 @@ export function TextCredentials({ zh, toast, onChange, providers }: Common & { o
     'zai-coding-cn': zh ? '智谱 · Coding Plan' : 'Z.ai Coding · China',
     zai: 'Z.ai', 'moonshotai-cn': zh ? '月之暗面' : 'Moonshot AI', openrouter: 'OpenRouter',
   };
-  return <KeyEditor kind="text" zh={zh} toast={toast} initial="openai" labels={labels} known={providers} change={onChange} />;
+  const initial = preferred && Object.hasOwn(labels, preferred) ? preferred as TextProvider : 'openai';
+  return <KeyEditor kind="text" zh={zh} toast={toast} initial={initial} labels={labels} known={providers} change={onChange} />;
 }
 
 const reload = () => window.dispatchEvent(new CustomEvent('safina:media-reload'));
@@ -165,6 +193,13 @@ export function ImagePreferences({ zh, toast, initialProvider, onHistory }: Comm
     defaultProvider: provider.id, defaultModel: model.id,
   }))) ?? [];
   const auto = zh ? '自动' : 'Automatic';
+  const amount = Number(budget);
+  const invalid = !!settings && (!budget.trim() || !Number.isFinite(amount) || amount < 0 || amount > 100000
+    || Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-8);
+  const changed = !!settings && !invalid && amount !== settings.spend.limitCny;
+  const limitNote = invalid ? (zh ? '请输入 0–100000 的金额，最多两位小数' : 'Use 0–100,000, with up to two decimal places')
+    : settings && amount <= settings.spend.cny
+      ? (zh ? '达到上限后暂停生成' : 'Generation pauses at the limit') : '';
   return <div className="st-pane">
     <h2 className="st-title">{zh ? '图像模型' : 'Image models'}</h2>
     <div className="st-group-title">{zh ? '图像创作' : 'Image creation'}</div>
@@ -172,7 +207,7 @@ export function ImagePreferences({ zh, toast, initialProvider, onHistory }: Comm
       {zh ? '无法读取图像设置' : 'Could not load settings'}
       <button type="button" onClick={() => setRevision(n => n + 1)}>{zh ? '重试' : 'Retry'}</button>
     </div> : <div className="st-card">
-      <div className="st-row">
+      <div className="st-row" data-setting="image-model">
         <span className="st-row-title">{zh ? '默认模型' : 'Default model'}</span>
         <Dropdown className="st-select st-select-wide" name="defaultImageModel" align="right" minWidth={320}
           label={zh ? '默认模型' : 'Default model'} disabled={pending || !settings}
@@ -183,23 +218,39 @@ export function ImagePreferences({ zh, toast, initialProvider, onHistory }: Comm
             void save({ defaultProvider: model?.defaultProvider ?? '', defaultModel: model?.defaultModel ?? '' });
           }} />
       </div>
-      <form className="st-row key-editor" onSubmit={event => { event.preventDefault(); void save({ limitCny: Number(budget) }); }}>
-        <label className="st-row-title" htmlFor="image-limit">{zh ? '单次运行费用上限' : 'Spend limit per launch'}</label>
+      <form className="st-row key-editor" data-setting="budget" noValidate onSubmit={event => {
+        event.preventDefault();
+        if (changed) void save({ limitCny: amount });
+      }}>
+        <div className="st-row-text">
+          <label className="st-row-title" htmlFor="image-limit">{zh ? '单次运行费用上限' : 'Spend limit per launch'}</label>
+          {limitNote && <div className="st-row-desc" id="budget-note" role={invalid ? 'alert' : 'status'}>{limitNote}</div>}
+        </div>
         <div className="model-controls">
           {settings && <span className="num">{zh ? '已用' : 'Used'} ¥{settings.spend.cny.toFixed(2)}</span>}
           <label className="model-budget"><span>¥</span><input type="number" id="image-limit" value={budget} min="0" max="100000"
-            step="0.01" required disabled={!settings || pending} onChange={e => setBudget(e.target.value)} /></label>
-          <button type="submit" disabled={pending || !settings || Number(budget) === settings.spend.limitCny}>
+            step="0.01" required disabled={!settings || pending} onChange={e => setBudget(e.target.value)}
+            aria-invalid={invalid} aria-describedby={limitNote ? 'budget-note' : undefined}
+            onKeyDown={e => {
+              if (e.key === 'Escape' && settings && (invalid || changed)) {
+                e.preventDefault();
+                setBudget(String(settings.spend.limitCny));
+              }
+            }} /></label>
+          <button type="submit" disabled={pending || !changed}>
             {zh ? '保存' : 'Save'}
           </button>
         </div>
       </form>
     </div>}
-    <KeyEditor<MediaProvider> kind="image" zh={zh} toast={toast} initial={initialProvider ?? 'ark'}
+    <KeyEditor<MediaProvider> kind="image" zh={zh} toast={toast}
+      initial={initialProvider ?? (settings?.defaultProvider === 'openai' ? 'openai' : 'ark')}
       labels={{ ark: zh ? '火山方舟' : 'Volcengine Ark', openai: 'OpenAI' }} change={reload} />
     <div className="st-group-title">{zh ? '本地数据' : 'Local data'}</div>
     <div className="st-card">
-      <div className="st-row key-editor">
+      <div className="st-row key-editor" data-setting="history" onKeyDown={e => {
+        if (confirm && !pending && e.key === 'Escape') { e.preventDefault(); setConfirm(false); }
+      }}>
         <span className="st-row-title">{zh ? '生成历史' : 'Generation history'}</span>
         <div className="model-controls">
           {confirm ? <>

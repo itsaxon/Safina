@@ -952,6 +952,11 @@
       });
     }
 
+    function qualityLabel(value) {
+      const key = 'quality_' + value;
+      return I18N.has(key) ? tx(key) : value;
+    }
+
     function renderQualityChoice(model) {
       if (!els.quality) return;
       const qualities = model && Array.isArray(model.qualities) ? model.qualities : [];
@@ -975,11 +980,11 @@
         btn.setAttribute('data-quality', value);
         btn.className = 'gen-pick__opt';
         markChoice(btn, value === state.quality);
-        btn.textContent = value.toUpperCase();
+        btn.textContent = qualityLabel(value);
         menu.appendChild(btn);
       });
       const qualityValue = $('.gen-chip__v', els.quality);
-      if (qualityValue) setText(qualityValue, String(state.quality || '—').toUpperCase());
+      if (qualityValue) setText(qualityValue, qualityLabel(state.quality));
     }
 
     function renderChoices() {
@@ -2627,27 +2632,26 @@
           if (els.refInput) els.refInput.click();
         }
       });
-      const content = $('.content', root);
-      function dragOver(active) {
-        for (const el of [content, els.composer]) {
-          if (active) el.dataset.dragOver = 'true';
-          else delete el.dataset.dragOver;
-        }
-      }
-      on(content, 'dragover', event => {
+      const workspace = $('.workspace', root);
+      const editor = $('.prompt-editor', els.composer);
+      // Suppress native file navigation on the whole workspace. Only the prompt accepts attachments.
+      on(workspace, 'dragover', event => {
         if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return;
         event.preventDefault();
-        dragOver(true);
+        const accepts = editor.contains(event.target);
+        editor.toggleAttribute('data-drag-over', accepts);
+        event.dataTransfer.dropEffect = accepts ? 'copy' : 'none';
       });
-      on(content, 'dragleave', event => {
-        if (!(event.relatedTarget instanceof Node) || !content.contains(event.relatedTarget)) dragOver(false);
+      on(editor, 'dragleave', event => {
+        if (!(event.relatedTarget instanceof Node) || !editor.contains(event.relatedTarget)) editor.removeAttribute('data-drag-over');
       });
-      on(content, 'drop', event => {
-        dragOver(false);
+      on(workspace, 'drop', event => {
+        editor.removeAttribute('data-drag-over');
         const files = Array.from(event.dataTransfer?.files || []);
         if (!files.length) return;
         event.preventDefault();
-        const images = files.filter(file => String(file.type || '').startsWith('image/'));
+        if (!editor.contains(event.target)) return;
+        const images = files.filter(file => file.type.startsWith('image/'));
         if (images.length) void addReferenceFiles(images);
       });
       on(els.advancedToggle, 'click', (event) => {

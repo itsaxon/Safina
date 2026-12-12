@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Bubbles, RefreshCw } from 'lucide-react';
 import type { TokenActivity as Activity, TokenSource } from '@shared/types';
 import { activityCalendar, activityLevels, localDay } from '@shared/activity-calendar';
@@ -14,6 +14,10 @@ type Mode = typeof modes[number];
 type Calendar = ReturnType<typeof activityCalendar>;
 const empty: Activity = { sources: ['pi'], days: [] };
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function totalY(calendar: Calendar, index: number) {
+  return 97 - (calendar.days[index].total - calendar.before) / Math.max(1, calendar.total - calendar.before) * 93;
+}
 
 function useActivity(source: TokenSource) {
   const [snapshot, setSnapshot] = useState<{ source: TokenSource; data: Activity; today: string }>();
@@ -59,7 +63,7 @@ function useActivity(source: TokenSource) {
 // Keep the calendar out of the pointer-move render path.
 const Series = memo(function Series({ mode, calendar }: { mode: Mode; calendar: Calendar }) {
   const gradient = useId();
-  const { days, weeks, before, total, currentDay } = calendar;
+  const { days, weeks, currentDay } = calendar;
   if (mode === 'daily') {
     const levels = activityLevels(days);
     return <span className="activity-daily">
@@ -83,8 +87,8 @@ const Series = memo(function Series({ mode, calendar }: { mode: Mode; calendar: 
   }
   // Fit the year's change, preserving the all-time balance for labels and hover.
   const end = currentDay < 0 ? days.length - 1 : currentDay;
-  const points = days.slice(0, end + 1).map(({ total: value }, index) =>
-    `${(index + 1) / days.length * 1000},${97 - (value - before) / Math.max(1, total - before) * 93}`);
+  const points = days.slice(0, end + 1).map((_, index) =>
+    `${(index + 1) / days.length * 1000},${totalY(calendar, index)}`);
   const path = 'M0,97 L' + points.join(' ');
   return <span className="activity-total">
     <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
@@ -105,46 +109,87 @@ function Chart({ calendar, mode, zh, open }: {
   calendar: Calendar; mode: Mode; zh: boolean; open: () => void;
 }) {
   const [index, setIndex] = useState<number | null>(null);
+  const tooltip = useRef<HTMLSpanElement>(null);
+  const tipId = useId();
   const { weeks, days, start, currentDay, currentWeek } = calendar;
   const daily = mode === 'daily';
   const weekly = mode === 'weekly';
   const last = weekly ? (currentWeek < 0 ? weeks.length - 1 : currentWeek)
     : (currentDay < 0 ? days.length - 1 : currentDay);
-  const column = index == null ? 0 : weekly ? index : Math.floor((index + start) / 7);
-  const row = daily && index != null ? (index + start) % 7 : 0;
-  const pos = !daily && !weekly ? ((index ?? 0) + 1) / days.length : (column + .5) / weeks.length;
   const dateLabel = (day: string) => zh ? Number(day.slice(5, 7)) + '月' + Number(day.slice(-2)) + '日' : day.slice(5);
-  let tip = '';
-  if (index != null && index <= last) {
-    const week = weeks[index];
-    const day = days[index];
-    const date = weekly ? dateLabel(week.from) + ' – ' + dateLabel(week.to) : dateLabel(day.date);
-    const value = weekly ? week.tokens : daily ? day.tokens : day.total;
-    tip = date + ' · ' + value.toLocaleString(zh ? 'zh-CN' : 'en-US') + ' tokens';
-  }
+  const active = index != null && index <= last ? index : null;
+  const week = weekly && active != null ? weeks[active] : null;
+  const day = active != null ? days[active] : null;
+  const date = week ? dateLabel(week.from) + ' – ' + dateLabel(week.to) : day && dateLabel(day.date);
+  const amount = week ? week.tokens : day && (daily ? day.tokens : day.total);
+
+  // Target the actual grid cell. A second absolutely positioned square can
+  // drift from the grid at fractional zoom and paint a bright edge around it.
+  useLayoutEffect(() => {
+    if (active == null) return;
+    const tip = tooltip.current!;
+    const chart = tip.parentElement!;
+    const point = mode === 'total' ? chart.querySelector('.activity-marker')! :
+      chart.firstElementChild!.children[active + (daily ? start : 0)];
+    point.setAttribute('data-active', 'true');
+    const place = () => {
+      const box = chart.getBoundingClientRect();
+      const anchor = point.getBoundingClientRect();
+      const width = tip.offsetWidth;
+      const middle = anchor.left - box.left + anchor.width / 2;
+      const left = Math.max(0, Math.min(middle - width / 2, box.width - width));
+      const below = !weekly && anchor.top - box.top < tip.offsetHeight;
+      tip.style.left = left + 'px';
+      tip.style.top = (below ? anchor.bottom - box.top + 6 : anchor.top - box.top - tip.offsetHeight - 6) + 'px';
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(chart);
+    observer.observe(tip);
+    return () => { observer.disconnect(); point.removeAttribute('data-active'); };
+  }, [active, daily, mode, start, weekly, calendar]);
+
   function move(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === 'Escape') {
+      if (active != null) event.preventDefault();
+      setIndex(null);
+      return;
+    }
     const jump = daily ? 7 : 1;
-    const delta = { ArrowLeft: -jump, ArrowRight: jump, ArrowUp: -1, ArrowDown: 1 };
-    if (!(event.key in delta)) return;
+    const base = active ?? last;
+    const targets: Record<string, number> = {
+      ArrowLeft: base - jump, ArrowRight: base + jump, ArrowUp: base - 1, ArrowDown: base + 1,
+      Home: 0, End: last,
+    };
+    if (!Object.hasOwn(targets, event.key)) return;
     event.preventDefault();
-    setIndex(Math.min(last, Math.max(0, (index ?? last) + delta[event.key as keyof typeof delta])));
+    setIndex(Math.min(last, Math.max(0, targets[event.key])));
   }
   return <button type="button" className="activity-chart"
     aria-label={zh ? '捏泡泡，方向键查看用量' : 'Pop bubbles, arrow keys to explore usage'}
+    aria-describedby={tipId}
     onClick={() => { setIndex(null); open(); }} onKeyDown={move}
+    onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setIndex(last); }}
     onPointerLeave={() => setIndex(null)} onBlur={() => setIndex(null)}
-    style={{ '--weeks': weeks.length, '--pos': pos, '--row': row } as CSSProperties}
+    style={{ '--weeks': weeks.length } as CSSProperties}
     onPointerMove={event => {
       const rect = event.currentTarget.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / rect.width;
-      const y = (event.clientY - rect.top) / rect.height;
-      const col = Math.floor(x * weeks.length);
-      const next = daily ? col * 7 + Math.floor(y * 7) - start : weekly ? col : Math.floor(x * days.length);
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      // Split the gaps evenly between neighbors. The first and last tracks
+      // have no outside gap, so a simple fraction of the width is inaccurate.
+      const gap = parseFloat(getComputedStyle(event.currentTarget.firstElementChild!).columnGap);
+      const col = Math.floor((x + gap / 2) * weeks.length / (rect.width + gap));
+      const row = Math.floor((y + gap / 2) * 7 / (rect.height + gap));
+      const next = daily ? col * 7 + row - start : weekly ? col : Math.max(0, Math.round(x / rect.width * days.length) - 1);
       setIndex(next >= 0 && next <= last ? next : null);
     }}>
     <Series mode={mode} calendar={calendar} />
-    {tip && <span className="activity-marker" aria-hidden="true" />}
-    <span role="status" className="activity-tooltip">{tip}</span>
+    {mode === 'total' && active != null && <span className="activity-marker" aria-hidden="true"
+      style={{ left: (active + 1) / days.length * 100 + '%', top: totalY(calendar, active) + '%' }} />}
+    <span id={tipId} ref={tooltip} role="status" className="activity-tooltip">
+      {amount != null && <><span>{date}</span> <strong>{amount.toLocaleString(zh ? 'zh-CN' : 'en-US')}</strong> tokens</>}
+    </span>
   </button>;
 }
 

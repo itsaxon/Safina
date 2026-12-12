@@ -190,7 +190,7 @@ export function TaskEditor({ task, status, cwd, projects, defaultPriority, view,
               </div>
               <label>{text.checks}
                 <textarea name="checklist" rows={2} value={checks} onChange={e => setChecks(e.target.value)}
-                  placeholder={t('选填，每行一项。运行时会一并发送给 pi。', 'Optional, one per line. Included in the task instructions.')} />
+                  placeholder={t('每行一项（选填）', 'One item per line (optional)')} />
               </label>
               {task?.feedback && <label>{text.feedback}
                 <textarea name="feedback" rows={2} maxLength={4000} value={feedback} onChange={e => setFeedback(e.target.value)} />

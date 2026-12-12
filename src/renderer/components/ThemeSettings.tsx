@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { Dropdown } from './Dropdown';
 import type { Dict, Locale } from '../i18n';
 import {
-  PRESETS, isHex, themeColors, validColors,
+  PRESETS, contrastRatio, isHex, themeColors, validColors,
   type Appearance, type ColorKey, type PresetId,
 } from '../palette';
 import { resolveTheme, type ThemeMode } from '../theme';
@@ -42,13 +42,14 @@ function ColorField({ label, value, onChange, locale }: {
   locale: Locale;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => { setError(false); }, [value]);
+  const [error, setError] = useState<'format' | 'contrast'>();
+  const errorId = useId();
+  useEffect(() => { setError(undefined); setDraft(null); }, [value]);
   const apply = (color: string) => {
     const hex = color.trim().toLowerCase().replace(/^#?/, '#');
-    const valid = isHex(hex) && onChange(hex);
-    setDraft(null);
-    setError(!valid);
+    const problem = !isHex(hex) ? 'format' : !onChange(hex) ? 'contrast' : undefined;
+    setDraft(problem ? color : null);
+    setError(problem);
   };
   return (
     <div className="st-color-field">
@@ -56,7 +57,8 @@ function ColorField({ label, value, onChange, locale }: {
         <input type="color" aria-label={label} value={value} onChange={(event) => apply(event.target.value)} />
         <input
           className="mono" type="text" aria-label={`${label} HEX`} value={draft ?? value.toUpperCase()}
-          spellCheck={false} maxLength={7} onChange={(event) => setDraft(event.target.value)}
+          spellCheck={false} maxLength={7} aria-invalid={!!error} aria-describedby={error ? errorId : undefined}
+          onChange={(event) => { setDraft(event.target.value); setError(undefined); }}
           onFocus={(event) => event.target.select()}
           onBlur={() => { if (draft !== null) apply(draft); }}
           onKeyDown={(event) => {
@@ -69,14 +71,16 @@ function ColorField({ label, value, onChange, locale }: {
             if (event.key === 'Escape' && (draft !== null || error)) {
               event.preventDefault();
               setDraft(null);
-              setError(false);
+              setError(undefined);
             }
           }}
         />
       </div>
       {error && (
-        <span className="st-color-error" role="alert">
-          {locale === 'zh' ? '请使用与当前模式匹配、对比度足够的六位色值。' : 'Use a six-digit hex color with enough contrast for this mode.'}
+        <span className="st-color-error" id={errorId} role="alert">
+          {error === 'format'
+            ? (locale === 'zh' ? '请输入六位 HEX 色值' : 'Enter a six-digit hex value')
+            : (locale === 'zh' ? '请检查明暗模式与文字对比度' : 'Check mode and text contrast')}
         </span>
       )}
     </div>
@@ -88,11 +92,17 @@ export default function ThemeSettings(props: Props) {
   const zh = locale === 'zh';
   const mode = resolveTheme(themeMode);
   const colors = themeColors(mode, appearance);
+  const [undo, setUndo] = useState<Appearance>();
+  const replace = (next: Appearance) => {
+    setUndo(appearance.light || appearance.dark ? appearance : undefined);
+    onAppearanceChange(next);
+  };
   const reset = zh ? '恢复当前模式的主题配色' : 'Reset colors for this mode';
   const update = (key: ColorKey, value: string) => {
     if (!validColors(mode, { ...colors, [key]: value })) return false;
     const overrides = { ...appearance[mode], [key]: value };
     if (value === PRESETS[appearance.preset][mode][key]) delete overrides[key];
+    setUndo(undefined);
     onAppearanceChange({ ...appearance, [mode]: Object.keys(overrides).length ? overrides : undefined });
     return true;
   };
@@ -101,7 +111,7 @@ export default function ThemeSettings(props: Props) {
     <>
       <div className="st-group-title">{zh ? '视觉风格' : 'Visual style'}</div>
       <div className="st-card st-style-card">
-        <div className="st-row">
+        <div className="st-row" data-setting="mode">
           <div className="st-row-text">
             <div className="st-row-title">{zh ? '颜色模式' : 'Color mode'}</div>
           </div>
@@ -120,15 +130,21 @@ export default function ThemeSettings(props: Props) {
             ))}
           </div>
         </div>
-        <div className="st-row">
+        <div className="st-row" data-setting="preset">
           <div className="st-row-text">
             <div className="st-row-title">{zh ? '主题' : 'Theme'}</div>
-            <div className="st-row-desc">{zh ? '切换主题会替换浅色和深色模式的自定义配色' : 'Changing themes replaces custom colors in both modes.'}</div>
+            {(appearance.dark || appearance.light) && <div className="st-row-desc">
+              {zh ? '切换主题将重置自定义颜色' : 'Changing themes resets custom colors'}
+            </div>}
           </div>
           <div className="st-row-acts">
+            {undo && <button className="st-discard" name="undoColors" type="button" onClick={() => {
+              onAppearanceChange({ ...undo, font: appearance.font });
+              setUndo(undefined);
+            }}>{zh ? '撤销' : 'Undo'}</button>}
             <button
               type="button" className="icon-btn" title={reset} aria-label={reset} disabled={!appearance[mode]}
-              onClick={() => onAppearanceChange({ ...appearance, [mode]: undefined })}
+              onClick={() => replace({ ...appearance, [mode]: undefined })}
             >
               <RotateCcw size={15} />
             </button>
@@ -143,7 +159,7 @@ export default function ThemeSettings(props: Props) {
                   icon: <span className="st-sample" aria-hidden="true" style={{ background, color: accent }}>Aa</span>,
                 };
               })}
-              onChange={preset => onAppearanceChange({ preset, font: appearance.font })}
+              onChange={preset => replace({ preset, font: appearance.font })}
             />
           </div>
         </div>
@@ -152,9 +168,13 @@ export default function ThemeSettings(props: Props) {
           ['background', zh ? '背景' : 'Background'],
           ['foreground', zh ? '前景' : 'Foreground'],
         ] as const).map(([key, label]) => (
-          <div key={key} className="st-row">
+          <div key={key} className="st-row" data-setting={key}>
             <div className="st-row-text">
-              <div className="st-row-title">{label}</div>
+              <div className="st-row-title">{label}
+                {key === 'foreground' && <span className="st-ratio num" title={zh ? '文字与背景对比度' : 'Text contrast'}>
+                  {contrastRatio(colors.background, colors.foreground).toFixed(1)}∶1
+                </span>}
+              </div>
             </div>
             <div className="st-color-controls">
               {key === 'accent' && (
@@ -178,7 +198,7 @@ export default function ThemeSettings(props: Props) {
             </div>
           </div>
         ))}
-        <div className="st-row">
+        <div className="st-row" data-setting="font">
           <div className="st-row-text">
             <div className="st-row-title">{zh ? '界面字体' : 'Interface font'}</div>
           </div>

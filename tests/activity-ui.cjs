@@ -5,7 +5,7 @@ const { mkdirSync, mkdtempSync, writeFileSync } = require('node:fs');
 const { resolve, join } = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
 
-const out = resolve('.test-build/ui');
+const out = resolve(process.env.SAFINA_TEST_ACTIVITY_OUT || '.test-build/ui');
 mkdirSync(out, { recursive: true });
 app.setPath('userData', mkdtempSync(join(out, 'activity-')));
 app.disableHardwareAcceleration();
@@ -27,6 +27,20 @@ function helpers() {
     return box.width > 0 && box.height > 0 && box.left >= 0 && box.top >= 0
       && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1
       && node.contains(document.elementFromPoint(x, y));
+  };
+  window.checkPoint = selector => {
+    const chart = $('.activity-chart').getBoundingClientRect();
+    const tip = $('.activity-tooltip').getBoundingClientRect();
+    const active = $(selector);
+    const point = active.getBoundingClientRect();
+    const css = getComputedStyle(active);
+    const gap = Math.max(tip.top - point.bottom, point.top - tip.bottom);
+    return {
+      unique: all('.activity-chart [data-active]').length === 1 && active.hasAttribute('data-active'),
+      outline: css.outlineStyle, border: css.borderTopStyle, shadow: css.boxShadow,
+      adjacent: gap >= 5 && gap <= 7 && point.right > tip.left && point.left < tip.right,
+      contained: tip.left >= chart.left - 1 && tip.right <= chart.right + 1,
+    };
   };
   // Observe synthesized non-silent buffers before the muted WebContents sink.
   window.sounds = 0;
@@ -79,6 +93,11 @@ async function verify(dark) {
     assert.deepEqual(overflow, []);
   };
   const ready = (source, mode, tokens) => until(`!!$('.token-activity[data-state=ready][data-source=${source}][data-mode=${mode}] .activity-number[data-tokens="${tokens}"]')`);
+  const inspect = async (selector, value) => {
+    await until(`$('.activity-tooltip strong')?.textContent === '${value.toLocaleString('zh-CN')}' && $(${JSON.stringify(selector)})?.hasAttribute('data-active')`);
+    assert.deepEqual(await run(`checkPoint(${JSON.stringify(selector)})`),
+      { unique: true, outline: 'none', border: 'none', shadow: 'none', adjacent: true, contained: true }, selector);
+  };
   const select = async (kind, value, screenshot) => {
     await click('.activity-' + kind);
     const choice = `.ui-select-option[data-value="${value}"]`;
@@ -139,6 +158,10 @@ async function verify(dark) {
 
   try {
     await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
+    // A hidden window can update activeElement without dispatching focus and
+    // blur. Emulate actual focus without taking focus from the user's apps.
+    page.debugger.attach('1.3');
+    await page.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
     await run('(' + helpers.toString() + ')()');
     const { days } = await run("pi.tokenActivity('pi')");
     const today = days.at(-1);
@@ -155,24 +178,43 @@ async function verify(dark) {
     assert.ok(await run(`all('.activity-day').every(cell => cell.dataset.date <= '${today.date}' || cell.dataset.tokens === '0')`));
     await snap(dark ? 'dark' : 'light');
     await game();
-    if (!dark) {
+    const hoverDay = async screenshot => {
       const point = await run(`center('${dayCell(today)}')`);
       page.sendInputEvent({ type: 'mouseMove', ...point });
-      await until(`$('.activity-tooltip')?.textContent.includes('${today.tokens.toLocaleString('zh-CN')}')`);
-      await snap('hover');
+      await inspect(dayCell(today), today.tokens);
+      assert.ok(await run("!$('.activity-marker')"));
+      await snap(screenshot);
       page.sendInputEvent({ type: 'mouseMove', x: 1, y: 1 });
-      await until("!$('.activity-tooltip')?.textContent");
-      await run("$('.activity-chart').focus()");
-      key('Right');
-      await until(`$('.activity-tooltip')?.textContent.includes('${today.tokens.toLocaleString('zh-CN')}')`);
+      await until("!$('.activity-tooltip')?.textContent && !$('.activity-chart [data-active]')");
+    };
+    await hoverDay(dark ? 'hover-dark' : 'hover');
+    await run("$('.activity-chart').focus()");
+    key('Right');
+    await inspect(dayCell(today), today.tokens);
+    key('Home');
+    const firstDay = `.activity-day[data-date="${year}-01-01"]`;
+    await inspect(firstDay, Number(await run(`$('${firstDay}').dataset.tokens`)));
+    key('End');
+    await inspect(dayCell(today), today.tokens);
+    key('Escape');
+    await until("!$('.activity-tooltip')?.textContent && !$('.activity-chart [data-active]') && document.activeElement === $('.activity-chart')");
+    if (!dark) {
       await click('.activity-modes button[data-mode=weekly]');
       await ready('pi', 'weekly', week);
       await until(`!!$('.activity-week[data-tokens="${week}"]')`);
       await snap('weekly');
+      await run("$('.activity-chart').focus()");
+      key('End');
+      await inspect(`.activity-week[data-active][data-tokens="${week}"]`, week);
       await click('.activity-modes button[data-mode=total]');
       await ready('pi', 'total', sum(days));
       await until("!!$('.activity-total svg')");
       await snap('total');
+      await run("$('.activity-chart').focus()");
+      key('End');
+      await inspect('.activity-marker', sum(days));
+      await run("$('.activity-play').focus()");
+      await until("!$('.activity-tooltip')?.textContent && !$('.activity-marker')");
       await click('.activity-modes button[data-mode=daily]');
       await ready('pi', 'daily', today.tokens);
       await select('source', 'codex', 'source');
@@ -182,14 +224,24 @@ async function verify(dark) {
       await select('year', year - 1);
       await ready('codex', 'daily', sum(codex.days.filter(day => Number(day.date.slice(0, 4)) === year - 1)));
       await until(`!!$('${dayCell(codex.days[0])}') && !$('${dayCell(codex.days.at(-1))}')`);
+      // Fractional pointer positions in a grid gap must pick the nearer cell.
+      const jan8 = `.activity-day[data-date="${year - 1}-01-08"]`;
+      await run(`{
+        const next = $('${jan8}').getBoundingClientRect();
+        const prev = $('.activity-day').getBoundingClientRect();
+        $('.activity-chart').dispatchEvent(new PointerEvent('pointermove', { bubbles: true,
+          clientX: next.left - (next.left - prev.right) / 3, clientY: next.top + next.height / 2 }));
+      }`);
+      await inspect(jan8, 0);
       await select('year', year);
       await until(`!!$('${dayCell(codex.days.at(-1))}')`);
       await select('source', 'pi');
       await ready('pi', 'daily', today.tokens);
       win.setContentSize(880, 580);
       await until('Math.abs(innerWidth - 880) <= 2 && Math.abs(innerHeight - 580) <= 2');
-      await checkLayout();
       await snap('narrow');
+      await checkLayout();
+      await hoverDay('hover-narrow');
       await click('.activity-play');
       await until("reachable('.bubble-cell:last-child') && reachable('.bubble-reset') && reachable('.bubble-close')");
       assert.ok(await run("!reachable('.home textarea')"));
@@ -198,6 +250,7 @@ async function verify(dark) {
     }
     assert.deepEqual(errors, []);
   } finally {
+    if (page.debugger.isAttached()) page.debugger.detach();
     win.destroy();
   }
 }

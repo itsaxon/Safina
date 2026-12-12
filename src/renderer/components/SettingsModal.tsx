@@ -39,6 +39,7 @@ import { ModelSelect } from './ModelSelect';
 import type { WorkspaceEntry } from './Sidebar';
 import { ImagePreferences, TextCredentials } from './ModelSettings';
 import ThemeSettings from './ThemeSettings';
+import { searchSettings } from './SettingsSearch';
 import './SettingsModal.css';
 
 export type SettingsTab =
@@ -121,6 +122,7 @@ export default function SettingsModal({
   const backdrop = useRef<HTMLDivElement>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
+  const [target, setTarget] = useState<string>();
   const [query, setQuery] = useState('');
   const [piConfig, setPiConfig] = useState<PiConfigSnapshot | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
@@ -130,6 +132,8 @@ export default function SettingsModal({
   const [savingInstructions, setSavingInstructions] = useState(false);
   const [installedPackages, setInstalledPackages] = useState<InstalledPackage[] | null>(null);
   const [updatingPkgs, setUpdatingPkgs] = useState(false);
+  const [packageError, setPackageError] = useState(false);
+  const [packageRevision, setPackageRevision] = useState(0);
   const [statusNote, setStatusNote] = useState<{ message: string; error: boolean } | null>(null);
 
   const showToast = useCallback((message: string, error = false) => {
@@ -186,12 +190,15 @@ export default function SettingsModal({
     if (!open || activeTab !== 'packages' || updatingPkgs) return;
     let cancelled = false;
     setInstalledPackages(null);
-    void getPi().listInstalledPackages?.().then(
+    setPackageError(false);
+    const list = getPi().listInstalledPackages;
+    if (!list) { setPackageError(true); return; }
+    void list().then(
       (pkgs) => { if (!cancelled) setInstalledPackages(pkgs.filter((p) => p.scope === 'user')); },
-      (error) => { if (!cancelled) showToast(errorText(error), true); },
+      () => { if (!cancelled) setPackageError(true); },
     );
     return () => { cancelled = true; };
-  }, [open, activeTab, updatingPkgs, showToast]);
+  }, [open, activeTab, updatingPkgs, packageRevision]);
 
   useEffect(() => {
     if (!open) {
@@ -200,15 +207,23 @@ export default function SettingsModal({
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        const input = backdrop.current?.querySelector<HTMLInputElement>('.st-search input');
+        input?.focus();
+        input?.select();
+        return;
+      }
       if (event.key === 'Escape' && !document.querySelector('.modal-tree, .modal-ext-ui, .img-lightbox')) {
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        if (query) setQuery('');
+        else onClose();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, onClose, query]);
 
   const refreshLocalChats = async () => {
     if (refreshing) return;
@@ -231,8 +246,10 @@ export default function SettingsModal({
     try {
       const next = await api.updatePiConfig(patch);
       setPiConfig(next);
-      if (patch.defaultModel) onDefaultModelChange?.(defaultModelRef(next));
-      if (patch.defaultThinkingLevel !== undefined) onDefaultThinkingChange?.(next.defaultThinkingLevel);
+      if (patch.defaultModel !== undefined) onDefaultModelChange?.(defaultModelRef(next));
+      if (patch.defaultModel !== undefined || patch.defaultThinkingLevel !== undefined) {
+        onDefaultThinkingChange?.(next.defaultThinkingLevel);
+      }
       showToast(isZh ? '已保存 pi 设置' : 'pi settings saved');
     } catch (error) {
       showToast(errorText(error), true);
@@ -248,7 +265,7 @@ export default function SettingsModal({
     try {
       await api.saveGlobalInstructions(instructionsDraft);
       setPiConfig((cfg) => cfg && { ...cfg, globalInstructions: instructionsDraft });
-      setInstructionsDraft(null);
+      setInstructionsDraft(current => current === instructionsDraft ? null : current);
       showToast(isZh ? '全局指令已保存' : 'Global instructions saved');
     } catch (error) {
       showToast(errorText(error), true);
@@ -350,19 +367,21 @@ export default function SettingsModal({
     [isZh, dict.packages, dict.shortcuts, dict.runtime],
   );
 
-  const filteredNav = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return navItems;
-    return navItems.filter(
-      (item) => [item.group, item.label, item.keywords].some((text) => text.toLowerCase().includes(q)),
-    );
-  }, [navItems, query]);
+  const filteredNav = useMemo(() => searchSettings(navItems, query, isZh), [navItems, query, isZh]);
+  const current = filteredNav.find(item => item.id === activeTab && item.anchor === target)
+    ?? filteredNav.find(item => item.id === activeTab) ?? filteredNav[0];
+  const panelLabel = current ? 'st-tab-' + current.id + (current.anchor ? '-' + current.anchor : '') : undefined;
 
-  useEffect(() => {
-    if (query.trim() && filteredNav.length > 0 && !filteredNav.some((i) => i.id === activeTab)) {
-      setActiveTab(filteredNav[0].id);
-    }
-  }, [query, filteredNav, activeTab]);
+  useLayoutEffect(() => {
+    if (!open || !current) return;
+    if (current.id !== activeTab) { setActiveTab(current.id); return; }
+    if (!current.anchor) return;
+    const row = backdrop.current?.querySelector<HTMLElement>('[data-setting="' + current.anchor + '"]');
+    if (!row) return;
+    row.dataset.match = 'true';
+    row.scrollIntoView({ block: 'nearest' });
+    return () => { delete row.dataset.match; };
+  }, [open, current, activeTab]);
 
   if (!open) return null;
 
@@ -371,6 +390,14 @@ export default function SettingsModal({
   const currentThinking = piConfig?.defaultThinkingLevel ?? '';
   const selectedDefault = findModel(globalModels.items, currentDefaultModel);
   const thinkingLevels = selectedDefault?.thinkingLevels ?? [];
+  const fixedThinking = thinkingLevels.length === 1 ? thinkingLevels[0] : undefined;
+  const modelWarning = globalModels.status === 'error' || globalModels.status === 'unavailable'
+    ? (isZh ? '暂时无法读取模型列表' : 'Could not load the model list')
+    : globalModels.status === 'ready' && !globalModels.items.length
+      ? (isZh ? '暂无可用模型，请检查供应商密钥' : 'No models available. Check your provider credentials.')
+      : globalModels.status === 'ready' && currentDefaultModel && !selectedDefault
+        ? (isZh ? '已保存的模型当前不可用' : 'Saved model unavailable')
+        : '';
   const configBusy = !piConfig || savingConfig || savingInstructions;
   const settingsDisabled = configBusy || !getPi().updatePiConfig;
   const hasDraft = instructionsDraft !== null && instructionsDraft !== piConfig?.globalInstructions;
@@ -399,12 +426,20 @@ export default function SettingsModal({
               type="text"
               value={query}
               aria-label={isZh ? '搜索设置' : 'Search settings'}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => { setTarget(undefined); setQuery(e.target.value); }}
+              aria-keyshortcuts="Control+F Meta+F"
               onKeyDown={(event) => {
                 if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                 if (event.key === 'Escape' && query) {
                   event.preventDefault();
                   setQuery('');
+                } else if (event.key === 'Enter' && current?.anchor) {
+                  event.preventDefault();
+                  const hit = backdrop.current?.querySelector<HTMLElement>('[data-match]');
+                  const control = hit?.querySelector<HTMLElement>('textarea:not(:disabled),input:not(:disabled):not([type=color])')
+                    ?? hit?.querySelector<HTMLButtonElement>('button[aria-pressed=true]:enabled')
+                    ?? hit?.querySelector<HTMLButtonElement>('button:enabled');
+                  (control ?? backdrop.current?.querySelector<HTMLElement>('.st-nav-item.active'))?.focus();
                 } else if (event.key === 'ArrowDown' || event.key === 'Enter') {
                   event.preventDefault();
                   backdrop.current?.querySelector<HTMLButtonElement>('.st-nav-item.active')?.focus();
@@ -413,6 +448,7 @@ export default function SettingsModal({
               placeholder={isZh ? '搜索设置…' : 'Search settings…'}
               spellCheck={false}
             />
+            {!query && <kbd aria-hidden="true">{runtimeInfo?.platform === 'darwin' ? '⌘F' : 'Ctrl F'}</kbd>}
             {query ? (
               <button
                 type="button"
@@ -446,24 +482,30 @@ export default function SettingsModal({
             ) : null}
             {filteredNav.map((item, index) => {
               const Icon = item.icon;
-              const active = activeTab === item.id;
+              const active = current === item;
+              const tabId = 'st-tab-' + item.id + (item.anchor ? '-' + item.anchor : '');
               return (
-                <Fragment key={item.id}>
+                <Fragment key={tabId}>
                   {filteredNav[index - 1]?.group !== item.group && (
                     <div className="st-nav-heading" role="presentation">{item.group}</div>
                   )}
                   <button
                     type="button"
-                    id={`st-tab-${item.id}`}
+                    id={tabId}
                     role="tab"
                     aria-selected={active}
                     aria-controls="st-panel"
                     tabIndex={active ? 0 : -1}
                     className={`st-nav-item${active ? ' active' : ''}`}
-                    onClick={() => setActiveTab(item.id)}
+                    onClick={() => {
+                      if (active) backdrop.current?.querySelector('[data-match]')?.scrollIntoView({ block: 'nearest' });
+                      setTarget(item.anchor);
+                      setActiveTab(item.id);
+                    }}
                   >
                     <Icon size={16} />
                     <span>{item.label}</span>
+                    {item.id === 'instructions' && hasDraft && <i className="st-draft-dot" title={isZh ? '未保存' : 'Unsaved'} />}
                   </button>
                 </Fragment>
               );
@@ -503,7 +545,7 @@ export default function SettingsModal({
             </div>
           )}
           <div className="st-scroll" key={activeTab} id="st-panel" role="tabpanel" hidden={!filteredNav.length}
-            aria-labelledby={`st-tab-${activeTab}`}>
+            aria-labelledby={panelLabel}>
             {configError && ['models', 'instructions', 'workspaces', 'runtime'].includes(activeTab) ? (
               <div className="st-row" role="alert">
                 <span className="st-row-desc">{configError}</span>
@@ -516,16 +558,16 @@ export default function SettingsModal({
               <div className="st-pane">
                 <h2 className="st-title">{isZh ? '通用' : 'General'}</h2>
 
-
                 <div className="st-group-title">{isZh ? '发送消息' : 'Sending messages'}</div>
                 <div className="st-card">
-                  <div className="st-row">
+                  <div data-setting="send" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '发送快捷键' : 'Send message'}</div>
                     </div>
                     <div className="seg-ctrl">
                       <button
                         type="button"
+                        aria-pressed={prefs.sendKey === 'enter'}
                         className={`seg-opt${prefs.sendKey === 'enter' ? ' active' : ''}`}
                         onClick={() => onPrefsChange({ sendKey: 'enter' })}
                       >
@@ -533,6 +575,7 @@ export default function SettingsModal({
                       </button>
                       <button
                         type="button"
+                        aria-pressed={prefs.sendKey === 'ctrl-enter'}
                         className={`seg-opt${prefs.sendKey === 'ctrl-enter' ? ' active' : ''}`}
                         onClick={() => onPrefsChange({ sendKey: 'ctrl-enter' })}
                       >
@@ -541,20 +584,21 @@ export default function SettingsModal({
                     </div>
                   </div>
 
-                  <div className="st-row">
+                  <div data-setting="running" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">
                         {isZh ? '回复期间的发送方式' : 'Default action while running'}
                       </div>
                       <div className="st-row-desc">
                         {isZh
-                          ? '选择发送键的默认操作。按住 Alt 再发送可切换到另一种方式。'
+                          ? '按住 Alt 发送可临时切换。'
                           : 'Hold Alt while sending to use the other action.'}
                       </div>
                     </div>
                     <div className="seg-ctrl">
                       <button
                         type="button"
+                        aria-pressed={prefs.runningSubmit === 'steer'}
                         className={`seg-opt${prefs.runningSubmit === 'steer' ? ' active' : ''}`}
                         onClick={() => onPrefsChange({ runningSubmit: 'steer' })}
                       >
@@ -562,6 +606,7 @@ export default function SettingsModal({
                       </button>
                       <button
                         type="button"
+                        aria-pressed={prefs.runningSubmit === 'follow-up'}
                         className={`seg-opt${prefs.runningSubmit === 'follow-up' ? ' active' : ''}`}
                         onClick={() => onPrefsChange({ runningSubmit: 'follow-up' })}
                       >
@@ -573,7 +618,7 @@ export default function SettingsModal({
 
                 <div className="st-group-title">{isZh ? '开发环境与提醒' : 'Developer & Alerts'}</div>
                 <div className="st-card">
-                  <div className="st-row">
+                  <div data-setting="editor" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '外部代码编辑器' : 'Code editor'}</div>
                     </div>
@@ -590,13 +635,13 @@ export default function SettingsModal({
                     />
                   </div>
 
-                  <label className="st-row is-clickable">
+                  <label data-setting="prewarm" className="st-row is-clickable">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '提前启动 pi' : 'Start pi in advance'}</div>
                       <div className="st-row-desc">
                         {isZh
-                          ? '在首页选择项目后提前启动 pi，缩短首次回复的等待时间'
-                          : 'Start pi when you choose a project on the home screen to reduce startup time'}
+                          ? '选择项目时启动，缩短首次回复的等待时间。'
+                          : 'Start when you select a project for a faster first reply.'}
                       </div>
                     </div>
                     <input
@@ -607,7 +652,7 @@ export default function SettingsModal({
                     />
                   </label>
 
-                  <label className="st-row is-clickable">
+                  <label data-setting="notify" className="st-row is-clickable">
                     <div className="st-row-text">
                       <div className="st-row-title">{dict.desktopNotifyLabel}</div>
                     </div>
@@ -634,13 +679,14 @@ export default function SettingsModal({
 
                 <div className="st-group-title">{isZh ? '语言与排版' : 'Language & Typography'}</div>
                 <div className="st-card">
-                  <div className="st-row">
+                  <div data-setting="language" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{dict.language}</div>
                     </div>
                     <div className="seg-ctrl">
                       <button
                         type="button"
+                        aria-pressed={locale === 'zh'}
                         className={`seg-opt${locale === 'zh' ? ' active' : ''}`}
                         onClick={() => onLocaleChange('zh')}
                       >
@@ -648,6 +694,7 @@ export default function SettingsModal({
                       </button>
                       <button
                         type="button"
+                        aria-pressed={locale === 'en'}
                         className={`seg-opt${locale === 'en' ? ' active' : ''}`}
                         onClick={() => onLocaleChange('en')}
                       >
@@ -656,7 +703,7 @@ export default function SettingsModal({
                     </div>
                   </div>
 
-                  <div className="st-row">
+                  <div data-setting="size" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '对话正文字号' : 'Chat font size'}</div>
                     </div>
@@ -671,6 +718,7 @@ export default function SettingsModal({
                         <button
                           key={opt.id}
                           type="button"
+                          aria-pressed={prefs.chatFontSize === opt.id}
                           className={`seg-opt${prefs.chatFontSize === opt.id ? ' active' : ''}`}
                           onClick={() => onPrefsChange({ chatFontSize: opt.id })}
                         >
@@ -683,7 +731,7 @@ export default function SettingsModal({
 
                 <div className="st-group-title">{dict.motionSection}</div>
                 <div className="st-card">
-                  <label className="st-row is-clickable">
+                  <label data-setting="motion" className="st-row is-clickable">
                     <div className="st-row-text">
                       <div className="st-row-title">{dict.composerMotionLabel}</div>
                     </div>
@@ -709,9 +757,15 @@ export default function SettingsModal({
 
                 <div className="st-group-title">{isZh ? '新对话' : 'New chats'}</div>
                 <div className="st-card">
-                  <div className="st-row">
+                  <div data-setting="model" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '默认模型' : 'Default model'}</div>
+                      {modelWarning && (
+                        <div role="status" className="st-row-desc st-model-warning">
+                          {modelWarning}
+                          <button type="button" onClick={onLoadModels}>{dict.retryLoad}</button>
+                        </div>
+                      )}
                     </div>
                     <ModelSelect
                       className="st-select st-select-wide" name="defaultModel" dict={dict}
@@ -722,27 +776,26 @@ export default function SettingsModal({
                       onChange={next => {
                         const model = findModel(globalModels.items, next);
                         if (!model) return;
-                        const supported = model.thinkingLevels;
-                        // Clear an incompatible override in the same write as the model change.
-                        const reset = currentThinking && !supported?.includes(currentThinking);
+                        // Preserve a compatible level, including adapters with a binary switch.
+                        const nextThinking = selectedThinking(model, currentThinking) ?? '';
                         void patchPiConfig({
                           defaultProvider: model.provider,
                           defaultModel: model.id || model.name,
-                          ...(reset ? { defaultThinkingLevel: '' } : {}),
+                          ...(nextThinking !== currentThinking ? { defaultThinkingLevel: nextThinking } : {}),
                         });
                       }}
                     />
                   </div>
 
-                  <div className="st-row">
+                  <div data-setting="thinking" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '默认思考强度' : 'Default reasoning effort'}</div>
                     </div>
                     <Dropdown
                       className="st-select" name="defaultThinking" align="right"
                       label={isZh ? '默认思考强度' : 'Default reasoning effort'}
-                      value={selectedThinking(selectedDefault, currentThinking) ?? ''}
-                      disabled={settingsDisabled || !thinkingLevels.length}
+                      value={fixedThinking ?? selectedThinking(selectedDefault, currentThinking) ?? ''}
+                      disabled={settingsDisabled || thinkingLevels.length < 2}
                       options={[
                         { value: '', label: dict.defaultLabel },
                         ...thinkingLevels.map(value => ({
@@ -754,12 +807,12 @@ export default function SettingsModal({
                   </div>
                 </div>
 
-                <TextCredentials zh={isZh} toast={showToast} onChange={onCredentialsChanged}
+                <TextCredentials zh={isZh} toast={showToast} onChange={onCredentialsChanged} preferred={selectedDefault?.provider}
                   providers={globalModels.items.map(model => model.provider)} />
 
                 <div className="st-group-title">{isZh ? '上下文与可靠性' : 'Context & Reliability'}</div>
                 <div className="st-card">
-                  <label className="st-row is-clickable">
+                  <label data-setting="compact" className="st-row is-clickable">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '自动压缩上下文' : 'Auto compaction'}</div>
                     </div>
@@ -772,7 +825,7 @@ export default function SettingsModal({
                     />
                   </label>
 
-                  <label className="st-row is-clickable">
+                  <label data-setting="retry" className="st-row is-clickable">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '自动重试' : 'Auto retry'}</div>
                     </div>
@@ -785,13 +838,14 @@ export default function SettingsModal({
                     />
                   </label>
 
-                  <div className="st-row">
+                  <div data-setting="steer" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '补充指令的发送方式' : 'Steering queue mode'}</div>
                     </div>
                     <div className="seg-ctrl">
                       <button
                         type="button"
+                        aria-pressed={(piConfig?.steeringMode ?? 'one-at-a-time') === 'one-at-a-time'}
                         className={`seg-opt${(piConfig?.steeringMode ?? 'one-at-a-time') === 'one-at-a-time' ? ' active' : ''}`}
                         disabled={settingsDisabled}
                         onClick={() => void patchPiConfig({ steeringMode: 'one-at-a-time' })}
@@ -800,6 +854,7 @@ export default function SettingsModal({
                       </button>
                       <button
                         type="button"
+                        aria-pressed={piConfig?.steeringMode === 'all'}
                         className={`seg-opt${piConfig?.steeringMode === 'all' ? ' active' : ''}`}
                         disabled={settingsDisabled}
                         onClick={() => void patchPiConfig({ steeringMode: 'all' })}
@@ -809,13 +864,14 @@ export default function SettingsModal({
                     </div>
                   </div>
 
-                  <div className="st-row">
+                  <div data-setting="follow" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '排队追问的发送方式' : 'Follow-up queue mode'}</div>
                     </div>
                     <div className="seg-ctrl">
                       <button
                         type="button"
+                        aria-pressed={(piConfig?.followUpMode ?? 'one-at-a-time') === 'one-at-a-time'}
                         className={`seg-opt${(piConfig?.followUpMode ?? 'one-at-a-time') === 'one-at-a-time' ? ' active' : ''}`}
                         disabled={settingsDisabled}
                         onClick={() => void patchPiConfig({ followUpMode: 'one-at-a-time' })}
@@ -824,6 +880,7 @@ export default function SettingsModal({
                       </button>
                       <button
                         type="button"
+                        aria-pressed={piConfig?.followUpMode === 'all'}
                         className={`seg-opt${piConfig?.followUpMode === 'all' ? ' active' : ''}`}
                         disabled={settingsDisabled}
                         onClick={() => void patchPiConfig({ followUpMode: 'all' })}
@@ -838,19 +895,24 @@ export default function SettingsModal({
 
             {activeTab === 'instructions' ? (
               <div className="st-pane">
-                <h2 className="st-title">{isZh ? '全局指令 (AGENTS.md)' : 'Global Instructions (AGENTS.md)'}</h2>
+                <h2 className="st-title">{isZh ? '全局指令' : 'Global instructions'}</h2>
                 <p className="st-sub">
-                  {isZh
-                    ? '保存后，pi 会在新对话中加载这些偏好和项目约定。'
-                    : 'After you save, pi loads these preferences and conventions in new chats.'}
+                  {isZh ? '保存后对所有新对话生效。' : 'Applies to every new chat once saved.'}
                 </p>
 
-                <div className="st-card st-editor-card">
+                <div data-setting="instructions" className="st-card st-editor-card">
                   <div className="st-editor-head">
                     <span className="mono">{piConfig?.agentsMdPath || '~/.pi/agent/AGENTS.md'}</span>
+                    {hasDraft && !savingInstructions && (
+                      <button type="button" className="st-discard" onClick={() => setInstructionsDraft(null)}>
+                        {isZh ? '还原' : 'Revert'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="pkg-act-btn is-install"
+                      aria-keyshortcuts="Control+S Meta+S"
+                      title={runtimeInfo?.platform === 'darwin' ? '⌘S' : 'Ctrl+S'}
                       disabled={configBusy || !hasDraft || !getPi().saveGlobalInstructions}
                       onClick={() => void handleSaveInstructions()}
                     >
@@ -868,14 +930,16 @@ export default function SettingsModal({
                     value={instructionsDraft ?? piConfig?.globalInstructions ?? ''}
                     aria-label={isZh ? '全局指令' : 'Global instructions'}
                     disabled={savingInstructions || !piConfig}
+                    onKeyDown={event => {
+                      if (event.nativeEvent.isComposing || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      if (hasDraft) void handleSaveInstructions();
+                    }}
                     onChange={(e) => setInstructionsDraft(
                       e.target.value === piConfig?.globalInstructions ? null : e.target.value,
                     )}
-                    placeholder={
-                      isZh
-                        ? '例如：\n- 默认使用简体中文回答，代码注释清晰简洁\n- 修改代码前先说明思路，优先做最小必要改动\n- 每次改动后运行类型检查或单元测试验证'
-                        : 'Example:\n- Reply concisely and explain tradeoffs clearly\n- Run typecheck/tests after code edits'
-                    }
+                    placeholder={isZh ? '写下你的回复偏好、编码规范或工作习惯…' : 'Add response preferences, coding conventions or work habits…'}
                     spellCheck={false}
                   />
                 </div>
@@ -889,7 +953,7 @@ export default function SettingsModal({
                 <p className="st-sub">{isZh ? `${sessionCount} 个本地对话` : `${sessionCount} local chats`}</p>
 
                 <div className="st-card">
-                  <div className="st-row">
+                  <div data-setting="chats" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '本地对话存储目录' : 'Chat storage directory'}</div>
                       <div className="st-row-desc mono">{piConfig?.sessionsDir || '~/.pi/agent/sessions'}</div>
@@ -917,7 +981,7 @@ export default function SettingsModal({
                   </div>
                 </div>
 
-                <div className="st-group-head">
+                <div className="st-group-head" data-setting="projects">
                   <span className="st-group-title">{isZh ? '项目工作目录' : 'Project working directories'}</span>
                   <div className="st-row-acts">
                     {hiddenScopes.length > 0 ? (
@@ -969,14 +1033,17 @@ export default function SettingsModal({
               <div className="st-pane">
                 <h2 className="st-title">{dict.packagesTitle}</h2>
 
-
                 <div className="st-card">
-                  <div className="st-row">
+                  <div data-setting="packages" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">
                         {isZh ? '全局扩展包' : 'Global packages'}{' '}
                         <span className="st-pill-cnt num">{installedPackages?.length ?? '—'}</span>
                       </div>
+                      {packageError && <div className="st-row-desc st-model-warning" role="alert">
+                        {isZh ? '无法读取扩展包列表' : 'Could not load packages'}
+                        <button type="button" onClick={() => setPackageRevision(n => n + 1)}>{dict.retryLoad}</button>
+                      </div>}
                     </div>
                     <div className="st-row-acts">
                       <button
@@ -1009,9 +1076,8 @@ export default function SettingsModal({
               <div className="st-pane">
                 <h2 className="st-title">{dict.shortcuts}</h2>
 
-
                 <div className="st-group-title">{isZh ? '导航与对话' : 'Navigation & chats'}</div>
-                <div className="st-card">
+                <div className="st-card" data-setting="navigation">
                   <div className="st-row">
                     <span className="st-row-title">{dict.shortcutNew}</span>
                     <kbd>Ctrl+N</kbd>
@@ -1025,13 +1091,17 @@ export default function SettingsModal({
                     <kbd>Ctrl+B</kbd>
                   </div>
                   <div className="st-row">
+                    <span className="st-row-title">{isZh ? '打开设置' : 'Open settings'}</span>
+                    <kbd>Ctrl+,</kbd>
+                  </div>
+                  <div className="st-row">
                     <span className="st-row-title">{dict.shortcutAbort}</span>
                     <kbd>Esc</kbd>
                   </div>
                 </div>
 
-                <div className="st-group-title">{isZh ? '输入框操作' : 'Composer Triggers'}</div>
-                <div className="st-card">
+                <div className="st-group-title">{isZh ? '输入框操作' : 'Composer shortcuts'}</div>
+                <div className="st-card" data-setting="composer">
                   <div className="st-row">
                     <span className="st-row-title">{dict.send}</span>
                     <kbd>{sendKey}</kbd>
@@ -1076,24 +1146,23 @@ export default function SettingsModal({
               <div className="st-pane">
                 <h2 className="st-title">{dict.runtime}</h2>
 
-
                 <div className="st-card">
-                  <div className="st-row">
+                  <div data-setting="pi-version" className="st-row">
                     <span className="st-row-title">{dict.piVersion}</span>
                     <span className={runtimeInfo?.piVersion ? 'v-ok mono' : 'st-row-val mono'}>
                       {runtimeInfo?.piVersion ? <span className="dot-ok" aria-hidden="true" /> : null}
                       <span>{runtimeInfo?.piVersion || dict.notDetected}</span>
                     </span>
                   </div>
-                  <div className="st-row">
+                  <div data-setting="binary" className="st-row">
                     <span className="st-row-title">{dict.piBinary}</span>
                     <span className="st-row-val mono">{runtimeInfo?.piPath || dict.notDetected}</span>
                   </div>
-                  <div className="st-row">
+                  <div data-setting="version" className="st-row">
                     <span className="st-row-title">{dict.appVersion}</span>
                     <span className="st-row-val mono">{runtimeInfo?.version || dict.notDetected}</span>
                   </div>
-                  <div className="st-row">
+                  <div data-setting="agent" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? 'pi 配置目录' : 'pi config directory'}</div>
                       <div className="st-row-desc mono">{piConfig?.agentDir || '~/.pi/agent'}</div>

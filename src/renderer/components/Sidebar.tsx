@@ -1,5 +1,5 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import type { DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode, DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent } from 'react';
 import {
   CalendarClock,
   Columns3,
@@ -14,9 +14,6 @@ import {
   MessageSquare,
   Package,
   PanelLeft,
-  Pencil,
-  Pin,
-  PinOff,
   Presentation,
   Image,
   RotateCcw,
@@ -25,11 +22,11 @@ import {
   Shapes,
   SlidersHorizontal,
   SquarePen,
-  Trash2,
   X,
 } from 'lucide-react';
 import type { GeneratedContentItem, GeneratedContentKind, SessionMeta } from '@shared/types';
-import type { Dict } from '../i18n';
+import { MESSAGES, type Dict } from '../i18n';
+import { SidebarThread } from './SidebarThread';
 import { SidebarChats } from './SidebarChats';
 import { SidebarMenu } from './SidebarMenu';
 import { SidebarProjects, type ProjectMovement } from './SidebarProjects';
@@ -42,7 +39,11 @@ import type {
   StudioPage,
   SidebarSectionId,
 } from '../ui-types';
-import { basename, formatElapsed, normalizeCwdKey } from '../utils';
+import { basename, formatElapsed, formatSessionTime, normalizeCwdKey } from '../utils';
+
+const fold = (text: string) => text.normalize('NFKC').toLowerCase().replaceAll('\\', '/');
+const resultSelector = '.thread, .proj-row:not([aria-expanded]), .side-show-more';
+type Scope = Exclude<SidebarSectionId, 'nav'> | 'all';
 
 export type WorkspaceEntry = {
   key: string;
@@ -183,17 +184,47 @@ const Sidebar = memo(function Sidebar({
   const [editingName, setEditingName] = useState('');
   const [dragSectionId, setDragSectionId] = useState<SidebarSectionId | null>(null);
 
+  const [scope, setScope] = useState<Scope>('all');
+  const scrollRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
   const customizeRef = useRef<HTMLDivElement | null>(null);
+
+  const query = searchQuery.trim();
+  const scopeAvailable = (id: Scope) => id === 'all' ||
+    (sidebarConfig.visibleSections[id] && (id !== 'pinned' || pinnedEntries.length > 0));
+  const searchScope = query && scopeAvailable(scope) ? scope : 'all';
+  const zh = dict === MESSAGES.zh;
+  const searchTerms = useMemo(() => query ? [...new Set(fold(query).split(/\s+/))] : [], [query]);
+  const highlight = useMemo(() => {
+    if (!searchTerms.length) return (title: string) => title;
+    // Only literal matches, including filenames containing regex punctuation.
+    const terms = searchTerms.slice(0, 16).map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const pattern = new RegExp('(' + terms.join('|') + ')', 'iu');
+    return (title: string) => title.split(pattern).map((part, i) => i % 2 ? <mark key={i}>{part}</mark> : part);
+  }, [searchTerms]);
+
+  useEffect(() => {
+    if (searchScope === 'all') setScope('all');
+    if (query) scrollRef.current?.scrollTo(0, 0);
+  }, [query, searchScope]);
+
+  useEffect(() => {
+    if (!visible || query) return;
+    const frame = requestAnimationFrame(() => {
+      scrollRef.current?.querySelector('.thread.active, .proj-row.has-active[aria-expanded="false"]')
+        ?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visible, activeId, activeContentId, query]);
 
   const hiddenSet = useMemo(() => new Set(hiddenScopes), [hiddenScopes]);
   const homeDirKey = useMemo(() => (homeDir ? normalizeCwdKey(homeDir) : ''), [homeDir]);
 
   useEffect(() => {
-    if (visible && searchOpen) {
-      window.requestAnimationFrame(() => searchInputRef.current?.focus());
-    }
+    if (!visible || !searchOpen) return;
+    const frame = requestAnimationFrame(() => searchInputRef.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
   }, [visible, searchOpen]);
 
   useEffect(() => {
@@ -243,16 +274,11 @@ const Sidebar = memo(function Sidebar({
     [pinnedEntries],
   );
 
-  const matchesQuery = (title: string, cwd: string) => {
-    const key = cwd ? normalizeCwdKey(cwd) : '';
-    if (key && hiddenSet.has(key)) return false;
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      title.toLowerCase().includes(q) ||
-      basename(cwd).toLowerCase().includes(q) ||
-      cwd.toLowerCase().includes(q)
-    );
+  const matchesQuery = (title: string, cwd: string, session?: SessionMeta) => {
+    if (cwd && hiddenSet.has(normalizeCwdKey(cwd))) return false;
+    if (!searchTerms.length) return true;
+    const haystack = fold([title, cwd, session?.model, session?.gitBranch].join(' '));
+    return searchTerms.every(term => haystack.includes(term));
   };
 
   // Determine whether a cwd belongs to a user Project (vs "This Computer" general chat)
@@ -269,7 +295,7 @@ const Sidebar = memo(function Sidebar({
     pinnedEntries.forEach((entry, index) => {
       if (entry.kind === 'session') {
         const s = sessionMap.get(entry.id);
-        if (!s || !matchesQuery(s.name, s.cwd)) return;
+        if (!s || !matchesQuery(s.name, s.cwd, s)) return;
         out.push({
           entry,
           index,
@@ -306,7 +332,6 @@ const Sidebar = memo(function Sidebar({
 
   // Distinct Projects section: groups project-bound sessions under each project folder
   const projectGroups = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     const groups = new Map<
       string,
       { workspace: WorkspaceEntry; items: FeedEntry[]; latestTs: number }
@@ -325,7 +350,7 @@ const Sidebar = memo(function Sidebar({
 
     for (const s of sessions) {
       if (!isProjectCwd(s.cwd)) continue;
-      if (!matchesQuery(s.name, s.cwd)) continue;
+      if (!matchesQuery(s.name, s.cwd, s)) continue;
       const key = normalizeCwdKey(s.cwd);
       let g = groups.get(key);
       if (!g) {
@@ -352,14 +377,7 @@ const Sidebar = memo(function Sidebar({
 
     // Keep projects that have sessions (or match a project-name search)
     const list = [...groups.values()].filter((g) => {
-      if (g.items.length > 0) return true;
-      if (q) {
-        return (
-          g.workspace.label.toLowerCase().includes(q) ||
-          g.workspace.cwd.toLowerCase().includes(q)
-        );
-      }
-      return true;
+      return g.items.length > 0 || matchesQuery(g.workspace.label, g.workspace.cwd);
     });
 
     for (const g of list) g.items.sort((a, b) => b.timestamp - a.timestamp);
@@ -386,7 +404,7 @@ const Sidebar = memo(function Sidebar({
       for (const s of sessions) {
         if (isProjectCwd(s.cwd) && sidebarConfig.visibleSections.projects) continue;
         if (pinnedKeySet.has(`session:${s.id}`) && sidebarConfig.visibleSections.pinned) continue;
-        if (!matchesQuery(s.name, s.cwd)) continue;
+        if (!matchesQuery(s.name, s.cwd, s)) continue;
         list.push({
           kind: 'session',
           key: `session:${s.id}`,
@@ -529,7 +547,31 @@ const Sidebar = memo(function Sidebar({
     pinnedMeta?: { index: number; total: number },
     movement?: ProjectMovement,
   ) => {
-    const isPinned = Boolean(pinnedMeta);
+    const isPinned = pinnedKeySet.has(entry.key);
+    const context = !movement && isProjectCwd(entry.cwd) ? basename(entry.cwd) : '';
+    const stamp = sidebarConfig.showItemBadges && !query
+      ? formatSessionTime(entry.timestamp, dict)
+      : '';
+    const meta = context || stamp;
+    const details = meta && (
+      <span className={context ? 'thread-origin' : 'thread-when'} title={context ? entry.cwd : undefined}>
+        {context ? highlight(context) : stamp}
+      </span>
+    );
+    const withActions = (row: ReactNode) => {
+      if (entry.kind === 'session' && entry.id.startsWith('optimistic-')) {
+        return <div className="thread-row" key={entry.key}>{row}</div>;
+      }
+      return (
+        <SidebarThread key={entry.key} visible={visible} dict={dict} pinned={isPinned}
+          position={pinnedMeta} onMove={onMovePinned}
+          onPin={() => onTogglePin({ kind: entry.kind, id: entry.id })}
+          onRename={entry.kind === 'session' ? () => startRename(entry.session) : undefined}
+          onDelete={entry.kind === 'session' ? () => onDeleteSession(entry.id) : undefined}>
+          {row}
+        </SidebarThread>
+      );
+    };
     if (entry.kind === 'session') {
       const session = entry.session;
       if (editingId === session.id) {
@@ -555,7 +597,7 @@ const Sidebar = memo(function Sidebar({
             />
             <button
               type="button"
-              className="thread-act"
+              className="icon-btn sm"
               onMouseDown={(e) => {
                 e.preventDefault();
                 commitRename();
@@ -577,115 +619,44 @@ const Sidebar = memo(function Sidebar({
 
       const rowClass = `thread${isActive ? ' active' : ''}${isRun ? ' is-run' : ''}${isErr ? ' is-err' : ''}${isPinned ? ' is-pinned-row' : ''}${movement ? ' is-proj-child' : ''}`;
 
-      return (
-        <div className="thread-row" key={entry.key}>
-          <button
-            type="button"
-            {...movement}
-            className={rowClass}
-            onClick={() => onSelectSession(session.id)}
-            onDoubleClick={() => { if (!session.id.startsWith('optimistic-')) startRename(session); }}
-            aria-current={isActive ? 'page' : undefined}
-            title={
-              session.cwd
-                ? `${session.titleGenerating ? dict.generatingTitle : session.name}\n${session.cwd}`
-                : session.titleGenerating
-                  ? dict.generatingTitle
-                  : session.name
-            }
-          >
-            {isPinned ? (
-              <span className="thread-lead-ico" aria-hidden="true">
-                {hasGenerated && primaryArtifactKind ? (
-                  <ContentKindIcon kind={primaryArtifactKind} size={13} />
-                ) : (
-                  <MessageSquare size={13} />
-                )}
-              </span>
-            ) : null}
-            <span className={`thread-title${session.titleGenerating ? ' is-generating' : ''}`}>
-              {session.titleGenerating ? dict.generatingTitle : session.name || basename(session.cwd)}
+      return withActions(
+        <button
+          type="button"
+          {...movement}
+          className={rowClass}
+          onClick={() => onSelectSession(session.id)}
+          onDoubleClick={() => { if (!session.id.startsWith('optimistic-')) startRename(session); }}
+          aria-current={isActive ? 'page' : undefined}
+          title={
+            session.cwd
+              ? `${session.titleGenerating ? dict.generatingTitle : session.name}\n${session.cwd}`
+              : session.titleGenerating
+                ? dict.generatingTitle
+                : session.name
+          }
+        >
+          {isPinned ? (
+            <span className="thread-lead-ico" aria-hidden="true">
+              {hasGenerated && primaryArtifactKind ? (
+                <ContentKindIcon kind={primaryArtifactKind} size={13} />
+              ) : (
+                <MessageSquare size={13} />
+              )}
             </span>
-            {isRun ? (
-              <ElapsedTimer startedAt={startedAt} />
-            ) : isErr ? (
-              <span className="thread-meta err">{dict.statusError}</span>
-            ) : sidebarConfig.showItemBadges && !isPinned && hasGenerated && primaryArtifactKind ? (
-              <span className="thread-kind-badge" aria-hidden="true">
-                <ContentKindIcon kind={primaryArtifactKind} size={12.5} />
-              </span>
-            ) : null}
-          </button>
-
-          <div className="thread-actions" hidden={session.id.startsWith('optimistic-')}>
-            {pinnedMeta && pinnedMeta.total > 1 ? (
-              <>
-                <button
-                  type="button"
-                  className="thread-act"
-                  disabled={pinnedMeta.index === 0}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onMovePinned(pinnedMeta.index, -1);
-                  }}
-                  title={dict.moveUp}
-                  aria-label={dict.moveUp}
-                >
-                  <ArrowUp size={11.5} />
-                </button>
-                <button
-                  type="button"
-                  className="thread-act"
-                  disabled={pinnedMeta.index === pinnedMeta.total - 1}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onMovePinned(pinnedMeta.index, 1);
-                  }}
-                  title={dict.moveDown}
-                  aria-label={dict.moveDown}
-                >
-                  <ArrowDown size={11.5} />
-                </button>
-              </>
-            ) : null}
-            <button
-              type="button"
-              className="thread-act"
-              onClick={(event) => {
-                event.stopPropagation();
-                onTogglePin({ kind: 'session', id: session.id });
-              }}
-              title={isPinned ? dict.unpinItem : dict.pinItem}
-              aria-label={isPinned ? dict.unpinItem : dict.pinItem}
-            >
-              {isPinned ? <PinOff size={12} /> : <Pin size={12} />}
-            </button>
-            <button
-              type="button"
-              className="thread-act"
-              onClick={(event) => {
-                event.stopPropagation();
-                startRename(session);
-              }}
-              title={dict.renameSession}
-              aria-label={dict.renameSession}
-            >
-              <Pencil size={11.5} />
-            </button>
-            <button
-              type="button"
-              className="thread-act danger"
-              onClick={(event) => {
-                event.stopPropagation();
-                onDeleteSession(session.id);
-              }}
-              title={dict.deleteSession}
-              aria-label={dict.deleteSession}
-            >
-              <Trash2 size={11.5} />
-            </button>
-          </div>
-        </div>
+          ) : null}
+          <span className={`thread-title${session.titleGenerating ? ' is-generating' : ''}`}>
+            {session.titleGenerating ? dict.generatingTitle : highlight(session.name || basename(session.cwd))}
+          </span>
+          {isRun ? (
+            <ElapsedTimer startedAt={startedAt} />
+          ) : isErr ? (
+            <span className="thread-meta err">{dict.statusError}</span>
+          ) : sidebarConfig.showItemBadges && !isPinned && hasGenerated && primaryArtifactKind ? (
+            <span className="thread-kind-badge" aria-hidden="true">
+              <ContentKindIcon kind={primaryArtifactKind} size={12.5} />
+            </span>
+          ) : details}
+        </button>,
       );
     }
 
@@ -701,84 +672,46 @@ const Sidebar = memo(function Sidebar({
             ? dict.contentKindDiagram
             : dict.contentKindDoc;
 
-    return (
-      <div className="thread-row" key={entry.key}>
-        <button
-          type="button"
-          className={`thread is-generated${isActive ? ' active' : ''}${isPinned ? ' is-pinned-row' : ''}`}
-          onClick={() => onOpenGenerated(art)}
-          aria-current={isActive ? 'page' : undefined}
-          title={`${art.title} · ${kindLabel}`}
-        >
-          {isPinned ? (
-            <span className="thread-lead-ico" aria-hidden="true">
-              <ContentKindIcon kind={art.kind} size={13} />
-            </span>
-          ) : null}
-          <span className="thread-title">{art.title}</span>
-          {sidebarConfig.showItemBadges && !isPinned ? (
-            <span className="thread-kind-badge" title={kindLabel} aria-hidden="true">
-              <ContentKindIcon kind={art.kind} size={12.5} />
-            </span>
-          ) : null}
-        </button>
-
-        <div className="thread-actions">
-          {pinnedMeta && pinnedMeta.total > 1 ? (
-            <>
-              <button
-                type="button"
-                className="thread-act"
-                disabled={pinnedMeta.index === 0}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onMovePinned(pinnedMeta.index, -1);
-                }}
-                title={dict.moveUp}
-                aria-label={dict.moveUp}
-              >
-                <ArrowUp size={11.5} />
-              </button>
-              <button
-                type="button"
-                className="thread-act"
-                disabled={pinnedMeta.index === pinnedMeta.total - 1}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onMovePinned(pinnedMeta.index, 1);
-                }}
-                title={dict.moveDown}
-                aria-label={dict.moveDown}
-              >
-                <ArrowDown size={11.5} />
-              </button>
-            </>
-          ) : null}
-          <button
-            type="button"
-            className="thread-act"
-            onClick={(event) => {
-              event.stopPropagation();
-              onTogglePin({ kind: 'generated', id: art.id });
-            }}
-            title={isPinned ? dict.unpinItem : dict.pinItem}
-            aria-label={isPinned ? dict.unpinItem : dict.pinItem}
-          >
-            {isPinned ? <PinOff size={12} /> : <Pin size={12} />}
-          </button>
-        </div>
-      </div>
+    return withActions(
+      <button
+        type="button"
+        className={`thread is-generated${isActive ? ' active' : ''}${isPinned ? ' is-pinned-row' : ''}`}
+        onClick={() => onOpenGenerated(art)}
+        aria-current={isActive ? 'page' : undefined}
+        title={`${art.title} · ${kindLabel}`}
+      >
+        {isPinned ? (
+          <span className="thread-lead-ico" aria-hidden="true">
+            <ContentKindIcon kind={art.kind} size={13} />
+          </span>
+        ) : null}
+        <span className="thread-title">{highlight(art.title)}</span>
+        {sidebarConfig.showItemBadges && !isPinned ? (
+          <span className="thread-kind-badge" title={kindLabel} aria-hidden="true">
+            <ContentKindIcon kind={art.kind} size={12.5} />
+          </span>
+        ) : details}
+      </button>,
     );
   };
 
-  const noSearchMatches =
-    searchQuery.trim().length > 0 &&
-    (!sidebarConfig.visibleSections.pinned || resolvedPinned.length === 0) &&
-    (!sidebarConfig.visibleSections.projects || projectGroups.length === 0) &&
-    (!sidebarConfig.visibleSections.sessions || standaloneFeed.length === 0);
+  const counts = {
+    pinned: sidebarConfig.visibleSections.pinned ? resolvedPinned.length : 0,
+    projects: sidebarConfig.visibleSections.projects
+      ? projectGroups.reduce((sum, group) => sum + Math.max(group.items.length, 1), 0) : 0,
+    sessions: sidebarConfig.visibleSections.sessions ? standaloneFeed.length : 0,
+  };
+  const total = counts.pinned + counts.projects + counts.sessions;
+  const resultCount = searchScope === 'all' ? total : counts[searchScope];
+  const noSearchMatches = query && !resultCount;
+  const scopes: Scope[] = ['all', 'projects', 'sessions', 'pinned'];
+  // Settings also makes background panes inert. Don't override it on unrelated renders.
+  const setRailNode = useCallback((node: HTMLDivElement | null) => {
+    if (node) node.inert = !visible;
+  }, [visible]);
 
   return (
-    <div className="side-wrap" style={{ width }} aria-hidden={!visible}>
+    <div className="side-wrap" style={{ width }} aria-hidden={!visible} ref={setRailNode}>
       <aside className={`side density-${sidebarConfig.density}`} aria-label={dict.sidebarLabel}>
         <div className="side-top-bar">
           <button
@@ -1015,36 +948,73 @@ const Sidebar = memo(function Sidebar({
               <input
                 ref={searchInputRef}
                 type="text"
+                maxLength={256}
                 value={searchQuery}
                 onChange={(event) => onSearchChange(event.target.value)}
                 onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                   if (event.key === 'Escape') {
+                    event.preventDefault();
                     event.stopPropagation();
-                    onSearchChange('');
                     onToggleSearch();
+                  } else if (query && ['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) {
+                    event.preventDefault();
+                    const results = scrollRef.current?.querySelectorAll<HTMLButtonElement>(resultSelector);
+                    if (!results?.length) return;
+                    if (event.key === 'Enter') results[0].click();
+                    else results[event.key === 'ArrowUp' ? results.length - 1 : 0].focus();
                   }
                 }}
-                placeholder={dict.searchPlaceholder}
+                placeholder={zh ? '搜索对话、项目或模型' : 'Chats, projects or models'}
                 aria-label={dict.search}
               />
+              {query && <span className="side-result-count" role="status">{resultCount}</span>}
               {searchQuery ? (
                 <button
                   type="button"
                   className="icon-btn sm"
-                  onClick={() => onSearchChange('')}
+                  onClick={() => { onSearchChange(''); searchInputRef.current?.focus(); }}
                   aria-label={dict.clearSearch}
                 >
                   <X size={12} />
                 </button>
               ) : null}
             </div>
+            {query && (
+              <div className="side-scopes">
+                {scopes.map(id => {
+                  if (!scopeAvailable(id)) return null;
+                  return (
+                    <button type="button" key={id} data-scope={id} aria-pressed={id === searchScope}
+                      onClick={() => { setScope(id); searchInputRef.current?.focus(); }}>
+                      {id === 'all' ? dict.filterAll : sectionLabel(id)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         ) : null}
 
         {/* Keep section actions available even when a list is empty. */}
-        <nav className="side-scroll" aria-label={dict.sidebarNavLabel}>
+        <nav className="side-scroll" aria-label={dict.sidebarNavLabel} ref={scrollRef}
+          onKeyDown={event => {
+            if (!query || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented ||
+                !(event.target instanceof HTMLButtonElement) || !event.target.matches(resultSelector)) return;
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              event.stopPropagation();
+              searchInputRef.current?.focus();
+            } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+              event.preventDefault();
+              const results = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(resultSelector)];
+              const next = results.indexOf(event.target) + (event.key === 'ArrowDown' ? 1 : -1);
+              (results[next] || searchInputRef.current)?.focus();
+            }
+          }}>
           {sidebarConfig.sectionOrder.map((secId) => {
-            if (!sidebarConfig.visibleSections[secId]) return null;
+            if (!sidebarConfig.visibleSections[secId] || (query && secId === 'nav') ||
+                (searchScope !== 'all' && secId !== searchScope)) return null;
 
             if (secId === 'nav') {
               const visibleNav = sidebarConfig.navOrder.filter(
@@ -1103,7 +1073,7 @@ const Sidebar = memo(function Sidebar({
               return (
                 <SidebarProjects key="projects" dict={dict} groups={projectGroups}
                   activeId={activeContentId ? null : activeId}
-                  searching={Boolean(searchQuery.trim())} visible={visible}
+                  query={query} visible={visible}
                   onAdd={onAddProject} onNew={onNewChatInProject}
                   renderThread={(item, movement) => renderFeedRow(item, undefined, movement)}
                 />
@@ -1112,7 +1082,8 @@ const Sidebar = memo(function Sidebar({
 
             return (
               <SidebarChats key="sessions" dict={dict} items={standaloneFeed}
-                visible={visible} query={searchQuery.trim()} limit={sidebarConfig.recentsLimit}
+                visible={visible} query={query} limit={sidebarConfig.recentsLimit}
+                current={activeContentId ? 'generated:' + activeContentId : activeId ? 'session:' + activeId : null}
                 showGenerated={sidebarConfig.includeGeneratedInRecents}
                 onToggleGenerated={() => {
                   onRecentsFilterChange('all');

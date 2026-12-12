@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CalendarPlus, Clock3, Files } from 'lucide-react';
 import { MESSAGES, type Dict } from '../i18n';
 import type { FeedEntry } from './Sidebar';
+import { SidebarRows } from './SidebarRows';
 import { SidebarSectionHeader } from './SidebarMenu';
 
 const STORAGE_KEY = 'pi-studio:chat-list-v1';
@@ -25,6 +26,7 @@ type Props = {
   visible: boolean;
   query: string;
   limit: number;
+  current: string | null;
   showGenerated: boolean;
   onToggleGenerated(): void;
   onNew(): void;
@@ -32,11 +34,10 @@ type Props = {
 };
 
 export function SidebarChats({
-  items, dict, visible, query, limit, showGenerated, onToggleGenerated, onNew, renderThread,
+  items, dict, visible, query, limit, current, showGenerated, onToggleGenerated, onNew, renderThread,
 }: Props) {
   const text = dict === MESSAGES.zh ? labels.zh : labels.en;
   const [prefs, setPrefs] = useState(readPreferences);
-  const [showAll, setShowAll] = useState(false);
   const [searchFolded, setSearchFolded] = useState(false);
   const searching = Boolean(query);
   const folded = searching ? searchFolded : prefs.folded;
@@ -56,8 +57,6 @@ export function SidebarChats({
     );
   }, [items, byCreation]);
   if (searching && !sorted.length) return null;
-  const hasMore = !searching && limit !== 50 && sorted.length > limit;
-  const rows = hasMore && !showAll ? sorted.slice(0, limit) : sorted;
 
   return (
     <div className="side-sec">
@@ -80,13 +79,11 @@ export function SidebarChats({
       />
       {!folded && (
         <div className="sec-list chat-list">
-          {rows.map(item => renderThread(item))}
-          {hasMore && (
-            <button type="button" className="side-show-more" aria-expanded={showAll}
-              onClick={() => setShowAll(value => !value)}>
-              {showAll ? dict.showLess : dict.showMore}
-            </button>
-          )}
+          <SidebarRows key={query || limit} items={sorted} dict={dict}
+            limit={searching ? 30 : limit} auto={!searching && limit === 50}
+            current={current ? sorted.find(item => item.key === current) : undefined}>
+            {item => renderThread(item)}
+          </SidebarRows>
         </div>
       )}
     </div>
