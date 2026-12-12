@@ -1,8 +1,17 @@
 .token-activity {
   --leaf: #178252;
+  --highlight: #05ae68;
   --idle: color-mix(in srgb, var(--text-1) 5.5%, var(--bg-main));
   --gap: clamp(1.5px, .38cqw, 3px);
   --cell-radius: clamp(1.3px, .42cqw, 3px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "filters readout modes"
+    "chart chart chart"
+    "months months months";
+  align-items: center;
+  column-gap: 10px;
   pointer-events: auto;
   min-width: 0;
   color: var(--text-1);
@@ -12,18 +21,20 @@
 
 [data-theme="dark"] .token-activity {
   --leaf: #6ad3a1;
+  --highlight: #8df7bf;
   --idle: color-mix(in srgb, var(--text-1) 8%, var(--bg-main));
 }
 
-.activity-header, .activity-modes, .activity-play, .activity-retry {
+.activity-header, .activity-controls, .activity-number, .activity-modes, .activity-play, .activity-retry {
   display: flex;
   align-items: center;
 }
 
-.activity-header {
+.activity-header { grid-area: filters; }
+.activity-controls { grid-area: modes; justify-self: end; }
+.activity-header, .activity-controls {
   gap: 9px;
   min-height: 26px;
-  margin: 0 0 12px;
   line-height: 1.4;
   font-size: 12.5px;
   white-space: nowrap;
@@ -52,7 +63,15 @@
 
 .activity-header .ui-select-arrow { width: 13px; height: 13px; }
 .activity-header .activity-year { margin-left: -7px; }
-.activity-number, .activity-retry { font-size: 12px; color: var(--text-3); }
+.activity-number {
+  grid-area: readout;
+  gap: 6px;
+  min-height: 20px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--text-3);
+}
+.activity-number strong { color: var(--leaf); font-weight: var(--weight-semibold); }
 .activity-retry { gap: 5px; }
 .activity-modes { margin-left: auto; gap: 16px; }
 .activity-modes button, .activity-play {
@@ -66,18 +85,27 @@
 .activity-play { justify-content: center; width: 26px; }
 
 .activity-chart {
+  grid-area: chart;
+  margin-top: 12px;
   display: block;
+  appearance: none;
   width: 100%;
   position: relative;
   height: min(94px, 27cqh, 13.2cqw);
   min-height: 36px;
   border-radius: var(--cell-radius);
-  outline-offset: 4px;
 }
-.token-activity .activity-chart:focus-visible { outline: 1.5px solid color-mix(in srgb, var(--leaf) 75%, transparent); }
-.activity-chart:hover:focus-visible { outline: none; }
-/* The global reduced-motion duration must not interpolate the coordinates
-   of the previous selection, even for the first frame after a key press. */
+/* Focus follows the value being read, including after closing the game. */
+.activity-chart:focus-visible { outline: none; }
+.activity-number:has(+ .activity-chart:focus-visible:not(:hover)) {
+  color: var(--leaf);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (forced-colors: active) {
+  .activity-chart:focus-visible { outline: 2px solid Highlight; outline-offset: 3px; }
+}
+/* No interpolation between cells, even at fractional display scales. */
 .activity-chart, .activity-chart * { transition-property: none; }
 
 .activity-daily, .activity-weekly, .activity-total {
@@ -104,16 +132,16 @@
 .activity-day[data-level="3"] { background: color-mix(in srgb, #48bf79 72%, var(--bg-main)); }
 .activity-day[data-level="4"] { background: color-mix(in srgb, #31b26a 68%, var(--leaf)); }
 .activity-day[data-level="5"] { background: var(--leaf); }
-.activity-day[data-current] { filter: saturate(1.3); }
-.activity-chart :is(.activity-day, .activity-week)[data-active] { filter: brightness(.8) saturate(1.18); }
-[data-theme="dark"] .activity-chart :is(.activity-day, .activity-week)[data-active] { filter: brightness(1.24) saturate(1.14); }
-
 .activity-week {
   align-self: end;
   height: max(5px, calc(100% * var(--amount)));
   background: color-mix(in srgb, var(--leaf) calc(50% + 50% * var(--amount)), var(--idle));
 }
 .activity-week[data-tokens="0"] { background: var(--idle); }
+.activity-chart :is(.activity-day, .activity-week)[data-active] { background: var(--highlight); }
+.activity-chart :is(.activity-day, .activity-week)[data-active][data-tokens="0"] {
+  background: color-mix(in srgb, var(--highlight) 24%, var(--idle));
+}
 .activity-total { display: block; color: var(--leaf); }
 .activity-total svg { display: block; width: 100%; height: 100%; }
 .activity-marker {
@@ -125,31 +153,8 @@
   border-radius: 50%;
   background: var(--leaf);
 }
-.activity-tooltip {
-  position: absolute;
-  pointer-events: none;
-  z-index: 1;
-  width: max-content;
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  font-size: 11.5px;
-  line-height: 16px;
-  padding: 4px 8px;
-  background: #24272c;
-  color: #d5d8de;
-  border-radius: 7px;
-  box-shadow: 0 2px 8px rgb(0 0 0 / .13);
-}
-[data-theme="dark"] .activity-tooltip { background: color-mix(in srgb, var(--bg-elev) 86%, var(--text-1)); }
-.activity-tooltip strong {
-  margin-left: 4px;
-  font-size: 12px;
-  color: #fff;
-  font-weight: var(--weight-semibold);
-}
-.activity-tooltip:empty { display: none; }
 .activity-months {
+  grid-area: months;
   position: relative;
   height: 16px;
   margin-top: 7px;
@@ -159,25 +164,30 @@
 }
 .activity-months span { position: absolute; }
 
-@container home-portrait (max-width: 540px) {
-  .activity-number { display: none; }
+/* Reserve the readout even at rest, so hovering can't move the grid. */
+@container home-portrait (max-width: 670px) {
+  .token-activity {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "filters modes" "readout readout" "chart chart" "months months";
+  }
+  .activity-chart { margin-top: 7px; }
   .activity-modes { gap: 12px; }
-  .activity-header { gap: 6px; }
+  .activity-header, .activity-controls { gap: 6px; }
 }
 @container home-portrait (max-width: 480px) {
-  .activity-header { font-size: 12px; flex-wrap: wrap; row-gap: 4px; }
+  .token-activity {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "filters" "modes" "readout" "chart" "months";
+  }
+  .activity-header, .activity-controls { font-size: 12px; }
+  .activity-controls { justify-self: stretch; }
   .activity-header .ui-select { font-size: 12px; }
   .activity-months span:nth-child(even) { display: none; }
   .activity-title { font-size: 13px; }
-}
-@container home-portrait (max-width: 420px) {
-  .activity-header { margin-bottom: 6px; }
-  .activity-modes { order: 1; width: 100%; gap: 14px; }
+  .activity-modes { margin-left: 0; }
   .activity-play { margin-left: auto; }
-  .activity-number { display: inline; }
 }
 @container home-portrait (max-height: 300px) {
-  .activity-header { margin-bottom: 5px; }
   .activity-months { margin-top: 4px; }
-  .activity-chart { height: min(20cqh, 13cqw); }
+  .activity-chart { height: min(20cqh, 13cqw); margin-top: 5px; }
 }

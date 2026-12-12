@@ -30,16 +30,20 @@ function helpers() {
   };
   window.checkPoint = selector => {
     const chart = $('.activity-chart').getBoundingClientRect();
-    const tip = $('.activity-tooltip').getBoundingClientRect();
+    const readout = $('.activity-number');
+    const box = readout.getBoundingClientRect();
+    const value = readout.querySelector('strong').getBoundingClientRect();
     const active = $(selector);
-    const point = active.getBoundingClientRect();
     const css = getComputedStyle(active);
-    const gap = Math.max(tip.top - point.bottom, point.top - tip.bottom);
+    const header = getComputedStyle(readout);
     return {
       unique: all('.activity-chart [data-active]').length === 1 && active.hasAttribute('data-active'),
-      outline: css.outlineStyle, border: css.borderTopStyle, shadow: css.boxShadow,
-      adjacent: gap >= 5 && gap <= 7 && point.right > tip.left && point.left < tip.right,
-      contained: tip.left >= chart.left - 1 && tip.right <= chart.right + 1,
+      outline: css.outlineStyle, border: css.borderTopStyle, shadow: css.boxShadow, filter: css.filter,
+      clear: getComputedStyle($('.activity-chart')).outlineStyle === 'none'
+        && !$('.activity-tooltip, .activity-chart [title], .activity-number[title]')
+        && header.boxShadow === 'none' && header.backgroundColor === 'rgba(0, 0, 0, 0)',
+      inline: box.bottom <= chart.top && box.left >= chart.left - 1 && box.right <= chart.right + 1
+        && value.right <= box.right + 1,
     };
   };
   // Observe synthesized non-silent buffers before the muted WebContents sink.
@@ -86,7 +90,7 @@ async function verify(dark) {
     const hidden = await run(`['.activity-source', '.activity-year', '.activity-chart', '.activity-modes', '.activity-play',
       '.home textarea', '.home-scope', '.home .send-btn'].filter(selector => !reachable(selector))`);
     assert.deepEqual(hidden, [], 'Activity and composer controls should remain reachable');
-    const overflow = await run(`['.home','.home-dock','.activity-chart'].map(selector => {
+    const overflow = await run(`['.home','.home-dock','.activity-chart','.activity-number'].map(selector => {
       const { scrollWidth, clientWidth } = $(selector);
       return { selector, scrollWidth, clientWidth };
     }).filter(box => box.scrollWidth > box.clientWidth + 1)`);
@@ -94,9 +98,9 @@ async function verify(dark) {
   };
   const ready = (source, mode, tokens) => until(`!!$('.token-activity[data-state=ready][data-source=${source}][data-mode=${mode}] .activity-number[data-tokens="${tokens}"]')`);
   const inspect = async (selector, value) => {
-    await until(`$('.activity-tooltip strong')?.textContent === '${value.toLocaleString('zh-CN')}' && $(${JSON.stringify(selector)})?.hasAttribute('data-active')`);
+    await until(`$('.activity-number[data-inspecting] strong')?.textContent === '${value.toLocaleString('zh-CN')}' && $(${JSON.stringify(selector)})?.hasAttribute('data-active')`);
     assert.deepEqual(await run(`checkPoint(${JSON.stringify(selector)})`),
-      { unique: true, outline: 'none', border: 'none', shadow: 'none', adjacent: true, contained: true }, selector);
+      { unique: true, outline: 'none', border: 'none', shadow: 'none', filter: 'none', clear: true, inline: true }, selector);
   };
   const select = async (kind, value, screenshot) => {
     await click('.activity-' + kind);
@@ -179,13 +183,18 @@ async function verify(dark) {
     await snap(dark ? 'dark' : 'light');
     await game();
     const hoverDay = async screenshot => {
+      const bounds = () => run("$('.activity-chart').getBoundingClientRect().toJSON()");
+      const before = await bounds();
       const point = await run(`center('${dayCell(today)}')`);
       page.sendInputEvent({ type: 'mouseMove', ...point });
       await inspect(dayCell(today), today.tokens);
       assert.ok(await run("!$('.activity-marker')"));
+      assert.deepEqual(await bounds(), before, 'Hover should not shift the chart');
       await snap(screenshot);
       page.sendInputEvent({ type: 'mouseMove', x: 1, y: 1 });
-      await until("!$('.activity-tooltip')?.textContent && !$('.activity-chart [data-active]')");
+      await until("!$('.activity-number[data-inspecting]') && !$('.activity-chart [data-active]')");
+      await ready('pi', 'daily', today.tokens);
+      assert.deepEqual(await bounds(), before);
     };
     await hoverDay(dark ? 'hover-dark' : 'hover');
     await run("$('.activity-chart').focus()");
@@ -197,7 +206,7 @@ async function verify(dark) {
     key('End');
     await inspect(dayCell(today), today.tokens);
     key('Escape');
-    await until("!$('.activity-tooltip')?.textContent && !$('.activity-chart [data-active]') && document.activeElement === $('.activity-chart')");
+    await until("!$('.activity-number[data-inspecting]') && !$('.activity-chart [data-active]') && document.activeElement === $('.activity-chart')");
     if (!dark) {
       await click('.activity-modes button[data-mode=weekly]');
       await ready('pi', 'weekly', week);
@@ -206,6 +215,7 @@ async function verify(dark) {
       await run("$('.activity-chart').focus()");
       key('End');
       await inspect(`.activity-week[data-active][data-tokens="${week}"]`, week);
+      await snap('weekly-hover');
       await click('.activity-modes button[data-mode=total]');
       await ready('pi', 'total', sum(days));
       await until("!!$('.activity-total svg')");
@@ -213,8 +223,9 @@ async function verify(dark) {
       await run("$('.activity-chart').focus()");
       key('End');
       await inspect('.activity-marker', sum(days));
+      await snap('total-hover');
       await run("$('.activity-play').focus()");
-      await until("!$('.activity-tooltip')?.textContent && !$('.activity-marker')");
+      await until("!$('.activity-number[data-inspecting]') && !$('.activity-marker')");
       await click('.activity-modes button[data-mode=daily]');
       await ready('pi', 'daily', today.tokens);
       await select('source', 'codex', 'source');
@@ -242,6 +253,16 @@ async function verify(dark) {
       await snap('narrow');
       await checkLayout();
       await hoverDay('hover-narrow');
+      // Keep the longest agent name and the full date range clear of the mode buttons.
+      await select('source', 'claude');
+      await click('.activity-modes button[data-mode=weekly]');
+      const claude = await run("pi.tokenActivity('claude')");
+      const claudeWeek = sum(claude.days.filter(day => new Date(day.date + 'T12:00:00') >= monday));
+      await ready('claude', 'weekly', claudeWeek);
+      await run("$('.activity-chart').focus()");
+      key('End');
+      await inspect('.activity-week[data-active]', claudeWeek);
+      await checkLayout();
       await click('.activity-play');
       await until("reachable('.bubble-cell:last-child') && reachable('.bubble-reset') && reachable('.bubble-close')");
       assert.ok(await run("!reachable('.home textarea')"));

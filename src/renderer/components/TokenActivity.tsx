@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { Bubbles, RefreshCw } from 'lucide-react';
 import type { TokenActivity as Activity, TokenSource } from '@shared/types';
 import { activityCalendar, activityLevels, localDay } from '@shared/activity-calendar';
@@ -72,7 +72,7 @@ const Series = memo(function Series({ mode, calendar }: { mode: Mode; calendar: 
         const day = days[index];
         if (!day) return <span key={slot} className="activity-padding" aria-hidden="true" />;
         return <span key={day.date} className="activity-day" data-date={day.date} data-tokens={day.tokens}
-          data-level={levels[index]} data-current={index === currentDay || undefined} />;
+          data-level={levels[index]} />;
       })}
     </span>;
   }
@@ -105,12 +105,12 @@ const Series = memo(function Series({ mode, calendar }: { mode: Mode; calendar: 
   </span>;
 });
 
-function Chart({ calendar, mode, zh, open }: {
-  calendar: Calendar; mode: Mode; zh: boolean; open: () => void;
+function Chart({ calendar, mode, zh, open, summary, children }: {
+  calendar: Calendar; mode: Mode; zh: boolean; open: () => void; summary: number; children: ReactNode;
 }) {
   const [index, setIndex] = useState<number | null>(null);
-  const tooltip = useRef<HTMLSpanElement>(null);
-  const tipId = useId();
+  const chart = useRef<HTMLButtonElement>(null);
+  const readoutId = useId();
   const { weeks, days, start, currentDay, currentWeek } = calendar;
   const daily = mode === 'daily';
   const weekly = mode === 'weekly';
@@ -123,31 +123,14 @@ function Chart({ calendar, mode, zh, open }: {
   const date = week ? dateLabel(week.from) + ' – ' + dateLabel(week.to) : day && dateLabel(day.date);
   const amount = week ? week.tokens : day && (daily ? day.tokens : day.total);
 
-  // Target the actual grid cell. A second absolutely positioned square can
-  // drift from the grid at fractional zoom and paint a bright edge around it.
+  // Mark the existing cell without rebuilding all 53 columns on every pointer move.
   useLayoutEffect(() => {
-    if (active == null) return;
-    const tip = tooltip.current!;
-    const chart = tip.parentElement!;
-    const point = mode === 'total' ? chart.querySelector('.activity-marker')! :
-      chart.firstElementChild!.children[active + (daily ? start : 0)];
+    if (active === null || mode === 'total') return;
+    const point = chart.current?.firstElementChild?.children[active + (daily ? start : 0)];
+    if (!point) return;
     point.setAttribute('data-active', 'true');
-    const place = () => {
-      const box = chart.getBoundingClientRect();
-      const anchor = point.getBoundingClientRect();
-      const width = tip.offsetWidth;
-      const middle = anchor.left - box.left + anchor.width / 2;
-      const left = Math.max(0, Math.min(middle - width / 2, box.width - width));
-      const below = !weekly && anchor.top - box.top < tip.offsetHeight;
-      tip.style.left = left + 'px';
-      tip.style.top = (below ? anchor.bottom - box.top + 6 : anchor.top - box.top - tip.offsetHeight - 6) + 'px';
-    };
-    place();
-    const observer = new ResizeObserver(place);
-    observer.observe(chart);
-    observer.observe(tip);
-    return () => { observer.disconnect(); point.removeAttribute('data-active'); };
-  }, [active, daily, mode, start, weekly, calendar]);
+    return () => point.removeAttribute('data-active');
+  }, [active, daily, mode, start, calendar]);
 
   function move(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key === 'Escape') {
@@ -165,32 +148,38 @@ function Chart({ calendar, mode, zh, open }: {
     event.preventDefault();
     setIndex(Math.min(last, Math.max(0, targets[event.key])));
   }
-  return <button type="button" className="activity-chart"
-    aria-label={zh ? '捏泡泡，方向键查看用量' : 'Pop bubbles, arrow keys to explore usage'}
-    aria-describedby={tipId}
-    onClick={() => { setIndex(null); open(); }} onKeyDown={move}
-    onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setIndex(last); }}
-    onPointerLeave={() => setIndex(null)} onBlur={() => setIndex(null)}
-    style={{ '--weeks': weeks.length } as CSSProperties}
-    onPointerMove={event => {
-      const rect = event.currentTarget.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
-      // Split the gaps evenly between neighbors. The first and last tracks
-      // have no outside gap, so a simple fraction of the width is inaccurate.
-      const gap = parseFloat(getComputedStyle(event.currentTarget.firstElementChild!).columnGap);
-      const col = Math.floor((x + gap / 2) * weeks.length / (rect.width + gap));
-      const row = Math.floor((y + gap / 2) * 7 / (rect.height + gap));
-      const next = daily ? col * 7 + row - start : weekly ? col : Math.max(0, Math.round(x / rect.width * days.length) - 1);
-      setIndex(next >= 0 && next <= last ? next : null);
-    }}>
-    <Series mode={mode} calendar={calendar} />
-    {mode === 'total' && active != null && <span className="activity-marker" aria-hidden="true"
-      style={{ left: (active + 1) / days.length * 100 + '%', top: totalY(calendar, active) + '%' }} />}
-    <span id={tipId} ref={tooltip} role="status" className="activity-tooltip">
-      {amount != null && <><span>{date}</span> <strong>{amount.toLocaleString(zh ? 'zh-CN' : 'en-US')}</strong> tokens</>}
-    </span>
-  </button>;
+  return <>
+    <div id={readoutId} className="activity-number" role="status" aria-atomic="true"
+      data-tokens={amount ?? summary} data-inspecting={active !== null || undefined}>
+      {amount == null ? children : <>
+        <span>{date}</span>
+        <strong>{amount.toLocaleString(zh ? 'zh-CN' : 'en-US')}</strong>
+      </>}
+    </div>
+    <button ref={chart} type="button" className="activity-chart"
+      aria-label={zh ? '捏泡泡，方向键查看用量' : 'Pop bubbles, arrow keys to explore usage'}
+      aria-describedby={readoutId}
+      onClick={() => { setIndex(null); open(); }} onKeyDown={move}
+      onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setIndex(last); }}
+      onPointerLeave={() => setIndex(null)} onBlur={() => setIndex(null)}
+      style={{ '--weeks': weeks.length } as CSSProperties}
+      onPointerMove={event => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        // Split the gaps evenly between neighbors. The first and last tracks
+        // have no outside gap, so a simple fraction of the width is inaccurate.
+        const gap = parseFloat(getComputedStyle(event.currentTarget.firstElementChild!).columnGap);
+        const col = Math.floor((x + gap / 2) * weeks.length / (rect.width + gap));
+        const row = Math.floor((y + gap / 2) * 7 / (rect.height + gap));
+        const next = daily ? col * 7 + row - start : weekly ? col : Math.max(0, Math.round(x / rect.width * days.length) - 1);
+        setIndex(next >= 0 && next <= last ? next : null);
+      }}>
+      <Series mode={mode} calendar={calendar} />
+      {mode === 'total' && active != null && <span className="activity-marker" data-active="true" aria-hidden="true"
+        style={{ left: (active + 1) / days.length * 100 + '%', top: totalY(calendar, active) + '%' }} />}
+    </button>
+  </>;
 }
 
 function TokenActivity({ zh }: { zh: boolean }) {
@@ -222,15 +211,8 @@ function TokenActivity({ zh }: { zh: boolean }) {
         {years.length > 1 && <Dropdown label={zh ? '年份' : 'Year'} minWidth={100} className="activity-year"
           options={years.map(n => ({ value: String(n), label: String(n) }))}
           value={String(year)} onChange={value => setYear(Number(value))} />}
-        {state === 'error' || data.partial ? (
-          <button className="activity-retry" type="button" onClick={retry}
-            title={zh ? '重新读取' : 'Retry'}>
-            <RefreshCw size={12} />{state === 'error' ? zh ? '重试' : 'Retry' : zh ? '部分数据' : 'Partial'}
-          </button>
-        ) : <span className="activity-number" data-tokens={amount}
-          title={state === 'ready' ? period + ' ' + amount.toLocaleString() + ' tokens' : undefined}>
-          {state === 'loading' ? '…' : period + ' ' + formatTokens(amount)}
-        </span>}
+      </div>
+      <div className="activity-controls">
         <div className="activity-modes" role="group" aria-label={zh ? '统计方式' : 'View'}>
           {modes.map((value, i) => <button key={value} type="button" data-mode={value}
             aria-pressed={mode === value} onClick={() => setMode(value)}>{labels[i]}</button>)}
@@ -238,7 +220,15 @@ function TokenActivity({ zh }: { zh: boolean }) {
         <button className="activity-play" type="button" aria-label={play} title={play}
           onClick={() => setPlaying(true)}><Bubbles size={16} strokeWidth={1.65} /></button>
       </div>
-      <Chart key={source + year + mode} mode={mode} calendar={calendar} zh={zh} open={() => setPlaying(true)} />
+      <Chart key={source + year + mode} mode={mode} calendar={calendar} zh={zh}
+        summary={amount} open={() => setPlaying(true)}>
+        {state === 'error' || data.partial ? (
+          <button className="activity-retry" type="button" onClick={retry}
+            title={zh ? '重新读取' : 'Retry'}>
+            <RefreshCw size={12} />{state === 'error' ? zh ? '重试' : 'Retry' : zh ? '部分数据' : 'Partial'}
+          </button>
+        ) : state === 'loading' ? '…' : <><span>{period}</span><span>{formatTokens(amount)}</span></>}
+      </Chart>
       <div className="activity-months" aria-hidden="true">
         {calendar.months.map((week, i) => <span key={i}
           style={{ left: (mode === 'total' ? i / 12 : week / weeks.length) * 100 + '%' }}>

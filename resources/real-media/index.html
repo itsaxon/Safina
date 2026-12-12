@@ -18,25 +18,42 @@
       <div class="content">
         <section class="gen-stage">
           <div id="gen-empty" aria-hidden="true">
-            <svg class="blank-print" viewBox="0 0 180 104">
-              <defs>
-                <linearGradient id="horizon">
-                  <stop stop-color="currentColor" stop-opacity="0"/>
-                  <stop offset=".27" stop-color="currentColor"/>
-                  <stop offset=".73" stop-color="currentColor"/>
-                  <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
-                </linearGradient>
-                <path id="ridge" d="M0 66C31 67 43 33 70 52S102 68 119 56 150 61 180 66"/>
-              </defs>
-              <circle cx="110" cy="35" r="12" stroke="none" fill="currentColor" opacity=".47"/>
-              <g stroke="url(#horizon)">
-                <path d="M0 69Q23 71 40 62T76 51Q91 52 109 44C131 34 151 68 180 63" opacity=".66"/>
-                <use href="#ridge"/>
-                <use href="#ridge" y="5" opacity=".7"/>
-                <use href="#ridge" y="10" opacity=".44"/>
-                <use href="#ridge" y="15" opacity=".23"/>
-              </g>
-            </svg>
+            <div class="format-preview">
+              <svg viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice">
+                <defs>
+                  <linearGradient id="sky" x2="0" y2="1">
+                    <stop stop-color="var(--sky)"/>
+                    <stop offset=".58" stop-color="var(--mist)"/>
+                    <stop offset="1" stop-color="var(--sky)"/>
+                  </linearGradient>
+                  <radialGradient id="halo">
+                    <stop stop-color="var(--light)" stop-opacity=".65"/>
+                    <stop offset=".6" stop-color="var(--light)" stop-opacity=".17"/>
+                    <stop offset="1" stop-color="var(--light)" stop-opacity="0"/>
+                  </radialGradient>
+                  <linearGradient id="ridge" x2="0" y2="1">
+                    <stop stop-color="var(--ridge)"/>
+                    <stop offset="1" stop-color="var(--ridge)" stop-opacity="0"/>
+                  </linearGradient>
+                  <linearGradient id="shore" x1="1" y1="0" x2=".2" y2="1">
+                    <stop stop-color="var(--ridge)"/>
+                    <stop offset="1" stop-color="var(--bank)"/>
+                  </linearGradient>
+                </defs>
+                <path fill="url(#sky)" d="M0 0H600V600H0z"/>
+                <circle cx="375" cy="218" r="189" fill="url(#halo)"/>
+                <circle cx="375" cy="218" r="28" fill="var(--light)"/>
+                <g fill="url(#ridge)">
+                  <path opacity=".38" d="M0 273Q50 246 99 277T217 276C282 242 327 306 408 277S521 213 600 244V362H0Z"/>
+                  <path opacity=".58" d="M600 253C498 226 460 317 349 301S204 346 102 318H0V371H600Z"/>
+                  <path opacity=".82" d="M0 210C144 231 154 306 265 319Q355 329 417 356H0Z"/>
+                </g>
+                <path fill="url(#shore)" opacity=".56" d="M600 273C530 287 506 339 422 354S357 363 315 372H600Z"/>
+                <path fill="var(--light)" opacity=".76" d="M335 381l84 1-54 2zM348 391l50 1-17 2zM318 404l86 1-69 2zM354 416h52l-35 2z"/>
+                <path fill="url(#shore)" opacity=".75" d="M0 299C79 314 112 389 222 399S351 453 472 466L600 520V600H0Z"/>
+                <path fill="url(#shore)" d="M600 349C506 347 426 462 296 466S153 520 0 518V600H600Z"/>
+              </svg>
+            </div>
           </div>
           <div id="gen-sheet"></div>
           <button id="gen-home" type="button" class="icon" data-i18n-attr="title:canvasHome,aria-label:canvasHome" hidden>
