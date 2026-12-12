@@ -19,8 +19,7 @@ import type {
   PiApi,
   PiConfigPatch,
 } from '../shared/types';
-import { CH, TOKEN_SOURCES } from '../shared/types';
-import { readTokenActivity } from './token-activity';
+import { CH } from '../shared/types';
 import {
   fetchPackageCatalog,
   installPackage,
@@ -225,13 +224,6 @@ function registerIpc(): void {
     }
   });
   ipcMain.handle(CH.listSessions, async () => sessionManager.listSessions(false));
-  ipcMain.handle(CH.tokenActivity, (event, source: unknown) => {
-    const selected = TOKEN_SOURCES.find(name => name === source);
-    if (!selected || event.senderFrame !== event.sender.mainFrame) {
-      throw new Error('Invalid activity request');
-    }
-    return readTokenActivity(selected);
-  });
   ipcMain.handle(CH.refreshSessions, async () => sessionManager.listSessions(true));
   ipcMain.handle(CH.closeSession, async (_event, id: unknown) => {
     await sessionManager.closeSession(requiredString(id, 'session id'));

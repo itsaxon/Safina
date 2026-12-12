@@ -29,7 +29,6 @@ const api: PiApi = {
   createSession: (input: CreateSessionInput) => ipcRenderer.invoke(CH.createSession, input),
   warmWorkspace: (cwd: string) => ipcRenderer.invoke(CH.warmWorkspace, cwd),
   listSessions: () => ipcRenderer.invoke(CH.listSessions),
-  tokenActivity: source => ipcRenderer.invoke(CH.tokenActivity, source),
   refreshSessions: () => ipcRenderer.invoke(CH.refreshSessions),
   closeSession: (id: string) => ipcRenderer.invoke(CH.closeSession, id),
   deleteSession: (id: string) => ipcRenderer.invoke(CH.deleteSession, id),

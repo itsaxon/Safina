@@ -20,11 +20,6 @@ const history = large ? Array.from({ length: 1600 }, (_, i) => ({
     titles[i] || (i === 1598 ? '设计稿归档 [v2]' : '阅读笔记 · ' + i), 980 - i * 10, -16000),
   model: 'qwen/qwen3-coder-plus',
 })) : [];
-const days = Array.from({ length: 100 }, (_, i) => {
-  const date = new Date();
-  date.setDate(date.getDate() - i);
-  return { date: date.toLocaleDateString('sv-SE'), tokens: (23 * i + 11) % 17 * 1702 };
-});
 
 localStorage.setItem('pi-studio:theme', 'dark');
 localStorage.setItem('pi-studio:locale', 'zh');
@@ -32,7 +27,6 @@ localStorage.setItem('pi-studio:rail-width', '260');
 localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
 contextBridge.exposeInMainWorld('pi', {
   info: async () => ({ platform: 'win32', homeDir }),
-  tokenActivity: async () => ({ sources: ['pi'], days }),
   getTranscript: async () => [
     { kind: 'message', role: 'user', seq: 1, text: '这次设计评审需要准备什么？' },
     { kind: 'message', role: 'assistant', seq: 2, text: '建议准备三份材料。\n\n- 标注关键变化的前后对比图\n- 交互原型和键盘操作路径\n- 需要评审确认的问题清单' },

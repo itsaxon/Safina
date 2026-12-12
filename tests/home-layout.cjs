@@ -70,12 +70,10 @@ async function verify() {
     assert.ok(await run(`(() => {
       const logo = rect('.home-avatar');
       const area = rect('.home-center');
-      const activity = rect('.token-activity');
-      return logo.width > 0 && logo.bottom < activity.top && activity.bottom < rect('.home-dock').top &&
+      return logo.width > 0 && logo.bottom < rect('.home-dock').top &&
         Math.abs(logo.left + logo.right - area.left - area.right) <= 2 &&
-        Math.abs(activity.left + activity.right - area.left - area.right) <= 2 &&
-        Math.abs(logo.top + activity.bottom - area.top - area.bottom) <= 2;
-    })()`), 'The portrait and activity should be centered together above the dock');
+        Math.abs(logo.top + logo.bottom - area.top - area.bottom) <= 2;
+    })()`), 'The portrait should be centered in the space above the dock');
   };
   const checkDock = async () => {
     const layout = await run(`(() => {

@@ -1032,13 +1032,6 @@ kbd {
   width: 100%;
   pointer-events: none;
 }
-.home-overview {
-  width: min(100%, 736px);
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(18px, 7cqh, 62px);
-}
 .home-avatar-wrap {
   display: grid;
   place-items: center;
@@ -1051,13 +1044,10 @@ kbd {
   height: var(--avatar-size);
 }
 .home-center .home-avatar {
-  --avatar-size: min(32cqh, clamp(108px, min(28cqw, 19vh), 144px));
+  --avatar-size: min(68cqh, clamp(108px, min(28cqw, 19vh), 144px));
 }
-@container home-portrait (max-height: 245px) {
-  .home-avatar-wrap { display: none; }
-}
-@container home-portrait (max-height: 135px) {
-  .home-overview { display: none; }
+@container home-portrait (max-height: 110px) {
+  .home-avatar-wrap { visibility: hidden; }
 }
 .home-dock {
   position: relative;

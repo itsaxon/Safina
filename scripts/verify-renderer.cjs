@@ -128,22 +128,9 @@ async function verify() {
       typeof window.pi?.tasks?.list === 'function'`);
     assert.equal(await evaluate('window.pi.tasks.list().then(items => items.length)'), 0,
       'Expected a new, empty smoke profile');
+    assert.ok(await evaluate(`document.querySelector('.home-center > .home-avatar-wrap:only-child')
+      && !('tokenActivity' in window.pi)`), 'Expected the portrait alone and no activity reader');
     console.log('  OK  Home, sidebar logo, composer, model picker and task IPC');
-    await until('local token activity', `Boolean(document.querySelector(
-      '.token-activity[data-source="pi"][data-state="ready"] .activity-day'))`);
-    await click('.activity-source');
-    await click('.ui-select-option[data-value="codex"]');
-    await until('isolated Codex counter', `Boolean(document.querySelector(
-      '.token-activity[data-source="codex"][data-state="ready"] .activity-year'))`);
-    await click('.activity-modes button[data-mode="total"]');
-    await until('cumulative token count', `Boolean(document.querySelector(
-      '.token-activity[data-mode="total"] .activity-number[data-tokens="321"]'))`);
-    await click('.activity-chart');
-    await click('dialog.bubble-wrap[open] .bubble-mute');
-    await click('.bubble-cell[data-index="0"]');
-    await until('popped bubble', `Boolean(document.querySelector('.bubble-count[data-count="1"]'))`);
-    await click('.bubble-close');
-    console.log('  OK  Local activity, Codex log, cumulative usage and bubble wrap');
     await click('.side-foot-settings');
     await until('full-width settings', `document.querySelector('.modal-settings')?.clientWidth >= window.innerWidth - 2`);
     await click('#st-tab-appearance');
@@ -168,7 +155,7 @@ async function verify() {
     await studio('generate', `document.querySelector('#gen-prompt')?.clientHeight > 0 &&
       document.querySelector('#gen-submit')?.clientWidth > 0 &&
       document.querySelectorAll('#gen-model-menu button[data-gen-model]').length > 0 &&
-      document.querySelector('#gen-empty')?.clientHeight > 0 &&
+      document.querySelector('#gen-empty .blank-print')?.getBoundingClientRect().width > 0 &&
       document.querySelector('#gen-ratio [aria-pressed="true"]')?.clientHeight > 0 &&
       typeof window.SafinaMotion?.attach === 'function' &&
       !document.querySelector('#ideas,#history-title,#gen-search,#gen-fit,#gen-prompt-from-work,.pen-mark,.gen-cell__backdrop') &&

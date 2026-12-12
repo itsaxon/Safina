@@ -176,8 +176,6 @@ $testEnv = @{
     PI_CODING_AGENT_DIR = Join-Path $smokeProfile "agent"
     PI_CODING_AGENT_SESSION_DIR = Join-Path $smokeProfile "sessions"
     PI_OFFLINE = "1"
-    CODEX_HOME = Join-Path $smokeProfile "codex"
-    CLAUDE_CONFIG_DIR = Join-Path $smokeProfile "claude"
     PI_STUDIO_DEV = $null
     USERPROFILE = Join-Path $smokeProfile "home"
     HOME = Join-Path $smokeProfile "home"
@@ -186,13 +184,6 @@ $testEnv = @{
 }
 foreach ($key in @("PI_CODING_AGENT_DIR", "PI_CODING_AGENT_SESSION_DIR", "USERPROFILE", "APPDATA", "LOCALAPPDATA")) {
     [System.IO.Directory]::CreateDirectory($testEnv[$key]) | Out-Null
-}
-if ($CheckRenderer) {
-    # Give the packaged activity reader a known, local-only cumulative counter.
-    $activity = Join-Path $testEnv.CODEX_HOME "sessions"
-    [System.IO.Directory]::CreateDirectory($activity) | Out-Null
-    '{"type":"event_msg","timestamp":"2025-01-05T12:00:00Z","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":321}}}}' |
-        Set-Content -LiteralPath (Join-Path $activity "rollout-demo.jsonl") -Encoding ascii
 }
 $savedEnv = @{}
 Write-Info "Fresh smoke profile: $smokeProfile"

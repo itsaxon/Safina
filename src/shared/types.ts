@@ -389,14 +389,6 @@ export type MediaSettings = {
   spend: { cny: number; limitCny: number };
 };
 
-export const TOKEN_SOURCES = ['pi', 'codex', 'claude', 'gemini'] as const;
-export type TokenSource = typeof TOKEN_SOURCES[number];
-export type TokenActivity = {
-  sources: TokenSource[];
-  days: { date: string; tokens: number }[];
-  partial?: boolean;
-};
-
 export type PiApi = {
   textKeys(provider?: TextProvider, key?: string | null): Promise<TextKeyState>;
   mediaSettings(patch?: MediaSettingsPatch): Promise<MediaSettings>;
@@ -421,7 +413,6 @@ export type PiApi = {
 
   /** All live sessions. */
   listSessions(): Promise<SessionMeta[]>;
-  tokenActivity(source: TokenSource): Promise<TokenActivity>;
 
   /** Close a live session process without deleting its disk file. */
   closeSession(id: string): Promise<void>;
@@ -572,7 +563,6 @@ export const CH = {
   createSession: 'pi:session:create',
   warmWorkspace: 'pi:session:warm',
   listSessions: 'pi:session:list',
-  tokenActivity: 'pi:token-activity',
   refreshSessions: 'pi:session:refresh',
   closeSession: 'pi:session:close',
   deleteSession: 'pi:session:delete',

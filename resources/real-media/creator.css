@@ -59,36 +59,21 @@ header h2 { margin-right:auto; }
 #gen-sheet, #gen-empty { width:100%; height:100%; }
 .gen-stage.has-content #gen-empty, .gen-stage:not(.has-content) #gen-sheet { display:none; }
 #gen-empty {
-  --sky:#aecada; --mist:#fff4e6; --light:#fffef6; --ridge:#7698af; --bank:#577890;
   display:grid;
   place-items:center;
-  container-type:size;
-  pointer-events:none;
   border-radius:var(--radius);
-  background:color-mix(in srgb,var(--sky) 8%,var(--paper));
+  border:1px solid color-mix(in srgb,var(--ink) 6%,transparent);
+  background:
+    radial-gradient(ellipse at 50% 48%,var(--page) 1%,transparent 60%),
+    radial-gradient(circle,color-mix(in srgb,var(--ink) 11%,transparent) .7px,transparent 1px) center / 15px 15px,
+    var(--paper);
 }
-[data-theme="dark"] #gen-empty {
-  --sky:#18283e; --mist:#829fb3; --light:#e6f4ff; --ridge:#3e6180; --bank:#142336;
+#gen-empty .blank-print {
+  width:clamp(108px,13vw,172px);
+  max-height:55%;
+  color:color-mix(in srgb,var(--ink) 36%,var(--page));
+  stroke-width:1.4;
 }
-/* Only the framing guide changes with the selected output size. */
-.format-preview {
-  position:relative;
-  width:min(78cqw, calc(78cqh * var(--preview-ratio,1)));
-  aspect-ratio:var(--preview-ratio,1);
-  border-radius:clamp(4px,1cqw,8px);
-  box-shadow:0 8px 28px color-mix(in srgb,var(--bank) 14%,transparent);
-}
-.format-preview::after {
-  content:"";
-  position:absolute;
-  inset:clamp(-10px,-1.6cqmin,-5px);
-  border:1px solid color-mix(in srgb,var(--muted) 53%,transparent);
-  --tick:clamp(7px,2cqmin,15px);
-  --ends:#000 var(--tick),transparent var(--tick) calc(100% - var(--tick)),#000 0;
-  mask:linear-gradient(to right,var(--ends)),linear-gradient(var(--ends));
-  mask-composite:intersect;
-}
-.format-preview svg { display:block; width:100%; height:100%; border-radius:inherit; stroke:none; }
 #gen-sheet {
   display:grid;
   gap:var(--tile-gap);

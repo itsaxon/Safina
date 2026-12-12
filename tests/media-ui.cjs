@@ -174,7 +174,13 @@ async function verify() {
     }
     assert.deepEqual(ui, { sideBySide: true, fitsFrame: true, noOverflow: true, prompt: true, submit: true });
     const viewport = win.getContentSize().join('x');
-    if (empty) sameBox(empty, stage, 'Empty canvas', 2);
+    if (empty) {
+      sameBox(empty, stage, 'Empty canvas', 2);
+      const mark = await create("document.querySelector('#gen-empty .blank-print').getBoundingClientRect().toJSON()");
+      assert.ok(mark.width > 0 && mark.width <= 172 && mark.height > 0, 'Show the compact landscape mark');
+      assert.ok(Math.abs(mark.left + mark.right - stage.left - stage.right) < 2
+        && Math.abs(mark.top + mark.bottom - stage.top - stage.bottom) < 2, 'Center the mark on the empty canvas');
+    }
     const baseline = baselines.get(viewport);
     if (!baseline) {
       assert.ok(empty, 'Missing initial empty canvas at ' + viewport);
@@ -329,15 +335,7 @@ async function verify() {
   assert.ok(await create("document.querySelector('#gen-submit').disabled"));
   for (const ratio of ['9:16', '2:3', '3:4', '4:3', '3:2', '16:9', '1:1']) {
     await click(`#gen-ratio > button[data-ratio="${ratio}"]:enabled`);
-    const stage = await checkLayout();
-    const preview = await create("document.querySelector('#gen-empty .format-preview').getBoundingClientRect().toJSON()");
-    const [w, h] = ratio.split(':').map(Number);
-    assert.ok(Math.abs(preview.width / preview.height - w / h) < .015, 'Wrong preview aspect for ' + ratio);
-    assert.ok(Math.abs(preview.x * 2 + preview.width - stage.x * 2 - stage.width) < 1
-      && Math.abs(preview.y * 2 + preview.height - stage.y * 2 - stage.height) < 1, 'Center the framing guide');
-    const fraction = Math.max(preview.width / stage.width, preview.height / stage.height);
-    assert.ok(fraction > .7 && fraction < .9, 'Keep a margin around the preview');
-    if (ratio === '9:16') await snap('image-preview-tall');
+    await checkLayout();
   }
   await waitStudio("!!document.querySelector('#gen-ratio > button[data-ratio=\"1:1\"][aria-pressed=true]')");
   await click('#gen-count-plus');
@@ -372,9 +370,6 @@ async function verify() {
   };
   await chooseTheme('light', 1);
   await snap('image-light');
-  await click('#gen-ratio [data-ratio="16:9"]');
-  await snap('image-preview-wide');
-  await click('#gen-ratio [data-ratio="1:1"]');
   await chooseTheme('dark', 2);
   const parentAccent = await run("document.documentElement.style.getPropertyValue('--cta-bg')");
   assert.ok(parentAccent);

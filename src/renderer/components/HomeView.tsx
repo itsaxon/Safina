@@ -2,13 +2,12 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { Folder, FolderPlus, Laptop } from 'lucide-react';
 import { Dropdown } from './Dropdown';
 import type { PiCommandInfo, WorkspaceFileEntry } from '@shared/types';
-import { MESSAGES, type Dict } from '../i18n';
+import type { Dict } from '../i18n';
 import type { AppPrefs, DraftImage, ModelMenuState } from '../ui-types';
 import { basename } from '../utils';
 import Composer from './Composer';
 import type { ComposerHandle } from './Composer';
 import SafinaLogo from './SafinaLogo';
-import TokenActivity from './TokenActivity';
 import type { WorkspaceEntry } from './Sidebar';
 
 type HomeViewProps = {
@@ -98,12 +97,9 @@ export default function HomeView({
     <>
       <div className="home" ref={home}>
         <div className="home-center">
-          <div className="home-overview">
-            <h1 className="home-avatar-wrap">
-              <SafinaLogo className="home-avatar" alt={dict.appName} />
-            </h1>
-            <TokenActivity zh={dict === MESSAGES.zh} />
-          </div>
+          <h1 className="home-avatar-wrap">
+            <SafinaLogo className="home-avatar" alt={dict.appName} />
+          </h1>
         </div>
         <div className="home-dock">
           <div className="home-toolbar">

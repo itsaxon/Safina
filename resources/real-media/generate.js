@@ -1016,7 +1016,6 @@
       state.height = size ? size.height : null;
       if (size && size.tier !== state.tier) state.tier = size.tier;
       setText(els.sizeReadout, size ? `${size.width} × ${size.height}` : '—');
-      els.stage.style.setProperty('--preview-ratio', size ? String(size.width / size.height) : '1');
       renderCost();
       updateSubmit();
     }
