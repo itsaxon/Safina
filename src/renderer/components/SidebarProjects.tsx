@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { ArrowUpDown, Calendar, ChevronDown, Folder, FolderOpen, GripVertical, Maximize2, Minimize2, Plus, SlidersHorizontal } from 'lucide-react';
+import { ArrowUpDown, Calendar, Folder, FolderOpen, GripVertical, Maximize2, Minimize2, Plus } from 'lucide-react';
 import { MESSAGES, type Dict } from '../i18n';
 import type { WorkspaceEntry } from './Sidebar';
-import { SidebarMenu } from './SidebarMenu';
+import { SidebarSectionHeader } from './SidebarMenu';
 
 const STORAGE_KEY = 'pi-studio:project-list-v1';
 const labels = {
@@ -64,8 +64,6 @@ export function SidebarProjects<T extends { id: string }>({
   const [prefs, setPrefs] = useState(readPreferences);
   const [searchExpansion, setSearchExpansion] = useState(expanded);
   const { folded, collapsed } = searching ? searchExpansion : prefs;
-  const [options, setOptions] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
   const dragging = useRef<{ list: string; id: string } | null>(null);
   const [over, setOver] = useState<{ list: string; id: string; before: boolean }>();
   const manual = prefs.manual;
@@ -73,10 +71,7 @@ export function SidebarProjects<T extends { id: string }>({
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); } catch { /* Session-only if storage is unavailable. */ }
   }, [prefs]);
-  useEffect(() => {
-    setOptions(false);
-    setSearchExpansion(expanded);
-  }, [visible, searching]);
+  useEffect(() => setSearchExpansion(expanded), [visible, searching]);
 
   const rows = useMemo(() => {
     if (!manual) return groups;
@@ -166,36 +161,23 @@ export function SidebarProjects<T extends { id: string }>({
 
   return (
     <div className="side-sec">
-      <div className="sec-hdr-row proj-head" data-open={options}>
-        <button type="button" className="sec-hdr proj-heading" aria-expanded={!folded}
-          onClick={() => expand({ folded: !folded })}>
-          {dict.sectionProjects}<ChevronDown size={13} />
-        </button>
-        <button type="button" className="icon-btn sm proj-options" ref={trigger}
-          title={text.options} aria-label={text.options} aria-haspopup="menu" aria-expanded={options}
-          onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); setOptions(true); } }}
-          onClick={() => setOptions(v => !v)}>
-          <SlidersHorizontal size={15} />
-        </button>
-        <button type="button" className="icon-btn sm proj-create" title={dict.newProject} aria-label={dict.newProject}
-          onClick={() => { expand({ folded: false }); onAdd(); }}>
-          <Plus size={17} />
-        </button>
-        {options && <SidebarMenu anchor={trigger} placement="below" label={text.options}
-          onClose={() => setOptions(false)}
-          items={[
-            { id: 'sort', icon: <ArrowUpDown size={16} />, label: text.sort, children: [
-              { id: 'recent', icon: <Calendar size={16} />, label: text.recent, checked: !manual,
-                onSelect: () => setPrefs(prev => ({ ...prev, manual: false })) },
-              { id: 'manual', icon: <GripVertical size={16} />, label: text.manual, checked: manual,
-                onSelect: () => setPrefs(prev => ({ ...prev, manual: true })) },
-            ] },
-            { id: 'toggle-projects', divider: true, label: allCollapsed ? text.expand : text.collapse,
-              icon: allCollapsed ? <Maximize2 size={16} /> : <Minimize2 size={16} />,
-              onSelect: () => expand({ folded: false, collapsed: allCollapsed ? [] : projects }) },
-          ]}
-        />}
-      </div>
+      <SidebarSectionHeader section="proj" label={dict.sectionProjects}
+        visible={visible} searching={searching} folded={folded}
+        menuLabel={text.options} createLabel={dict.newProject}
+        onToggle={() => expand({ folded: !folded })}
+        onCreate={() => { expand({ folded: false }); onAdd(); }}
+        items={[
+          { id: 'sort', icon: <ArrowUpDown size={16} />, label: text.sort, children: [
+            { id: 'recent', icon: <Calendar size={16} />, label: text.recent, checked: !manual,
+              onSelect: () => setPrefs(prev => ({ ...prev, manual: false })) },
+            { id: 'manual', icon: <GripVertical size={16} />, label: text.manual, checked: manual,
+              onSelect: () => setPrefs(prev => ({ ...prev, manual: true })) },
+          ] },
+          { id: 'toggle-projects', divider: true, label: allCollapsed ? text.expand : text.collapse,
+            icon: allCollapsed ? <Maximize2 size={16} /> : <Minimize2 size={16} />,
+            onSelect: () => expand({ folded: false, collapsed: allCollapsed ? [] : projects }) },
+        ]}
+      />
       {!folded && (
         <div className="sec-list proj-list">
           {rows.map(({ workspace, items }) => {

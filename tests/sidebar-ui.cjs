@@ -18,6 +18,7 @@ function installHelpers() {
     new KeyboardEvent('keydown', { key, altKey, bubbles: true, cancelable: true }));
   window.order = () => all('.proj-name').map(el => el.textContent);
   window.threads = () => all('.proj-children .thread').map(el => el.title.split('\n')[0]);
+  window.chats = () => all('.chat-list .thread-title').map(el => el.textContent);
   window.drag = (from, to) => {
     const dataTransfer = new DataTransfer();
     const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
@@ -68,6 +69,7 @@ async function verify() {
     await load();
     const recent = ['safina', 'gallery', 'daily-chat'];
     assert.deepEqual(await run('order()'), recent);
+    assert.ok(await run("$('.chat-create') && !chats().length"), 'New chat remains available with an empty history');
     assert.ok(await run("all('.proj-head .icon-btn, .proj-heading svg').every(el => getComputedStyle(el).opacity === '0')"));
     await click('[data-page=more]');
     await until("document.activeElement.dataset.action === 'gallery'");
@@ -142,6 +144,50 @@ async function verify() {
     await run("$('.proj-row').focus(); press('ArrowDown', true)");
     await until("document.activeElement === all('.proj-row')[1]");
     assert.deepEqual(await run('order()'), recent);
+    await click('.proj-options');
+    await click('[data-action=toggle-projects]');
+    await run("localStorage.setItem('fixture-chats', '1')");
+    await load();
+    const latest = ['对比两种设计方案', '整理旅行计划', '行程表', '每周阅读摘要'];
+    const created = ['行程表', '整理旅行计划', '每周阅读摘要', '对比两种设计方案'];
+    assert.deepEqual(await run('chats()'), latest);
+    assert.ok(await run("all('.chat-head .icon-btn, .chat-heading svg').every(el => getComputedStyle(el).opacity === '0')"));
+    await hover('.chat-head');
+    await until("all('.chat-head .icon-btn, .chat-heading svg').every(el => getComputedStyle(el).opacity === '1')");
+    await click('.chat-options');
+    await until("document.activeElement.dataset.action === 'chat-recent'");
+    assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"), ['最近更新', '创建时间', '显示生成内容']);
+    assert.ok(await run("$('.sidebar-menu [role=menuitemcheckbox]').ariaChecked === 'true' && rect('.sidebar-menu').bottom < innerHeight"));
+    await snap('sidebar-chats');
+    await run("press('ArrowDown'); document.activeElement.click()");
+    await until("!$('.sidebar-menu') && document.activeElement === $('.chat-options')");
+    assert.deepEqual(await run('chats()'), created);
+    await run("press('ArrowDown')");
+    await until("document.activeElement.dataset.action === 'chat-created'");
+    await click('[data-action=chat-generated]');
+    assert.deepEqual(await run('chats()'), created.slice(1));
+    await click('.chat-heading');
+    await until("!$('.chat-list')");
+    await load();
+    assert.ok(await run("$('.chat-heading').ariaExpanded === 'false' && !$('.chat-list')"));
+    await click('.side-head-tools [aria-expanded]');
+    await until("document.activeElement.matches('.side-search input')");
+    await page.insertText('旅行');
+    await until("chats().length === 1 && chats()[0] === '整理旅行计划'");
+    await page.insertText('无结果');
+    await until("!$('.chat-head') && $('.side-empty')?.textContent === '没有匹配的对话'");
+    await run("press('Escape')");
+    await until("!$('.side-search') && !$('.chat-list')");
+    await click('.proj-add-btn');
+    await until("$('.home-scope').textContent.includes('safina')");
+    await click('.chat-create');
+    await until("$('.home-scope').textContent.includes('此计算机') && document.activeElement === $('.home textarea')");
+    assert.deepEqual(await run('chats()'), created.slice(1));
+    await click('.chat-options');
+    await click('[data-action=chat-generated]');
+    await click('.chat-options');
+    await click('[data-action=chat-recent]');
+    assert.deepEqual(await run('chats()'), latest);
     await click('.proj-create');
     await until("order().includes('sketchbook')");
     assert.deepEqual(errors, []);
@@ -152,6 +198,6 @@ async function verify() {
 
 app.on('window-all-closed', () => {});
 app.whenReady().then(verify).then(() => {
-  console.log('Sidebar menus, project folding, ordering, search and persistence passed');
+  console.log('Sidebar menus, project and chat ordering, folding, search, new chat scope and persistence passed');
   app.quit();
 }).catch(error => { console.error(error); app.exit(1); });

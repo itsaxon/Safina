@@ -11,6 +11,7 @@
     "Microsoft YaHei", monospace;
 
   --header-h: 44px;
+  --composer-inset: 12px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -1057,7 +1058,7 @@ kbd {
   flex: 1 1 0;
   min-height: 0;
   min-width: 0;
-  padding: var(--header-h) clamp(14px, 3.6cqw, 40px) clamp(16px, 2.8vh, 32px);
+  padding: var(--header-h) clamp(14px, 3.6cqw, 40px) var(--composer-inset);
 }
 .titlebar.is-home + .banner ~ .home-workspace .home { padding-top: 0; }
 .home-dismiss-workspace {
@@ -2083,13 +2084,13 @@ kbd {
   }
 }
 
-/* ---------------------------------------------- composer & centered usage */
+/* ---------------------------------------------- composer & inline usage */
 
 .dock {
   position: relative;
   z-index: 2;
   flex: none;
-  padding: 8px 24px 16px;
+  padding: 8px 24px var(--composer-inset);
   background: var(--bg-main);
 }
 
@@ -2100,6 +2101,7 @@ kbd {
 }
 
 .composer {
+  position: relative;
   container: composer / inline-size;
   isolation: isolate;
   padding: 12px 12px 9px 15px;
@@ -2198,14 +2200,19 @@ kbd {
 }
 
 .comp-bar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
   margin-top: 8px;
 }
 
+/* The model and send controls take more room than the attachment button.
+   Weight the free space so the readout sits just left of the centre. */
 .comp-sp {
-  flex: 1;
+  display: grid;
+  grid-template-columns: 2fr auto 1fr;
+  flex: 1 0 auto;
 }
 
 .comp-hint {
@@ -2467,61 +2474,55 @@ kbd {
   color: var(--err);
 }
 
-/* Centered Usage Strip & Popover (NO Ready label!) */
-.usage-strip {
+.composer-usage {
+  grid-column: 2;
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding-top: 9px;
-  min-height: 27px;
-}
-
-.usage-quiet {
-  color: var(--text-4);
+  color: var(--text-3);
   font-size: 11.5px;
+  white-space: nowrap;
 }
 
 .usage-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
-  padding: 3px 11px;
-  border-radius: 8px;
+  gap: 15px;
+  height: 27px;
+  padding: 0 11px;
+  border-radius: 999px;
   color: var(--text-3);
-  font-size: 11.5px;
-  transition: background 110ms ease, color 110ms ease;
+  background: color-mix(in srgb, var(--text-1) 4%, var(--bg-elev));
+  font-size: inherit;
+  font-weight: 480;
+  transition: background 140ms ease, color 140ms ease;
 }
 
-.usage-trigger:hover,
-.usage-trigger.open {
-  background: var(--bg-hover);
-  color: var(--text-2);
+.usage-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--run-soft);
+  color: var(--text-1);
 }
 
-.u-seg {
+.usage-trigger > span {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  white-space: nowrap;
 }
 
-.u-div {
-  width: 1px;
-  height: 10px;
-  background: var(--border-med);
-}
+.usage-speed svg { color: var(--run); }
+.usage-unit { font-size: 10.5px; font-weight: 420; }
 
-.u-hi {
-  color: var(--text-2);
-  font-weight: 500;
-}
-
+/* Anchor to the toolbar, not the narrow readout, to keep the entire panel
+   inside the chat column when the workbench is open. */
 .usage-pop {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 34px;
-  width: 356px;
+  bottom: calc(100% + 8px);
+  width: min(356px, 100%);
+  max-height: min(70vh, 440px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  white-space: normal;
   padding: 14px;
   border: 1px solid var(--border-med);
   border-radius: 14px;
@@ -2580,7 +2581,7 @@ kbd {
 .ctx-fill {
   height: 100%;
   border-radius: 99px;
-  background: var(--text-1);
+  background: var(--run);
   transition: width 240ms ease;
 }
 
@@ -2603,6 +2604,7 @@ kbd {
 
 .compact-btn {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 4px;
   height: 23px;
@@ -2661,6 +2663,8 @@ kbd {
 
 .pop-foot {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   align-items: center;
   justify-content: space-between;
   padding-top: 9px;
@@ -2895,17 +2899,15 @@ kbd {
 }
 .composer-rim-track {
   position: absolute;
-  inset: 0;
+  /* Cover the 1px border but paint beneath inline menus and usage details. */
+  inset: -1px;
   border-radius: inherit;
-  z-index: 1;
+  z-index: -1;
   pointer-events: none;
   color: var(--run);
-  --travel: 10s;
   --rim-line: 1.7px;
   filter: drop-shadow(0 0 4px color-mix(in srgb, currentColor 55%, transparent));
 }
-.rim-medium .composer-rim-track { --travel: 6.5s; }
-.rim-brisk .composer-rim-track { --travel: 4s; }
 .rim-mask {
   position: absolute;
   inset: 0;
@@ -2925,10 +2927,9 @@ kbd {
   offset-path: inset(0 round var(--radius-xl));
   offset-anchor: center;
   offset-rotate: 0deg;
-  animation: rim-travel var(--travel) linear infinite;
+  animation: rim-travel 36s linear infinite;
 }
 .is-focused .composer-rim-track, .is-running .composer-rim-track { color: var(--cta-bg); }
-.is-running .rim-glow { animation-duration: calc(var(--travel) * .66); }
 
 .comp-input-wrap {
   min-width: 0;
@@ -6168,15 +6169,6 @@ kbd {
   min-width: 190px;
 }
 
-/* Keep usage separate from the input, including its animated border. */
-.composer-usage { position: relative; }
-.composer-anchor .usage-strip {
-  position: relative;
-  padding-top: 7px;
-  min-height: 27px;
-}
-
-.usage-pop { max-width: calc(100% - 8px); }
 .tb-return:hover {
   background: var(--bg-hover);
   color: var(--text-1);
@@ -6268,9 +6260,26 @@ kbd {
 .side-scroll { gap: 18px; }
 .side-top-bar:has(.side-custom-pop) { z-index: 25; }
 
-@container composer (max-width: 500px) {
-  .comp-hint { display: none; }
+/* Keep the context indicator accessible even beside queued message actions.
+   The full breakdown is always available in the popover. */
+@container composer (max-width: 635px) {
+  .comp-bar:has(.queue-btn) .usage-speed { display: none; }
+}
+@container composer (max-width: 530px) {
+  .comp-hint, .usage-trigger .usage-speed { display: none; }
+  .usage-trigger { padding-inline: 8px; gap: 9px; }
   .comp-bar :is(.steer-btn, .queue-btn) { padding: 0 7px; }
+  .comp-bar:has(.queue-btn) .usage-trigger:has(.usage-context) .usage-tokens { display: none; }
+}
+@container composer (max-width: 440px) {
+  .usage-trigger:has(.usage-context) .usage-tokens,
+  .comp-bar :is(.steer-btn, .queue-btn) span { display: none; }
+  .comp-bar :is(.steer-btn, .queue-btn) { width: 28px; padding: 0; justify-content: center; }
+}
+@container composer (max-width: 365px) {
+  .comp-bar:has(.queue-btn) .mp-current-effort { display: none; }
+  .comp-bar .usage-trigger > span > span { display: none; }
+  .comp-bar { gap: 2px; }
 }
 
 @container main (max-width: 825px) {

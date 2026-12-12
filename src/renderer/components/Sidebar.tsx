@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import type { GeneratedContentItem, GeneratedContentKind, SessionMeta } from '@shared/types';
 import type { Dict } from '../i18n';
+import { SidebarChats } from './SidebarChats';
 import { SidebarMenu } from './SidebarMenu';
 import { SidebarProjects, type ProjectMovement } from './SidebarProjects';
 import SafinaLogo from './SafinaLogo';
@@ -50,7 +51,7 @@ export type WorkspaceEntry = {
   count: number;
 };
 
-type FeedEntry =
+export type FeedEntry =
   | {
       kind: 'session';
       key: string;
@@ -178,7 +179,6 @@ const Sidebar = memo(function Sidebar({
   const customizeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => setMoreExpanded(false), [visible, page, searchOpen]);
   useEffect(() => { if (!visible) setCustomizeOpen(false); }, [visible]);
-  const [sessionsExpanded, setSessionsExpanded] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [dragSectionId, setDragSectionId] = useState<SidebarSectionId | null>(null);
@@ -415,12 +415,6 @@ const Sidebar = memo(function Sidebar({
       }
     }
 
-    list.sort((a, b) => {
-      const aRun = a.kind === 'session' && a.session.status === 'running' ? 1 : 0;
-      const bRun = b.kind === 'session' && b.session.status === 'running' ? 1 : 0;
-      if (aRun !== bRun) return bRun - aRun;
-      return b.timestamp - a.timestamp;
-    });
     return list;
   }, [
     sessions,
@@ -435,16 +429,10 @@ const Sidebar = memo(function Sidebar({
     searchQuery,
   ]);
 
-  const effectiveLimit =
-    sessionsExpanded || sidebarConfig.recentsLimit === 50 || searchQuery.trim().length > 0
-      ? standaloneFeed.length
-      : sidebarConfig.recentsLimit;
-  const visibleStandalone = useMemo(
-    () => standaloneFeed.slice(0, effectiveLimit),
-    [standaloneFeed, effectiveLimit],
-  );
-  const hasMoreStandalone =
-    sidebarConfig.recentsLimit !== 50 && standaloneFeed.length > sidebarConfig.recentsLimit && !searchQuery.trim();
+  const newStandaloneChat = () => {
+    onRecentsFilterChange('all');
+    onNewChat();
+  };
 
   const startRename = (session: SessionMeta) => {
     setEditingId(session.id);
@@ -511,10 +499,7 @@ const Sidebar = memo(function Sidebar({
           label: dict.newSession,
           icon: <SquarePen size={16} />,
           active: false,
-          onClick: () => {
-            onRecentsFilterChange('all');
-            onNewChat();
-          },
+          onClick: newStandaloneChat,
         };
       case 'board':
         return { label: dict.taskBoard, icon: <Columns3 size={16} />, active: page === id, onClick: () => onOpenPage(id) };
@@ -788,9 +773,9 @@ const Sidebar = memo(function Sidebar({
 
   const noSearchMatches =
     searchQuery.trim().length > 0 &&
-    resolvedPinned.length === 0 &&
-    projectGroups.length === 0 &&
-    visibleStandalone.length === 0;
+    (!sidebarConfig.visibleSections.pinned || resolvedPinned.length === 0) &&
+    (!sidebarConfig.visibleSections.projects || projectGroups.length === 0) &&
+    (!sidebarConfig.visibleSections.sessions || standaloneFeed.length === 0);
 
   return (
     <div className="side-wrap" style={{ width }} aria-hidden={!visible}>
@@ -1056,7 +1041,7 @@ const Sidebar = memo(function Sidebar({
           </div>
         ) : null}
 
-        {/* Customizable Scrollable Body — Sections only render when they have data */}
+        {/* Keep section actions available even when a list is empty. */}
         <nav className="side-scroll" aria-label={dict.sidebarNavLabel}>
           {sidebarConfig.sectionOrder.map((secId) => {
             if (!sidebarConfig.visibleSections[secId]) return null;
@@ -1125,24 +1110,16 @@ const Sidebar = memo(function Sidebar({
               );
             }
 
-            // Standalone Sessions section — only rendered when there is data
-            if (visibleStandalone.length === 0) return null;
             return (
-              <div className="side-sec" key="sessions">
-                <div className="sec-hdr">{dict.sectionSessions}</div>
-                <div className="sec-list">
-                  {visibleStandalone.map((item) => renderFeedRow(item))}
-                  {hasMoreStandalone ? (
-                    <button
-                      type="button"
-                      className="side-show-more"
-                      onClick={() => setSessionsExpanded((v) => !v)}
-                    >
-                      {sessionsExpanded ? dict.showLess : dict.showMore}
-                    </button>
-                  ) : null}
-                </div>
-              </div>
+              <SidebarChats key="sessions" dict={dict} items={standaloneFeed}
+                visible={visible} query={searchQuery.trim()} limit={sidebarConfig.recentsLimit}
+                showGenerated={sidebarConfig.includeGeneratedInRecents}
+                onToggleGenerated={() => {
+                  onRecentsFilterChange('all');
+                  onUpdateSidebarConfig({ includeGeneratedInRecents: !sidebarConfig.includeGeneratedInRecents });
+                }}
+                onNew={newStandaloneChat} renderThread={renderFeedRow}
+              />
             );
           })}
 

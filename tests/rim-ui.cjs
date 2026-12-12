@@ -6,6 +6,7 @@ const { join, resolve } = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
 
 const out = resolve('.test-build', 'ui');
+const renderer = resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html');
 mkdirSync(out, { recursive: true });
 app.disableHardwareAcceleration();
 app.setPath('userData', join(out, 'rim-profile'));
@@ -13,7 +14,7 @@ app.setPath('userData', join(out, 'rim-profile'));
 // Runs in the renderer. Find the actual CSS path coordinates without assuming where
 // Chromium starts the inset path or how far its corner arcs extend.
 function locateGlow() {
-  const glow = document.querySelector('.composer-shell > .composer-rim-track > .rim-mask > .rim-glow');
+  const glow = document.querySelector('.composer > .composer-rim-track > .rim-mask > .rim-glow');
   const mask = glow.parentElement;
   const rect = mask.getBoundingClientRect();
   const radius = parseFloat(getComputedStyle(mask).borderTopRightRadius);
@@ -79,6 +80,50 @@ function checkFalloff(sample, { top, span }, name) {
   return peak;
 }
 
+function controls(page) {
+  const run = source => page.executeJavaScript(source);
+  const until = async condition => {
+    for (let i = 0; i < 100; i++) {
+      if (await run(condition)) return;
+      await wait(30);
+    }
+    throw Error('Timeout: ' + condition);
+  };
+  const checkTiming = async () => {
+    const timing = await run(`(() => {
+      const style = getComputedStyle(document.querySelector('.rim-glow'));
+      return [style.animationDuration, style.animationTimingFunction, style.animationIterationCount, style.animationPlayState];
+    })()`);
+    assert.deepEqual(timing, ['36s', 'linear', 'infinite', 'running']);
+  };
+  return { run, until, checkTiming };
+}
+
+async function verifyPreferences() {
+  // Skip the chat fixture here: it seeds new preferences on every page load.
+  const win = new BrowserWindow({
+    show: false, webPreferences: { partition: 'rim-settings', offscreen: true, backgroundThrottling: false },
+  });
+  const { run, until, checkTiming } = controls(win.webContents);
+  const load = async () => {
+    await win.loadFile(renderer);
+    await until("!!document.querySelector('.composer-shell')");
+  };
+  try {
+    await load();
+    const enabled = "!!document.querySelector('.rim-glow')";
+    assert.equal(await run(enabled), await run("!matchMedia('(prefers-reduced-motion: reduce)').matches"));
+    await run("localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({composerRimGlow:true, rimSpeed:'brisk'}))");
+    await load();
+    await checkTiming();
+    await run("localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({composerRimGlow:false, rimSpeed:'medium'}))");
+    await load();
+    assert.equal(await run(enabled), false);
+  } finally {
+    win.destroy();
+  }
+}
+
 async function verify(dark) {
   const win = new BrowserWindow({
     show: false, frame: false, width: 1180, height: 800, useContentSize: true,
@@ -88,14 +133,7 @@ async function verify(dark) {
     },
   });
   const page = win.webContents;
-  const run = source => page.executeJavaScript(source);
-  const until = async condition => {
-    for (let i = 0; i < 100; i++) {
-      if (await run(condition)) return;
-      await wait(30);
-    }
-    throw Error('Timeout: ' + condition);
-  };
+  const { run, until, checkTiming } = controls(page);
   const capture = async (name, point) => {
     await run("document.querySelector('.composer-rim-track').style.visibility = '" + (point ? 'visible' : 'hidden') + "'");
     if (point) await run("document.querySelector('.rim-glow').style.setProperty('offset-distance', '" + point.distance + "%', 'important')");
@@ -112,6 +150,7 @@ async function verify(dark) {
     const name = 'rim-' + surface + (dark ? '-dark' : '-light');
     await until("!!document.querySelector('.rim-glow')");
     await run("document.querySelector('.composer textarea').focus(); void 0");
+    await checkTiming();
     const progress = "getComputedStyle(document.querySelector('.rim-glow')).offsetDistance";
     const initial = await run(progress);
     await until(progress + ' !== ' + JSON.stringify(initial));
@@ -129,13 +168,25 @@ async function verify(dark) {
       assert.ok(sample(point.x, point.y) > peak * .35, name + ' vanished at ' + position);
       assert.ok(sample(path.top.x, path.top.y) < peak * .12, name + ' left a bright trail at center');
     }
+    if (surface === 'chat') {
+      await run("document.querySelector('.usage-trigger').click()");
+      await until("!!document.querySelector('.usage-pop')");
+      const hidden = await capture(name + '-panel-off');
+      const lit = await capture(name + '-panel-on', path.top);
+      assert.ok(difference(hidden, lit, path)(path.top.x, path.top.y) < 4, name + ' light crosses the usage panel');
+    }
   };
   try {
-    await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
+    await win.loadFile(renderer);
     await until("document.querySelectorAll('.thread').length === 4");
     await measure('home');
     await run("[...document.querySelectorAll('.thread')].find(el => el.innerText.includes('检查项目')).click()");
     await until("!!document.querySelector('.msg-assistant .md')");
+    await run("fixture.event('meta', { meta: { status: 'running' } })");
+    await until("!!document.querySelector('.composer-shell.is-running .rim-glow')");
+    await checkTiming();
+    await run("fixture.event('meta', { meta: { status: 'idle' } })");
+    await until("!document.querySelector('.composer-shell.is-running')");
     await measure('chat');
   } finally {
     win.destroy();
@@ -144,6 +195,7 @@ async function verify(dark) {
 
 app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
+  await verifyPreferences();
   await verify(true);
   await verify(false);
   console.log('Composer rim checks passed');

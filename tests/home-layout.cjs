@@ -94,7 +94,7 @@ async function verify() {
     })()`);
     assert.deepEqual(layout.hidden, [], JSON.stringify(layout));
     assert.deepEqual(layout.overflow, [], 'Only the attachment strip should scroll horizontally');
-    assert.ok(Math.abs(layout.offset) <= 2 && layout.gap >= -1 && layout.gap <= 52, JSON.stringify(layout));
+    assert.ok(Math.abs(layout.offset) <= 2 && layout.gap >= 10 && layout.gap <= 16, JSON.stringify(layout));
     return layout.gap;
   };
 

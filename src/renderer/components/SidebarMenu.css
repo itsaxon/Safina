@@ -21,7 +21,7 @@
   background: var(--bg-active);
 }
 
-.proj-head .proj-heading {
+.sidebar-section-head .sec-hdr {
   flex: 1;
   align-self: stretch;
   display: flex;
@@ -31,22 +31,22 @@
   text-align: left;
 }
 
-.proj-head .proj-heading:hover { color: var(--text-1); }
-.proj-head .proj-heading[aria-expanded='false'] svg { transform: rotate(-90deg); }
+.sidebar-section-head .sec-hdr:hover { color: var(--text-1); }
+.sidebar-section-head .sec-hdr[aria-expanded='false'] svg { transform: rotate(-90deg); }
 
-.proj-head :is(.icon-btn, .proj-heading svg) {
+.sidebar-section-head :is(.icon-btn, .sec-hdr svg) {
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms ease-out, transform 120ms ease-out;
 }
 
-.proj-head:is(:hover, :has(:focus-visible), [data-open='true']) :is(.icon-btn, .proj-heading svg) {
+.sidebar-section-head:is(:hover, :has(:focus-visible), [data-open='true']) :is(.icon-btn, .sec-hdr svg) {
   opacity: 1;
   pointer-events: auto;
 }
 
-@media (hover: none) {
-  .proj-head :is(.icon-btn, .proj-heading svg) { opacity: 1; pointer-events: auto; }
+@media (hover: none), (any-pointer: coarse) {
+  .sidebar-section-head :is(.icon-btn, .sec-hdr svg) { opacity: 1; pointer-events: auto; }
 }
 
 .proj-list button[draggable='true'] { cursor: grab; }

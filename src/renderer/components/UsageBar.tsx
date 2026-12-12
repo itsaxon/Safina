@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef, useState } from 'react';
-import { Database, Gauge, Minimize2 } from 'lucide-react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
+import { Layers2, Minimize2 } from 'lucide-react';
 import type { SessionStats } from '@shared/types';
 import type { Dict } from '../i18n';
 import { formatCost, formatTokens } from '../utils';
@@ -10,7 +10,7 @@ function ContextRing({ percent }: { percent: number }) {
   const c = 2 * Math.PI * r;
   const offset = c * (1 - clamped / 100);
   const strokeColor =
-    clamped >= 88 ? 'var(--err)' : clamped >= 70 ? 'var(--warn)' : 'var(--text-1)';
+    clamped >= 88 ? 'var(--err)' : clamped >= 70 ? 'var(--warn)' : 'var(--run)';
   return (
     <svg width="14" height="14" viewBox="0 0 15 15" aria-hidden="true">
       <circle
@@ -60,10 +60,19 @@ const UsageBar = memo(function UsageBar({
 }: UsageBarProps) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const hasData =
+    stats !== null &&
+    (stats.tokens.total > 0 || stats.userMessages > 0 || stats.toolCalls > 0 || stats.cost > 0);
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (event: MouseEvent) => {
+    if (!hasData) {
+      setOpen(false);
+      return;
+    }
+    const dismissOutside = (event: Event) => {
       if (wrapRef.current && event.target instanceof Node && !wrapRef.current.contains(event.target)) {
         setOpen(false);
       }
@@ -74,36 +83,32 @@ const UsageBar = memo(function UsageBar({
         event.preventDefault();
         event.stopPropagation();
         setOpen(false);
+        triggerRef.current?.focus({ preventScroll: true });
       }
     };
-    document.addEventListener('mousedown', onDown, true);
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('focusin', dismissOutside, true);
     document.addEventListener('keydown', onKey, true);
     return () => {
-      document.removeEventListener('mousedown', onDown, true);
+      document.removeEventListener('pointerdown', dismissOutside, true);
+      document.removeEventListener('focusin', dismissOutside, true);
       document.removeEventListener('keydown', onKey, true);
     };
-  }, [open]);
+  }, [open, hasData]);
 
   const liveSpeed = running && tokPerSec && tokPerSec > 0 ? Math.round(tokPerSec) : null;
   const averageSpeed = Math.round(avgTokPerSec || stats?.avgTokPerSec || 0);
   const displaySpeed = liveSpeed || averageSpeed || Math.round(tokPerSec || 0);
   const speedLabel = liveSpeed ? dict.usageLiveSpeed : averageSpeed ? dict.usageAvgSpeed : dict.usageThroughput;
 
-  const hasData =
-    stats !== null &&
-    (stats.tokens.total > 0 || stats.userMessages > 0 || stats.toolCalls > 0 || stats.cost > 0);
-
   if (!hasData) {
-    return (
-      <div className="usage-strip num">
-        <span className="usage-quiet">
-          {displaySpeed ? `${displaySpeed} tok/s` : dict.usageUnavailable}
-        </span>
-      </div>
-    );
+    return displaySpeed ? (
+      <span className="composer-usage num" title={speedLabel}>{displaySpeed} tok/s</span>
+    ) : null;
   }
 
   // A single user turn can contain many assistant messages while tools run.
+  const total = formatTokens(stats.tokens.total);
   const turns = stats.userMessages;
   const steps = stats.toolCalls;
   const totalIn = stats.tokens.input + stats.tokens.cacheRead + stats.tokens.cacheWrite;
@@ -126,10 +131,48 @@ const UsageBar = memo(function UsageBar({
     setOpen((v) => !v);
   };
 
+  const summary = [
+    dict.usageTitle,
+    `${dict.usageTotalTokens} ${total}`,
+    ctxPct !== null && `${dict.usageContextWindow} ${ctxPct}%`,
+    displaySpeed > 0 && `${speedLabel} ${displaySpeed} tok/s`,
+  ].filter(Boolean).join(' · ');
+
   return (
     <div className="composer-usage" ref={wrapRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="usage-trigger num"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        aria-label={summary}
+        aria-haspopup="dialog"
+        title={summary}
+      >
+        <span className="usage-tokens">
+          <Layers2 size={13} aria-hidden="true" />
+          <span>{total}</span>
+        </span>
+        {ctxPct !== null && (
+          <span className="usage-context">
+            <ContextRing percent={ctxPct} />
+            <span>{ctxPct}%</span>
+          </span>
+        )}
+        {displaySpeed > 0 && (
+          <span className="usage-speed">
+            <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">
+              <path d="M2 6v2M5 4v6M8 1.5v11M11 5v4M14 3v8" stroke="currentColor"
+                strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            <span>{displaySpeed} <span className="usage-unit">tok/s</span></span>
+          </span>
+        )}
+      </button>
       {open ? (
-        <div className="usage-pop" role="dialog" aria-label={dict.usageTitle}>
+        <div className="usage-pop" id={panelId} role="dialog" aria-label={dict.usageTitle}>
           <div className="pop-head">
             <span className="pop-title">{dict.usageTitle}</span>
             <span className="pop-sub num">{dict.usageTurnsSteps(turns, steps)}</span>
@@ -191,24 +234,18 @@ const UsageBar = memo(function UsageBar({
           </div>
 
           <div className="pop-foot num">
-            <span>
-              {displaySpeed ? (
-                <>
-                  {speedLabel}{' '}
-                  <strong>{displaySpeed} tok/s</strong>
-                  {liveSpeed && averageSpeed > 0 && averageSpeed !== displaySpeed ? (
-                    <>
-                      {' · '}
-                      {dict.usageAvgSpeed} <strong>{averageSpeed} tok/s</strong>
-                    </>
-                  ) : null}
-                </>
-              ) : (
-                <>
-                  {dict.usageTotal} <strong>{formatTokens(stats.tokens.total)}</strong>
-                </>
-              )}
-            </span>
+            <span>{dict.usageTotalTokens} <strong>{total}</strong></span>
+            {displaySpeed > 0 && (
+              <span>
+                {speedLabel} <strong>{displaySpeed} tok/s</strong>
+                {liveSpeed && averageSpeed > 0 && averageSpeed !== displaySpeed ? (
+                  <>
+                    {' · '}
+                    {dict.usageAvgSpeed} <strong>{averageSpeed} tok/s</strong>
+                  </>
+                ) : null}
+              </span>
+            )}
             <span>
               {dict.usageThisSession} <strong>{formatCost(stats.cost)}</strong>
               {totalCostAllSessions > stats.cost ? (
@@ -221,49 +258,6 @@ const UsageBar = memo(function UsageBar({
           </div>
         </div>
       ) : null}
-
-      <div className="usage-strip num">
-        <button
-          type="button"
-          className={`usage-trigger${open ? ' open' : ''}`}
-          onClick={toggle}
-          aria-expanded={open}
-          aria-label={dict.usageTitle}
-          aria-haspopup="dialog"
-          title={dict.usageTitle}
-        >
-          <span className="u-seg">
-            <Database size={11} />
-            <span>{formatTokens(stats.tokens.total)}</span>
-          </span>
-          {ctxPct !== null ? (
-            <>
-              <span className="u-div" aria-hidden="true" />
-              <span className="u-seg" title={dict.usageContextWindow}>
-                <ContextRing percent={ctxPct} />
-                <span className="u-hi">{ctxPct}%</span>
-              </span>
-            </>
-          ) : null}
-          {displaySpeed ? (
-            <>
-              <span className="u-div" aria-hidden="true" />
-              <span className="u-seg" title={speedLabel}>
-                <Gauge size={11} />
-                <span>{displaySpeed} tok/s</span>
-              </span>
-            </>
-          ) : null}
-          {stats.cost > 0 ? (
-            <>
-              <span className="u-div" aria-hidden="true" />
-              <span className="u-seg">
-                <span className="u-hi">{formatCost(stats.cost)}</span>
-              </span>
-            </>
-          ) : null}
-        </button>
-      </div>
     </div>
   );
 });

@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import type { PiCommandInfo, SessionQueue, WorkspaceFileEntry } from '@shared/types';
 import type { Dict } from '../i18n';
-import type { DraftImage, ModelMenuState, RimSpeed, RunningSubmitMode, SendKeyMode } from '../ui-types';
+import type { DraftImage, ModelMenuState, RunningSubmitMode, SendKeyMode } from '../ui-types';
 import { ModelThinkingPicker } from './Pickers';
 
 const MAX_TEXTAREA_HEIGHT = 220;
@@ -85,7 +85,7 @@ type ComposerProps = {
   running?: boolean;
   placeholder: string;
   dict: Dict;
-  bottomSlot?: ReactNode;
+  usageSlot?: ReactNode;
   showModelPicker?: boolean;
   switchingModel?: boolean;
   modelValue?: string;
@@ -101,7 +101,6 @@ type ComposerProps = {
   onRequestCommands?(): void;
   onStudioCommand?(name: string): void;
   rimGlowEnabled?: boolean;
-  rimSpeed?: RimSpeed;
   sendKeyMode?: SendKeyMode;
   runningSubmitMode?: RunningSubmitMode;
   variant?: 'standard' | 'home-card';
@@ -130,7 +129,6 @@ const Composer = memo(
     const [paletteDismissed, setPaletteDismissed] = useState(false);
 
     const rimGlowEnabled = props.rimGlowEnabled === true;
-    const rimSpeed: RimSpeed = props.rimSpeed ?? 'gentle';
     const sendKeyMode: SendKeyMode = props.sendKeyMode ?? 'enter';
     const runningSubmitMode: RunningSubmitMode = props.runningSubmitMode ?? 'steer';
     const isHomeCard = props.variant === 'home-card';
@@ -609,6 +607,11 @@ const Composer = memo(
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
+        {rimGlowEnabled && (
+          <div className="composer-rim-track" aria-hidden="true">
+            <div className="rim-mask"><div className="rim-glow" /></div>
+          </div>
+        )}
         {images.length > 0 ? (
           <div
             ref={attachStripRef}
@@ -726,7 +729,7 @@ const Composer = memo(
               <AtSign size={16} /><span>{props.dict.fileMentionHeader}</span>
             </button>
           )}
-          <span className="comp-sp" />
+          <div className="comp-sp">{props.usageSlot}</div>
 
           {picker}
           {props.running ? (
@@ -736,6 +739,7 @@ const Composer = memo(
                   type="button"
                   className={queueFirst ? 'steer-btn' : 'queue-btn'}
                   onClick={() => props.onFollowUp?.(props.value)}
+                  aria-label={props.dict.followUp}
                   title={`${props.dict.followUpTitle} (${queueFirst ? primaryKey : secondaryKey})`}
                 >
                   {queueFirst ? <CornerDownLeft size={12} /> : <ListPlus size={12.5} />}
@@ -747,6 +751,7 @@ const Composer = memo(
                   type="button"
                   className={queueFirst ? 'queue-btn' : 'steer-btn'}
                   onClick={() => props.onSteer?.(props.value)}
+                  aria-label={props.dict.steer}
                   title={`${props.dict.steerTitle} (${queueFirst ? secondaryKey : primaryKey})`}
                 >
                   {queueFirst ? <ListPlus size={12.5} /> : <CornerDownLeft size={12} />}
@@ -783,7 +788,6 @@ const Composer = memo(
 
     const shellClasses = [
       'composer-shell',
-      rimGlowEnabled ? `is-beam rim-${rimSpeed}` : '',
       focused ? 'is-focused' : '',
       props.running ? 'is-running' : '',
       dragging ? 'is-dragging' : '',
@@ -902,15 +906,7 @@ const Composer = memo(
           </div>
         ) : null}
 
-        <div className={shellClasses}>
-          {rimGlowEnabled && (
-            <div className="composer-rim-track" aria-hidden="true">
-              <div className="rim-mask"><div className="rim-glow" /></div>
-            </div>
-          )}
-          {composerInner}
-        </div>
-        {props.bottomSlot}
+        <div className={shellClasses}>{composerInner}</div>
       </div>
     );
   }),

@@ -1,7 +1,7 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Plus, SlidersHorizontal, SquarePen } from 'lucide-react';
 import './SidebarMenu.css';
 
 type Action = {
@@ -10,6 +10,7 @@ type Action = {
   icon: ReactNode;
   divider?: boolean;
   checked?: boolean;
+  checkbox?: boolean;
   onSelect?: () => void;
   children?: Action[];
 };
@@ -22,7 +23,53 @@ type Props = {
   onClose(): void;
 };
 
-// Both menus escape the scrolling rail. The two panels touch so the pointer
+type HeaderProps = {
+  section: 'proj' | 'chat';
+  label: string;
+  menuLabel: string;
+  createLabel: string;
+  visible: boolean;
+  searching: boolean;
+  folded: boolean;
+  onToggle(): void;
+  onCreate(): void;
+  items: Action[];
+};
+
+export function SidebarSectionHeader({
+  section, label, menuLabel, createLabel, visible, searching, folded, onToggle, onCreate, items,
+}: HeaderProps) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => setOpen(false), [visible, searching]);
+
+  return (
+    <div className={`sec-hdr-row sidebar-section-head ${section}-head`} data-open={open}>
+      <button type="button" className={`sec-hdr ${section}-heading`} aria-expanded={!folded} onClick={onToggle}>
+        {label}<ChevronDown size={13} />
+      </button>
+      <button type="button" className={`icon-btn sm ${section}-options`} ref={trigger}
+        title={menuLabel} aria-label={menuLabel} aria-haspopup="menu" aria-expanded={open}
+        onKeyDown={event => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+        onClick={() => setOpen(value => !value)}>
+        <SlidersHorizontal size={15} />
+      </button>
+      <button type="button" className={`icon-btn sm ${section}-create`}
+        title={createLabel} aria-label={createLabel} onClick={onCreate}>
+        {section === 'proj' ? <Plus size={17} /> : <SquarePen size={15} />}
+      </button>
+      {open && <SidebarMenu anchor={trigger} placement="below" label={menuLabel}
+        onClose={() => setOpen(false)} items={items} />}
+    </div>
+  );
+}
+
+// Menus escape the scrolling rail. The two panels touch so the pointer
 // can cross to the submenu without leaving the active row.
 export function SidebarMenu({ anchor, placement, label, items, onClose }: Props) {
   const panel = useRef<HTMLDivElement>(null);
@@ -43,7 +90,8 @@ export function SidebarMenu({ anchor, placement, label, items, onClose }: Props)
       ? below : rect.top - el.offsetHeight - 4;
     el.style.left = Math.max(8, Math.min(left, innerWidth - el.offsetWidth - 8)) + 'px';
     el.style.top = Math.max(8, Math.min(top, innerHeight - el.offsetHeight - 8)) + 'px';
-    el.querySelector('button')?.focus({ preventScroll: true });
+    const selected = el.querySelector<HTMLButtonElement>(':scope > [role="menuitemradio"][aria-checked="true"]');
+    (selected ?? el.querySelector('button'))?.focus({ preventScroll: true });
 
     const outside = (event: Event) => {
       if (event.target instanceof Node && !el.contains(event.target) && !anchor.current?.contains(event.target)) {
@@ -116,7 +164,8 @@ export function SidebarMenu({ anchor, placement, label, items, onClose }: Props)
       <Fragment key={item.id}>
         {item.divider && <hr />}
         <button
-          type="button" role={item.checked == null ? 'menuitem' : 'menuitemradio'} tabIndex={-1}
+          type="button" tabIndex={-1}
+          role={item.checkbox ? 'menuitemcheckbox' : item.checked == null ? 'menuitem' : 'menuitemradio'}
           data-action={item.id} aria-checked={item.checked}
           aria-haspopup={item.children ? 'menu' : undefined}
           aria-expanded={item.children ? expanded : undefined}

@@ -37,14 +37,12 @@ export type SessionTelemetry = {
   avgTokPerSec?: number;
 };
 
-export type RimSpeed = 'gentle' | 'medium' | 'brisk';
 export type ChatFontSize = 'compact' | 'standard' | 'relaxed';
 export type SendKeyMode = 'enter' | 'ctrl-enter';
 export type RunningSubmitMode = 'steer' | 'follow-up';
 
 export type AppPrefs = {
   composerRimGlow: boolean;
-  rimSpeed: RimSpeed;
   chatFontSize: ChatFontSize;
   sendKey: SendKeyMode;
   runningSubmit: RunningSubmitMode;
@@ -55,7 +53,6 @@ export type AppPrefs = {
 
 export const DEFAULT_APP_PREFS: AppPrefs = {
   composerRimGlow: typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches,
-  rimSpeed: 'gentle',
   chatFontSize: 'standard',
   sendKey: 'enter',
   runningSubmit: 'steer',

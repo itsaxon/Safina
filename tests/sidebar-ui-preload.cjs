@@ -1,9 +1,16 @@
 const { contextBridge } = require('electron');
 const homeDir = 'C:/Demo';
 localStorage.setItem('pi-studio:workspaces', JSON.stringify([homeDir + '/safina']));
-const session = (id, cwd, name, lastActiveAt) => ({
-  id, name, cwd: homeDir + '/' + cwd, createdAt: 1, lastActiveAt, status: 'idle',
+const session = (id, cwd, name, lastActiveAt, createdAt = 1) => ({
+  id, name, cwd: cwd ? homeDir + '/' + cwd : homeDir, createdAt, lastActiveAt, status: 'idle',
 });
+const chats = localStorage.getItem('fixture-chats') ? [
+  session('e', '', '对比两种设计方案', 900, 100),
+  { ...session('f', '', '整理旅行计划', 800, 500), artifacts: [
+    { id: 'f:plan', sessionId: 'f', cwd: homeDir, title: '行程表', kind: 'doc', createdAt: 700 },
+  ] },
+  session('g', '', '每周阅读摘要', 600, 400),
+] : [];
 
 localStorage.setItem('pi-studio:theme', 'dark');
 localStorage.setItem('pi-studio:locale', 'zh');
@@ -20,6 +27,7 @@ contextBridge.exposeInMainWorld('pi', {
     session('b', 'daily-chat', '阅读清单', 200),
     session('c', 'safina', '准备发布日志', 100),
     session('d', 'gallery', '整理摄影素材', 300),
+    ...chats,
   ]), 75)),
   pickFolder: async () => homeDir + '/sketchbook',
   onEvent: () => () => {},

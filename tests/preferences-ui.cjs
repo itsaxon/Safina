@@ -133,14 +133,18 @@ async function verify() {
 
     await run("$('#st-tab-appearance').click()");
     await until("!!$('.st-preset-trigger')");
-    const rimToggle = "all('.st-row').find(row => row.innerText.includes('输入框边框动效')).querySelector('input')";
+    const rimToggle = "$('input[name=composerRimGlow]')";
+    const storedPrefs = "JSON.parse(localStorage.getItem('pi-studio:prefs-v2'))";
+    assert.equal(await run(rimToggle + ".closest('.st-card').querySelectorAll('input, button').length"), 1);
     await run(rimToggle + ".click()");
-    await until("!$('.composer-rim-track')");
+    await until("!$('.composer-rim-track') && " + storedPrefs + ".composerRimGlow === false");
     await run(rimToggle + ".click()");
-    await until("!!$('.composer-rim-track')");
-    const speed = await run("parseFloat(getComputedStyle($('.rim-glow')).animationDuration)");
-    await run("all('.seg-opt').find(btn => btn.textContent === '轻快').click()");
-    await until("parseFloat(getComputedStyle($('.rim-glow')).animationDuration) < " + speed);
+    await until("!!$('.rim-glow') && " + storedPrefs + ".composerRimGlow === true");
+    assert.equal(await run("getComputedStyle($('.rim-glow')).animationDuration"), '36s');
+    assert.equal(await run(storedPrefs + ".rimSpeed"), undefined);
+    await run(rimToggle + ".scrollIntoView({block:'center'})");
+    await snap('settings-motion');
+    await run("$('.st-preset-trigger').scrollIntoView({block:'center'})");
     await run("$('.st-preset-trigger').click()");
     await until("!!$('.ui-select-pop')");
     await snap('settings-themes');

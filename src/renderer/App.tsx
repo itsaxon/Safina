@@ -235,11 +235,6 @@ function loadAppPrefs(): AppPrefs {
           ...(typeof parsed.composerRimGlow === 'boolean'
             ? { composerRimGlow: parsed.composerRimGlow }
             : {}),
-          ...(parsed.rimSpeed === 'gentle' ||
-          parsed.rimSpeed === 'medium' ||
-          parsed.rimSpeed === 'brisk'
-            ? { rimSpeed: parsed.rimSpeed }
-            : {}),
           ...(parsed.chatFontSize === 'compact' ||
           parsed.chatFontSize === 'standard' ||
           parsed.chatFontSize === 'relaxed'
@@ -2588,13 +2583,12 @@ export default function App() {
                     onRequestCommands={handleRequestCommands}
                     onStudioCommand={handleStudioCommand}
                     rimGlowEnabled={prefs.composerRimGlow}
-                    rimSpeed={prefs.rimSpeed}
                     sendKeyMode={prefs.sendKey}
                     runningSubmitMode={prefs.runningSubmit}
                     suggestion={activeSuggestion}
                     onAcceptSuggestion={handleAcceptSuggestion}
                     onDismissSuggestion={handleDismissSuggestion}
-                    bottomSlot={
+                    usageSlot={
                       <UsageBar
                         stats={activeTelemetry?.stats ?? null}
                         tokPerSec={activeTelemetry?.lastTokPerSec}

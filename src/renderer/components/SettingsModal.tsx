@@ -30,7 +30,7 @@ import type { Dict, Locale } from '../i18n';
 import SafinaLogo from './SafinaLogo';
 import { thinkingDescription, thinkingLabel } from '../i18n';
 import type { Appearance, ThemeMode } from '../theme';
-import type { AppPrefs, ChatFontSize, ModelMenuState, RimSpeed, RuntimeInfo } from '../ui-types';
+import type { AppPrefs, ChatFontSize, ModelMenuState, RuntimeInfo } from '../ui-types';
 import { errorText, modelRef } from '../utils';
 import { findModel } from '../model-catalog';
 import { Dropdown } from './Dropdown';
@@ -682,7 +682,7 @@ export default function SettingsModal({
                   </div>
                 </div>
 
-                <div className="st-group-title">{isZh ? '微光与动效' : 'Ambience & Motion'}</div>
+                <div className="st-group-title">{dict.motionSection}</div>
                 <div className="st-card">
                   <label className="st-row is-clickable">
                     <div className="st-row-text">
@@ -692,39 +692,11 @@ export default function SettingsModal({
                     <input
                       type="checkbox"
                       className="switch-input"
+                      name="composerRimGlow"
                       checked={prefs.composerRimGlow}
                       onChange={(e) => onPrefsChange({ composerRimGlow: e.target.checked })}
                     />
                   </label>
-
-                  {prefs.composerRimGlow ? (
-                    <div className="st-row">
-                      <div className="st-row-text">
-                        <div className="st-row-title">{isZh ? '动效速度' : 'Rim light speed'}</div>
-                        <div className="st-row-desc">
-                          {isZh ? '调整边框光晕的移动速度' : 'Adjust how slowly the rim light travels'}
-                        </div>
-                      </div>
-                      <div className="seg-ctrl">
-                        {(
-                          [
-                            { id: 'gentle', label: isZh ? '舒缓' : 'Gentle' },
-                            { id: 'medium', label: isZh ? '适中' : 'Medium' },
-                            { id: 'brisk', label: isZh ? '轻快' : 'Brisk' },
-                          ] as Array<{ id: RimSpeed; label: string }>
-                        ).map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            className={`seg-opt${prefs.rimSpeed === opt.id ? ' active' : ''}`}
-                            onClick={() => onPrefsChange({ rimSpeed: opt.id })}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
                 </div>
               </div>
             ) : null}

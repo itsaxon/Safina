@@ -142,7 +142,6 @@ export default function HomeView({
             commands={commands}
             workspaceFiles={workspaceFiles}
             rimGlowEnabled={prefs.composerRimGlow}
-            rimSpeed={prefs.rimSpeed}
             sendKeyMode={prefs.sendKey}
             runningSubmitMode={prefs.runningSubmit}
             onRequestFiles={onRequestFiles}

@@ -43,6 +43,32 @@ async function verify(dark) {
     assert.notEqual(await run(offset), before);
     assert.equal(await run("all('.composer-rim-track .rim-glow').length"), 1);
   };
+  const checkToolbar = async () => {
+    const layout = await run(`(() => {
+      const box = selector => $(selector).getBoundingClientRect();
+      const shell = box('.composer-shell');
+      const trigger = box('.usage-trigger');
+      const send = box('.send-btn');
+      const controls = ['.pill-plus-btn', '.usage-trigger', '.mp-trigger', '.queue-btn', '.steer-btn', '.send-btn']
+        .filter(selector => $(selector));
+      const obscured = controls.filter(selector => {
+        const r = box(selector);
+        const center = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !$(selector).contains(center) || r.left < shell.left || r.right > shell.right;
+      });
+      return {
+        obscured, width: shell.width, gap: innerHeight - shell.bottom,
+        aligned: Math.abs(trigger.top + trigger.bottom - send.top - send.bottom) < 2,
+        between: box('.pill-plus-btn').right <= trigger.left && trigger.right <= box('.mp-trigger').left,
+        overflow: $('.comp-bar').scrollWidth - $('.comp-bar').clientWidth,
+        position: ((trigger.left + trigger.right) / 2 - shell.left) / shell.width,
+      };
+    })()`);
+    assert.deepEqual(layout.obscured, [], JSON.stringify(layout));
+    assert.ok(layout.aligned && layout.between && layout.overflow < 2, JSON.stringify(layout));
+    assert.ok(layout.gap >= 10 && layout.gap <= 16, JSON.stringify(layout));
+    return layout;
+  };
   const checkAvatar = async (scope) => {
     const selector = scope + ' .home-avatar img.is-' + (dark ? 'dark' : 'light');
     await until("$('" + selector + "')?.naturalWidth > 0");
@@ -124,10 +150,15 @@ async function verify(dark) {
     assert.equal(await run("$('.md').textContent.includes('我先')"), false);
     assert.equal(await run("document.documentElement.dataset.theme"), dark ? 'dark' : 'light');
     await until("$('.usage-trigger') !== null");
-    assert.ok(await run("$('.usage-trigger').getBoundingClientRect().top >= $('.composer-shell').getBoundingClientRect().bottom"));
+    const { position } = await checkToolbar();
+    assert.ok(position > .35 && position < .53, 'Position of the usage control: ' + position);
+    assert.deepEqual(await run("all('.usage-trigger > span').map(el => el.innerText)"), ['1.3k', '1%', '75 tok/s']);
     await run("$('.usage-trigger').click()");
     await until("$('.usage-pop') !== null");
-    await run("$('.usage-trigger').click()");
+    assert.ok(await run("$('.usage-pop').innerText.includes('$0.0010') && $('.usage-pop').innerText.includes('1.3k')"));
+    await snap(dark ? 'usage-dark' : 'usage');
+    await run("$('.usage-pop .compact-btn').focus(); press('Escape')");
+    await until("!$('.usage-pop') && document.activeElement === $('.usage-trigger')");
     await snap(dark ? 'chat-dark' : 'chat');
     assert.deepEqual(errors, []);
     await checkRim();
@@ -196,7 +227,44 @@ async function verify(dark) {
     assert.equal(await run("all('.attach-item').length"), 1);
     await run("$('.attach-remove').click()");
     await run("fixture.event('meta',{ meta: { status:'running' } })");
-    await until("$('.send-btn.is-stop') !== null");
+    await until("$('.send-btn.is-stop') && $('.queue-btn') && $('.steer-btn')");
+    await checkToolbar();
+    win.setContentSize(880, 580);
+    await until("Math.abs(innerWidth - 880) < 3 && Math.abs($('.main').clientHeight - 580) < 3");
+    await run(`
+      fixture.event('meta', { meta: { model:'demo/deepseek-v4.1-flash-1017-extended-context', thinking:'high' } });
+      fixture.event('stats', { stats: {
+        userMessages: 1, toolCalls: 3, cost: 0.003,
+        tokens: { total: 118432, input: 117900, output: 532, cacheRead: 0, cacheWrite: 0 },
+        contextUsage: { tokens: 118432, contextWindow: 128000, percent: 92.53 }, avgTokPerSec: 189,
+      } });
+    `);
+    await until("$('.mp-trigger').title.includes('extended-context') && $('.usage-context').innerText.includes('93%')");
+    await checkToolbar();
+    await snap('chat-running-narrow');
+    await run("$('.usage-trigger').click()");
+    await until("$('.usage-pop .compact-btn:disabled')");
+    await run("press('Escape')");
+    await until("!$('.usage-pop') && $('.send-btn.is-stop')");
+    win.setContentSize(1080, 800);
+    await until("Math.abs(innerWidth - 1080) < 3 && Math.abs($('.main').clientHeight - 800) < 3");
+    await run("$('.tb-acts button').click()");
+    await until("$('.wb-close') && $('.composer').clientWidth < 590");
+    await checkToolbar();
+    await run("$('.usage-trigger').click()");
+    await until("$('.usage-pop .compact-btn:disabled')");
+    assert.ok(await run(`(() => {
+      const panel = $('.usage-pop');
+      const r = panel.getBoundingClientRect();
+      return panel.scrollWidth <= panel.clientWidth && r.top >= $('.titlebar').getBoundingClientRect().bottom &&
+        r.right <= $('.wb').getBoundingClientRect().left && r.left >= $('.chat-column').getBoundingClientRect().left;
+    })()`));
+    await run("$('.composer textarea').focus(); $('.composer textarea').dispatchEvent(new FocusEvent('focusin',{bubbles:true}))");
+    await until("!$('.usage-pop')");
+    await run("$('.wb-close').click(); fixture.event('meta', {meta:{model:'demo/deepseek-v4.1-flash'}})");
+    await until("!$('.wb')");
+    win.setContentSize(1220, 800);
+    await until("Math.abs(innerWidth - 1220) < 3 && $('.composer').clientWidth >= 750");
     await run("$('.side-foot-settings').click()");
     await until("$('.modal-settings') !== null");
     await snap('settings');
