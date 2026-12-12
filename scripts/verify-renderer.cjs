@@ -124,7 +124,7 @@ async function verify() {
     await until('Safina home', `document.title.startsWith('Safina') &&
       document.querySelector('.side-brand-logo')?.naturalWidth > 0 &&
       document.querySelector('.home .composer textarea:not(:disabled)')?.clientWidth > 0 &&
-      document.querySelector('.home-toolbar .mp-trigger') && document.querySelector('.home-scope') &&
+      document.querySelector('.home-dock .mp-trigger') && document.querySelector('.home-scope') &&
       typeof window.pi?.tasks?.list === 'function'`);
     assert.equal(await evaluate('window.pi.tasks.list().then(items => items.length)'), 0,
       'Expected a new, empty smoke profile');

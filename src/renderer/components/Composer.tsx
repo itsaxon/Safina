@@ -20,7 +20,8 @@ import {
   ClipboardPaste,
   CornerDownLeft,
   FileCode2,
-  ArrowUpRight,
+  AtSign,
+  Send,
   ImagePlus,
   ListPlus,
   Plus,
@@ -103,7 +104,7 @@ type ComposerProps = {
   sendKeyMode?: SendKeyMode;
   runningSubmitMode?: RunningSubmitMode;
   variant?: 'standard' | 'home-card';
-  workspacePicker?: ReactNode;
+  canMentionFiles?: boolean;
   suggestion?: string | null;
   onAcceptSuggestion?(text: string): void;
   onDismissSuggestion?(): void;
@@ -205,7 +206,7 @@ const Composer = memo(
       const limit = Math.min(MAX_TEXTAREA_HEIGHT, window.innerHeight * 0.32);
       const height = element.scrollHeight;
       element.style.height = `${Math.min(height, limit)}px`;
-      element.style.overflowY = height > limit ? 'auto' : 'hidden';
+      element.style.overflowY = height > element.clientHeight ? 'auto' : 'hidden';
     }, []);
     useLayoutEffect(resizeInput, [props.value, props.disabled, resizeInput]);
     useLayoutEffect(() => {
@@ -331,11 +332,39 @@ const Composer = memo(
         if (el) {
           el.focus();
           el.setSelectionRange(nextPos, nextPos);
+          if (nextPos === el.value.length) el.scrollTop = el.scrollHeight;
         }
       });
     };
 
     const images = props.images ?? [];
+    const previousCount = useRef(images.length);
+    useLayoutEffect(() => {
+      const strip = attachStripRef.current;
+      if (strip && images.length > previousCount.current) {
+        strip.scrollLeft = strip.scrollWidth;
+      }
+      previousCount.current = images.length;
+    }, [images.length]);
+
+    const mentionFile = () => {
+      const el = textareaRef.current;
+      if (!el) return;
+      const start = el.selectionStart;
+      const prefix = props.value.slice(0, start);
+      const suffix = props.value.slice(el.selectionEnd);
+      const token = prefix && !/\s$/.test(prefix) ? ' @' : '@';
+      const pos = start + token.length;
+      props.onChange(prefix + token + (suffix && !/^\s/.test(suffix) ? ' ' : '') + suffix);
+      setPaletteDismissed(false);
+      setCursorPos(pos);
+      window.requestAnimationFrame(() => {
+        el.focus({ preventScroll: true });
+        el.setSelectionRange(pos, pos);
+        if (pos === el.value.length) el.scrollTop = el.scrollHeight;
+      });
+    };
+
     const activeSuggestion =
       !props.disabled && !props.running && !props.value && !images.length && props.suggestion?.trim()
         ? props.suggestion.trim()
@@ -578,7 +607,6 @@ const Composer = memo(
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
-        {isHomeCard && <div className="home-toolbar">{props.workspacePicker}{picker}</div>}
         {images.length > 0 ? (
           <div
             ref={attachStripRef}
@@ -636,8 +664,8 @@ const Composer = memo(
               />
               {isHomeCard ? (
                 <button type="button" className="home-image" onClick={() => fileInputRef.current?.click()}
-                  disabled={props.disabled} title={props.dict.attachImage}>
-                  <ImagePlus size={16} />{props.dict.plusAddImage}
+                  disabled={props.disabled} title={props.dict.attachImage} aria-label={props.dict.plusAddImage}>
+                  <ImagePlus size={17} /><span>{props.dict.plusAddImage}</span>
                 </button>
               ) : (
                 <div className="pill-plus-wrap" ref={plusMenuRef}>
@@ -689,9 +717,16 @@ const Composer = memo(
           ) : null}
 
 
+          {props.canMentionFiles && (
+            <button type="button" className="home-mention" disabled={props.disabled}
+              title={props.dict.fileMentionHeader} aria-label={props.dict.fileMentionHeader}
+              onClick={mentionFile}>
+              <AtSign size={16} /><span>{props.dict.fileMentionHeader}</span>
+            </button>
+          )}
           <span className="comp-sp" />
 
-          {!isHomeCard && picker}
+          {picker}
           {props.running ? (
             <>
               {canFollowUp ? (
@@ -737,7 +772,7 @@ const Composer = memo(
               title={`${isBashMode ? props.dict.bashHint : props.dict.send} (${primaryKey})`}
               aria-label={isBashMode ? props.dict.bashHint : props.dict.send}
             >
-              {isHomeCard ? <>{props.dict.send}<ArrowUpRight size={16} /></> : isBashMode ? <Terminal size={13.5} /> : <ArrowUp size={15} />}
+              {isHomeCard ? <Send size={16} strokeWidth={2.1} /> : isBashMode ? <Terminal size={13.5} /> : <ArrowUp size={15} />}
             </button>
           )}
         </div>
@@ -867,11 +902,9 @@ const Composer = memo(
 
         <div className={shellClasses}>
           {rimGlowEnabled && (
-            <svg className="composer-rim-track" aria-hidden="true" width="100%" height="100%">
-              <rect pathLength="100" />
-              <rect pathLength="100" />
-              <rect pathLength="100" />
-            </svg>
+            <div className="composer-rim-track" aria-hidden="true">
+              <div className="rim-mask"><div className="rim-glow" /></div>
+            </div>
           )}
           {composerInner}
         </div>

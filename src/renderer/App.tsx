@@ -2610,6 +2610,7 @@ export default function App() {
         ) : (
           <div className="home-workspace">
             <HomeView
+              onDismissWorkspace={rightSidebarVisible ? closeWorkspace : undefined}
               composerRef={homeComposerRef}
               draft={draft}
               images={draftImages}

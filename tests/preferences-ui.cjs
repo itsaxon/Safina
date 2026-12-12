@@ -83,6 +83,12 @@ async function verify() {
 
   try {
     await load();
+    // The idle button uses a tint. Check the full accent on an actionable draft.
+    assert.equal(await run("$('.home .send-btn').disabled"), true);
+    const idle = await run("colored('.home .send-btn', 'backgroundColor')");
+    await run("setInput('.home textarea', '主题预览')");
+    await until("!$('.home .send-btn').disabled && colored('.home .send-btn', 'backgroundColor') !== " + JSON.stringify(idle));
+    await wait(150);
     const original = await run("colored('.home .send-btn', 'backgroundColor')");
     await settings();
     await checkLayout();
@@ -132,9 +138,9 @@ async function verify() {
     await until("!$('.composer-rim-track')");
     await run(rimToggle + ".click()");
     await until("!!$('.composer-rim-track')");
-    const speed = await run("parseFloat(getComputedStyle($('.composer-rim-track rect')).animationDuration)");
+    const speed = await run("parseFloat(getComputedStyle($('.rim-glow')).animationDuration)");
     await run("all('.seg-opt').find(btn => btn.textContent === '轻快').click()");
-    await until("parseFloat(getComputedStyle($('.composer-rim-track rect')).animationDuration) < " + speed);
+    await until("parseFloat(getComputedStyle($('.rim-glow')).animationDuration) < " + speed);
     await run("$('.st-preset-trigger').click()");
     await until("!!$('.ui-select-pop')");
     await snap('settings-themes');

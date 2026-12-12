@@ -37,11 +37,11 @@ async function verify(dark) {
     fs.writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
   const checkRim = async () => {
-    const offset = "getComputedStyle($('.composer-rim-track rect')).strokeDashoffset";
+    const offset = "getComputedStyle($('.rim-glow')).offsetDistance";
     const before = await run(offset);
     await sleep(240);
     assert.notEqual(await run(offset), before);
-    assert.ok(await run("$('.composer-rim-track rect').getTotalLength() > $('.composer').clientWidth * 2"));
+    assert.equal(await run("all('.composer-rim-track .rim-glow').length"), 1);
   };
   const checkAvatar = async (scope) => {
     const selector = scope + ' .home-avatar img.is-' + (dark ? 'dark' : 'light');
