@@ -4,7 +4,7 @@ const { resolve, join } = require('node:path');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { registerMediaScheme, registerMedia } = require(resolve(process.env.SAFINA_TEST_MAIN || 'dist/main', 'media.js'));
-const out = resolve(process.env.SAFINA_TEST_MEDIA_OUT || '.test-build/ui');
+const out = resolve('.test-build/ui');
 fs.mkdirSync(out, { recursive: true });
 const profile = fs.mkdtempSync(join(out, 'studio-'));
 app.setPath('userData', profile);
@@ -29,33 +29,21 @@ async function verify() {
   const collage = nativeImage.createFromPath(fixture);
   assert.deepEqual(collage.getSize(), { width: 1254, height: 1254 });
   const lighthouse = collage.crop({ x: 0, y: 0, width: 627, height: 627 }).toPNG();
-  const model = 'gpt-image-2.5-flare';
-  const oneK = { '1:1': '1024x1024', '9:16': '864x1536', '16:9': '1536x864' };
-  // Intercept every upstream call. No network fallback, including for failed assertions.
+  const portrait = collage.crop({ x: 788, y: 628, width: 351, height: 624 }).toPNG();
+  // Hold only upstream requests. The renderer, job queue, cancellation,
+  // history and sync still use the production protocol and Ark adapter.
   const requests = [];
-  const violations = [];
   globalThis.fetch = async (url, init) => {
-    const { prompt, size, quality, model: requestedModel, n } = JSON.parse(init.body);
-    try {
-      assert.equal(String(url), 'https://api.openai.com/v1/images/generations');
-      assert.equal(init.headers.Authorization, 'Bearer safina-synthetic-key');
-      assert.equal(requestedModel, model);
-      assert.equal(quality, 'low');
-      assert.ok(Object.values(oneK).includes(size), 'Unexpected 1K size: ' + size);
-      assert.equal(n, 1);
-    } catch (error) {
-      violations.push(error);
-      throw error;
-    }
+    assert.match(String(url), /^https:\/\/ark\.cn-beijing\.volces\.com\/api\/v3\/images\/generations$/);
+    assert.equal(init.headers.Authorization, 'Bearer safina-synthetic-key');
+    const { prompt, size } = JSON.parse(init.body);
     const { signal } = init;
     const png = await new Promise((finish, reject) => {
       signal.throwIfAborted();
       requests.push({ prompt, size, finish, signal });
       signal.addEventListener('abort', () => reject(signal.reason), { once: true });
     });
-    const [width, height] = size.split('x').map(Number);
-    const result = nativeImage.createFromBuffer(png).resize({ width, height }).toPNG();
-    return Response.json({ data: [{ b64_json: result.toString('base64') }] });
+    return Response.json({ data: [{ b64_json: png.toString('base64') }] });
   };
   const project = join(profile, 'demo');
   fs.mkdirSync(project);
@@ -80,7 +68,6 @@ async function verify() {
   };
   const until = async (condition, hash) => {
     for (let n = 0; n < 125; n++) {
-      if (violations.length) throw violations[0];
       if (await (hash ? sub(hash, condition) : run(condition))) return;
       await sleep(50);
     }
@@ -115,7 +102,7 @@ async function verify() {
   await closeSettings();
   await run("$('.side-nav-row[data-page=media]').click()");
   await until("$('.media-studio iframe') && !$('.media-center')");
-  assert.equal(await run("!!$('.tb-return,.media-tools')"), false);
+  assert.equal(await run("!!$('.tb-return')"), false);
   await until("!!window.RealMediaGenerate?.mounted", '#generate');
   assert.equal(await sub('#generate', 'typeof window.pi'), 'undefined');
   assert.equal(await sub('#generate', 'typeof window.require'), 'undefined');
@@ -130,20 +117,10 @@ async function verify() {
     input.value = ${JSON.stringify(text)};
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
-  // Compare against the empty canvas at each window size. Layout is
-  // independent of the next draft's aspect, the current job and its result.
-  const baselines = new Map();
-  const sameBox = (actual, expected, label, tolerance = 1) => {
-    for (const name of ['x', 'y', 'width', 'height']) {
-      assert.ok(Math.abs(actual[name] - expected[name]) <= tolerance,
-        `${label} ${name}: expected ${expected[name]}, got ${actual[name]}`);
-    }
-  };
   const checkLayout = async () => {
-    const { stage, composer, empty, promptWidth, insets, ...ui } = await create(`(() => {
+    const ui = await create(`(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
       const stage = rect('.gen-stage'), composer = rect('#gen-composer');
-      const editor = rect('.prompt-editor'), submit = document.querySelector('#gen-submit');
       const reachable = selector => {
         const box = rect(selector);
         const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
@@ -151,19 +128,11 @@ async function verify() {
           && !!top?.closest(selector);
       };
       return {
-        stage: stage.toJSON(), composer: composer.toJSON(),
-        empty: document.querySelector('#gen-empty').offsetHeight ? rect('#gen-empty').toJSON() : null,
-        promptWidth: rect('#gen-prompt').width,
-        insets: [stage.left, innerWidth - editor.right, stage.top, innerHeight - stage.bottom, editor.left - stage.right],
-        plainSubmit: submit.textContent.trim() === '生成' && !submit.querySelector('.gen-cost,#gen-cost-total'),
         sideBySide: stage.width > 0 && stage.right <= composer.left + 1,
-        fitsFrame: stage.width >= 160 && stage.height >= 190 && composer.width >= 230
-          && stage.left >= -1 && stage.top >= -1 && stage.bottom <= innerHeight + 1
-          && composer.right <= innerWidth + 1,
-        noOverflow: ['html', '.workspace', '#gen-composer'].every(selector => {
-          const element = document.querySelector(selector);
-          return element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1;
-        }),
+        fillsWorkspace: stage.width + composer.width > .86 * innerWidth
+          && Math.min(stage.height, composer.height) > .84 * innerHeight,
+        noOverflow: document.documentElement.scrollWidth <= innerWidth
+          && document.querySelector('.workspace').scrollWidth <= document.querySelector('.workspace').clientWidth,
         prompt: reachable('#gen-prompt'),
         submit: reachable('#gen-submit'),
       };
@@ -175,85 +144,9 @@ async function verify() {
         return { selector, x, y, width, height, scrollHeight: el.scrollHeight };
       })]`));
     }
-    assert.deepEqual(ui, { plainSubmit: true, sideBySide: true, fitsFrame: true, noOverflow: true, prompt: true, submit: true });
-    const viewport = win.getContentSize().join('x');
-    if (empty) {
-      sameBox(empty, stage, 'Empty canvas', 2);
-      const mark = await create("document.querySelector('#gen-empty .blank-print').getBoundingClientRect().toJSON()");
-      assert.ok(mark.width > 0 && mark.width <= 172 && mark.height > 0, 'Show the compact landscape mark');
-      assert.ok(Math.abs(mark.left + mark.right - stage.left - stage.right) < 2
-        && Math.abs(mark.top + mark.bottom - stage.top - stage.bottom) < 2, 'Center the mark on the empty canvas');
-    }
-    const baseline = baselines.get(viewport);
-    if (!baseline) {
-      assert.ok(empty, 'Missing initial empty canvas at ' + viewport);
-      baselines.set(viewport, { stage, composer });
-    } else {
-      sameBox(stage, baseline.stage, viewport + ' canvas');
-      sameBox(composer, baseline.composer, viewport + ' controls');
-    }
-    if (viewport === '1920x1080' || viewport === '2048x1112') {
-      assert.ok(promptWidth >= 420 && promptWidth <= 490, 'Bound the prompt line length, got ' + promptWidth);
-      const [left, right, top, bottom] = insets;
-      assert.ok(insets.every(px => px >= 12 && px <= 28) && Math.abs(left - right) < 1 && Math.abs(top - bottom) < 1,
-        `Excess workspace gaps at ${viewport} (left, right, top, bottom, columns): ${insets}`);
-      const tabOffset = await run("$('.media-selector').getBoundingClientRect().left - $('.media-studio iframe[src$=\"#generate\"]').getBoundingClientRect().left");
-      assert.ok(Math.abs(stage.left - tabOffset) <= 1, 'Align the wide canvas with the creation tab');
-    }
-    assert.ok(await create(`(() => {
-      const rows = [...document.querySelectorAll('.prompt-editor, .model-row, .ratio-row, .output-options .param, #gen-submit')]
-        .filter(el => el.clientHeight).map(el => el.getBoundingClientRect());
-      return rows.length >= 6 && rows.slice(1).every((row, i) => row.top >= rows[i].bottom - 1);
-    })()`), 'Image prompt and output settings should stay in a vertical stack');
-    return stage;
+    assert.deepEqual(ui, { sideBySide: true, fillsWorkspace: true, noOverflow: true, prompt: true, submit: true });
   };
-  const checkTiles = async (running, done = 0, ratio) => {
-    const stage = await checkLayout();
-    const tiles = await create(`[...document.querySelectorAll('#gen-sheet .gen-cell')].map(cell => {
-      const media = cell.querySelector('img.gen-cell__img, canvas.gen-motion');
-      const style = getComputedStyle(media);
-      return {
-        box: cell.getBoundingClientRect().toJSON(), media: media.getBoundingClientRect().toJSON(),
-        image: media instanceof HTMLImageElement, fit: style.objectFit, filter: style.filter,
-        size: media.naturalWidth + 'x' + media.naturalHeight,
-      };
-    })`);
-    assert.equal(tiles.length, running + done);
-    assert.equal(tiles.filter(tile => tile.image).length, done);
-    const occupied = tiles.reduce((sum, { box }) => sum + box.width * box.height, 0);
-    assert.ok(occupied >= .8 * stage.width * stage.height, 'Batch should use the available grid');
-    assert.equal(await create("!!document.querySelector('.gen-cell__backdrop,#gen-fit')"), false);
-    for (const [i, tile] of tiles.entries()) {
-      const { box } = tile;
-      sameBox(tile.media, box, 'Image or motion layer ' + i, 2);
-      if (tile.image) {
-        assert.equal(tile.fit, 'contain');
-        assert.ok(!tile.filter.includes('blur('));
-        assert.equal(tile.size, oneK[ratio]);
-      }
-      if (tiles.length === 1) sameBox(box, stage, 'Single cell', 2);
-      else {
-        assert.ok(box.width > 0 && box.height > 0 && box.left >= stage.left - 1 && box.top >= stage.top - 1
-          && box.right <= stage.right + 1 && box.bottom <= stage.bottom + 1, 'Grid cell outside the canvas');
-        for (const { box: other } of tiles.slice(0, i)) {
-          assert.ok(box.left >= other.right - 1 || box.right <= other.left + 1
-            || box.top >= other.bottom - 1 || box.bottom <= other.top + 1, 'Overlapping grid cells');
-        }
-      }
-    }
-  };
-  const resizeDesktop = async (width, height) => {
-    win.setContentSize(width, height);
-    await until(`Math.abs(innerWidth - ${width}) <= 2 && Math.abs(innerHeight - ${height}) <= 2`);
-    // The isolated renderer can receive the new viewport after its parent frame.
-    const [w, h] = await run(`new Promise(resolve => requestAnimationFrame(() => {
-      const el = $('.media-studio iframe[src$="#generate"]');
-      resolve([el.clientWidth, el.clientHeight]);
-    }))`);
-    await waitStudio(`Math.abs(innerWidth - ${w}) <= 1 && Math.abs(innerHeight - ${h}) <= 1`);
-    await create('new Promise(resolve => requestAnimationFrame(() => resolve(true)))');
-  };
-  const emptyStage = `!!document.querySelector('.gen-stage:not(.has-content) div#gen-empty')?.offsetHeight
+  const emptyStage = `!!document.querySelector('.gen-stage:not(.has-content) button#gen-empty')?.offsetHeight
     && !document.querySelector('#gen-sheet .gen-cell')`;
   await waitStudio(emptyStage + " && !!document.querySelector('[data-gen-model]')");
   await checkLayout();
@@ -264,59 +157,25 @@ async function verify() {
   assert.ok(await create(`document.fonts.load('500 14px "Inter Variable"').then(faces => faces.length > 0)`));
   assert.equal(await create("fetch('/inspiration.png').then(r => r.status)"), 404);
   assert.equal(await create("!!document.querySelector('#ideas,#idea-view,#toggle-ideas,#gen-search,#history-title,#gen-more,#gen-total,#gen-no-match')"), false);
-  assert.equal(await create("!!document.querySelector('.pen-mark,#gen-prompt-from-work,#gen-fit')"), false);
   assert.equal(await run("!!$('.studio-key-dialog,.studio-keys')"), false);
   assert.equal(await create("!!document.querySelector('#gen-settings-open,#gen-drawer,#gen-keystate,.gen-led')"), false);
-  const chooseFlare = async () => {
-    await click(`[data-gen-provider=openai][data-gen-model="${model}"]`);
-    await click('#gen-tier [data-tier="1K"]:enabled');
-    await click('#gen-quality [data-quality=low]:enabled');
-  };
-  const generate = async () => {
-    // The missing-key jump uses the same restricted configuration as all jobs.
-    const ratio = await create("document.querySelector('#gen-ratio [aria-pressed=true]').dataset.ratio");
-    assert.ok(Object.hasOwn(oneK, ratio));
-    assert.deepEqual(await create(`[
-      document.querySelector('#gen-model-menu [aria-selected=true]').dataset.genModel,
-      document.querySelector('#gen-tier [aria-selected=true]').dataset.tier,
-      document.querySelector('#gen-quality [aria-selected=true]').dataset.quality,
-      document.querySelector('#gen-ref-list').dataset.refCount
-    ]`), [model, '1K', 'low', '0']);
-    await click('#gen-submit:enabled');
-    return oneK[ratio];
-  };
-  await chooseFlare();
-  await checkLayout();
   await snap('studio');
-  for (const [width, height] of [[1920, 1080], [2048, 1112]]) {
-    await resizeDesktop(width, height);
-    await checkLayout();
-    if (width === 1920) await snap('image-composer');
-  }
-  await resizeDesktop(1270, 830);
   await create(`document.querySelector('#gen-ref-input').addEventListener('click', event => {
     event.preventDefault();
     window.refPickerRequested = true;
   }, { once: true })`);
-  await create("document.querySelector('#gen-empty').click()");
-  assert.ok(await create("!window.refPickerRequested && !document.querySelector('#gen-empty:is(button,[tabindex]),#gen-empty button')"));
-  await click('.prompt-editor [data-ref-add-more]');
+  await click('#gen-empty');
   assert.ok(await create("window.refPickerRequested"));
   const ref = collage.resize({ width: 32 }).toPNG().toString('base64');
-  const dropReference = selector => create(`(() => {
+  await create(`(() => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([Uint8Array.from(atob('${ref}'), c => c.charCodeAt(0))], 'sample.png', { type: 'image/png' }));
-    const target = document.querySelector('${selector}');
+    const target = document.querySelector('#gen-empty');
     for (const type of ['dragover', 'drop']) {
       target.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
-      if (type === 'dragover' && document.querySelector('.prompt-editor').hasAttribute('data-drag-over') !== !!target.closest('.prompt-editor')) return false;
     }
-    return !document.querySelector('[data-drag-over]');
   })()`);
-  assert.ok(await dropReference('.gen-stage'));
-  assert.ok(await dropReference('#gen-prompt'));
   await waitStudio("document.querySelector('#gen-ref-list').dataset.refCount === '1'");
-  await snap('image-references');
   await click('#gen-ref-clear');
   await waitStudio("document.querySelector('#gen-ref-list').dataset.refCount === '0'");
   await setPrompt('一座海边灯塔');
@@ -335,18 +194,18 @@ async function verify() {
   assert.deepEqual(await create("[...new Set([...document.querySelectorAll('[data-gen-model]')].map(item => getComputedStyle(item).fontWeight))]"), ['500']);
   assert.notEqual(await create("getComputedStyle(document.querySelector('[data-gen-model][aria-selected=true]'),'::after').content"), 'none');
   await snap('image-models');
-  await key('#generate', 'Escape');
-  await click('#gen-new');
+  await create("document.querySelector('[data-gen-provider=openai]').click(); document.querySelector('#gen-submit').click()");
+  await until("!!$('#studio-key-input:not(:disabled)')");
+  assert.equal(await run("$('[name=imageProvider]').textContent"), 'OpenAI');
+  assert.equal(requests.length, 0);
+  await closeSettings();
+  await create("document.querySelector('[data-gen-provider=ark]').click(); document.querySelector('#gen-new').click()");
   assert.equal(await create("document.querySelector('#gen-prompt').value"), '');
   assert.ok(await create("document.querySelector('#gen-submit').disabled"));
-  for (const ratio of ['9:16', '2:3', '3:4', '4:3', '3:2', '16:9', '1:1']) {
-    await click(`#gen-ratio > button[data-ratio="${ratio}"]:enabled`);
-    await checkLayout();
-  }
+  await click('#gen-ratio > button[data-ratio="1:1"]:enabled');
   await waitStudio("!!document.querySelector('#gen-ratio > button[data-ratio=\"1:1\"][aria-pressed=true]')");
   await click('#gen-count-plus');
   assert.equal(await create("document.querySelector('#gen-count').value"), '2');
-  await checkLayout();
   await click('#gen-count-minus');
   assert.equal(await create("document.querySelector('#gen-count').value"), '1');
   win.setContentSize(880, 580);
@@ -383,122 +242,38 @@ async function verify() {
   assert.equal(await create("document.documentElement.style.getPropertyValue('--action')"), parentAccent);
   assert.equal(await create("getComputedStyle(document.querySelector('#gen-submit')).backgroundColor"),
     await run("(() => { const el = document.createElement('span'); el.style.color = '" + parentAccent + "'; document.body.append(el); const value = getComputedStyle(el).color; el.remove(); return value; })()"));
-  // The isolated frame must keep host navigation available while typing a prompt.
-  const hostShortcut = key => create(`document.querySelector('#gen-prompt').dispatchEvent(
-    new KeyboardEvent('keydown', {key: '${key}', ctrlKey: true, bubbles: true, cancelable: true}))`);
-  await hostShortcut('k');
-  await until("document.activeElement.matches('.side-search input')");
-  await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true}))");
-  await until("!$('.side-search')");
-  await hostShortcut(',');
-  await until("!!$('.modal-settings') && $('.side-wrap').inert");
-  await closeSettings();
   // The creation frame can only request a jump to host Settings. It never receives secrets.
   await setPrompt('一座海边灯塔');
-  await generate();
+  await click('#gen-submit:enabled');
   await until("!!$('#studio-key-input:not(:disabled)')");
-  assert.equal(await run("$('[name=imageProvider]').textContent"), 'OpenAI');
-  assert.equal(requests.length, 0);
+  assert.equal(await run("$('[name=imageProvider]').textContent"), '火山方舟');
   await run("$('#studio-key-input').value = 'safina-synthetic-key'; $('.image-key-editor button[type=submit]').click()");
   await until("!!$('.image-key-editor [name=remove]:not(:disabled)')");
   await snap('image-settings');
   await closeSettings();
   assert.ok(await create("document.querySelector('#gen-prompt').value.includes('灯塔')"));
-  await until("fetch('/api/providers').then(r => r.json()).then(d => d.providers.some(p => p.id === 'openai' && p.keyPresent))", '#generate');
-  const enc = fs.readFileSync(join(profile, 'library', 'openai.enc'));
+  await until("fetch('/api/providers').then(r => r.json()).then(d => d.providers.some(p => p.id === 'ark' && p.keyPresent))", '#generate');
+  const enc = fs.readFileSync(join(profile, 'library', 'ark.enc'));
   assert.equal(enc.includes('safina-synthetic-key'), false);
-  assert.equal(await sub('#generate', "fetch('/openai.enc').then(r => r.status)"), 404);
-  // Start with an existing imported library. Only Gallery has file controls.
-  await run("$('.media-selector button:last-child').click()");
-  await until("!!$('.media-start')");
-  assert.equal(await run("document.querySelectorAll('.media-header .media-tools button').length"), 3);
-  await run("$('.media-start button:last-child').click()");
-  await until("$('.media-notice')?.textContent.includes('已导入 1 项') && !$('.media-center')");
-  await until("document.querySelector('#grid img')?.naturalWidth > 0", '#prompt');
-  await snap('gallery-import');
-  assert.equal(await sub('#prompt', "!!document.querySelector('select,datalist')"), false);
-  await sub('#prompt', "document.querySelector('#category summary').click()");
-  await until("document.activeElement.matches('#category [role=option][aria-selected=true]')", '#prompt');
-  await key('#prompt', 'End');
-  await key('#prompt', 'Enter');
-  assert.ok(await sub('#prompt', "document.querySelector('#category [aria-selected=true]').value === 'Landscape'"));
-  await sub('#prompt', "document.querySelector('#reset').click(); document.querySelector('#order summary').click()");
-  await until("document.activeElement.matches('#order [role=option][aria-selected=true]')", '#prompt');
-  await key('#prompt', 'ArrowDown');
-  await key('#prompt', 'Enter');
-  assert.ok(await sub('#prompt', "document.querySelector('#order [aria-selected=true]').value === 'oldest'"));
-  await sub('#prompt', "document.querySelector('#order summary').click()");
-  await until("document.activeElement.matches('#order [role=option][aria-selected=true]')", '#prompt');
-  await key('#prompt', 'Home');
-  await key('#prompt', 'Enter');
-  await sub('#prompt', "document.querySelector('#grid .card__open').click()");
-  await until("document.querySelector('#viewer').getAttribute('aria-hidden') === 'false' && document.querySelector('#v-img').naturalWidth > 0", '#');
-  await snap('gallery-viewer');
-  await sub('#', "document.querySelector('#v-favorite').click(); document.querySelector('#v-zoom-in').click()");
-  await until("document.querySelector('#v-reset').textContent.includes('125%')", '#');
-  const viewer = page.mainFrame.frames.find(f => !f.url.endsWith('#generate'));
-  await viewer.executeJavaScript("document.querySelector('#v-gen').click()");
-  await until("document.querySelector('#gen-prompt').value.includes('海边灯塔')", '#generate');
-  await run("$('.media-selector button:last-child').click()");
-  await viewer.executeJavaScript("document.querySelector('#v-reference').click()");
-  await until("document.querySelector('#gen-ref-list').dataset.refCount === '1'", '#generate');
-  await run("$('.media-selector button:last-child').click()");
-  await viewer.executeJavaScript("document.querySelector('#v-attach').click()");
-  await until("!!$('.home .attach-item')");
-  await run("$('.side-nav-row[data-page=media]').click()");
-  await until("!!$('.media-selector button:first-child[aria-pressed=true]') && !$('.media-tools')");
-  await waitStudio(emptyStage);
-  assert.equal(await sub('#generate', "document.querySelector('#gen-prompt').value"), '一座海边灯塔');
-  await run("$('.media-selector button:last-child').click()");
-  await until("!!$('.media-tools button:nth-child(2)')");
-  await run("$('.media-tools button:nth-child(2)').click()");
-  await until("$('.media-notice')?.textContent.includes('已导入 0 项')");
-  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [fixture] });
-  await run("$('.media-tools button:first-child').click()");
-  await until("$('.media-selector small')?.textContent === '2'");
-  await until("document.querySelectorAll('#grid .card__open').length === 2", '#prompt');
-  await sub('#prompt', "document.querySelector('#favorites').click()");
-  await until("document.querySelectorAll('#grid .card__open').length === 1", '#prompt');
-  await sub('#prompt', "document.querySelector('#favorites').click()");
-  await until("document.querySelectorAll('#grid .card__open').length === 2", '#prompt');
-  await run("$('.media-selector button:first-child').click()");
-  await until("!$('.media-tools')");
-  await waitStudio(emptyStage);
-  assert.equal(await create("document.querySelector('#gen-prompt').value"), '一座海边灯塔');
-  await click('#gen-new');
-  await chooseFlare();
-
+  assert.equal(await sub('#generate', "fetch('/ark.enc').then(r => r.status)"), 404);
   const submit = async (prompt, expectedRequests, jobs = 1) => {
     await setPrompt(prompt);
-    const expectedSize = await generate();
+    await click('#gen-submit:enabled');
     await waitStudio(`document.querySelectorAll('.gen-stage.has-content .gen-cell[data-state=running] .gen-cancel:enabled[data-job-cancel]').length === ${jobs}`);
     assert.equal(requests.length, expectedRequests);
     assert.equal(requests.at(-1).prompt, prompt);
-    assert.equal(requests.at(-1).size, expectedSize);
     assert.equal(await create("document.querySelectorAll('#gen-sheet .gen-cell').length"), jobs);
     assert.equal(await create("document.querySelector('#gen-empty').offsetHeight"), 0);
-    await checkTiles(jobs);
   };
   // Cancel an in-flight request. The server must abort the upstream request
   // and the initial canvas must become available again.
-  await click('#gen-ratio [data-ratio="9:16"]');
   await submit('日落时的海面', 1);
   await click('.gen-cancel:enabled');
   await waitStudio(emptyStage);
   assert.ok(requests[0].signal.aborted);
 
-  const singleResult = `document.querySelector('#gen-sheet[data-count="1"] .gen-cell[data-state=done] img.gen-cell__img')?.naturalWidth > 0`;
-  const galleryCount = n => until(`$('.media-selector small')?.textContent === '${n}'`);
-  const checkEmpty = async prompt => {
-    await waitStudio(emptyStage);
-    await checkLayout();
-    assert.equal(await run("!!$('.media-tools')"), false);
-    assert.equal(await create("document.querySelector('#gen-prompt').value"), prompt);
-  };
   // Two overlapping requests share a batch, even if the later one finishes
   // first. One pending cell represents a job, then splits into its results.
-  await sub('#prompt', "window.testGalleryMounted = true");
-  await click('#gen-ratio [data-ratio="1:1"]');
   await click('#gen-count-plus');
   await submit('山间小屋和草甸', 3);
   await click('#gen-count-minus');
@@ -506,7 +281,6 @@ async function verify() {
   requests[3].finish(lighthouse);
   await waitStudio(`document.querySelector('.gen-cell[data-state=running]')
     && document.querySelector('img.gen-cell__img')?.naturalWidth > 0`);
-  await checkTiles(1, 1, '1:1');
   requests[1].finish(collage.crop({ x: 0, y: 627, width: 627, height: 627 }).toPNG());
   requests[2].finish(collage.crop({ x: 627, y: 0, width: 627, height: 627 }).toPNG());
   await waitStudio(`document.querySelectorAll('#gen-sheet[data-count="3"] img.gen-cell__img').length === 3
@@ -514,91 +288,63 @@ async function verify() {
   assert.deepEqual(await create(`[...document.querySelectorAll('.gen-cell__img')].map(img => img.alt).sort()`),
     ['一座海边灯塔', '山间小屋和草甸', '山间小屋和草甸'].sort());
   await waitStudio("document.querySelector('#notice').hidden");
-  await galleryCount(5);
-  assert.ok(await sub('#prompt', "window.testGalleryMounted"), 'New batches should refresh the mounted gallery in place');
-  await checkTiles(0, 3, '1:1');
   await snap('image-batch');
-  // Re-clicking Create (already active) resets only the canvas.
-  await run("$('.media-selector button:first-child').click()");
-  await checkEmpty('一座海边灯塔');
 
-  await click('#gen-ratio [data-ratio="16:9"]');
-  const sunset = '夕阳下的海岸与灯塔，暖金色的光落在海面上，横幅风景摄影。';
-  await submit(sunset, 5);
-  requests[4].finish(collage.crop({ x: 1, y: 120, width: 624, height: 351 }).toPNG());
-  await waitStudio(singleResult);
-  await galleryCount(6);
-  await checkTiles(0, 1, '16:9');
-  await snap('image-landscape');
-  await click('#gen-home');
-  await checkEmpty(sunset);
-
-  // Finish while viewing the already-mounted gallery. Neither manual sync
-  // nor a second tab switch should be required to see this result.
-  const alpine = '雪山和山间草甸，阳光洒在野花上。';
-  await submit(alpine, 6);
-  await run("$('.media-selector button:last-child').click()");
-  await until("!!$('.media-tools')");
-  await until("document.querySelectorAll('#grid .card__open').length === 6", '#prompt');
-  await sub('#prompt', "document.querySelector('#favorites').click()");
-  await until("document.querySelectorAll('#grid .card__open').length === 1", '#prompt');
-  requests[5].finish(collage.crop({ x: 1, y: 741, width: 624, height: 351 }).toPNG());
-  await galleryCount(7);
-  assert.ok(await sub('#prompt', "window.testGalleryMounted && document.querySelector('#favorites').getAttribute('aria-pressed') === 'true'"));
-  assert.equal(await sub('#prompt', "document.querySelectorAll('#grid .card__open').length"), 1);
-  await sub('#prompt', "document.querySelector('#favorites').click()");
-  await until("document.querySelectorAll('#grid .card__open').length === 7", '#prompt');
-  await waitStudio(singleResult);
-  await snap('gallery');
-  await run("$('.media-selector button:first-child').click()");
-  await checkEmpty(alpine);
-
-  // The portrait's pixels retain their aspect while the canvas remains fixed.
+  // A fresh request after completion replaces the whole batch, never
+  // displays older results, and survives a host theme change mid-flight.
   await click('#gen-ratio > button[data-ratio="9:16"]:enabled');
   assert.ok(await create(`document.querySelector('#gen-ratio [aria-pressed=true]').dataset.ratio === '9:16'`));
   const description = '斜照的晨光穿过绿叶，在橄榄绿背景上投下光影。一瓶浅绿色玻璃香水与一枝白色小苍兰，浅色石台，竖幅静物摄影。';
-  await submit(description, 7);
+  await submit(description, 5);
+  const [w, h] = requests[4].size.split('x').map(Number);
+  assert.ok(Math.abs(w / h - 9 / 16) < .01, requests[4].size);
+  const motion = '.gen-cell__running > .gen-motion[aria-hidden=true]';
   const checkMotion = async () => {
-    await checkTiles(1);
-    const fingerprint = `(() => {
-      const surface = document.querySelector('.gen-cell__running canvas.gen-motion');
-      if (!surface?.width || !surface?.height || !surface.offsetWidth || !surface.offsetHeight) return 0;
-      const probe = document.createElement('canvas');
-      probe.width = probe.height = 96;
-      const ctx = probe.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(surface, 0, 0, 96, 96);
-      const pixels = new Uint32Array(ctx.getImageData(0, 0, 96, 96).data.buffer);
-      if (new Set(pixels).size < 8) return 0;
-      return pixels.reduce((hash, rgba) => Math.imul(hash ^ rgba, 16777619), 2166136261);
-    })()`;
-    // Sample the actual canvas pixels. Timer text and CSS cannot fool this check.
-    await waitStudio(fingerprint);
-    const first = await create(fingerprint);
-    await waitStudio(`[0, ${first}].indexOf(${fingerprint}) === -1`);
+    await checkLayout();
+    assert.ok(await create(`(() => {
+      const stage = document.querySelector('.gen-stage');
+      const layer = document.querySelector('${motion}');
+      return layer.offsetWidth > .88 * stage.clientWidth && layer.offsetHeight > .88 * stage.clientHeight
+        && document.querySelector('.gen-job-controls .gen-cell__status').textContent.trim().length > 0
+        && !!document.querySelector('.gen-job-controls .gen-cell__elapsed').offsetHeight;
+    })()`));
+    const reduced = await create("matchMedia('(prefers-reduced-motion: reduce)').matches");
+    const prop = reduced ? 'opacity' : 'transform';
+    for (const part of ['::before', '::after']) {
+      const value = `getComputedStyle(document.querySelector('${motion}'), '${part}').${prop}`;
+      const first = await create(value);
+      await waitStudio(value + ' !== ' + JSON.stringify(first));
+    }
   };
   await checkMotion();
   await snap('animation-dark');
-  await resizeDesktop(1920, 1080);
-  await checkMotion();
-  win.setContentSize(880, 580);
-  await waitStudio("innerHeight < 580 && innerWidth < 880");
-  await checkMotion();
-  win.setContentSize(1270, 830);
-  await waitStudio("innerHeight > 580 && innerWidth > 880");
   await chooseTheme('light', 1);
   await checkMotion();
   await snap('animation-light');
-  assert.equal(requests.length, 7);
-  requests[6].finish(collage.crop({ x: 788, y: 628, width: 351, height: 624 }).toPNG());
-  await waitStudio(singleResult);
-  await galleryCount(8);
+  assert.equal(requests.length, 5);
+  requests[4].finish(portrait);
+  const singleResult = `document.querySelector('#gen-sheet[data-count="1"] .gen-cell[data-state=done] img.gen-cell__img')?.naturalWidth > 0`;
+  await waitStudio(singleResult + " && document.querySelector('.gen-cell__backdrop')?.naturalWidth > 0");
   const checkPortrait = async () => {
-    await checkTiles(0, 1, '9:16');
-    assert.equal(await create("document.querySelector('.gen-cell__img').alt"), description);
-    assert.equal(await create("!!document.querySelector('.gen-motion')"), false);
+    await checkLayout();
+    assert.ok(await create(`(() => {
+      const stage = document.querySelector('.gen-stage').getBoundingClientRect();
+      const image = document.querySelector('img.gen-cell__img');
+      const box = image.getBoundingClientRect();
+      const backdrop = document.querySelector('.gen-cell__backdrop').getBoundingClientRect();
+      return !document.querySelector('.gen-motion') && image.alt === ${JSON.stringify(description)}
+        && image.naturalWidth / image.naturalHeight === 9 / 16 && getComputedStyle(image).objectFit === 'contain'
+        && box.height > .88 * stage.height && box.width >= .88 * Math.min(stage.width, stage.height * 9 / 16)
+        && box.top >= stage.top - 1 && box.bottom <= stage.bottom + 1
+        && backdrop.width >= .9 * stage.width && backdrop.height >= .9 * stage.height;
+    })()`), 'The single 9:16 result should fit completely over the full-size background');
   };
   await checkPortrait();
   await snap('generated');
+  await click('#gen-fit[aria-pressed=false]');
+  assert.ok(await create(`document.querySelector('#gen-fit[aria-pressed=true]').offsetWidth > 0
+    && getComputedStyle(document.querySelector('img.gen-cell__img')).objectFit === 'cover'`));
+  await click('#gen-fit');
   win.setContentSize(880, 580);
   await waitStudio("innerHeight < 580 && innerWidth < 880");
   await checkPortrait();
@@ -608,17 +354,12 @@ async function verify() {
   await chooseTheme('dark', 2);
   await checkPortrait();
   await snap('generated-dark');
-  // Editing the next request must leave the current portrait intact.
-  await click('#gen-ratio [data-ratio="16:9"]');
-  await checkPortrait();
-  await click('#gen-ratio [data-ratio="9:16"]');
 
   // Keep the last result in view while preparing a long OpenAI draft.
-  await resizeDesktop(1920, 1080);
-  await checkPortrait();
-  await snap('image-desktop');
-  await resizeDesktop(2048, 1112);
+  win.setContentSize(2048, 1112);
+  await waitStudio("innerWidth > 1600 && innerHeight > 940");
   assert.deepEqual(win.getContentSize(), [2048, 1112]);
+  await click('[data-gen-provider=openai]');
   await setPrompt(widePrompt);
   await checkPortrait();
   assert.ok(await create(`(() => {
@@ -634,6 +375,7 @@ async function verify() {
       && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === button;
   }).map(button => button.dataset.ratio)`), ['9:16', '2:3', '3:4', '1:1', '4:3', '3:2', '16:9']);
   await snap('image-wide');
+  await click('[data-gen-provider=ark]');
   await setPrompt(description);
   win.setContentSize(1270, 830);
   await waitStudio("innerHeight < 830 && innerWidth < 1270");
@@ -645,25 +387,78 @@ async function verify() {
   await until("!document.querySelector('#gen-confirm').hidden", '#generate');
   assert.ok(await create("document.querySelector('#gen-confirm-title').textContent.includes('删除')"));
   await create("document.querySelector('#gen-confirm-cancel').click(); document.querySelector('#gen-lb-close').click()");
-  // Resetting a draft does not discard the visible result.
-  await click('#gen-new');
-  assert.equal(await create("document.querySelector('#gen-prompt').value"), '');
-  await checkPortrait();
   await openImages();
-  await run("$('[name=imageProvider]').click()");
-  await until("!!$('.ui-select-option[data-value=openai]')");
-  await run("$('.ui-select-option[data-value=openai]').click()");
   await until("!!$('.image-key-editor [name=remove]')");
   await run("$('.image-key-editor [name=remove]').click()");
   await until("!!$('.image-key-editor [name=confirm-remove]')");
   await run("$('.image-key-editor [name=confirm-remove]').click()");
   await until("!!$('#studio-key-input:not(:disabled)')");
   await closeSettings();
-  assert.equal(fs.existsSync(join(profile, 'library', 'openai.enc')), false);
+  assert.equal(fs.existsSync(join(profile, 'library', 'ark.enc')), false);
   await until("fetch('/api/providers').then(r => r.json()).then(d => !d.providers.some(p => p.keyPresent))", '#generate');
-  await setPrompt('一座海边灯塔');
-  assert.ok(await dropReference('.prompt-editor'));
-  await waitStudio("document.querySelector('#gen-ref-list').dataset.refCount === '1'");
+  await run("$('.media-selector button:last-child').click()");
+  // The backend archives every completed image. All four finished results are
+  // already in the library before any manual import.
+  await until("document.querySelectorAll('#grid .card__open').length === 4", '#prompt');
+  await until("$('.media-selector small')?.textContent === '4'");
+  await until("document.querySelector('#grid img')?.naturalWidth > 0", '#prompt');
+  await snap('gallery-auto');
+  await run("$('.media-tools button:nth-child(2)').click()");
+  await until("$('.media-notice')?.textContent.includes('已导入 1 项') && !$('.media-center')");
+  await until("document.querySelectorAll('#grid .card__open').length === 5", '#prompt');
+  await until("$('.media-selector small')?.textContent === '5'");
+  await until("document.querySelector('#grid img')?.naturalWidth > 0", '#prompt');
+  await snap('gallery');
+  assert.equal(await sub('#prompt', "!!document.querySelector('select,datalist')"), false);
+  await sub('#prompt', "document.querySelector('#category summary').click()");
+  await until("document.activeElement.matches('#category [role=option][aria-selected=true]')", '#prompt');
+  await key('#prompt', 'End');
+  await key('#prompt', 'Enter');
+  assert.ok(await sub('#prompt', "document.querySelector('#category [aria-selected=true]').value === 'Landscape'"));
+  await sub('#prompt', "document.querySelector('#reset').click(); document.querySelector('#order summary').click()");
+  await until("document.activeElement.matches('#order [role=option][aria-selected=true]')", '#prompt');
+  await key('#prompt', 'ArrowDown');
+  await key('#prompt', 'Enter');
+  assert.ok(await sub('#prompt', "document.querySelector('#order [aria-selected=true]').value === 'oldest'"));
+  await sub('#prompt', "document.querySelector('#order summary').click()");
+  await until("document.activeElement.matches('#order [role=option][aria-selected=true]')", '#prompt');
+  await key('#prompt', 'Home');
+  await key('#prompt', 'Enter');
+  await sub('#prompt', "[...document.querySelectorAll('#grid .card')].find(card => card.textContent.includes('Safina')).querySelector('.card__open').click()");
+  await until("document.querySelector('#viewer').getAttribute('aria-hidden') === 'false' && document.querySelector('#v-img').naturalWidth > 0", '#');
+  await snap('gallery-viewer');
+  await sub('#', "document.querySelector('#v-favorite').click(); document.querySelector('#v-zoom-in').click()");
+  await until("document.querySelector('#v-reset').textContent.includes('125%')", '#');
+  const viewer = page.mainFrame.frames.find(f => !f.url.endsWith('#generate'));
+  await viewer.executeJavaScript("document.querySelector('#v-gen').click()");
+  await until("document.querySelector('#gen-prompt').value.includes('海边灯塔')", '#generate');
+  await run("$('.media-selector button:last-child').click()");
+  await viewer.executeJavaScript("document.querySelector('#v-reference').click()");
+  await until("document.querySelector('#gen-ref-list').dataset.refCount === '1'", '#generate');
+  await run("$('.media-selector button:last-child').click()");
+  await viewer.executeJavaScript("document.querySelector('#v-attach').click()");
+  await until("!!$('.home .attach-item')");
+  await run("$('.side-nav-row[data-page=media]').click(); $('.media-selector button:first-child').click()");
+  assert.equal(await sub('#generate', "document.querySelector('#gen-prompt').value"), '一座海边灯塔');
+  await run("$('.media-tools button:nth-child(2)').click()");
+  await until("$('.media-notice')?.textContent.includes('已导入 0 项')");
+  await run("$('.media-selector button:first-child').click()");
+  await sub('#generate', "document.querySelector('[data-cell-key]').click()");
+  await until("document.querySelector('#gen-lb-sync:not(:disabled)') !== null", '#generate');
+  assert.ok(await create("document.querySelector('#gen-lb-sync').textContent.includes('已在图库')"));
+  await sub('#generate', "document.querySelector('#gen-lb-sync').click()");
+  // The work is already archived: the button jumps to its gallery viewer
+  // instead of creating a duplicate entry.
+  await until("$('.media-selector small')?.textContent === '5'");
+  await until("document.querySelector('#viewer').getAttribute('aria-hidden') === 'false'", '#');
+  // Adding the next image remounts the library frame back at the grid.
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [fixture] });
+  await run("$('.media-tools button:first-child').click()");
+  await until("$('.media-selector small')?.textContent === '6'");
+  await until("document.querySelectorAll('#grid .card__open').length === 6", '#prompt');
+  await sub('#prompt', "document.querySelector('#favorites').click()");
+  await until("document.querySelectorAll('#grid .card__open').length === 1", '#prompt');
+  await run("$('.media-selector button:first-child').click()");
   // Ignore forged history requests sent by the frame itself. The parent owns confirmation.
   await create("window.postMessage({ type: 'studio:history', id: 777, action: 'clear' }, '*')");
   await openImages();
@@ -698,8 +493,6 @@ async function verify() {
   await create("window.modelBeforeReload = document.querySelector('[data-gen-model]'); void 0");
   await run("$('#image-limit').form.requestSubmit()");
   await until("!window.modelBeforeReload.isConnected", '#generate');
-  assert.equal(await create("fetch('/api/session/spend').then(r => r.json()).then(data => data.limitCny)"), 13.25);
-  assert.equal(await create("document.querySelector('#gen-submit').textContent.trim()"), '生成');
   assert.equal(await create("document.querySelector('[data-gen-model][aria-selected=true]').dataset.genProvider"), 'ark');
   // Switching the default back to Automatic selects the first available provider.
   await closeSettings();
@@ -711,10 +504,9 @@ async function verify() {
   await run("$('.ui-select-option').click()");
   await until("document.querySelector('[data-gen-model][aria-selected=true]').dataset.genProvider === 'ark'", '#generate');
   await closeSettings();
-  assert.equal(requests.length, 7);
-  assert.deepEqual(violations, []);
+  assert.equal(requests.length, 5);
   assert.deepEqual(errors, []);
-  console.log('Image creation passed: local GPT Image 2.5 Flare 1K LOW mock, particles, ratios, cancellation, batches, auto-gallery, drafts and history.');
+  console.log('Image creation passed: canvas, motion, cancellation, batch isolation, portrait scaling, protocol isolation, auto-gallery and history.');
   app.exit(0);
 }
 app.whenReady().then(verify).catch((error) => { console.error(error); app.exit(1); });

@@ -8,14 +8,12 @@ import './MediaStudio.css';
 
 const ORIGIN = 'safina-media://studio';
 type Props = {
-  mediaRequest?: { panel: Panel };
+  galleryRequest: number;
   historyAction?: { id: number; action: 'restore' | 'clear' };
   palette: ThemePalette;
   visible: boolean;
   dict: Dict;
   theme: ThemeAppearance;
-  onSearch(): void;
-  onOpenSettings(): void;
   onAttach(file: File): void;
 };
 type Panel = 'generate' | 'gallery';
@@ -26,7 +24,7 @@ function finishHistory(request: HistoryRequest, ok: boolean) {
   window.dispatchEvent(new CustomEvent('safina:media-history-result', { detail: { id: request.id, ok } }));
 }
 
-export function MediaStudio({ visible, dict, theme, palette, mediaRequest, historyAction, onSearch, onOpenSettings, onAttach }: Props) {
+export function MediaStudio({ visible, dict, theme, palette, galleryRequest, historyAction, onAttach }: Props) {
   const zh = dict === MESSAGES.zh;
   const lang = zh ? 'zh' : 'en';
   // A theme or language change must never unload an in-flight generation.
@@ -57,16 +55,9 @@ export function MediaStudio({ visible, dict, theme, palette, mediaRequest, histo
     setPanel('gallery');
   };
 
-  const showCreate = () => {
-    setPanel('generate');
-    setNotice('');
-    generate.current?.contentWindow?.postMessage({ type: 'studio:home' }, ORIGIN);
-  };
-
   useEffect(() => {
-    if (mediaRequest?.panel === 'gallery') showGallery();
-    else if (mediaRequest?.panel === 'generate') showCreate();
-  }, [mediaRequest]);
+    if (galleryRequest > 0) showGallery();
+  }, [galleryRequest]);
 
   useEffect(() => {
     if (!visible || loaded) return;
@@ -93,24 +84,16 @@ export function MediaStudio({ visible, dict, theme, palette, mediaRequest, histo
       if (type === 'studio:ready') {
         if (fromGallery) setCount(Number(event.data.count) || 0);
         else setReady(true);
-      } else if (type === 'studio:shortcut' && visible && fromGallery === isGallery) {
-        if (document.querySelector('[aria-modal="true"], dialog[open]')) return;
-        if (event.data.action === 'settings') onOpenSettings();
-        if (event.data.action === 'search') onSearch();
       } else if (type === 'studio:settings' && !fromGallery && visible) {
         const provider = event.data.provider === 'openai' ? 'openai' : 'ark';
         window.dispatchEvent(new CustomEvent('safina:media-settings', { detail: { provider } }));
       } else if (type === 'studio:history-result' && !fromGallery) {
         const request = history.current;
         if (request?.status === 'sent' && id === request.id) finishHistory(request, event.data.ok === true);
+      } else if (type === 'studio:browse' && !fromGallery && visible) {
+        showGallery();
       } else if (type === 'studio:sync' && !fromGallery) {
-        // Add completed work without closing the gallery's active viewer or filters.
-        const frame = gallery.current?.contentWindow;
-        if (frame && count !== undefined) frame.postMessage({ type: 'studio:refresh' }, ORIGIN);
-        else {
-          setOpenedGallery(true);
-          refreshGallery();
-        }
+        refreshGallery();
       } else if (visible && type === 'studio:show' && !fromGallery && /^\d+$/.test(id)) {
         refreshGallery(id);
         showGallery();
@@ -131,7 +114,7 @@ export function MediaStudio({ visible, dict, theme, palette, mediaRequest, histo
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [visible, isGallery, onSearch, onOpenSettings, onAttach, ready, count]);
+  }, [visible, isGallery, onAttach, ready]);
 
   useEffect(() => {
     const reload = () => {
@@ -193,14 +176,14 @@ export function MediaStudio({ visible, dict, theme, palette, mediaRequest, histo
     <section className="media-studio" hidden={!visible} aria-label={dict.mediaStudio}>
       <div className="media-header">
         <div className="media-selector">
-          <button type="button" aria-pressed={!isGallery} onClick={showCreate}>
+          <button type="button" aria-pressed={!isGallery} onClick={() => setPanel('generate')}>
             <Sparkles size={15} />{createTitle}
           </button>
           <button type="button" aria-pressed={isGallery} onClick={showGallery}>
             <Images size={15} />{galleryTitle}{count ? <small>{count}</small> : null}
           </button>
         </div>
-        {isGallery && <div className="media-tools">
+        <div className="media-tools">
           <button type="button" title={add} aria-label={add} disabled={busy} onClick={() => void importFiles('images')}>
             <ImagePlus size={16} /><span>{add}</span>
           </button>
@@ -212,9 +195,9 @@ export function MediaStudio({ visible, dict, theme, palette, mediaRequest, histo
             onClick={() => void getPi().openMediaFolder?.().catch(() => setNotice(zh ? '无法打开目录' : 'Cannot open folder'))}>
             <FolderOpen size={16} />
           </button>
-        </div>}
+        </div>
       </div>
-      {isGallery && (busy || notice) && <div className="media-notice" role="status">
+      {(busy || notice) && <div className="media-notice" role="status">
         {busy ? (zh ? '正在导入本地图片…' : 'Importing images…') : notice}
         {!busy && <button type="button" onClick={() => setNotice('')} aria-label={dict.dismiss}><X size={14} /></button>}
       </div>}

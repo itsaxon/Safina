@@ -457,7 +457,7 @@ export default function App() {
   const [modelMenus, setModelMenus] = useState<Record<string, ModelMenuState>>({});
 
   const [page, setPage] = useState<StudioPage | 'packages' | null>(null);
-  const [mediaRequest, setMediaRequest] = useState<{ panel: 'generate' | 'gallery' }>();
+  const [galleryRequest, requestGallery] = useReducer((count: number) => count + 1, 0);
   const { currentDraft, setDraft, setText, updateDraft, removeImage, clearDraft, recoverDraft } =
     useChatDrafts(activeId);
   const { text: draft, images: draftImages } = currentDraft;
@@ -505,7 +505,7 @@ export default function App() {
     if (next === 'video') setVideoLoaded(true);
     if (next === 'media') {
       setMediaLoaded(true);
-      setMediaRequest({ panel });
+      if (panel === 'gallery') requestGallery();
     }
     setPage(next);
     setSearchOpen(false);
@@ -2541,7 +2541,7 @@ export default function App() {
         ) : null}
 
         {mediaLoaded && (
-          <MediaStudio onSearch={showSearch} onOpenSettings={openSettings} historyAction={historyAction} visible={page === 'media'} dict={dict} theme={resolvedTheme} palette={palette} mediaRequest={mediaRequest}
+          <MediaStudio historyAction={historyAction} visible={page === 'media'} dict={dict} theme={resolvedTheme} palette={palette} galleryRequest={galleryRequest}
             onAttach={(file) => {
               setPage(null);
               addDraftImages([file]);

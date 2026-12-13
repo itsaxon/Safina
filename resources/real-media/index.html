@@ -8,7 +8,6 @@
   <link rel="stylesheet" href="picker.css">
   <script defer src="picker.js"></script>
   <script defer src="i18n.js"></script>
-  <script defer src="motion.js"></script>
   <script defer src="generate.js"></script>
   <script defer src="creator.js"></script>
 </head>
@@ -17,37 +16,38 @@
     <div class="workspace">
       <div class="content">
         <section class="gen-stage">
-          <div id="gen-empty" aria-hidden="true">
-            <svg class="blank-print" viewBox="0 0 180 104">
+          <button id="gen-empty" type="button" data-i18n-attr="aria-label:genRefAdd">
+            <svg class="blank-print" viewBox="0 0 120 102" aria-hidden="true">
               <defs>
-                <linearGradient id="horizon">
-                  <stop stop-color="currentColor" stop-opacity="0"/>
-                  <stop offset=".27" stop-color="currentColor"/>
-                  <stop offset=".73" stop-color="currentColor"/>
-                  <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+                <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
+                  <stop stop-color="#46c7df"/><stop offset=".45" stop-color="#707aff"/>
+                  <stop offset=".8" stop-color="#cb87f0"/><stop offset="1" stop-color="#ffa57b"/>
                 </linearGradient>
-                <path id="ridge" d="M0 66C31 67 43 33 70 52S102 68 119 56 150 61 180 66"/>
               </defs>
-              <circle cx="110" cy="35" r="12" stroke="none" fill="currentColor" opacity=".47"/>
-              <g stroke="url(#horizon)">
-                <path d="M0 69Q23 71 40 62T76 51Q91 52 109 44C131 34 151 68 180 63" opacity=".66"/>
-                <use href="#ridge"/>
-                <use href="#ridge" y="5" opacity=".7"/>
-                <use href="#ridge" y="10" opacity=".44"/>
-                <use href="#ridge" y="15" opacity=".23"/>
+              <g stroke="url(#ink)">
+                <rect x="23" y="21" width="76" height="60" rx="10" transform="rotate(-16 61 51)" fill="url(#ink)" fill-opacity=".20"/>
+                <rect x="23" y="21" width="76" height="60" rx="10" transform="rotate(-7 61 51)" fill="var(--surface)" fill-opacity=".72"/>
+                <rect x="23" y="21" width="76" height="60" rx="10" fill="var(--surface)"/>
+                <circle cx="47" cy="41" r="6" fill="url(#ink)" stroke="none"/>
+                <path d="M24 66 39 53Q43 49 47 53L65 68M56 60 73 43Q77 39 81 43L98 60V70Q98 80 88 80H34Q24 80 24 70Z" fill="url(#ink)" fill-opacity=".14"/>
               </g>
             </svg>
-          </div>
+            <span data-i18n="genRefAdd"></span>
+          </button>
           <div id="gen-sheet"></div>
-          <button id="gen-home" type="button" class="icon" data-i18n-attr="title:canvasHome,aria-label:canvasHome" hidden>
-            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path d="M20 12H4l7-7m-7 7 7 7"/></svg>
+          <button id="gen-fit" type="button" class="icon" aria-pressed="false"
+            data-i18n-attr="title:canvasFill,aria-label:canvasFill">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">
+              <path class="expand" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>
+              <path class="contract" d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/>
+            </svg>
           </button>
         </section>
 
         <section id="gen-composer" data-i18n-attr="aria-label:genComposerAria">
           <div class="prompt-editor">
             <header class="editor-head">
-              <h2><label for="gen-prompt"><span data-i18n="genPrompt"></span></label></h2>
+              <h2><label for="gen-prompt"><i class="pen-mark" aria-hidden="true"></i><span data-i18n="genPrompt"></span></label></h2>
               <span id="gen-prompt-count"></span>
               <button id="gen-new" class="icon" data-i18n-attr="aria-label:resetDraft,title:resetDraft">
                 <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>
@@ -59,6 +59,10 @@
                 <div id="gen-ref-list" data-ref-count="0"></div>
                 <input id="gen-ref-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
               </div>
+              <button id="gen-prompt-from-work">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM3 17l6-6 4 4 3-3 5 5M16 8h.1"/></svg>
+                <span data-i18n="chooseGallery"></span>
+              </button>
               <button id="gen-ref-clear" hidden data-i18n="genRefClear"></button>
               <details id="gen-advanced-toggle" hidden>
                 <summary data-i18n-attr="aria-label:genNegative,title:genNegative"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M4 17h9m4 0h3M13 7a2 2 0 1 0-4 0 2 2 0 1 0 4 0M17 17a2 2 0 1 0-4 0 2 2 0 1 0 4 0"/></svg></summary>
@@ -114,6 +118,7 @@
             <button id="gen-submit" class="primary" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl + Enter">
               <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path d="m10 4 2.4 7.6L20 14l-7.6 2.4L10 24l-2.4-7.6L0 14l7.6-2.4ZM19 1v6m-3-3h6"/></svg>
               <span data-i18n="genSubmit"></span>
+              <span class="gen-cost"><span data-i18n="estimate"></span> <b id="gen-cost-total"></b></span>
             </button>
           </footer>
         </section>

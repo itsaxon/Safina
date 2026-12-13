@@ -42,14 +42,6 @@
     if (!menus.includes(event.target)) menus.forEach(place);
   }, { capture: true, passive: true });
   addEventListener('resize', () => menus.forEach(place));
-  // These frames have their own keyboard focus. Forward only the host navigation actions.
-  addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey)) return;
-    const key = event.key.toLowerCase();
-    if (key !== ',' && key !== 'k') return;
-    event.preventDefault();
-    parent.postMessage({ type: 'studio:shortcut', action: key === ',' ? 'settings' : 'search' }, '*');
-  });
   addEventListener('message', event => {
     if (event.source !== parent || event.data?.type !== 'studio:lang') return;
     const family = event.data.fontFamily;

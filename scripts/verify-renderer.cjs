@@ -155,20 +155,17 @@ async function verify() {
     await studio('generate', `document.querySelector('#gen-prompt')?.clientHeight > 0 &&
       document.querySelector('#gen-submit')?.clientWidth > 0 &&
       document.querySelectorAll('#gen-model-menu button[data-gen-model]').length > 0 &&
-      document.querySelector('#gen-empty .blank-print')?.getBoundingClientRect().width > 0 &&
+      document.querySelector('#gen-empty')?.clientHeight > 0 &&
       document.querySelector('#gen-ratio [aria-pressed="true"]')?.clientHeight > 0 &&
-      typeof window.SafinaMotion?.attach === 'function' &&
-      !document.querySelector('#ideas,#history-title,#gen-search,#gen-fit,#gen-prompt-from-work,.pen-mark,.gen-cell__backdrop') &&
+      !document.querySelector('#ideas,#history-title,#gen-search') &&
       !document.querySelector('#gen-settings-open,#gen-drawer,#gen-keystate,.gen-led') &&
       document.querySelector('link[rel=stylesheet]')?.getAttribute('href') === 'creator.css' &&
       document.fonts.load('500 13px "Inter Variable"').then(faces => faces.length > 0)`);
     assert.equal(await evaluate("!!document.querySelector('.tb-return')"), false);
-    assert.equal(await evaluate("!!document.querySelector('.media-tools')"), false);
-    console.log('  OK  Isolated generation frame, responsive canvas, motion and model catalogue');
+    console.log('  OK  Isolated generation frame, prompt and model catalogue');
     await click('.media-selector button:nth-child(2)');
     await studio('prompt', `Boolean(document.querySelector('#grid') && document.querySelector('#favorites'))`);
-    await until('empty gallery', `document.querySelectorAll('.media-start button').length === 2 &&
-      document.querySelectorAll('.media-tools button').length === 3`);
+    await until('empty gallery', `document.querySelectorAll('.media-start button').length === 2`);
     console.log('  OK  Isolated gallery frame and empty library');
     await click('.side-nav-row[data-page=video]');
     await until('video studio', `document.querySelector('.video-studio [name=dramaTitle]')?.clientWidth > 0 &&

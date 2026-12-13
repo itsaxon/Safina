@@ -67,7 +67,7 @@
     modelName: 'gen-model-current',
     prompt: 'gen-prompt',
     promptCount: 'gen-prompt-count',
-    home: 'gen-home',
+    promptFromWork: 'gen-prompt-from-work',
     refDock: 'gen-ref-dock',
     refList: 'gen-ref-list',
     refClear: 'gen-ref-clear',
@@ -81,6 +81,7 @@
     count: 'gen-count',
     countMinus: 'gen-count-minus',
     countPlus: 'gen-count-plus',
+    costTotal: 'gen-cost-total',
     submit: 'gen-submit',
     composer: 'gen-composer',
     advancedToggle: 'gen-advanced-toggle',
@@ -435,7 +436,6 @@
       refImages: [],
       refPending: 0,
       batchId: null,
-      previousBatchId: null,
       results: [],
       failures: [],
       tickTimer: 0,
@@ -475,7 +475,6 @@
       // keep the i18n innerHTML pass from replacing them on a language switch.
       if (els.lbSync) els.lbSync.removeAttribute('data-i18n');
       els.stage = els.sheet.closest('.gen-stage');
-      els.content = els.stage.closest('.content');
       if (/Mac|iPhone|iPad/.test(navigator.platform)) setText($('.gen-shortcut', root), '⌘ ↵');
       els.genView = document.querySelector('[data-view="generate"]');
       const advancedId = els.advancedToggle && els.advancedToggle.getAttribute('aria-controls');
@@ -794,6 +793,7 @@
       if (els.count && els.count.value !== String(state.count)) els.count.value = String(state.count);
       if (els.countMinus) els.countMinus.disabled = state.count <= 1;
       if (els.countPlus) els.countPlus.disabled = state.count >= COUNT_MAX;
+      renderCost();
     }
 
     function syncNegative() {
@@ -873,6 +873,18 @@
       }
     }
 
+    function renderCost() {
+      const model = currentModel();
+      const unit = unitPriceForSelection(model, state.width, state.height);
+      const unknown = unit == null;
+      els.costTotal.closest('.gen-cost').classList.toggle('is-unknown', unknown);
+      if (unknown) {
+        setText(els.costTotal, tx('genCostUnknown'));
+        return;
+      }
+      setText(els.costTotal, money(Number(unit) * state.count));
+    }
+
     function unique(values) {
       return Array.from(new Set(values.filter(Boolean)));
     }
@@ -938,11 +950,6 @@
       });
     }
 
-    function qualityLabel(value) {
-      const key = 'quality_' + value;
-      return I18N.has(key) ? tx(key) : value;
-    }
-
     function renderQualityChoice(model) {
       if (!els.quality) return;
       const qualities = model && Array.isArray(model.qualities) ? model.qualities : [];
@@ -966,11 +973,11 @@
         btn.setAttribute('data-quality', value);
         btn.className = 'gen-pick__opt';
         markChoice(btn, value === state.quality);
-        btn.textContent = qualityLabel(value);
+        btn.textContent = value.toUpperCase();
         menu.appendChild(btn);
       });
       const qualityValue = $('.gen-chip__v', els.quality);
-      if (qualityValue) setText(qualityValue, qualityLabel(state.quality));
+      if (qualityValue) setText(qualityValue, String(state.quality || '—').toUpperCase());
     }
 
     function renderChoices() {
@@ -1002,6 +1009,7 @@
       state.height = size ? size.height : null;
       if (size && size.tier !== state.tier) state.tier = size.tier;
       setText(els.sizeReadout, size ? `${size.width} × ${size.height}` : '—');
+      renderCost();
       updateSubmit();
     }
 
@@ -1055,6 +1063,7 @@
       renderChoices();
       syncNegative();
       syncAdvanced();
+      renderCost();
       updateCount();
       updateSubmit();
       if (currentModel()) savePrefs();
@@ -1201,14 +1210,17 @@
     function cellShell(entry) {
       const cell = canvasElement('article', 'gen-cell');
       cell.dataset.genCell = '';
-      const shell = { cell };
       if (entry.item) {
+        const backdrop = canvasElement('img', 'gen-cell__backdrop');
+        backdrop.alt = '';
+        backdrop.draggable = false;
+        backdrop.setAttribute('aria-hidden', 'true');
         const image = canvasElement('img', 'gen-cell__img');
         image.draggable = false;
         image.decoding = 'async';
-        cell.append(image);
-        renderDoneCell(shell, image, entry.item);
-        return shell;
+        cell.append(backdrop, image);
+        renderDoneCell({ cell, image, backdrop }, entry.item);
+        return { cell };
       }
       if (entry.failure) {
         const error = canvasElement('div', 'gen-cell__error');
@@ -1218,10 +1230,10 @@
         error.append(errorMsg, retry);
         cell.dataset.state = 'error';
         cell.append(error);
-        return { ...shell, errorMsg, retry };
+        return { cell, errorMsg, retry };
       }
       const running = canvasElement('div', 'gen-cell__running');
-      const motion = canvasElement('canvas', 'gen-motion');
+      const motion = canvasElement('div', 'gen-motion');
       motion.setAttribute('aria-hidden', 'true');
       const controls = canvasElement('div', 'gen-job-controls');
       const status = canvasElement('span', 'gen-cell__status');
@@ -1233,11 +1245,10 @@
       controls.append(status, elapsed, cancel);
       running.append(motion, controls);
       cell.append(running);
-      return { ...shell, motion, elapsed, cancel, status };
+      return { cell, elapsed, cancel, status };
     }
 
-    function renderDoneCell(shell, image, item) {
-      const { cell } = shell;
+    function renderDoneCell({ cell, image, backdrop }, item) {
       cell.dataset.state = 'done';
       cell.dataset.cellKey = item.key;
       cell.tabIndex = 0;
@@ -1246,7 +1257,7 @@
       // Prefer the original on the large canvas. A cached preview is a fallback
       // if an older file has been moved or the service no longer has the job.
       image.onload = () => {
-        if (canvasCells.get(item.key) !== shell) return;
+        backdrop.src = image.src;
         if (item.record && !item.record.thumb) void cachePreview(item.record, image);
       };
       image.onerror = () => {
@@ -1255,7 +1266,7 @@
           image.src = preview;
           return;
         }
-        image.hidden = true;
+        image.hidden = backdrop.hidden = true;
         cell.dataset.unavailable = tx('genUnavailable');
       };
       image.src = item.url || item.thumbSrc;
@@ -1297,7 +1308,6 @@
       const visible = new Set(entries.map(entry => entry.key));
       for (const [key, shell] of canvasCells) {
         if (visible.has(key)) continue;
-        if (shell.motion) window.SafinaMotion.detach(shell.motion);
         shell.cell.remove();
         canvasCells.delete(key);
       }
@@ -1315,14 +1325,10 @@
         } else {
           renderErrorCell(shell, entry.failure);
         }
-        if (box.children[index] !== cell) {
-          box.insertBefore(cell, box.children[index] || null);
-          if (shell.motion) window.SafinaMotion.attach(shell.motion);
-        }
+        if (box.children[index] !== cell) box.insertBefore(cell, box.children[index] || null);
       });
       box.dataset.count = String(entries.length);
       els.stage.classList.toggle('has-content', entries.length > 0);
-      els.home.hidden = !entries.length || state.jobs.length > 0;
       updateSubmit();
     }
 
@@ -1464,7 +1470,7 @@
       let label;
       if (workId) {
         button.dataset.workId = String(workId);
-        label = tx('genSynced');
+        label = tx('genSynced', { id: workId });
       } else {
         button.removeAttribute('data-work-id');
         label = stale ? tx('genSyncStale') : (syncing ? tx('genSyncing') : tx('genSync'));
@@ -1484,7 +1490,7 @@
       }
       labelEl.textContent = label;
       button.setAttribute('aria-label', label);
-      button.title = workId || stale ? label : tx('genSyncHint');
+      button.title = stale ? label : `${label} · ${tx('genSyncHint')}`;
     }
 
     function refreshSyncButtons() {
@@ -1506,7 +1512,7 @@
         const data = await api('/api/gallery/synced');
         if (!mounted) return;
         const works = data && data.works && typeof data.works === 'object' ? data.works : {};
-        // A newly completed job may have arrived after this request started.
+        state.synced = Object.create(null);
         Object.entries(works).forEach(([key, id]) => {
           if (id != null) state.synced[key] = String(id);
         });
@@ -1845,8 +1851,8 @@
       // jobs.mjs also reports a canceled job as failed, including after a reload.
       if (err?.code === 'BAD_REQUEST' && err.message === '任务已取消') {
         if (!state.jobs.length && !state.results.length && !state.failures.length) {
-          state.batchId = state.previousBatchId;
-          if (state.batchId) selectStoredBatch();
+          state.batchId = null;
+          selectStoredBatch();
         }
         renderSheet();
         renderRefStrip();
@@ -2004,7 +2010,6 @@
       if (retry) {
         state.failures = state.failures.filter(entry => entry !== retry);
       } else if (!state.jobs.length) {
-        state.previousBatchId = state.results.length ? state.batchId : null;
         replaceBatch(crypto.randomUUID());
       }
       const job = {
@@ -2243,6 +2248,7 @@
       renderChoices();
       updateCount();
       updatePromptCount();
+      renderCost();
       updateSubmit();
       savePrefs();
       state.prefill = null;
@@ -2433,8 +2439,7 @@
         if (!mounted) return;
         const pending = new Set(state.history.map(recordKeyFor));
         state.history.push(...rows.filter((row) => !pending.has(recordKeyFor(row))));
-        // Only resume accepted work. Past results are available in the gallery.
-        if (state.batchId) selectStoredBatch();
+        selectStoredBatch();
         renderSheet();
         return true;
       } catch (_) {
@@ -2507,24 +2512,12 @@
       }
     }
 
-    function home() {
-      if (state.confirmOpen) closeConfirm(false);
-      if (state.lightboxOpen) closeLightbox();
-      closeAllChips();
-      if (!state.jobs.length) {
-        state.previousBatchId = null;
-        replaceBatch(null);
-        renderSheet();
-      }
-      els.content.parentElement.scrollTop = 0;
-      els.prompt.focus({ preventScroll: true });
-    }
-
     function newSession() {
       closeConfirm(false);
       if (els.prompt) els.prompt.value = '';
       if (els.negative) els.negative.value = '';
       state.prefill = null;
+      if (!state.jobs.length) replaceBatch(null);
       refEpoch++;
       state.refImages = [];
       renderRefStrip();
@@ -2585,7 +2578,9 @@
       on(els.prompt, 'input', updatePromptCount);
       on(els.prompt, 'beforeinput', onPromptBeforeInput);
       on(els.prompt, 'paste', onPromptPaste);
-      on(els.home, 'click', home);
+      on(els.promptFromWork, 'click', () => {
+        parent.postMessage({ type: 'studio:browse' }, '*');
+      });
       on(els.refInput, 'change', () => {
         if (els.refInput && els.refInput.files && els.refInput.files.length) {
           void addReferenceFiles(els.refInput.files);
@@ -2615,26 +2610,27 @@
           if (els.refInput) els.refInput.click();
         }
       });
-      const workspace = $('.workspace', root);
-      const editor = $('.prompt-editor', els.composer);
-      // Suppress native file navigation on the whole workspace. Only the prompt accepts attachments.
-      on(workspace, 'dragover', event => {
+      const content = $('.content', root);
+      function dragOver(active) {
+        for (const el of [content, els.composer]) {
+          if (active) el.dataset.dragOver = 'true';
+          else delete el.dataset.dragOver;
+        }
+      }
+      on(content, 'dragover', event => {
         if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return;
         event.preventDefault();
-        const accepts = editor.contains(event.target);
-        editor.toggleAttribute('data-drag-over', accepts);
-        event.dataTransfer.dropEffect = accepts ? 'copy' : 'none';
+        dragOver(true);
       });
-      on(editor, 'dragleave', event => {
-        if (!(event.relatedTarget instanceof Node) || !editor.contains(event.relatedTarget)) editor.removeAttribute('data-drag-over');
+      on(content, 'dragleave', event => {
+        if (!(event.relatedTarget instanceof Node) || !content.contains(event.relatedTarget)) dragOver(false);
       });
-      on(workspace, 'drop', event => {
-        editor.removeAttribute('data-drag-over');
+      on(content, 'drop', event => {
+        dragOver(false);
         const files = Array.from(event.dataTransfer?.files || []);
         if (!files.length) return;
         event.preventDefault();
-        if (!editor.contains(event.target)) return;
-        const images = files.filter(file => file.type.startsWith('image/'));
+        const images = files.filter(file => String(file.type || '').startsWith('image/'));
         if (images.length) void addReferenceFiles(images);
       });
       on(els.advancedToggle, 'click', (event) => {
@@ -2879,9 +2875,6 @@
       setLightbox(false);
       thumbUrls.forEach((url) => URL.revokeObjectURL(url));
       thumbUrls.clear();
-      for (const shell of canvasCells.values()) {
-        if (shell.motion) window.SafinaMotion.detach(shell.motion);
-      }
       canvasCells.clear();
       els.sheet.replaceChildren();
       closeAllChips();
@@ -2893,7 +2886,6 @@
 
     return {
       init,
-      home,
       addReferenceFiles,
       loadProviders,
       prefill(detail) {
@@ -2937,7 +2929,6 @@
     unmount,
     prefill,
     addReference(file) { return controller?.addReferenceFiles([file]); },
-    home() { controller?.home(); },
     reloadProviders() { return controller?.loadProviders({ reload: true }); },
     get mounted() { return !!controller; },
   };
