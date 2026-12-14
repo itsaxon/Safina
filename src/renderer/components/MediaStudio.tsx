@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Images, Loader2, RefreshCw } from 'lucide-react';
+import { Images, Loader2, PanelLeftOpen, PencilLine, RefreshCw } from 'lucide-react';
 import type { ThemeAppearance } from '@shared/types';
 import { getPi } from '../api';
 import { MESSAGES, type Dict } from '../i18n';
@@ -14,6 +14,8 @@ type Props = {
   visible: boolean;
   dict: Dict;
   theme: ThemeAppearance;
+  railOpen: boolean;
+  onToggleRail(): void;
   onAttach(file: File): void;
 };
 type Panel = 'generate' | 'gallery';
@@ -24,7 +26,7 @@ function finishHistory(request: HistoryRequest, ok: boolean) {
   window.dispatchEvent(new CustomEvent('safina:media-history-result', { detail: { id: request.id, ok } }));
 }
 
-export function MediaStudio({ visible, dict, theme, palette, galleryRequest, historyAction, onAttach }: Props) {
+export function MediaStudio({ visible, dict, theme, palette, galleryRequest, historyAction, railOpen, onToggleRail, onAttach }: Props) {
   const zh = dict === MESSAGES.zh;
   const lang = zh ? 'zh' : 'en';
   // A theme or language change must never unload an in-flight generation.
@@ -156,12 +158,17 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
   return (
     <section className="media-studio" hidden={!visible} aria-label={dict.mediaStudio}>
       <div className="media-header">
+        {!railOpen ? (
+          <button type="button" className="media-rail-toggle" onClick={onToggleRail} title={dict.showSidebar} aria-label={dict.showSidebar}>
+            <PanelLeftOpen size={16} />
+          </button>
+        ) : null}
         <div className="media-selector">
           <button type="button" aria-pressed={!isGallery} onClick={() => setPanel('generate')}>
-            {createTitle}
+            <PencilLine size={14} />{createTitle}
           </button>
           <button type="button" aria-pressed={isGallery} onClick={showGallery}>
-            {galleryTitle}
+            <Images size={14} />{galleryTitle}
           </button>
         </div>
       </div>

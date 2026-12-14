@@ -1,26 +1,57 @@
 .media-studio:not([hidden]) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.media-header, .media-selector {
+/* The media page owns the top chrome: tabs sit where the page titlebar was. */
+.media-header {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
+  flex: none;
+  height: 68px;
+  padding: 8px 18px 0;
+  -webkit-app-region: drag;
+  user-select: none;
 }
-/* A quiet tab row pinned to the content edge, not a toolbar. */
-.media-header { min-height: 50px; padding: 6px 20px 4px; justify-content: flex-start; flex-wrap: wrap; }
-.media-selector { gap: 4px; }
-.media-header > .media-selector button { min-height: 32px; padding: 0 14px; border: 1px solid transparent; }
-.media-studio button:focus-visible { outline: 2px solid var(--run); outline-offset: 1px; }
-.media-studio button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  padding: 8px 10px; font-weight: var(--weight-medium); font-size: 13px; border-radius: 8px; color: var(--text-3);
+.media-header button,
+.media-selector { -webkit-app-region: no-drag; }
+.media-rail-toggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 4px;
+  border-radius: 8px;
+  color: var(--text-3);
 }
-.media-studio button:hover { background: var(--bg-hover); color: var(--text-1); }
+.media-rail-toggle:hover { background: var(--bg-hover); color: var(--text-1); }
+.media-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-elev-2);
+}
+.media-selector button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: var(--weight-medium);
+}
+.media-selector button:hover { color: var(--text-1); background: var(--bg-hover); }
 .media-selector button[aria-pressed='true'] {
   background: var(--bg-elev);
   border-color: var(--border-med);
   color: var(--text-1);
-  box-shadow: 0 1px 3px rgb(15 15 30 / 0.06);
+  box-shadow: 0 1px 3px rgb(15 15 30 / 0.08);
 }
-.media-selector small { color: var(--text-3); font-size: 11px; }
+.media-studio button:focus-visible { outline: 2px solid var(--run); outline-offset: 1px; }
 .media-panels { position: relative; min-height: 0; flex: 1; overflow: hidden; background: var(--bg-main); }
 .media-panels iframe:not([hidden]) { display: block; width: 100%; height: 100%; border: 0; }
 .media-center {
@@ -33,6 +64,6 @@
 @keyframes studio-loading { to { transform: rotate(360deg); } }
 .media-spinner { animation: studio-loading .9s infinite linear; }
 @container main (max-width: 650px) {
-  .media-header { padding: 4px 10px; min-height: 44px; }
-  .media-header > .media-selector button { padding: 0 10px; }
+  .media-header { height: 54px; padding: 6px 10px 0; }
+  .media-selector button { padding: 0 9px; }
 }

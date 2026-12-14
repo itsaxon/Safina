@@ -65,13 +65,26 @@
     modelChip: 'gen-model-chip',
     modelMenu: 'gen-model-menu',
     modelName: 'gen-model-current',
-    ratioChip: 'gen-ratio-chip',
-    ratioName: 'gen-ratio-current',
-    ratioShape: 'gen-ratio-shape',
     countSeg: 'gen-count-seg',
     film: 'gen-film',
     filmList: 'gen-film-list',
+    batch: 'gen-batch',
     actions: 'gen-actions',
+    barModel: 'gen-bar-model',
+    barRatio: 'gen-bar-ratio',
+    barSize: 'gen-bar-size',
+    barTime: 'gen-bar-time',
+    barRatioSep: 'gen-bar-ratio-sep',
+    barSizeSep: 'gen-bar-size-sep',
+    barTimeSep: 'gen-bar-time-sep',
+    viewTools: 'gen-view-tools',
+    zoomLevel: 'gen-zoom-level',
+    zoomIn: 'gen-zoom-in',
+    zoomOut: 'gen-zoom-out',
+    zoomFit: 'gen-zoom-fit',
+    viewFull: 'gen-view-full',
+    translate: 'gen-translate',
+    inspire: 'gen-inspire',
     prompt: 'gen-prompt',
     promptCount: 'gen-prompt-count',
     optimize: 'gen-optimize',
@@ -79,12 +92,15 @@
     refList: 'gen-ref-list',
     refClear: 'gen-ref-clear',
     refInput: 'gen-ref-input',
+    negativeCard: 'gen-negative-card',
     negativeWrap: 'gen-negative-wrap',
     negative: 'gen-negative',
+    negativeHint: 'gen-negative-hint',
     ratio: 'gen-ratio',
     tier: 'gen-tier',
     quality: 'gen-quality',
-    sizeReadout: 'gen-size-readout',
+    qualityRow: 'gen-quality-row',
+    advancedSummary: 'gen-advanced-summary',
     count: 'gen-count',
     countMinus: 'gen-count-minus',
     countPlus: 'gen-count-plus',
@@ -125,7 +141,6 @@
   // for both the grid key and the lightbox action. The presentation attributes
   // size the lightbox copy (13px, stroke 1.6); the grid key's own CSS keeps its
   // 11px rendering. Same viewBox / round caps language as the site's other icons.
-  const REF_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
   const SYNC_ICON = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></svg>';
 
   let dbPromise = null;
@@ -442,6 +457,8 @@
       count: clamp(Math.round(Number(prefs.count)) || 1, 1, COUNT_MAX),
       advancedOpen: false,
       selectedKey: null,
+      zoom: 1,
+      zoomKey: null,
       jobs: [],
       refImages: [],
       refPending: 0,
@@ -486,7 +503,7 @@
       if (els.lbSync) els.lbSync.removeAttribute('data-i18n');
       els.stage = els.sheet.closest('.gen-stage');
       els.canvas = els.sheet.closest('.gen-canvas');
-      if (/Mac|iPhone|iPad/.test(navigator.platform)) setText($('.gen-shortcut', root), '⌘ ↵');
+      if (/Mac|iPhone|iPad/.test(navigator.platform)) setText($('.gen-shortcut', root), '(⌘+Enter)');
       els.genView = document.querySelector('[data-view="generate"]');
       const advancedId = els.advancedToggle && els.advancedToggle.getAttribute('aria-controls');
       els.advancedPanel = (advancedId ? document.getElementById(advancedId) : null)
@@ -666,27 +683,11 @@
     function renderRefStrip() {
       const items = state.refImages;
       if (els.refClear) els.refClear.hidden = !items.length;
+      if (els.refDock) els.refDock.hidden = !items.length;
       if (!els.refList) return;
       els.refList.dataset.refCount = String(items.length);
       els.refList.textContent = '';
-      if (!items.length) {
-        const slot = document.createElement('button');
-        slot.type = 'button';
-        slot.className = 'gen-refslot';
-        slot.dataset.refAddMore = '1';
-        slot.setAttribute('aria-label', tx('genRefAdd'));
-        const lbl = document.createElement('span');
-        lbl.className = 'gen-refslot__lbl mono';
-        lbl.dataset.i18n = 'genRefImage';
-        lbl.textContent = tx('genRefImage');
-        const icon = document.createElement('span');
-        icon.className = 'ref-plus';
-        icon.setAttribute('aria-hidden', 'true');
-        icon.innerHTML = REF_ICON;
-        slot.append(icon, lbl);
-        els.refList.appendChild(slot);
-        return;
-      }
+      if (!items.length) return;
       items.forEach((item, index) => {
         const box = document.createElement('div');
         box.className = 'gen-refthumb';
@@ -815,11 +816,9 @@
     function syncNegative() {
       const model = currentModel();
       const supported = !!(model && model.supportsNegative);
-      const advancedVisible = state.advancedOpen;
-      const details = !!(els.advancedToggle && els.advancedToggle.tagName === 'DETAILS');
-      if (els.negativeWrap) els.negativeWrap.hidden = !supported || (!details && !advancedVisible);
+      if (els.negativeWrap) els.negativeWrap.hidden = !supported;
       if (els.negative) els.negative.disabled = !supported;
-      if (els.advancedHint) els.advancedHint.hidden = supported;
+      if (els.negativeHint) els.negativeHint.hidden = supported;
     }
 
     function syncAdvanced() {
@@ -923,25 +922,16 @@
         if (!button) {
           button = document.createElement('button');
           button.type = 'button';
-          button.tabIndex = 0;
           button.dataset.ratio = value;
           button.textContent = value;
-          button.style.setProperty('--shape-width', Math.min(20, 20 * aspect) + 'px');
-          button.style.setProperty('--shape-height', Math.min(20, 20 / aspect) + 'px');
+          button.style.setProperty('--shape-width', Math.max(8, Math.min(16, 16 * aspect)) + 'px');
+          button.style.setProperty('--shape-height', Math.max(8, Math.min(16, 16 / aspect)) + 'px');
         }
-        button.setAttribute('role', 'option');
         button.setAttribute('aria-pressed', String(value === state.ratio));
-        button.setAttribute('aria-selected', String(value === state.ratio));
         buttons.delete(value);
         if (container.children[index] !== button) container.insertBefore(button, container.children[index] || null);
       });
       buttons.forEach(button => button.remove());
-      const selected = options.find(option => option.value === state.ratio) || options[0];
-      setText(els.ratioName, state.ratio || '—');
-      if (els.ratioShape && selected) {
-        els.ratioShape.style.setProperty('--shape-width', Math.max(8, Math.min(15, 15 * selected.aspect)) + 'px');
-        els.ratioShape.style.setProperty('--shape-height', Math.max(8, Math.min(15, 15 / selected.aspect)) + 'px');
-      }
       if (focused && focused !== document.activeElement) {
         const target = focused.isConnected ? focused : $('[aria-pressed=true]', container);
         target?.focus({ preventScroll: true });
@@ -987,10 +977,15 @@
       if (!qualities.length) {
         els.quality.hidden = true;
         els.quality.textContent = '';
+        if (els.qualityRow) els.qualityRow.hidden = true;
+        if (els.advancedHint) els.advancedHint.hidden = false;
+        setText(els.advancedSummary, tx('genAdvancedNote'));
         state.quality = null;
         return;
       }
       els.quality.hidden = false;
+      if (els.qualityRow) els.qualityRow.hidden = false;
+      if (els.advancedHint) els.advancedHint.hidden = true;
       if (!qualities.includes(state.quality)) {
         if (qualities.includes(prefs.quality)) state.quality = prefs.quality;
         else if (model.defaultQuality && qualities.includes(model.defaultQuality)) state.quality = model.defaultQuality;
@@ -1006,6 +1001,7 @@
         btn.textContent = value.toUpperCase();
         els.quality.appendChild(btn);
       });
+      setText(els.advancedSummary, `${tx('genQuality')} ${state.quality.toUpperCase()}`);
     }
 
     function renderChoices() {
@@ -1021,10 +1017,20 @@
       }
       fillChoices(els.ratio, 'data-ratio', ratios);
       fillChoices(els.tier, 'data-tier', tiers);
-      const tierValue = $('.gen-chip__v', els.tier);
-      if (tierValue) setText(tierValue, state.tier || '—');
       renderQualityChoice(model);
       updateSize();
+    }
+
+    function updateTierLabels() {
+      const model = currentModel();
+      const sizes = model ? model.sizes : [];
+      $$('#gen-tier [data-tier]').forEach((btn) => {
+        const tier = btn.dataset.tier;
+        const size = sizes.find((item) => item.ratio === state.ratio && item.tier === tier);
+        const px = size ? Math.max(size.width, size.height) : null;
+        btn.textContent = tier === state.tier && px ? `${tier} (${px}px)` : tier;
+        btn.title = px ? `${tier} · ${size.width} × ${size.height}` : tier;
+      });
     }
 
     function updateSize() {
@@ -1036,9 +1042,40 @@
       state.width = size ? size.width : null;
       state.height = size ? size.height : null;
       if (size && size.tier !== state.tier) state.tier = size.tier;
-      setText(els.sizeReadout, size ? `· ${size.width} × ${size.height}` : '—');
+      updateTierLabels();
+      updateMetaBar();
       renderCost();
       updateSubmit();
+    }
+
+    function updateMetaBar() {
+      const item = !state.jobs.length && !state.failures.length ? selectedItem() : null;
+      if (item) {
+        setText(els.barModel, item.modelLabel || modelText(currentModel()) || '—');
+        setText(els.barRatio, item.ratio || '—');
+        setText(els.barSize, item.width && item.height ? `${item.width} × ${item.height} px` : '—');
+        const sec = Number(item.elapsedMs) > 0 ? (Number(item.elapsedMs) / 1000).toFixed(1) : '';
+        if (els.barTimeSep) els.barTimeSep.hidden = !sec;
+        if (els.barTime) { els.barTime.hidden = !sec; setText(els.barTime, sec ? `${tx('genElapsed')} ${sec}s` : ''); }
+      } else {
+        setText(els.barModel, modelText(currentModel()) || '—');
+        setText(els.barRatio, state.ratio || '—');
+        setText(els.barSize, state.width && state.height ? `${state.width} × ${state.height} px` : '—');
+        if (els.barTimeSep) els.barTimeSep.hidden = true;
+        if (els.barTime) els.barTime.hidden = true;
+      }
+    }
+
+    function updateViewTools() {
+      const visible = Boolean(selectedItem()) && !state.jobs.length && !state.failures.length;
+      if (els.viewTools) els.viewTools.hidden = !visible;
+      if (els.zoomLevel) setText(els.zoomLevel, `${Math.round(state.zoom * 100)}%`);
+    }
+
+    function setZoom(value) {
+      state.zoom = clamp(Math.round(value * 100) / 100, 0.5, 4);
+      if (els.canvas) els.canvas.style.setProperty('--zoom', String(state.zoom));
+      updateViewTools();
     }
 
     function providerName(provider) {
@@ -1391,6 +1428,11 @@
     function renderSheet() {
       const box = els.sheet;
       if (!mounted || !box) return;
+      if (state.zoomKey !== state.selectedKey) {
+        state.zoomKey = state.selectedKey;
+        state.zoom = 1;
+      }
+      if (els.canvas) els.canvas.style.setProperty('--zoom', String(state.zoom));
       // While a job runs (or after a failure) the canvas stacks the working
       // cells; once settled it shows the single image picked in the filmstrip.
       const working = state.jobs.length > 0 || state.failures.length > 0;
@@ -1423,7 +1465,10 @@
       box.dataset.count = String(entries.length);
       (els.canvas || els.stage).classList.toggle('has-content', entries.length > 0);
       renderFilm();
+      renderBatch();
       renderActions();
+      updateMetaBar();
+      updateViewTools();
       updateSubmit();
     }
 
@@ -1484,9 +1529,42 @@
           if (item.url && image.getAttribute('src') !== item.url) image.src = item.url;
         };
         button.appendChild(image);
+        if (item.ratio) {
+          const tag = document.createElement('span');
+          tag.className = 'ratio-tag';
+          tag.textContent = item.ratio;
+          button.appendChild(tag);
+        }
         list.appendChild(button);
       });
       if (hadFocus) $('[aria-pressed="true"]', list)?.focus({ preventScroll: true });
+    }
+
+    function renderBatch() {
+      const box = els.batch;
+      if (!box) return;
+      const items = !state.jobs.length && !state.failures.length ? doneItems() : [];
+      box.hidden = !items.length;
+      box.textContent = '';
+      const current = selectedItem();
+      items.forEach((item) => {
+        const button = canvasElement('button', 'batch-thumb');
+        button.type = 'button';
+        button.dataset.batchKey = item.key;
+        button.setAttribute('aria-pressed', String(!!current && current.key === item.key));
+        button.setAttribute('aria-label', itemPrompt(item).slice(0, 80) || tx('genOutput'));
+        const image = document.createElement('img');
+        image.alt = '';
+        image.draggable = false;
+        image.loading = 'lazy';
+        const src = item.thumbSrc || item.url;
+        if (src) image.src = src;
+        image.onerror = () => {
+          if (item.url && image.getAttribute('src') !== item.url) image.src = item.url;
+        };
+        button.appendChild(image);
+        box.appendChild(button);
+      });
     }
 
     function renderActions() {
@@ -2761,6 +2839,12 @@
         state.selectedKey = btn.dataset.filmKey;
         renderSheet();
       });
+      on(els.batch, 'click', (event) => {
+        const btn = event.target.closest && event.target.closest('[data-batch-key]');
+        if (!btn) return;
+        state.selectedKey = btn.dataset.batchKey;
+        renderSheet();
+      });
       on(els.actions, 'click', (event) => {
         const btn = event.target.closest && event.target.closest('[data-canvas-act]');
         if (!btn) return;
@@ -2770,11 +2854,17 @@
           case 'ref':
             void useItemAsReference(item);
             break;
-          case 'again':
+          case 'variant':
             againFromItem(item);
             break;
           case 'video':
             toast(tx('genToVideoSoon'));
+            break;
+          case 'inpaint':
+            toast(tx('genInpaintSoon'));
+            break;
+          case 'upscale':
+            toast(tx('genUpscaleSoon'));
             break;
           case 'copy': {
             const image = $('.gen-cell__img', els.sheet);
@@ -2788,6 +2878,13 @@
             openLightbox(item);
             break;
         }
+      });
+      on(els.zoomIn, 'click', () => setZoom(state.zoom + 0.25));
+      on(els.zoomOut, 'click', () => setZoom(state.zoom - 0.25));
+      on(els.zoomFit, 'click', () => setZoom(1));
+      on(els.viewFull, 'click', () => {
+        const item = selectedItem();
+        if (item) openLightbox(item);
       });
       on(els.countSeg, 'click', (event) => {
         const btn = event.target.closest && event.target.closest('[data-count-choice]');
@@ -2813,6 +2910,8 @@
         if (els.prompt && !els.prompt.value.trim()) els.prompt.focus({ preventScroll: true });
         toast(tx('genOptimizeSoon'));
       });
+      on(els.translate, 'click', () => toast(tx('genTranslateSoon')));
+      on(els.inspire, 'click', () => toast(tx('genInspireSoon')));
       on(document, 'pointerdown', event => {
         if (ctxMenu && !ctxMenu.contains(event.target)) closeCtxMenu();
       }, true);
@@ -3097,7 +3196,6 @@
       updateCount();
       renderModelSelect();
       syncModel();
-      setText(els.sizeReadout, '—');
       setAdvanced(false);
       setLightbox(false);
       void loadProviders({ quiet: true });

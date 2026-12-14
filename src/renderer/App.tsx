@@ -2500,27 +2500,29 @@ export default function App() {
       />
 
       <main className="main">
-        <Titlebar
-          session={page ? null : activeSession}
-          pageTitle={page === 'video' ? dict.videoStudio : page === 'media' ? dict.mediaStudio : undefined}
-          onReturnChat={page && page !== 'media' && page !== 'video' ? returnToChat : undefined}
-          railOpen={railOpen}
-          rightSidebarOpen={rightSidebarVisible}
-          dict={dict}
-          onToggleRail={toggleRail}
-          onToggleRightSidebar={page || creating ? undefined : handleToggleRightSidebar}
-          onRenameSession={handleRenameSession}
-          pinned={pinnedEntries.some((p) => p.kind === 'session' && p.id === activeSession?.id)}
-          onTogglePin={() => {
-            if (activeSession) togglePinEntry({ kind: 'session', id: activeSession.id });
-          }}
-          onClone={() => void handleCloneBranch()}
-          onCompact={handleCompact}
-          onExport={(fmt) => void handleExport(fmt)}
-          onOpenEditor={openEditor}
-          onOpenExplorer={openExplorer}
-          onDeleteSession={handleDeleteSession}
-        />
+        {page !== 'media' ? (
+          <Titlebar
+            session={page ? null : activeSession}
+            pageTitle={page === 'video' ? dict.videoStudio : undefined}
+            onReturnChat={page && page !== 'video' ? returnToChat : undefined}
+            railOpen={railOpen}
+            rightSidebarOpen={rightSidebarVisible}
+            dict={dict}
+            onToggleRail={toggleRail}
+            onToggleRightSidebar={page || creating ? undefined : handleToggleRightSidebar}
+            onRenameSession={handleRenameSession}
+            pinned={pinnedEntries.some((p) => p.kind === 'session' && p.id === activeSession?.id)}
+            onTogglePin={() => {
+              if (activeSession) togglePinEntry({ kind: 'session', id: activeSession.id });
+            }}
+            onClone={() => void handleCloneBranch()}
+            onCompact={handleCompact}
+            onExport={(fmt) => void handleExport(fmt)}
+            onOpenEditor={openEditor}
+            onOpenExplorer={openExplorer}
+            onDeleteSession={handleDeleteSession}
+          />
+        ) : null}
 
         {banner ? (
           <div
@@ -2541,6 +2543,7 @@ export default function App() {
 
         {mediaLoaded && (
           <MediaStudio historyAction={historyAction} visible={page === 'media'} dict={dict} theme={resolvedTheme} palette={palette} galleryRequest={galleryRequest}
+            railOpen={railOpen} onToggleRail={toggleRail}
             onAttach={(file) => {
               setPage(null);
               addDraftImages([file]);

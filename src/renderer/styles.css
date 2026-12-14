@@ -2131,15 +2131,16 @@ kbd {
   position: relative;
   z-index: 2;
   flex: none;
-  padding: 8px 24px var(--composer-inset);
+  /* The transcript reserves a stable 9px scrollbar gutter on both edges; the
+     composer mirrors it so both boxes keep the same left/right edges. */
+  padding: 8px 33px var(--composer-inset);
   background: var(--bg-main);
 }
 
-/* The composer's text column matches the transcript's 680px column: the box
-   is 680 + 2×15px padding + 2×1px border, centered under the same grid. */
+/* The composer box aligns edge-to-edge with the 680px transcript column. */
 .dock-inner {
   position: relative;
-  max-width: 712px;
+  max-width: 680px;
   margin: 0 auto;
 }
 
@@ -6402,16 +6403,10 @@ kbd {
     box-shadow: var(--shadow-pop);
   }
   .content-drawer { width: min(90%, 520px); }
-  .dock { padding-inline: 16px; }
-  .dock-inner { max-width: 728px; }
-  .transcript-inner { padding-inline: 16px; }
+  .dock { padding-inline: 25px; }
+  .dock-inner { max-width: 680px; }
+  .transcript-inner { padding-inline: 16px; max-width: 712px; }
   .tb-branch { max-width: 125px; }
-}
-
-/* Below the transcript max width both columns share the same edge; let the
-   composer bleed into the dock gutter so its text keeps the same x. */
-@container main (max-width: 760px) {
-  .dock-inner { margin-inline: -16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

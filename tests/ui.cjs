@@ -67,6 +67,13 @@ async function verify(dark) {
     assert.deepEqual(layout.obscured, [], JSON.stringify(layout));
     assert.ok(layout.aligned && layout.between && layout.overflow < 2, JSON.stringify(layout));
     assert.ok(layout.gap >= 10 && layout.gap <= 16, JSON.stringify(layout));
+    const align = await run(`(() => {
+      const inner = $('.transcript-inner'); const composer = $('.composer');
+      if (!inner || !composer) return null;
+      const cs = getComputedStyle(inner); const r = inner.getBoundingClientRect(); const c = composer.getBoundingClientRect();
+      return { left: r.left + parseFloat(cs.paddingLeft), right: r.right - parseFloat(cs.paddingRight), cl: c.left, cr: c.right };
+    })()`);
+    if (align) assert.ok(Math.abs(align.left - align.cl) <= 1 && Math.abs(align.right - align.cr) <= 1, JSON.stringify(align));
     return layout;
   };
   const checkReadingLayout = async () => {
@@ -320,6 +327,7 @@ async function verify(dark) {
     const { position } = await checkToolbar();
     assert.ok(position > .35 && position < .53, 'Position of the usage control: ' + position);
     assert.ok(await run("$('.usage-trigger').clientHeight === 24 && $('.usage-trigger').clientWidth < 185"));
+    await until("JSON.stringify(all('.usage-trigger > span').map(el => el.innerText)) === JSON.stringify(['0%', '1%', '75 tok/s'])");
     assert.deepEqual(await run("all('.usage-trigger > span').map(el => el.innerText)"), ['0%', '1%', '75 tok/s']);
     await run("$('.usage-trigger').click()");
     await until("$('.usage-pop') !== null");
@@ -441,7 +449,7 @@ async function verify(dark) {
     await run("$('.wb-close').click(); fixture.event('meta', {meta:{model:'demo/deepseek-v4.1-flash'}})");
     await until("!$('.wb')");
     win.setContentSize(1220, 800);
-    await until("Math.abs(innerWidth - 1220) < 3 && $('.composer').clientWidth >= 700");
+    await until("Math.abs(innerWidth - 1220) < 3 && $('.composer').clientWidth >= 660");
     await run("$('.side-foot-settings').click()");
     await until("$('.modal-settings') !== null");
     await snap('settings');

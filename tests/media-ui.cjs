@@ -109,6 +109,8 @@ async function verify() {
   await run("$('.side-nav-row[data-page=media]').click()");
   await until("$('.media-studio iframe') && !$('.media-center')");
   assert.equal(await run("!!$('.tb-return')"), false);
+  assert.equal(await run("!!$('.titlebar')"), false);
+  assert.ok(await run("$('.media-selector button[aria-pressed=true]').textContent.includes('创作台')"));
   await until("!!window.RealMediaGenerate?.mounted", '#generate');
   assert.equal(await sub('#generate', 'typeof window.pi'), 'undefined');
   assert.equal(await sub('#generate', 'typeof window.require'), 'undefined');
@@ -126,8 +128,10 @@ async function verify() {
   const checkLayout = async () => {
     const ui = await create(`(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
-      const stage = rect('.gen-stage'), composer = rect('#gen-composer');
-      const card = rect('.prompt-editor'), field = rect('#gen-model-chip'), submit = rect('#gen-submit');
+      const center = rect('.gen-center'), composer = rect('#gen-composer');
+      const card = rect('.prompt-editor');
+      const modelCard = document.querySelector('#gen-model-chip').closest('.bench-card').getBoundingClientRect();
+      const footer = rect('.bench-footer');
       const reachable = selector => {
         const box = rect(selector);
         const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
@@ -135,19 +139,19 @@ async function verify() {
           && !!top?.closest(selector);
       };
       return {
-        sideBySide: stage.width > 0 && stage.right <= composer.left + 1,
-        fillsWorkspace: stage.width + composer.width > .75 * innerWidth
-          && Math.min(stage.height, composer.height) > .84 * innerHeight,
+        sideBySide: center.width > 0 && center.right <= composer.left + 1,
+        fillsWorkspace: center.width + composer.width > .75 * innerWidth
+          && Math.min(center.height, composer.height) > .84 * innerHeight,
         noOverflow: document.documentElement.scrollWidth <= innerWidth
           && document.querySelector('.workspace').scrollWidth <= document.querySelector('.workspace').clientWidth,
-        alignedColumn: Math.abs(card.left - field.left) <= 1 && Math.abs(card.right - field.right) <= 1
-          && Math.abs(card.left - submit.left) <= 1 && Math.abs(card.right - submit.right) <= 1,
+        alignedColumn: Math.abs(card.left - modelCard.left) <= 1 && Math.abs(card.right - modelCard.right) <= 1
+          && Math.abs(footer.left - composer.left) <= 1 && Math.abs(footer.right - composer.right) <= 1,
         prompt: reachable('#gen-prompt'),
         submit: reachable('#gen-submit'),
       };
     })()`);
     if (!Object.values(ui).every(Boolean)) {
-      console.error(await create(`[innerWidth, innerHeight, ...['.workspace','.gen-stage','#gen-composer','#gen-submit','.prompt-editor'].map(selector => {
+      console.error(await create(`[innerWidth, innerHeight, ...['.workspace','.gen-center','#gen-composer','#gen-submit','.prompt-editor'].map(selector => {
         const el = document.querySelector(selector);
         const { x, y, width, height } = el.getBoundingClientRect();
         return { selector, x, y, width, height, scrollHeight: el.scrollHeight };
@@ -168,6 +172,15 @@ async function verify() {
   assert.equal(await create("!!document.querySelector('#ideas,#idea-view,#toggle-ideas,#gen-search,#history-title,#gen-more,#gen-total,#gen-no-match')"), false);
   assert.equal(await run("!!$('.studio-key-dialog,.studio-keys')"), false);
   assert.equal(await create("!!document.querySelector('#gen-settings-open,#gen-drawer,#gen-keystate,.gen-led')"), false);
+  // Whole prompt card focuses the textarea, and the negative prompt card is available.
+  assert.ok(await create(`(() => {
+    const card = document.querySelector('.prompt-editor');
+    card.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    return document.activeElement === document.querySelector('#gen-prompt');
+  })()`));
+  await click('#gen-negative-card summary');
+  await waitStudio("!document.querySelector('#gen-negative-hint').hidden && document.querySelector('#gen-negative-wrap').hidden");
+  await click('#gen-negative-card summary');
   await snap('studio');
   await create(`document.querySelector('#gen-ref-input').addEventListener('click', event => {
     event.preventDefault();
@@ -223,7 +236,8 @@ async function verify() {
   await checkLayout();
   await click('#gen-tier [data-tier="2K"]');
   await waitStudio("document.querySelector('#gen-tier [data-tier=\"2K\"]').getAttribute('aria-pressed') === 'true'");
-  assert.ok(await create("document.querySelector('#gen-size-readout').textContent.includes('×')"));
+  assert.ok(await create("document.querySelector('#gen-tier [data-tier=\"2K\"]').textContent.includes('px')"));
+  assert.ok(await create("document.querySelector('#gen-bar-size').textContent.includes('×')"));
   await click('#gen-tier [data-tier="1K"]');
   await waitStudio("document.querySelector('#gen-tier [data-tier=\"1K\"]').getAttribute('aria-pressed') === 'true'");
   win.setContentSize(1270, 830);
@@ -351,6 +365,23 @@ async function verify() {
     })()`), 'The single 9:16 result should fit completely in the canvas');
   };
   await checkPortrait();
+  assert.deepEqual(await create("[...document.querySelectorAll('#gen-actions [data-canvas-act]')].map(b => b.dataset.canvasAct)"),
+    ['ref', 'video', 'inpaint', 'upscale', 'variant', 'download', 'full']);
+  assert.ok(await create(`document.querySelector('#gen-view-tools').hidden === false
+    && document.querySelector('#gen-zoom-level').textContent === '100%'
+    && document.querySelector('#gen-bar-model').textContent.length > 0
+    && document.querySelector('#gen-bar-ratio').textContent === '9:16'
+    && document.querySelector('#gen-bar-size').textContent.includes('px')
+    && document.querySelector('#gen-bar-time').textContent.includes('s')
+    && document.querySelectorAll('#gen-batch .batch-thumb').length === 1
+    && document.querySelector('#gen-batch .batch-thumb').getAttribute('aria-pressed') === 'true'
+    && document.querySelector('#gen-film .film-thumb .ratio-tag')?.textContent === '9:16'`));
+  await click('#gen-zoom-in');
+  assert.ok(await create(`document.querySelector('#gen-zoom-level').textContent === '125%'
+    && document.querySelector('.gen-canvas').style.getPropertyValue('--zoom') === '1.25'`));
+  await waitStudio("getComputedStyle(document.querySelector('.gen-cell__img')).transform.includes('1.25')");
+  await click('#gen-zoom-fit');
+  assert.ok(await create("document.querySelector('#gen-zoom-level').textContent === '100%'"));
   await snap('generated');
   // Right-click the finished image and copy it through the custom context menu.
   await create("document.querySelector('img.gen-cell__img').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 420, clientY: 320 }))");
@@ -382,15 +413,11 @@ async function verify() {
     return prompt.value.length === 935 && /auto|scroll/.test(getComputedStyle(prompt).overflowY)
       && document.querySelector('#gen-submit:enabled') !== null;
   })()`), 'Long prompts should stay inside the editor and leave the submit button enabled');
-  await click('#gen-ratio-chip summary');
-  await waitStudio("document.activeElement.matches('#gen-ratio [role=option][aria-selected=true]')");
   assert.deepEqual(await create(`[...document.querySelectorAll('#gen-ratio button:enabled')].filter(button => {
     const box = button.getBoundingClientRect();
     return box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth
       && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === button;
   }).map(button => button.dataset.ratio)`), ['9:16', '2:3', '3:4', '1:1', '4:3', '3:2', '16:9']);
-  await key('#generate', 'Escape');
-  await waitStudio("document.activeElement.matches('#gen-ratio-chip:not([open]) summary')");
   await snap('image-wide');
   await click('[data-gen-provider=ark]');
   await setPrompt(description);
