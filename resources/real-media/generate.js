@@ -67,7 +67,6 @@
     modelName: 'gen-model-current',
     prompt: 'gen-prompt',
     promptCount: 'gen-prompt-count',
-    promptFromWork: 'gen-prompt-from-work',
     refDock: 'gen-ref-dock',
     refList: 'gen-ref-list',
     refClear: 'gen-ref-clear',
@@ -2578,9 +2577,6 @@
       on(els.prompt, 'input', updatePromptCount);
       on(els.prompt, 'beforeinput', onPromptBeforeInput);
       on(els.prompt, 'paste', onPromptPaste);
-      on(els.promptFromWork, 'click', () => {
-        parent.postMessage({ type: 'studio:browse' }, '*');
-      });
       on(els.refInput, 'change', () => {
         if (els.refInput && els.refInput.files && els.refInput.files.length) {
           void addReferenceFiles(els.refInput.files);

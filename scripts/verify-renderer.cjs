@@ -165,7 +165,7 @@ async function verify() {
     console.log('  OK  Isolated generation frame, prompt and model catalogue');
     await click('.media-selector button:nth-child(2)');
     await studio('prompt', `Boolean(document.querySelector('#grid') && document.querySelector('#favorites'))`);
-    await until('empty gallery', `document.querySelectorAll('.media-start button').length === 2`);
+    await until('empty gallery', `!!document.querySelector('.media-center h2') && !document.querySelector('.media-start')`);
     console.log('  OK  Isolated gallery frame and empty library');
     await click('.side-nav-row[data-page=video]');
     await until('video studio', `document.querySelector('.video-studio [name=dramaTitle]')?.clientWidth > 0 &&

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderOpen, ImagePlus, Images, Import, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
+import { Images, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import type { ThemeAppearance } from '@shared/types';
-import { getPi } from '../api';
 import { MESSAGES, type Dict } from '../i18n';
 import type { ThemePalette } from '../theme';
 import './MediaStudio.css';
@@ -39,10 +38,8 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
   const [count, setCount] = useState<number>();
   const history = useRef<HistoryRequest>();
   const needsReload = useRef(false);
-  const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [timeout, setTimeoutState] = useState(false);
-  const [notice, setNotice] = useState('');
   const isGallery = panel === 'gallery';
   const loaded = isGallery ? count !== undefined : ready;
 
@@ -90,8 +87,6 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
       } else if (type === 'studio:history-result' && !fromGallery) {
         const request = history.current;
         if (request?.status === 'sent' && id === request.id) finishHistory(request, event.data.ok === true);
-      } else if (type === 'studio:browse' && !fromGallery && visible) {
-        showGallery();
       } else if (type === 'studio:sync' && !fromGallery) {
         refreshGallery();
       } else if (visible && type === 'studio:show' && !fromGallery && /^\d+$/.test(id)) {
@@ -147,28 +142,6 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
     frame.postMessage({ type: 'studio:history', id: requestId, action }, ORIGIN);
   }, [requestId, action, ready]);
 
-  const importFiles = async (kind: 'images' | 'gallery') => {
-    setBusy(true);
-    setNotice('');
-    try {
-      const api = getPi();
-      if (!api.importMedia) throw Error();
-      const result = await api.importMedia(kind);
-      if (result) {
-        const { imported, skipped } = result;
-        setNotice(zh ? `已导入 ${imported} 项，跳过 ${skipped} 项重复或不可用的作品。`
-          : `Imported ${imported}. Skipped ${skipped} duplicate or unavailable items.`);
-        if (imported) refreshGallery();
-        showGallery();
-      }
-    } catch {
-      setNotice(zh ? (kind === 'images' ? '添加失败，请检查图片格式和磁盘空间。' : '导入失败，请选择包含 works.js 和图片的图库目录。')
-        : (kind === 'images' ? 'Check the image format and available space.' : 'Choose a folder with works.js and its images.'));
-    } finally { setBusy(false); }
-  };
-  const add = zh ? '添加图片' : 'Add images';
-  const library = zh ? '导入图库' : 'Import gallery';
-  const folder = zh ? '打开图像创作目录' : 'Open image folder';
   const galleryTitle = zh ? '我的图库' : 'Gallery';
   const createTitle = zh ? '创作' : 'Create';
 
@@ -183,24 +156,7 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
             <Images size={15} />{galleryTitle}{count ? <small>{count}</small> : null}
           </button>
         </div>
-        <div className="media-tools">
-          <button type="button" title={add} aria-label={add} disabled={busy} onClick={() => void importFiles('images')}>
-            <ImagePlus size={16} /><span>{add}</span>
-          </button>
-          <button type="button" title={library} aria-label={library}
-            disabled={busy} onClick={() => void importFiles('gallery')}>
-            <Import size={16} /><span>{library}</span>
-          </button>
-          <button type="button" title={folder} aria-label={folder}
-            onClick={() => void getPi().openMediaFolder?.().catch(() => setNotice(zh ? '无法打开目录' : 'Cannot open folder'))}>
-            <FolderOpen size={16} />
-          </button>
-        </div>
       </div>
-      {(busy || notice) && <div className="media-notice" role="status">
-        {busy ? (zh ? '正在导入本地图片…' : 'Importing images…') : notice}
-        {!busy && <button type="button" onClick={() => setNotice('')} aria-label={dict.dismiss}><X size={14} /></button>}
-      </div>}
       <div className="media-panels">
         <iframe ref={generate} title={createTitle} key={'generate-' + generationVersion} hidden={isGallery}
           sandbox="allow-same-origin allow-scripts allow-downloads" allow="clipboard-write"
@@ -217,10 +173,6 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
         {isGallery && count === 0 && <div className="media-center">
           <Images size={34} strokeWidth={1.3} />
           <h2>{zh ? '我的图库' : 'Your gallery'}</h2>
-          <div className="media-start">
-            <button type="button" disabled={busy} onClick={() => void importFiles('images')}><ImagePlus size={16} />{add}</button>
-            <button type="button" disabled={busy} onClick={() => void importFiles('gallery')}><Import size={16} />{library}</button>
-          </div>
         </div>}
       </div>
     </section>

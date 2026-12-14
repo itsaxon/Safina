@@ -9,7 +9,6 @@
     canvasFit: ['Fit image', '画像全体を表示', '显示全图'],
     canvasFill: ['Fill canvas', '画面いっぱいに表示', '铺满画布'],
     resetDraft: ['Reset', 'リセット', '重置'],
-    chooseGallery: ['From gallery', 'ギャラリーから選択', '从图库选择'],
     estimate: ['Est.', '見積もり', '预计'],
     attachChat: ['Attach to chat', 'チャットに添付', '添加到对话'],
     // home

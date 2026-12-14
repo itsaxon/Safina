@@ -403,8 +403,10 @@ async function verify() {
   await until("$('.media-selector small')?.textContent === '4'");
   await until("document.querySelector('#grid img')?.naturalWidth > 0", '#prompt');
   await snap('gallery-auto');
-  await run("$('.media-tools button:nth-child(2)').click()");
-  await until("$('.media-notice')?.textContent.includes('已导入 1 项') && !$('.media-center')");
+  // The import UI is gone; drive the same IPC the toolbar used, then let the
+  // generation frame's sync notification remount the library.
+  assert.equal(await run("window.pi.importMedia('gallery').then(r => r.imported)"), 1);
+  await sub('#generate', "parent.postMessage({ type: 'studio:sync' }, '*')");
   await until("document.querySelectorAll('#grid .card__open').length === 5", '#prompt');
   await until("$('.media-selector small')?.textContent === '5'");
   await until("document.querySelector('#grid img')?.naturalWidth > 0", '#prompt');
@@ -440,8 +442,7 @@ async function verify() {
   await until("!!$('.home .attach-item')");
   await run("$('.side-nav-row[data-page=media]').click(); $('.media-selector button:first-child').click()");
   assert.equal(await sub('#generate', "document.querySelector('#gen-prompt').value"), '一座海边灯塔');
-  await run("$('.media-tools button:nth-child(2)').click()");
-  await until("$('.media-notice')?.textContent.includes('已导入 0 项')");
+  assert.equal(await run("window.pi.importMedia('gallery').then(r => r.imported)"), 0);
   await run("$('.media-selector button:first-child').click()");
   await sub('#generate', "document.querySelector('[data-cell-key]').click()");
   await until("document.querySelector('#gen-lb-sync:not(:disabled)') !== null", '#generate');
@@ -453,7 +454,8 @@ async function verify() {
   await until("document.querySelector('#viewer').getAttribute('aria-hidden') === 'false'", '#');
   // Adding the next image remounts the library frame back at the grid.
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [fixture] });
-  await run("$('.media-tools button:first-child').click()");
+  assert.equal(await run("window.pi.importMedia('images').then(r => r.imported)"), 1);
+  await sub('#generate', "parent.postMessage({ type: 'studio:sync' }, '*')");
   await until("$('.media-selector small')?.textContent === '6'");
   await until("document.querySelectorAll('#grid .card__open').length === 6", '#prompt');
   await sub('#prompt', "document.querySelector('#favorites').click()");

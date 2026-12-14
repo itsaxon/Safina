@@ -242,18 +242,6 @@ header h2 { margin-right:auto; }
   box-shadow:0 0 0 3px var(--wash);
 }
 .editor-head { min-height:30px; gap:6px; }
-.editor-head h2 { font-size:15px; }
-.editor-head label { display:flex; gap:10px; align-items:center; cursor:text; }
-.pen-mark {
-  display:block;
-  width:4px;
-  height:17px;
-  margin:0 8px;
-  border-radius:4px;
-  background:#9773f0;
-  box-shadow:-6px 3px #5895f5,6px -3px #f18eb5;
-  transform:skewX(-20deg) scale(.84);
-}
 #gen-new { color:var(--muted); min-height:29px; width:29px; }
 #gen-composer:not(.has-prompt):not(:has(#gen-ref-clear:not([hidden]),#gen-negative:not(:placeholder-shown))) #gen-new,
 #gen-composer:not(.has-prompt) #gen-prompt-count { display:none; }
