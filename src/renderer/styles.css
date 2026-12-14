@@ -282,14 +282,108 @@ kbd {
   transition: none;
 }
 
+/* Collapsed rail: a narrow icon-only column with smaller icons and hover tips. */
 .app.rail-collapsed .side-wrap {
-  /* The collapsed rail is inert. Keeping visibility stable allows Ctrl+K
-     to focus the input during the first frame of the opening transition. */
+  overflow: visible;
+  z-index: 30;
+}
+
+.app.rail-collapsed .side {
+  min-width: 0;
+  width: 52px;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0;
+  overflow: visible;
+}
+
+.app.rail-collapsed .side-top-bar {
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+}
+
+.app.rail-collapsed .side-brand-title,
+.app.rail-collapsed .rail-toggle-btn,
+.app.rail-collapsed .rail-customize-btn,
+.app.rail-collapsed .side-search,
+.app.rail-collapsed .side-scroll > :not(.side-nav-group),
+.app.rail-collapsed .side-nav-label,
+.app.rail-collapsed .side-foot span { display: none; }
+
+.app.rail-collapsed .side-head-tools {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app.rail-collapsed .side-brand-btn,
+.app.rail-collapsed .side-head-tools .icon-btn,
+.app.rail-collapsed .side-foot-settings {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.app.rail-collapsed .side-nav-group {
+  align-items: center;
+  gap: 2px;
+}
+
+.app.rail-collapsed .side-nav-row {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.app.rail-collapsed .side-nav-row.active {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+}
+
+.app.rail-collapsed .side-nav-ico svg,
+.app.rail-collapsed .side-head-tools svg,
+.app.rail-collapsed .side-foot svg { width: 15px; height: 15px; }
+
+.app.rail-collapsed .side-scroll {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  overflow: visible;
+}
+
+.app.rail-collapsed .side-foot {
+  justify-content: center;
+  padding: 0;
+  margin-top: auto;
+}
+
+.app.rail-collapsed .side-nav-row::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  translate: 0 -50%;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: var(--text-1);
+  color: var(--bg-main);
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  width: 0 !important;
-  border-right-color: transparent;
+  transition: opacity 120ms ease;
+  z-index: 40;
 }
+
+.app.rail-collapsed .side-nav-row:hover::after,
+.app.rail-collapsed .side-nav-row:focus-visible::after { opacity: 1; }
 
 .side {
   display: flex;

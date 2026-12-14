@@ -129,6 +129,7 @@ type SidebarProps = {
   onNewChatInProject(cwd: string): void;
   onToggleRail(): void;
   onToggleSearch(): void;
+  onShowSearch(): void;
   onSearchChange(query: string): void;
   page: StudioPage | 'packages' | null;
   onOpenPage(page: StudioPage): void;
@@ -169,6 +170,7 @@ const Sidebar = memo(function Sidebar({
   onNewChatInProject,
   onToggleRail,
   onToggleSearch,
+  onShowSearch,
   onSearchChange,
   page,
   onOpenPage,
@@ -708,13 +710,10 @@ const Sidebar = memo(function Sidebar({
   const resultCount = searchScope === 'all' ? total : counts[searchScope];
   const noSearchMatches = query && !resultCount;
   const scopes: Scope[] = ['all', 'projects', 'sessions', 'pinned'];
-  // Settings also makes background panes inert. Don't override it on unrelated renders.
-  const setRailNode = useCallback((node: HTMLDivElement | null) => {
-    if (node) node.inert = !visible;
-  }, [visible]);
+  // Settings also makes background panes inert; the collapsed rail stays interactive.
 
   return (
-    <div className="side-wrap" style={{ width }} aria-hidden={!visible} ref={setRailNode}>
+    <div className="side-wrap" style={{ width }}>
       <aside className={`side density-${sidebarConfig.density}`} aria-label={dict.sidebarLabel}>
         <div className="side-top-bar">
           <button
@@ -737,7 +736,7 @@ const Sidebar = memo(function Sidebar({
                 title={dict.settings} aria-label={dict.settings}><Settings size={16} /></button>
             ) : null}
             {!sidebarConfig.visibleSections.nav || !sidebarConfig.visibleNavItems.more ? (
-              <button ref={customizeButton} className="icon-btn sm" type="button" onClick={() => setCustomizeOpen((v) => !v)}
+              <button ref={customizeButton} className="icon-btn sm rail-customize-btn" type="button" onClick={() => setCustomizeOpen((v) => !v)}
                 title={dict.customizeSidebar} aria-label={dict.customizeSidebar}>
                 <SlidersHorizontal size={16} />
               </button>
@@ -745,7 +744,7 @@ const Sidebar = memo(function Sidebar({
             <button
               type="button"
               className={`icon-btn sm${searchOpen ? ' active' : ''}`}
-              onClick={onToggleSearch}
+              onClick={() => (visible ? onToggleSearch() : onShowSearch())}
               title={`${dict.search} (Ctrl+K)`}
               aria-label={dict.search}
               aria-expanded={searchOpen}
@@ -754,7 +753,7 @@ const Sidebar = memo(function Sidebar({
             </button>
             <button
               type="button"
-              className="icon-btn sm"
+              className="icon-btn sm rail-toggle-btn"
               onClick={onToggleRail}
               title={`${dict.hideSidebar} (Ctrl+B)`}
               aria-label={dict.hideSidebar}
@@ -1045,7 +1044,8 @@ const Sidebar = memo(function Sidebar({
                           aria-current={meta.active && navId !== 'more' ? 'page' : undefined}
                           onClick={meta.onClick}
                           aria-expanded={navId === 'more' ? moreExpanded : undefined}
-                          title={navId === 'newChat' ? `${meta.label} (Ctrl+N)` : undefined}
+                          title={navId === 'newChat' ? `${meta.label} (Ctrl+N)` : meta.label}
+                          data-tip={meta.label}
                         >
                           <span className="side-nav-ico">{meta.icon}</span>
                           <span className="side-nav-label">{meta.label}</span>

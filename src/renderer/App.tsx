@@ -2458,7 +2458,7 @@ export default function App() {
   return (
     <div className={appClasses}>
       <Sidebar
-        width={railWidth}
+        width={railOpen ? railWidth : 52}
         visible={railOpen}
         onAddProject={handleAddWorkspace}
         sessions={sessions}
@@ -2492,6 +2492,7 @@ export default function App() {
         onNewChatInProject={handleNewChatInProject}
         onToggleRail={toggleRail}
         onToggleSearch={toggleSearch}
+        onShowSearch={showSearch}
         onSearchChange={setSearchQuery}
         onOpenPackages={openPackages}
         onOpenSettings={openSettings}

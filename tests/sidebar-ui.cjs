@@ -245,7 +245,7 @@ async function verify() {
     await click('.proj-row');
     await until("$('.proj-row.has-active')?.ariaExpanded === 'false'");
     await click('.side-head-tools button:last-child');
-    await until("$('.side-wrap').inert && $('.tb-search')");
+    await until("$('.app.rail-collapsed') && !$('.side-wrap').inert && $('.tb-search') && !!$('.side-nav-row')");
     await click('.tb-search');
     await until("!$('.side-wrap').inert && document.activeElement.matches('.side-search input')");
     await page.insertText('设计规范');
