@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang='zh-CN'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<title>Safine · 首次启动引导 — UI 设计稿</title>
+<style>
+:root{--sans:'Inter','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;--serif:'Playfair Display','Songti SC',Georgia,serif;--mono:'JetBrains Mono','SF Mono',Menlo,Consolas,monospace;--ink-grad:linear-gradient(120deg,#46c7df 0%,#707aff 38%,#cb87f0 68%,#ffa57b 100%);--bg-app:#17171a;--bg-side:#101013;--bg-elev:#1f1f25;--bg-elev2:#27272f;--border:rgba(255,255,255,.075);--border-2:rgba(255,255,255,.13);--text-1:#ececf1;--text-2:#b9b9c4;--text-3:#858592;--text-4:#646470;--accent:#90b7ff;--accent-hover:#a7c7ff;--accent-ink:#0c1424;--accent-soft:rgba(144,183,255,.12);--success:#6ee7a8;--warning:#f2b35d;--modal-bg:linear-gradient(180deg,#1d1d23 0%,#18181d 100%);--cmd-bg:#0c0d10}
+@font-face{font-family:'Inter';src:url('assets/inter-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:'Playfair Display';src:url('assets/playfair-display-latin-wght-normal.woff2') format('woff2');font-weight:400 900;font-style:normal;font-display:swap}
+@font-face{font-family:'JetBrains Mono';src:url('assets/jetbrains-mono-latin-wght-normal.woff2') format('woff2');font-weight:100 800;font-style:normal;font-display:swap}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font-family:var(--sans);background:#050507;color:var(--text-1);overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button{font:inherit;color:inherit}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+a{color:inherit;text-decoration:none}
+.mono{font-family:var(--mono)}
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.i-10{width:10px;height:10px}.i-11{width:11px;height:11px}.i-12{width:12px;height:12px}.i-13{width:13px;height:13px}.i-14{width:14px;height:14px}.i-15{width:15px;height:15px}.i-16{width:16px;height:16px}.i-17{width:17px;height:17px}.i-18{width:18px;height:18px}.i-20{width:20px;height:20px}.i-30{width:32px;height:32px;stroke-width:2.4}
+.dot{color:var(--text-4)}
+
+/* stage + design toolbar */
+.stage-wrap{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(1200px 700px at 50% 10%,#101019 0%,#050507 65%)}
+.stage{position:relative;width:1440px;height:900px;flex:none;overflow:hidden;background:var(--bg-app);transform-origin:center center}
+.design-toolbar{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:200;display:flex;align-items:center;gap:4px;padding:5px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(12,12,16,.88);backdrop-filter:blur(14px);box-shadow:0 14px 40px rgba(0,0,0,.45);font-size:11.5px;color:#b9b9c4}
+.tb-label{padding:0 8px;color:#7b7b88;letter-spacing:.06em;font-size:10px;text-transform:uppercase}
+.tb-btn{height:28px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:#b9b9c4;font:500 11.5px var(--sans);cursor:pointer;white-space:nowrap}
+.tb-btn:hover{background:rgba(255,255,255,.07);color:#fff}
+.tb-btn.active{background:rgba(144,183,255,.16);color:#dbe7ff}
+html.capture *{animation:none!important;transition:none!important}
+html.capture .design-toolbar{display:none}
+.toast{position:fixed;left:50%;bottom:28px;z-index:300;max-width:80vw;padding:10px 15px;border-radius:11px;border:1px solid rgba(255,255,255,.12);background:rgba(18,18,23,.95);color:#e7e7ee;font-size:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);transform:translate(-50%,8px);opacity:0;transition:opacity .18s ease,transform .18s ease;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* app shell */
+.app-shell{position:absolute;inset:0;display:flex;background:var(--bg-app);overflow:hidden;transition:filter .25s ease,transform .25s ease}
+#stage:not([data-state='main']) .app-shell{filter:blur(5px) brightness(.72) saturate(.88);transform:scale(1.012)}
+.side{width:252px;flex:none;background:var(--bg-side);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 14px 14px}
+.side-top{display:flex;align-items:center;justify-content:space-between;padding:0 6px 16px}
+.side-brand{font-family:var(--serif);font-size:26px;font-weight:500;letter-spacing:-.01em;line-height:1.1;color:var(--text-1)}
+.side-icons{display:flex;gap:4px;color:var(--text-3)}
+.icon-btn{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:none;border:0;color:inherit;cursor:pointer}
+.icon-btn:hover{background:rgba(255,255,255,.06);color:var(--text-1)}
+.side-nav{display:flex;flex-direction:column;gap:2px}
+.nav-item{display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;border-radius:8px;color:var(--text-2);font-size:13px;line-height:1;white-space:nowrap}
+.nav-item .i{color:var(--text-3)}
+.nav-item:hover,.nav-item.active{background:rgba(255,255,255,.055);color:var(--text-1)}
+.side-section{margin-top:22px}
+.side-label{font-size:11px;color:var(--text-3);padding:0 8px 8px;letter-spacing:.02em}
+.side-row{display:flex;align-items:center;gap:9px;height:32px;padding:0 8px;border-radius:8px;color:var(--text-2);font-size:12.5px}
+.side-row .i{color:var(--text-3)}
+.side-row.active{background:rgba(255,255,255,.055);color:var(--text-1)}
+.side-row.chat{justify-content:space-between;padding-left:18px;gap:8px}
+.side-row.chat span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-row.chat time{font-size:10.5px;color:var(--text-3);font-variant-numeric:tabular-nums;flex:none}
+.side-bottom{margin-top:auto}
+.home{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding:22px 28px 26px}
+.pi-warning{width:min(760px,100%);display:flex;align-items:center;gap:12px;padding:11px 12px 11px 14px;border-radius:12px;border:1px solid rgba(242,179,93,.24);background:rgba(242,179,93,.07);flex:none}
+.warn-ico{color:#f4c58a;display:grid;place-items:center;flex:none}
+.pi-warning p{margin:0;flex:1;font-size:12px;line-height:1.55;color:#e7c592}
+.pi-warning p strong{color:#ffe0b3;font-weight:600;margin-right:6px}
+.warn-actions{display:flex;align-items:center;gap:4px;flex:none}
+.home-center{flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:6px}
+.avatar-tile{width:86px;height:86px;border-radius:24px;background:#f5f2ec;display:grid;place-items:center;overflow:hidden;box-shadow:0 14px 36px rgba(0,0,0,.4),inset 0 0 0 1px rgba(0,0,0,.06)}
+.avatar-tile img{width:112px;height:112px;object-fit:contain;margin-top:6px}
+.composer-wrap{width:min(760px,100%);flex:none}
+.composer-pill{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;margin-left:14px;border-radius:10px 10px 0 0;background:var(--bg-elev);border:1px solid var(--border);border-bottom:0;color:var(--text-2);font-size:12px}
+.composer-pill .i:last-child{color:var(--text-3);margin-left:2px}
+.composer{min-height:118px;display:flex;flex-direction:column;padding:14px 14px 12px;border-radius:16px;border:1px solid rgba(144,183,255,.26);background:var(--bg-elev);box-shadow:0 22px 55px rgba(0,0,0,.25)}
+.composer-input{font-size:13.5px;color:var(--text-3);line-height:1.5}
+.composer.disabled .composer-input{color:var(--text-4)}
+.composer-row{margin-top:auto;padding-top:20px;display:flex;align-items:center;justify-content:space-between}
+.comp-icon{width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:var(--text-2);display:grid;place-items:center;cursor:pointer}
+.comp-icon:hover{background:rgba(255,255,255,.05)}
+.composer-right{display:flex;align-items:center;gap:10px}
+.model-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2);white-space:nowrap}
+.model-chip .spark{color:#7ea6ff}
+.model-chip .i:last-child{color:var(--text-3)}
+.send-btn{width:30px;height:30px;border-radius:9px;border:0;background:rgba(144,183,255,.16);color:var(--accent);display:grid;place-items:center;cursor:pointer}
+.composer.disabled .send-btn{background:rgba(255,255,255,.05);color:var(--text-4)}
+.ready-toast{position:absolute;top:24px;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;border:1px solid rgba(110,231,168,.24);background:rgba(17,22,20,.94);color:#c9f5dc;font-size:12px;white-space:nowrap;box-shadow:0 14px 40px rgba(0,0,0,.42)}
+.ok-dot{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:rgba(110,231,168,.14);color:#8ff0bb;flex:none}
+
+/* onboarding scrim + modal */
+.onboarding{position:absolute;inset:0;z-index:20;display:grid;place-items:center}
+#stage[data-state='main'] .onboarding{display:none}
+.scrim{position:absolute;inset:0;background:rgba(5,6,9,.4)}
+.modal{position:relative;z-index:1;width:1100px;height:708px;display:flex;flex-direction:column;overflow:hidden;border-radius:24px;border:1px solid rgba(255,255,255,.09);background:var(--modal-bg);box-shadow:0 36px 90px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);animation:modal-in .34s cubic-bezier(.22,1,.36,1) both;transition:filter .22s ease,opacity .22s ease,transform .22s ease}
+.modal::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(620px 300px at 8% -12%,rgba(112,122,255,.17),transparent 62%),radial-gradient(520px 280px at 102% 112%,rgba(203,135,240,.1),transparent 60%)}
+.modal::after{content:'';position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(170,190,255,.35) 30%,rgba(255,190,150,.25) 70%,transparent);pointer-events:none}
+@keyframes modal-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+#stage[data-state='skip'] .modal{filter:blur(2px);opacity:.5;transform:scale(.985);pointer-events:none}
+.modal-head{position:relative;display:flex;align-items:center;justify-content:space-between;padding:24px 30px 0;flex:none}
+.brand{display:flex;align-items:center;gap:11px}
+.brand-mark{width:36px;height:36px;border-radius:11px;background:#f5f2ec;display:grid;place-items:center;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.brand-mark img{width:46px;height:46px;object-fit:contain;margin-top:3px}
+.brand-name{font-family:var(--serif);font-size:25px;font-weight:500;letter-spacing:-.01em;line-height:1}
+.brand-tag{margin-left:2px;padding:4px 9px;border-radius:999px;border:1px solid var(--border);background:rgba(255,255,255,.025);font-size:10.5px;color:var(--text-3);letter-spacing:.02em}
+.platform-chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text-3);padding:5px 10px;border-radius:999px;border:1px solid var(--border);background:rgba(255,255,255,.02)}
+.stepper{position:relative;display:flex;align-items:center;gap:10px;margin:20px 30px 0;padding:0;list-style:none;flex:none}
+.step{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-3);transition:color .2s}
+.step-dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--border-2);background:rgba(255,255,255,.02);color:var(--text-3);font:600 10.5px/1 var(--sans);flex:none;transition:background .2s,border-color .2s,color .2s}
+.step-dot .tick{display:none}
+.step.active{color:var(--text-1)}
+.step.active .step-dot{background:var(--accent);border-color:transparent;color:var(--accent-ink);box-shadow:0 0 0 4px rgba(144,183,255,.12)}
+.step.done .step-dot{background:rgba(144,183,255,.12);border-color:rgba(144,183,255,.35);color:var(--accent)}
+.step.done .step-dot .n{display:none}
+.step.done .step-dot .tick{display:block}
+.step-line{width:36px;height:1px;background:var(--border);flex:none}
+.stepper-time{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text-3)}
+.modal-body{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.screen{flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* welcome */
+.welcome-grid{flex:1;min-height:0;display:grid;grid-template-columns:1.06fr .94fr;gap:30px;padding:24px 30px 0}
+.welcome-left{display:flex;flex-direction:column;min-height:0}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:10.5px;font-weight:600;letter-spacing:.16em;color:var(--accent)}
+.eyebrow i{width:16px;height:2px;border-radius:2px;background:var(--ink-grad)}
+h1{margin:15px 0 0;font-size:39px;line-height:1.18;letter-spacing:-.035em;font-weight:600;color:var(--text-1)}
+.wordmark{font-family:var(--serif);font-weight:500;font-size:1.1em;letter-spacing:-.01em;color:#f6f1e7}
+.lead{margin:15px 0 0;max-width:490px;font-size:14.5px;line-height:1.75;color:var(--text-2)}
+.features{margin:24px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:16px}
+.features li{display:flex;align-items:flex-start;gap:13px}
+.f-ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.035)}
+.f-ico.cyan{color:#8fe0ef;background:rgba(70,199,223,.09);border-color:rgba(70,199,223,.18)}
+.f-ico.violet{color:#cbb3ff;background:rgba(203,135,240,.09);border-color:rgba(203,135,240,.18)}
+.f-ico.peach{color:#ffc59f;background:rgba(255,165,123,.09);border-color:rgba(255,165,123,.18)}
+.features strong{display:block;font-size:13.5px;font-weight:600;letter-spacing:-.01em;line-height:1.4}
+.features span{display:block;margin-top:3px;font-size:12px;line-height:1.6;color:var(--text-3)}
+.fineprint{margin:auto 0 0;padding:18px 0 20px;display:flex;align-items:center;gap:7px;font-size:11px;color:var(--text-4)}
+.pi-card{align-self:stretch;display:flex;flex-direction:column;min-height:0;margin-bottom:20px;padding:20px;border-radius:16px;border:1px solid var(--border);background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018));box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.pi-card-head{display:flex;align-items:center;gap:12px}
+.pi-badge{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--ink-grad);color:#0b1322;font:700 23px/1 Georgia,'Times New Roman',serif;box-shadow:0 8px 22px rgba(112,122,255,.24)}
+.pi-title strong{display:block;font-size:14px;font-weight:600;line-height:1.3}
+.pi-title span{display:block;margin-top:2px;font-size:11px;color:var(--text-3)}
+.status-pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;font-size:10.5px;white-space:nowrap}
+.status-pill i{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.status-pill.warn{color:#ffd08a;background:rgba(242,179,93,.1);border:1px solid rgba(242,179,93,.24)}
+.status-pill.ok{color:#9bf0c4;background:rgba(110,231,168,.1);border:1px solid rgba(110,231,168,.24)}
+.pi-desc{margin:14px 0 0;font-size:12px;line-height:1.7;color:var(--text-2)}
+.cmd-box{margin-top:14px;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:var(--cmd-bg);overflow:hidden}
+.cmd-tabs{display:flex;align-items:center;gap:2px;padding:5px 8px 0 10px;border-bottom:1px solid rgba(255,255,255,.06)}
+.cmd-tab{border:0;background:none;padding:7px 7px 8px;border-bottom:2px solid transparent;color:var(--text-3);font:500 10.5px var(--sans);cursor:pointer}
+.cmd-tab:hover{color:var(--text-2)}
+.cmd-tab.active{color:var(--text-1);border-bottom-color:var(--accent)}
+.copy-btn{margin-left:auto;width:26px;height:26px;color:var(--text-3)}
+.cmd-line{display:flex;align-items:flex-start;gap:8px;padding:11px 12px;font:500 11.5px/1.65 var(--mono)}
+.cmd-line .prompt{color:var(--accent);user-select:none}
+.cmd-line code{color:#e8e8f0;white-space:pre-wrap;word-break:break-word}
+.cmd-source{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px;font-size:10.5px;color:var(--text-4)}
+.pi-flow{margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px}
+.flow-step{display:flex;align-items:flex-start;gap:10px}
+.flow-step .idx{width:26px;height:20px;border-radius:6px;display:grid;place-items:center;flex:none;border:1px solid rgba(144,183,255,.16);background:var(--accent-soft);color:var(--accent);font:600 9.5px/1 var(--mono);letter-spacing:.02em}
+.flow-step strong{display:block;font-size:11.5px;font-weight:600;color:var(--text-2);line-height:1.35}
+.flow-step em{display:block;margin-top:2px;font-style:normal;font-size:10.5px;line-height:1.45;color:var(--text-3)}
+.pi-card-foot{margin-top:auto;padding-top:16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.link-btn{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:0;color:var(--text-2);font:500 11px var(--sans);cursor:pointer;white-space:nowrap}
+.link-btn:hover{color:var(--text-1)}
+
+/* footer + buttons */
+.modal-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 30px 20px;border-top:1px solid var(--border)}
+.skip-wrap{display:flex;align-items:center;gap:12px}
+.skip-note{font-size:11px;color:var(--text-4)}
+.foot-actions{display:flex;align-items:center;gap:10px}
+.foot-note{display:inline-flex;align-items:center;gap:7px;font-size:11px;color:var(--text-4)}
+.btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:42px;padding:0 16px;border-radius:11px;border:1px solid transparent;background:var(--accent);color:var(--accent-ink);font:600 13px var(--sans);white-space:nowrap;cursor:pointer;box-shadow:0 10px 26px rgba(112,152,255,.2);transition:background .16s ease,transform .16s ease}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-primary:active{transform:translateY(1px)}
+.btn-primary kbd{font:600 10px/1 var(--mono);padding:3px 5px;border-radius:5px;background:rgba(12,20,36,.14);color:rgba(12,20,36,.72)}
+.btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:42px;padding:0 16px;border-radius:11px;border:1px solid var(--border-2);background:rgba(255,255,255,.03);color:var(--text-1);font:500 12.5px var(--sans);white-space:nowrap;cursor:pointer;transition:background .16s ease}
+.btn-outline:hover{background:rgba(255,255,255,.065)}
+.btn-outline.sm,.btn-primary.sm{height:32px;padding:0 12px;border-radius:8px;font-size:11.5px;box-shadow:none}
+.btn-ghost{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:8px 2px;border-radius:8px;color:var(--text-2);font:500 12px var(--sans);cursor:pointer;white-space:nowrap}
+.btn-ghost:hover{color:var(--text-1)}
+
+/* installing */
+.install-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:15px;padding:22px 30px 0}
+.screen-title-row{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex:none}
+.install-heading h2{margin:0;font-size:26px;line-height:1.2;letter-spacing:-.03em;font-weight:600}
+.install-heading p{margin:7px 0 0;font-size:12.5px;color:var(--text-2)}
+.install-steps{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px}
+.istep{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;border:1px solid transparent;font-size:10.5px;color:var(--text-4);white-space:nowrap}
+.istep i{width:14px;height:14px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--border-2);flex:none;font-style:normal}
+.istep i .i{display:none}
+.istep.done{color:var(--text-2)}
+.istep.done i{border-color:rgba(110,231,168,.3);background:rgba(110,231,168,.12);color:#8ff0bb}
+.istep.done i .i{display:block}
+.istep.active{color:var(--text-1);border-color:rgba(144,183,255,.18);background:rgba(144,183,255,.08)}
+.istep.active i{border-color:rgba(144,183,255,.22);border-top-color:var(--accent);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.terminal{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:#0b0c0f;box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 18px 50px rgba(0,0,0,.25)}
+.term-bar{height:40px;flex:none;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.02)}
+.dots{display:flex;gap:6px}
+.dots i{width:9px;height:9px;border-radius:50%;background:#3a3a42}
+.dots i:nth-child(1){background:#ff5f57}.dots i:nth-child(2){background:#febc2e}.dots i:nth-child(3){background:#28c840}
+.term-title{font:500 11px var(--mono);color:var(--text-3)}
+.term-badge{margin-left:auto;display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:999px;border:1px solid var(--border);font-size:10px;color:var(--text-3)}
+.term-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:1px;padding:14px 18px 8px;overflow:hidden;font:500 11.5px/1.78 var(--mono);color:#c9c9d4}
+.log-line{white-space:pre-wrap;word-break:break-word}
+.log-gap{height:9px;flex:none}
+.log-cmd{color:#f0f0f6}
+.log-cmd::before{content:'$ ';color:var(--accent)}
+.log-dim{color:#666777}
+.log-ok{color:#8ff0bb}
+.log-accent{color:#a8c4ff}
+.log-warn{color:#ffd08a}
+.log-text{color:#f0f0f6}
+.term-prompt{flex:none;display:flex;align-items:center;gap:12px;margin:0 12px 12px;padding:11px 12px;border-radius:10px;border:1px solid rgba(144,183,255,.22);background:rgba(144,183,255,.07)}
+.prompt-ico{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none;background:rgba(242,179,93,.14);color:#ffd08a;font:700 12px/1 var(--sans)}
+.prompt-copy{flex:1;min-width:0}
+.prompt-copy strong{display:block;font-size:11.5px;font-weight:600;color:var(--text-1)}
+.prompt-copy span{display:block;margin-top:2px;font-size:10.5px;color:var(--text-3)}
+.prompt-actions{display:flex;gap:8px;flex:none}
+.term-progress{flex:none;padding:11px 18px 13px;border-top:1px solid rgba(255,255,255,.05)}
+.term-progress-row{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:10.5px;color:var(--text-3)}
+.bar{height:4px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}
+.bar i{display:block;width:0;height:100%;border-radius:inherit;background:var(--ink-grad);transition:width .35s ease}
+
+/* success */
+.success-main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 40px 0;text-align:center;overflow:auto}
+.success-emblem{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--ink-grad);color:#0b1322;box-shadow:0 0 0 8px rgba(144,183,255,.07),0 18px 46px rgba(112,122,255,.3)}
+.success-main h2{margin:20px 0 0;font-size:32px;line-height:1.15;letter-spacing:-.03em;font-weight:600}
+.success-sub{margin:9px 0 0;font-size:13px;color:var(--text-2)}
+.stat-row{display:flex;margin-top:24px;border-radius:14px;border:1px solid var(--border);background:rgba(255,255,255,.025);overflow:hidden}
+.stat{padding:11px 22px;text-align:left;border-left:1px solid var(--border);min-width:168px}
+.stat:first-child{border-left:0}
+.stat span{display:block;font-size:10px;letter-spacing:.05em;color:var(--text-3)}
+.stat strong{display:block;margin-top:5px;font:600 12px var(--sans);color:var(--text-1)}
+.stat strong.mono{font-weight:500;font-size:11.5px}
+.next-tip{display:flex;align-items:center;gap:12px;max-width:610px;margin-top:16px;padding:11px 13px;border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,.02);text-align:left}
+.tip-ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent)}
+.next-tip p{flex:1;margin:0;font-size:11.5px;line-height:1.65;color:var(--text-3)}
+.next-tip p strong{color:var(--text-1);font-weight:600;margin-right:6px}
+.next-tip p em{font-style:normal;color:var(--text-2)}
+.success-log{width:min(610px,100%);margin:12px 0 0;padding:11px 13px;border-radius:10px;border:1px solid var(--border);background:#0b0c0f;text-align:left;font:500 10.5px/1.7 var(--mono);color:#9a9bab;white-space:pre-wrap;max-height:118px;overflow:auto}
+
+/* skip dialog */
+.dialog-layer{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(4,5,8,.58);backdrop-filter:blur(3px)}
+.dialog{width:450px;padding:25px 26px 20px;border-radius:18px;border:1px solid var(--border-2);background:#1c1c21;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);animation:modal-in .26s cubic-bezier(.22,1,.36,1) both}
+.dialog-ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;margin-bottom:15px;border:1px solid rgba(242,179,93,.22);background:rgba(242,179,93,.12);color:#ffd08a}
+.dialog h3{margin:0;font-size:19px;line-height:1.3;letter-spacing:-.02em;font-weight:600}
+.dialog p{margin:10px 0 0;font-size:12px;line-height:1.75;color:var(--text-2)}
+.dialog p strong{color:var(--text-1);font-weight:600}
+.dialog p em{font-style:normal;color:var(--text-1)}
+.dialog footer{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.dialog .btn-outline,.dialog .btn-primary{height:38px;padding:0 15px;border-radius:10px;font-size:12px}
+</style>
+</head>
+<body>
+<svg xmlns='http://www.w3.org/2000/svg' style='position:absolute;width:0;height:0;overflow:hidden' aria-hidden='true'>
+<defs>
+<symbol id='i-search' viewBox='0 0 24 24'><circle cx='11' cy='11' r='7'/><path d='m20 20-3.2-3.2'/></symbol>
+<symbol id='i-panel' viewBox='0 0 24 24'><rect x='3' y='4' width='18' height='16' rx='2'/><path d='M9 4v16'/></symbol>
+<symbol id='i-pen' viewBox='0 0 24 24'><path d='M12 20h9'/><path d='M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z'/></symbol>
+<symbol id='i-image' viewBox='0 0 24 24'><rect x='3' y='4' width='18' height='16' rx='2'/><circle cx='8.5' cy='9.5' r='1.5'/><path d='m21 15-5-5L5 21'/></symbol>
+<symbol id='i-grid' viewBox='0 0 24 24'><rect x='3' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='3' width='7' height='7' rx='1.5'/><rect x='3' y='14' width='7' height='7' rx='1.5'/><rect x='14' y='14' width='7' height='7' rx='1.5'/></symbol>
+<symbol id='i-folder' viewBox='0 0 24 24'><path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z'/></symbol>
+<symbol id='i-gear' viewBox='0 0 24 24'><path d='M20 7h-9M14 17H5'/><circle cx='17' cy='17' r='3'/><circle cx='7' cy='7' r='3'/></symbol>
+<symbol id='i-alert' viewBox='0 0 24 24'><path d='M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'/><path d='M12 9v4'/><path d='M12 17h.01'/></symbol>
+<symbol id='i-x' viewBox='0 0 24 24'><path d='M18 6 6 18M6 6l12 12'/></symbol>
+<symbol id='i-download' viewBox='0 0 24 24'><path d='M12 3v12'/><path d='m7.5 10.5 4.5 4.5 4.5-4.5'/><path d='M5 20h14'/></symbol>
+<symbol id='i-refresh' viewBox='0 0 24 24'><path d='M21 12a9 9 0 1 1-2.6-6.4'/><path d='M21 3v6h-6'/></symbol>
+<symbol id='i-external' viewBox='0 0 24 24'><path d='M14 4h6v6'/><path d='M20 4 10 14'/><path d='M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5'/></symbol>
+<symbol id='i-shield' viewBox='0 0 24 24'><path d='m12 3 8 3v6c0 4.4-3.3 7.6-8 9-4.7-1.4-8-4.6-8-9V6Z'/><path d='m9 12 2 2 4-4'/></symbol>
+<symbol id='i-message' viewBox='0 0 24 24'><path d='M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z'/><path d='M8 9h8M8 13h5'/></symbol>
+<symbol id='i-video' viewBox='0 0 24 24'><rect x='3' y='5' width='13' height='14' rx='2'/><path d='m16 10 5-3v10l-5-3'/></symbol>
+<symbol id='i-terminal' viewBox='0 0 24 24'><path d='m4 17 6-6-6-6'/><path d='M12 19h8'/></symbol>
+<symbol id='i-copy' viewBox='0 0 24 24'><rect x='9' y='9' width='11' height='11' rx='2'/><path d='M5 15V5a2 2 0 0 1 2-2h8'/></symbol>
+<symbol id='i-check' viewBox='0 0 24 24'><path d='m5 12 4.5 4.5L19 7'/></symbol>
+<symbol id='i-lock' viewBox='0 0 24 24'><rect x='4' y='10' width='16' height='11' rx='2'/><path d='M8 10V7a4 4 0 0 1 8 0v3'/></symbol>
+<symbol id='i-key' viewBox='0 0 24 24'><circle cx='8' cy='15' r='4'/><path d='m11 12 8-8'/><path d='m17 6 2 2'/><path d='m14 9 2 2'/></symbol>
+<symbol id='i-laptop' viewBox='0 0 24 24'><rect x='4' y='5' width='16' height='11' rx='2'/><path d='M2 20h20'/></symbol>
+<symbol id='i-plus' viewBox='0 0 24 24'><path d='M12 5v14M5 12h14'/></symbol>
+<symbol id='i-arrow-up' viewBox='0 0 24 24'><path d='M12 19V5'/><path d='m5 12 7-7 7 7'/></symbol>
+<symbol id='i-chev-down' viewBox='0 0 24 24'><path d='m6 9 6 6 6-6'/></symbol>
+<symbol id='i-clock' viewBox='0 0 24 24'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></symbol>
+<symbol id='i-sparkles' viewBox='0 0 24 24'><path d='m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8Z'/><path d='M19 15v3m-1.5-1.5h3'/></symbol>
+</defs>
+</svg>
+
+<div class='stage-wrap'>
+<div class='stage' id='stage' data-state='welcome'>
+
+<!-- app shell (also the backdrop behind onboarding) -->
+<div class='app-shell' id='appShell'>
+  <aside class='side'>
+    <div class='side-top'>
+      <div class='side-brand'>Safine</div>
+      <div class='side-icons'>
+        <button class='icon-btn' aria-label='搜索'><svg class='i i-15'><use href='#i-search'/></svg></button>
+        <button class='icon-btn' aria-label='收展侧栏'><svg class='i i-15'><use href='#i-panel'/></svg></button>
+      </div>
+    </div>
+    <nav class='side-nav'>
+      <a class='nav-item'><svg class='i'><use href='#i-pen'/></svg>新对话</a>
+      <a class='nav-item'><svg class='i'><use href='#i-image'/></svg>图像创作</a>
+      <a class='nav-item'><svg class='i'><use href='#i-grid'/></svg>更多</a>
+    </nav>
+    <div class='side-section'>
+      <div class='side-label'>项目</div>
+      <a class='side-row active'><svg class='i i-14'><use href='#i-folder'/></svg><span>safine</span></a>
+    </div>
+    <div class='side-section'>
+      <div class='side-label'>对话</div>
+      <a class='side-row chat'><span>检查项目构建结果</span><time>21:42</time></a>
+      <a class='side-row chat'><span>整理更新说明</span><time>21:42</time></a>
+      <a class='side-row chat'><span>交互设计规范</span><time>21:42</time></a>
+    </div>
+    <div class='side-bottom'><a class='nav-item'><svg class='i'><use href='#i-gear'/></svg>设置</a></div>
+  </aside>
+  <main class='home'>
+    <div class='pi-warning' id='piWarning' hidden>
+      <span class='warn-ico'><svg class='i i-18'><use href='#i-alert'/></svg></span>
+      <p><strong>pi 尚未安装</strong>对话、任务和模型选择暂不可用；图像与视频工作室仍可使用。</p>
+      <div class='warn-actions'><button class='btn-primary sm' id='btn-install-banner'>安装 pi</button><button class='icon-btn' id='btn-dismiss-banner' aria-label='暂时关闭'><svg class='i i-14'><use href='#i-x'/></svg></button></div>
+    </div>
+    <div class='home-center'>
+      <div class='avatar-tile'><img src='assets/logo-mark.png' alt='Safine'></div>
+    </div>
+    <div class='composer-wrap'>
+      <div class='composer-pill'><svg class='i i-14'><use href='#i-laptop'/></svg>此计算机<svg class='i i-12'><use href='#i-chev-down'/></svg></div>
+      <div class='composer' id='composer'>
+        <div class='composer-input' id='composerPlaceholder'>提问或安排任务…</div>
+        <div class='composer-row'>
+          <button class='comp-icon' aria-label='添加附件'><svg class='i i-18'><use href='#i-plus'/></svg></button>
+          <div class='composer-right'>
+            <span class='model-chip'><svg class='i i-14 spark'><use href='#i-sparkles'/></svg>DeepSeek V4.1 Flash<svg class='i i-12'><use href='#i-chev-down'/></svg></span>
+            <button class='send-btn' id='sendBtn' aria-label='发送'><svg class='i i-15'><use href='#i-arrow-up'/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class='ready-toast' id='readyToast' hidden><span class='ok-dot'><svg class='i i-11'><use href='#i-check'/></svg></span>pi 1.10.0 已就绪，可以开始对话了</div>
+  </main>
+</div>
+
+<!-- onboarding scrim + modal -->
+<div class='onboarding' id='onboarding'>
+  <div class='scrim'></div>
+  <div class='modal' role='dialog' aria-modal='true' aria-labelledby='modalTitle'>
+    <header class='modal-head'>
+      <div class='brand'>
+        <span class='brand-mark'><img src='assets/logo-mark.png' alt=''></span>
+        <span class='brand-name'>Safine</span>
+        <span class='brand-tag'>首次启动</span>
+      </div>
+      <span class='platform-chip'><svg class='i i-12'><use href='#i-laptop'/></svg>macOS · Apple Silicon</span>
+    </header>
+    <ol class='stepper' id='stepper'>
+      <li class='step' data-step='0'><span class='step-dot'><span class='n'>1</span><svg class='i i-11 tick'><use href='#i-check'/></svg></span><span class='step-label'>欢迎</span></li>
+      <li class='step-line'></li>
+      <li class='step' data-step='1'><span class='step-dot'><span class='n'>2</span><svg class='i i-11 tick'><use href='#i-check'/></svg></span><span class='step-label'>安装 pi</span></li>
+      <li class='step-line'></li>
+      <li class='step' data-step='2'><span class='step-dot'><span class='n'>3</span><svg class='i i-11 tick'><use href='#i-check'/></svg></span><span class='step-label'>准备就绪</span></li>
+      <li class='stepper-time'><svg class='i i-12'><use href='#i-clock'/></svg>约 1 分钟</li>
+    </ol>
+    <div class='modal-body'>
+
+      <section class='screen' data-screen='welcome'>
+        <div class='welcome-grid'>
+          <div class='welcome-left'>
+            <span class='eyebrow'><i></i>WELCOME TO SAFINE</span>
+            <h1 id='modalTitle'>欢迎使用 <span class='wordmark'>Safine</span></h1>
+            <p class='lead'>一个本地优先的创作工作台。先准备好 pi 智能体，让对话、任务与自动化在这台电脑上跑起来。</p>
+            <ul class='features'>
+              <li><span class='f-ico cyan'><svg class='i i-17'><use href='#i-message'/></svg></span><div><strong>对话与任务</strong><span>pi 驱动的流式对话、工具调用与任务看板。</span></div></li>
+              <li><span class='f-ico violet'><svg class='i i-17'><use href='#i-video'/></svg></span><div><strong>图像与视频工作室</strong><span>生成、收藏、剪辑与导出，全部内置在 Safine。</span></div></li>
+              <li><span class='f-ico peach'><svg class='i i-17'><use href='#i-shield'/></svg></span><div><strong>数据留在本机</strong><span>会话、项目与密钥都保存在你的电脑上。</span></div></li>
+            </ul>
+            <p class='fineprint'><svg class='i i-13'><use href='#i-shield'/></svg>pi 是开源智能体运行时<span class='dot'>·</span>MIT License</p>
+          </div>
+          <aside class='pi-card'>
+            <div class='pi-card-head'>
+              <span class='pi-badge'>π</span>
+              <div class='pi-title'><strong>pi 运行时</strong><span>智能体内核</span></div>
+              <span class='status-pill warn' id='piStatus'><i></i>未检测到</span>
+            </div>
+            <p class='pi-desc'>Safine 需要 pi 才能对话与执行任务。官方推荐使用安装脚本，脚本会自动检查并按需安装 Node.js。</p>
+            <div class='cmd-box'>
+              <div class='cmd-tabs'>
+                <button class='cmd-tab active' data-os='mac'>macOS / Linux</button>
+                <button class='cmd-tab' data-os='win'>Windows</button>
+                <button class='icon-btn copy-btn' id='btn-copy' title='复制命令' aria-label='复制命令'><svg class='i i-14'><use href='#i-copy'/></svg></button>
+              </div>
+              <div class='cmd-line'><span class='prompt'>$</span><code id='cmdText'>curl -fsSL https://pi.dev/install.sh | sh</code></div>
+            </div>
+            <div class='cmd-source'><svg class='i i-12'><use href='#i-external'/></svg><span>官方安装脚本</span><span class='dot'>·</span><span>pi.dev/install</span><span class='dot'>·</span><span>安装到 ~/.pi/agent</span></div>
+            <div class='pi-flow'>
+              <div class='flow-step'><span class='idx'>01</span><div><strong>运行官方安装脚本</strong><em>一键执行，或复制命令到终端</em></div></div>
+              <div class='flow-step'><span class='idx'>02</span><div><strong>自动检查并准备环境</strong><em>缺少 Node.js 时由脚本按需安装</em></div></div>
+              <div class='flow-step'><span class='idx'>03</span><div><strong>检测并验证版本</strong><em>确认 pi 就绪后进入 Safine</em></div></div>
+            </div>
+            <div class='pi-card-foot'>
+              <button class='link-btn' id='btn-redetect'><svg class='i i-13'><use href='#i-refresh'/></svg>重新检测</button>
+              <a class='link-btn' href='https://pi.dev' target='_blank' rel='noreferrer'>安装说明<svg class='i i-13'><use href='#i-external'/></svg></a>
+            </div>
+          </aside>
+        </div>
+        <footer class='modal-foot'>
+          <div class='skip-wrap'><button class='btn-ghost' id='btn-skip'>暂时跳过</button><span class='skip-note'>图像与视频工作室不受影响</span></div>
+          <div class='foot-actions'><button class='btn-primary' id='btn-install'><svg class='i i-16'><use href='#i-download'/></svg>安装 pi（官方脚本）<kbd>↵</kbd></button></div>
+        </footer>
+      </section>
+
+      <section class='screen' data-screen='installing' hidden>
+        <div class='install-main'>
+          <div class='screen-title-row'>
+            <div class='install-heading'><h2>正在安装 pi</h2><p>通过官方脚本下载并配置运行时，请保持网络连接。</p></div>
+            <div class='install-steps' id='installSteps'>
+              <div class='istep' data-istep='0'><i><svg class='i i-10'><use href='#i-check'/></svg></i>检测环境</div>
+              <div class='istep' data-istep='1'><i><svg class='i i-10'><use href='#i-check'/></svg></i>Node.js 与 npm</div>
+              <div class='istep' data-istep='2'><i><svg class='i i-10'><use href='#i-check'/></svg></i>安装 pi</div>
+              <div class='istep' data-istep='3'><i><svg class='i i-10'><use href='#i-check'/></svg></i>校验版本</div>
+            </div>
+          </div>
+          <div class='terminal'>
+            <div class='term-bar'>
+              <span class='dots'><i></i><i></i><i></i></span>
+              <span class='term-title'>pi-installer — zsh</span>
+              <span class='term-badge'><svg class='i i-11'><use href='#i-lock'/></svg>官方脚本 · pi.dev</span>
+            </div>
+            <div class='term-body' id='termBody'></div>
+            <div class='term-prompt' id='termPrompt' hidden>
+              <span class='prompt-ico'>!</span>
+              <div class='prompt-copy'><strong>安装脚本需要 Node.js 22.19+ 与 npm</strong><span>是否允许脚本使用官方独立 Node.js 来安装它们？</span></div>
+              <div class='prompt-actions'><button class='btn-outline sm' id='btn-node-cancel'>取消</button><button class='btn-primary sm' id='btn-node-allow'>允许并继续</button></div>
+            </div>
+            <div class='term-progress' id='termProgress'>
+              <div class='term-progress-row'><span id='progressLabel'>正在下载并安装 pi…</span><span class='mono' id='progressPct'>68%</span></div>
+              <div class='bar'><i id='progressBar'></i></div>
+            </div>
+          </div>
+        </div>
+        <footer class='modal-foot'>
+          <button class='btn-ghost' id='btn-open-terminal'><svg class='i i-14'><use href='#i-terminal'/></svg>在终端中打开脚本</button>
+          <div class='foot-actions'><button class='btn-outline' id='btn-cancel-install'>取消安装</button></div>
+        </footer>
+      </section>
+
+      <section class='screen' data-screen='success' hidden>
+        <div class='success-main'>
+          <div class='success-emblem'><svg class='i i-30'><use href='#i-check'/></svg></div>
+          <h2>pi 已就绪</h2>
+          <p class='success-sub'>pi 1.10.0 已安装完成，Safine 的智能体能力现在可以使用了。</p>
+          <div class='stat-row'>
+            <div class='stat'><span>版本</span><strong class='mono'>pi 1.10.0</strong></div>
+            <div class='stat'><span>安装位置</span><strong class='mono'>~/.pi/agent/install</strong></div>
+            <div class='stat'><span>安装方式</span><strong>官方安装脚本</strong></div>
+          </div>
+          <div class='next-tip'>
+            <span class='tip-ico'><svg class='i i-15'><use href='#i-key'/></svg></span>
+            <p><strong>下一步</strong>进入 Safine 后，在 <em>设置 → 模型</em> 中填写模型 API Key，即可开始对话。</p>
+            <button class='link-btn' id='btn-log-toggle'>查看安装日志</button>
+          </div>
+          <pre class='success-log' id='successLog' hidden>$ curl -fsSL https://pi.dev/install.sh | sh
+  Pi Installer
+  ✓ macOS arm64 detected
+  ✓ Node.js v24.4.1 &amp; npm ready
+  ✓ pi 1.10.0 installed at ~/.pi/agent/install
+  → Added ~/.pi/agent/bin to PATH</pre>
+        </div>
+        <footer class='modal-foot'>
+          <span class='foot-note'><svg class='i i-13'><use href='#i-shield'/></svg>配置与会话保存在本机 ~/.pi/agent</span>
+          <div class='foot-actions'><button class='btn-primary' id='btn-enter'>进入 Safine<kbd>↵</kbd></button></div>
+        </footer>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- skip confirmation dialog -->
+<div class='dialog-layer' id='skipDialog' hidden>
+  <div class='dialog' role='alertdialog' aria-modal='true' aria-labelledby='skipTitle'>
+    <div class='dialog-ico'><svg class='i i-20'><use href='#i-alert'/></svg></div>
+    <h3 id='skipTitle'>暂时跳过安装 pi？</h3>
+    <p>没有 pi 时，<strong>对话、任务与模型选择</strong>暂不可用；图像与视频工作室仍可正常使用。你可以在 <em>设置 → 运行环境</em> 中随时安装。</p>
+    <footer><button class='btn-outline' id='btn-skip-confirm'>仍然跳过</button><button class='btn-primary' id='btn-skip-back'>返回安装</button></footer>
+  </div>
+</div>
+
+</div>
+</div>
+
+<!-- prototype state switcher (hidden with ?capture=1) -->
+<div class='design-toolbar' id='designToolbar'>
+  <span class='tb-label'>设计稿 · 状态</span>
+  <button class='tb-btn active' data-go='welcome'>01 欢迎</button>
+  <button class='tb-btn' data-go='installing-prompt'>02 Node 确认</button>
+  <button class='tb-btn' data-go='installing'>03 安装中</button>
+  <button class='tb-btn' data-go='success'>04 完成</button>
+  <button class='tb-btn' data-go='skip'>05 跳过确认</button>
+  <button class='tb-btn' data-go='main'>06 主界面</button>
+</div>
+<div class='toast' id='toast' hidden></div>
+<script>
+(function(){
+  const params = new URLSearchParams(location.search);
+  const capture = params.get('capture') === '1';
+  if (capture) document.documentElement.classList.add('capture');
+  const stage = document.getElementById('stage');
+  const onboarding = document.getElementById('onboarding');
+  const skipDialog = document.getElementById('skipDialog');
+  const screens = Array.from(document.querySelectorAll('.screen'));
+  const steps = Array.from(document.querySelectorAll('#stepper .step'));
+  const installSteps = Array.from(document.querySelectorAll('#installSteps .istep'));
+  const termBody = document.getElementById('termBody');
+  const termPrompt = document.getElementById('termPrompt');
+  const termProgress = document.getElementById('termProgress');
+  const progressBar = document.getElementById('progressBar');
+  const progressPct = document.getElementById('progressPct');
+  const progressLabel = document.getElementById('progressLabel');
+  const piWarning = document.getElementById('piWarning');
+  const composer = document.getElementById('composer');
+  const composerPh = document.getElementById('composerPlaceholder');
+  const readyToast = document.getElementById('readyToast');
+  const successLog = document.getElementById('successLog');
+  const logToggle = document.getElementById('btn-log-toggle');
+  const toastEl = document.getElementById('toast');
+  const cmdText = document.getElementById('cmdText');
+  const toolbar = document.getElementById('designToolbar');
+  let state = 'welcome';
+  let installPhase = 'running';
+  let readyFlag = true;
+  let timers = [];
+  let toastTimer = 0;
+  const clearTimers = () => { timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); timers = []; };
+  const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
+  const COMMANDS = {
+    mac: 'curl -fsSL https://pi.dev/install.sh | sh',
+    win: 'powershell -c \"irm https://pi.dev/install.ps1 | iex\"'
+  };
+  const LOGS = {
+    prompt: [
+      {cls:'log-cmd', text:'curl -fsSL https://pi.dev/install.sh | sh'},
+      {cls:'log-gap'},
+      {cls:'log-dim', text:'  Pi Installer'},
+      {cls:'log-dim', text:'  Your agent harness. Your rules.'},
+      {cls:'log-gap'},
+      {cls:'log-ok', text:'  ✓ macOS · arm64 检测通过'},
+      {cls:'log-warn', text:'  ! 未检测到 Node.js 22.19+ 与 npm'},
+      {cls:'log-warn', text:'  ! Pi 需要 Node.js 22.19.0 或更高版本与 npm。'},
+      {cls:'log-text', text:'  现在使用官方独立 Node.js 安装？ [Y/n]'}
+    ],
+    running: [
+      {cls:'log-cmd', text:'curl -fsSL https://pi.dev/install.sh | sh'},
+      {cls:'log-gap'},
+      {cls:'log-dim', text:'  Pi Installer'},
+      {cls:'log-dim', text:'  Your agent harness. Your rules.'},
+      {cls:'log-gap'},
+      {cls:'log-ok', text:'  ✓ macOS · arm64 检测通过'},
+      {cls:'log-ok', text:'  ✓ Node.js v24.4.1 与 npm 已就绪'},
+      {cls:'log-accent', text:'  → 解析 pi 最新发行版…'},
+      {cls:'log-accent', text:'  → 安装 @earendil-works/pi-coding-agent@1.10.0'},
+      {cls:'log-dim', text:'    pi-darwin-arm64.tar.gz · 45.2 MB'},
+      {cls:'log-dim', text:'    校验 SHA256 · 解压至 ~/.pi/agent/install'},
+      {cls:'log-accent', text:'  → 写入入口 ~/.pi/agent/bin/pi'}
+    ]
+  };
+  function showToast(message){
+    if (capture) return;
+    toastEl.textContent = message;
+    toastEl.hidden = false;
+    requestAnimationFrame(() => toastEl.classList.add('show'));
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.classList.remove('show'); setTimeout(() => { toastEl.hidden = true; }, 200); }, 2300);
+  }
+  function renderLogs(list){
+    termBody.textContent = '';
+    list.forEach((item) => {
+      const row = document.createElement('div');
+      if (item.cls === 'log-gap') { row.className = 'log-gap'; termBody.appendChild(row); return; }
+      row.className = 'log-line ' + (item.cls || '');
+      row.textContent = item.text || '';
+      termBody.appendChild(row);
+    });
+  }
+  function setProgress(value, label){
+    progressBar.style.width = value + '%';
+    progressPct.textContent = Math.round(value) + '%';
+    if (label) progressLabel.textContent = label;
+  }
+  function setInstallSteps(done, active){
+    installSteps.forEach((el, i) => {
+      el.classList.toggle('done', i < done);
+      el.classList.toggle('active', i === active);
+    });
+  }
+  function renderInstalling(phase, pct){
+    const prompt = phase === 'prompt';
+    termPrompt.hidden = !prompt;
+    termProgress.hidden = prompt;
+    if (prompt) {
+      renderLogs(LOGS.prompt);
+      setInstallSteps(1, 1);
+      progressBar.style.width = '0%';
+      return;
+    }
+    renderLogs(LOGS.running);
+    setInstallSteps(2, 2);
+    const value = typeof pct === 'number' ? pct : 68;
+    setProgress(value, value >= 96 ? '正在校验版本…' : '正在下载并安装 pi…');
+  }
+  function setScreen(name){
+    screens.forEach((screen) => { screen.hidden = screen.dataset.screen !== name; });
+  }
+  function setStep(next){
+    steps.forEach((el, i) => {
+      el.classList.remove('active', 'done');
+      if (next === 'welcome' || next === 'skip') { if (i === 0) el.classList.add('active'); }
+      else if (next === 'installing') { if (i === 0) el.classList.add('done'); if (i === 1) el.classList.add('active'); }
+      else if (next === 'success') { if (i < 2) el.classList.add('done'); if (i === 2) el.classList.add('active'); }
+    });
+  }
+  function applyMain(){
+    const skipped = !readyFlag;
+    piWarning.hidden = !skipped;
+    composer.classList.toggle('disabled', skipped);
+    composerPh.textContent = skipped ? '安装 pi 后即可开始对话…' : '提问或安排任务…';
+    readyToast.hidden = !readyFlag;
+    if (readyFlag && !capture) later(() => { readyToast.hidden = true; }, 4200);
+  }
+  function currentKey(){
+    return state === 'installing' && installPhase === 'prompt' ? 'installing-prompt' : state;
+  }
+  function updateToolbar(){
+    if (!toolbar) return;
+    const key = currentKey();
+    toolbar.querySelectorAll('[data-go]').forEach((btn) => { btn.classList.toggle('active', btn.dataset.go === key); });
+  }
+  function setState(next, opts){
+    opts = opts || {};
+    clearTimers();
+    state = next;
+    stage.dataset.state = next;
+    onboarding.hidden = next === 'main';
+    skipDialog.hidden = next !== 'skip';
+    setScreen(next === 'skip' ? 'welcome' : next);
+    setStep(next);
+    if (next === 'installing') { installPhase = opts.phase || 'running'; renderInstalling(installPhase, opts.pct); }
+    if (next === 'success') { successLog.hidden = true; logToggle.textContent = '查看安装日志'; }
+    if (next === 'main') { readyFlag = opts.ready !== false; applyMain(); }
+    updateToolbar();
+  }
+  function allowNodeAndRun(){
+    clearTimers();
+    installPhase = 'running';
+    renderInstalling('running', 0);
+    updateToolbar();
+    let pct = 0;
+    const id = setInterval(() => {
+      pct = Math.min(100, pct + 3 + Math.random() * 4.5);
+      setProgress(pct, pct >= 96 ? '正在校验版本…' : '正在下载并安装 pi…');
+      if (pct >= 100) {
+        clearInterval(id);
+        timers.push(setTimeout(() => setState('success'), 420));
+      }
+    }, 120);
+    timers.push(id);
+  }
+  function copyCommand(){
+    const text = cmdText.textContent || '';
+    const done = () => showToast('已复制安装命令');
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        done();
+      } catch (e) { showToast('复制失败，请手动选择命令'); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+  Array.from(document.querySelectorAll('.cmd-tab')).forEach((tab) => {
+    tab.addEventListener('click', () => {
+      Array.from(document.querySelectorAll('.cmd-tab')).forEach((other) => { other.classList.toggle('active', other === tab); });
+      cmdText.textContent = COMMANDS[tab.dataset.os];
+    });
+  });
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+  on('btn-install', () => setState('installing', { phase: 'prompt' }));
+  on('btn-skip', () => setState('skip'));
+  on('btn-redetect', () => showToast('仍未检测到 pi，请先运行官方安装脚本'));
+  on('btn-copy', copyCommand);
+  on('btn-node-allow', allowNodeAndRun);
+  on('btn-node-cancel', () => setState('welcome'));
+  on('btn-cancel-install', () => setState('welcome'));
+  on('btn-open-terminal', () => showToast('原型示意 · 实际会打开终端运行官方脚本'));
+  on('btn-skip-back', () => setState('welcome'));
+  on('btn-skip-confirm', () => setState('main', { ready: false }));
+  on('btn-enter', () => setState('main', { ready: true }));
+  on('btn-log-toggle', () => {
+    successLog.hidden = !successLog.hidden;
+    logToggle.textContent = successLog.hidden ? '查看安装日志' : '收起安装日志';
+  });
+  on('btn-install-banner', () => setState('welcome'));
+  on('btn-dismiss-banner', () => { piWarning.hidden = true; });
+  if (toolbar) {
+    toolbar.querySelectorAll('[data-go]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const go = btn.dataset.go;
+        if (go === 'installing-prompt') setState('installing', { phase: 'prompt' });
+        else if (go === 'installing') setState('installing', { phase: 'running' });
+        else if (go === 'main') setState('main', { ready: true });
+        else setState(go);
+      });
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (capture) return;
+    if (e.key === 'Escape' && state === 'skip') { e.preventDefault(); setState('welcome'); return; }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      if (state === 'welcome') { e.preventDefault(); setState('installing', { phase: 'prompt' }); }
+      else if (state === 'installing' && installPhase === 'prompt') { e.preventDefault(); allowNodeAndRun(); }
+      else if (state === 'success') { e.preventDefault(); setState('main', { ready: true }); }
+    }
+  });
+  function fit(){
+    const scale = Math.min(window.innerWidth / 1440, window.innerHeight / 900);
+    stage.style.transform = 'scale(' + scale + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+  const init = params.get('state') || 'welcome';
+  if (init === 'main') setState('main', { ready: params.get('ready') !== '0' });
+  else if (init === 'installing') setState('installing', { phase: params.get('phase') === 'prompt' ? 'prompt' : 'running' });
+  else if (init === 'success') setState('success');
+  else if (init === 'skip') setState('skip');
+  else setState('welcome');
+})();
+</script>
+</body>
+</html>
