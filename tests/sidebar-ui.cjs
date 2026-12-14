@@ -72,8 +72,8 @@ async function verify() {
     assert.ok(await run("$('.chat-create') && !chats().length"), 'New chat remains available with an empty history');
     assert.ok(await run("all('.proj-head .icon-btn, .proj-heading svg').every(el => getComputedStyle(el).opacity === '0')"));
     await click('[data-page=more]');
-    await until("document.activeElement.dataset.action === 'gallery'");
-    assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"), ['我的图库', '扩展市场', '自定义侧栏']);
+    await until("document.activeElement.dataset.action === 'board'");
+    assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"), ['任务看板', '定时任务', '视频创作', '我的图库', '扩展市场', '自定义侧栏']);
     assert.equal(await run("all('.sidebar-menu h3, .sidebar-menu small').length"), 0);
     await snap('sidebar-more');
     await run("press('Escape')");

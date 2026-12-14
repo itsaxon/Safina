@@ -61,8 +61,14 @@ async function verify(tasks, dark) {
     fs.writeFileSync(path.join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
   const navigate = async view => {
-    await until("$('.side-nav-row[data-page=" + view + "]')");
-    await run("$('.side-nav-row[data-page=" + view + "]').click()");
+    await until("$('.side-nav-row[data-page=" + view + "]') || $('.side-nav-row[data-page=more]')");
+    if (await run("!!$('.side-nav-row[data-page=" + view + "]')")) {
+      await run("$('.side-nav-row[data-page=" + view + "]').click()");
+    } else {
+      await run("$('.side-nav-row[data-page=more]').click()");
+      await until("$('.sidebar-menu [data-action=" + view + "]')");
+      await run("$('.sidebar-menu [data-action=" + view + "]').click()");
+    }
     await until("$('.task-board[data-view=" + view + "] .task-new:not(:disabled)')");
     assert.equal(await run("!!$('.task-tabs')"), false);
   };

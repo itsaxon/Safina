@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Images, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import type { ThemeAppearance } from '@shared/types';
+import { getPi } from '../api';
 import { MESSAGES, type Dict } from '../i18n';
 import type { ThemePalette } from '../theme';
 import './MediaStudio.css';
@@ -89,6 +90,13 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
         if (request?.status === 'sent' && id === request.id) finishHistory(request, event.data.ok === true);
       } else if (type === 'studio:sync' && !fromGallery) {
         refreshGallery();
+      } else if (type === 'studio:copy-image' && !fromGallery && blob instanceof Blob
+        && blob.type === 'image/png' && blob.size && blob.size <= 15 * 1024 * 1024) {
+        // Frames without clipboard activation (offscreen, unfocused) delegate the write.
+        void (async () => {
+          const ok = await getPi().writeClipboardImage?.(await blob.arrayBuffer()).catch(() => false);
+          generate.current?.contentWindow?.postMessage({ type: 'studio:copy-result', ok: ok === true }, ORIGIN);
+        })();
       } else if (visible && type === 'studio:show' && !fromGallery && /^\d+$/.test(id)) {
         refreshGallery(id);
         showGallery();

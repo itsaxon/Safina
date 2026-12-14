@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useRef, useState } from 'react';
-import { Layers2, Minimize2 } from 'lucide-react';
+import { Database, Minimize2 } from 'lucide-react';
 import type { SessionStats } from '@shared/types';
 import type { Dict } from '../i18n';
 import { formatCost, formatTokens } from '../utils';
@@ -133,7 +133,7 @@ const UsageBar = memo(function UsageBar({
 
   const summary = [
     dict.usageTitle,
-    `${dict.usageTotalTokens} ${total}`,
+    `${dict.usageCacheHit} ${cacheHitPct !== null ? `${cacheHitPct}%` : '—'}`,
     ctxPct !== null && `${dict.usageContextWindow} ${ctxPct}%`,
     displaySpeed > 0 && `${speedLabel} ${displaySpeed} tok/s`,
   ].filter(Boolean).join(' · ');
@@ -151,9 +151,9 @@ const UsageBar = memo(function UsageBar({
         aria-haspopup="dialog"
         title={summary}
       >
-        <span className="usage-tokens">
-          <Layers2 size={12} aria-hidden="true" />
-          <span>{total}</span>
+        <span className="usage-cache" title={dict.usageCacheHit}>
+          <Database size={12} aria-hidden="true" />
+          <span>{cacheHitPct !== null ? `${cacheHitPct}%` : '—'}</span>
         </span>
         {ctxPct !== null && (
           <span className="usage-context">

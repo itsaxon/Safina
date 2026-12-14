@@ -28,6 +28,7 @@ const api: PiApi = {
   info: () => ipcRenderer.invoke(CH.info),
   pickFolder: () => ipcRenderer.invoke(CH.pickFolder),
   readClipboardImage: () => ipcRenderer.invoke(CH.readClipboardImage),
+  writeClipboardImage: (buffer: ArrayBuffer) => ipcRenderer.invoke(CH.writeClipboardImage, buffer),
   createSession: (input: CreateSessionInput) => ipcRenderer.invoke(CH.createSession, input),
   warmWorkspace: (cwd: string) => ipcRenderer.invoke(CH.warmWorkspace, cwd),
   listSessions: () => ipcRenderer.invoke(CH.listSessions),

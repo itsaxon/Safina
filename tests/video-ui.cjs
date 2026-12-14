@@ -157,8 +157,14 @@ async function verify(en) {
     if (!page.debugger.isAttached()) page.debugger.attach('1.3');
     await page.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
     await run('(' + helpers.toString() + ')()');
-    await until("$('.home textarea') && $('.side-nav-row[data-page=video]')");
-    await click('.side-nav-row[data-page=video]');
+    await until("$('.home textarea') && ($('.side-nav-row[data-page=video]') || $('.side-nav-row[data-page=more]'))");
+    if (await run("!!$('.side-nav-row[data-page=video]')")) {
+      await click('.side-nav-row[data-page=video]');
+    } else {
+      await click('.side-nav-row[data-page=more]');
+      await until("$('.sidebar-menu [data-action=video]')");
+      await click('.sidebar-menu [data-action=video]');
+    }
     await until("$('.video-studio')");
   };
 

@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Check,
   ChevronRight,
+  Clock,
   Copy,
   FileCode2,
   FilePlus2,
@@ -357,11 +358,25 @@ type WorkTimelineProps = {
   steps: ProcessStep[];
   dict: Dict;
   onInspect(): void;
+  durationMs?: number;
+  streaming?: boolean;
 };
+
+// Wall-clock turn length, shown alone once the answer has finished.
+function formatDuration(ms: number): string {
+  const total = Math.max(1, Math.round(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h) return `${h}h ${m}m`;
+  if (m) return `${m}m ${s}s`;
+  return `${s}s`;
+}
 
 // Text deltas in the answer do not change completed timeline steps.
 function sameTimeline(prev: WorkTimelineProps, next: WorkTimelineProps): boolean {
   if (prev.dict !== next.dict || prev.onInspect !== next.onInspect) return false;
+  if (prev.durationMs !== next.durationMs || prev.streaming !== next.streaming) return false;
   if (prev.steps.length !== next.steps.length) return false;
   return prev.steps.every((a, index) => {
     const b = next.steps[index];
@@ -373,7 +388,7 @@ function sameTimeline(prev: WorkTimelineProps, next: WorkTimelineProps): boolean
   });
 }
 
-const WorkTimeline = memo(function WorkTimeline({ steps, dict, onInspect }: WorkTimelineProps) {
+const WorkTimeline = memo(function WorkTimeline({ steps, dict, onInspect, durationMs, streaming }: WorkTimelineProps) {
   const [expanded, setExpanded] = useState(false);
   const summary = buildProcessSummary(steps, dict);
   const only = steps.length === 1 && steps[0].kind === 'thinking' ? steps[0] : null;
@@ -386,25 +401,29 @@ const WorkTimeline = memo(function WorkTimeline({ steps, dict, onInspect }: Work
   const failed = steps.filter((step) =>
     step.kind === 'tool' && resolveStatus(step.call) === 'error',
   ).length;
+  const done = !streaming && durationMs !== undefined && durationMs > 0;
+  const label = done ? dict.turnDuration(formatDuration(durationMs)) : summary;
 
   return (
     <div className="work-group" onClickCapture={onInspect}>
       <button
         type="button"
-        className={`work-toggle${isRunning ? ' is-live' : ''}`}
+        className={`work-toggle${isRunning && !done ? ' is-live' : ''}`}
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        title={summary}
+        title={label}
       >
-        {isRunning ? (
+        {done ? (
+          <Clock size={13} className="work-ico-muted" />
+        ) : isRunning ? (
           <Loader2 size={13} className="spin work-ico-live" />
         ) : only ? (
           <Lightbulb size={13} className="work-ico-muted" />
         ) : (
           <Wrench size={13} className="work-ico-muted" />
         )}
-        <span className="work-summary-text">{summary}</span>
-        {failed > 0 ? (
+        <span className="work-summary-text">{label}</span>
+        {failed > 0 && !done ? (
           <span className="work-errors">
             <AlertCircle size={12} />
             {dict.toolErrors(failed)}

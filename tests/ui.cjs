@@ -96,7 +96,7 @@ async function verify(dark) {
       };
     })()`);
     assert.deepEqual(metrics, {
-      width: 720, body: 15, line: 26.1, paragraph: 11, title: 16,
+      width: 720, body: 16, line: 27.8, paragraph: 11, title: 16,
       listGap: 4, indent: 22, cell: 13, cellPadding: 7,
     });
     await snap('typography');
@@ -320,7 +320,7 @@ async function verify(dark) {
     const { position } = await checkToolbar();
     assert.ok(position > .35 && position < .53, 'Position of the usage control: ' + position);
     assert.ok(await run("$('.usage-trigger').clientHeight === 24 && $('.usage-trigger').clientWidth < 185"));
-    assert.deepEqual(await run("all('.usage-trigger > span').map(el => el.innerText)"), ['1.3k', '1%', '75 tok/s']);
+    assert.deepEqual(await run("all('.usage-trigger > span').map(el => el.innerText)"), ['0%', '1%', '75 tok/s']);
     await run("$('.usage-trigger').click()");
     await until("$('.usage-pop') !== null");
     assert.ok(await run("$('.usage-pop').innerText.includes('$0.0010') && $('.usage-pop').innerText.includes('1.3k')"));

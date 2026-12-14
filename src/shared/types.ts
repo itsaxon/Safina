@@ -409,6 +409,9 @@ export type PiApi = {
   /** Read an image from the OS clipboard (supports screenshots and Windows Explorer copied image files). */
   readClipboardImage(): Promise<(ImageAttachment & { name?: string }) | null>;
 
+  /** Write PNG bytes to the OS clipboard (used when a frame cannot write it directly). */
+  writeClipboardImage(buffer: ArrayBuffer): Promise<boolean>;
+
   /** Create a session (spawns `pi --mode rpc`). */
   createSession(input: CreateSessionInput): Promise<SessionMeta>;
 
@@ -561,6 +564,7 @@ export const CH = {
   info: 'pi:info',
   pickFolder: 'pi:pick-folder',
   readClipboardImage: 'pi:clipboard:read-image',
+  writeClipboardImage: 'pi:clipboard:write-image',
   createSession: 'pi:session:create',
   warmWorkspace: 'pi:session:warm',
   listSessions: 'pi:session:list',

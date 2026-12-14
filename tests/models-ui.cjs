@@ -242,7 +242,13 @@ async function verify(light) {
     await wait(180);
 
     // A modal task editor lives in the top layer. Its model list must remain interactive.
-    await run("$('.side-nav-row[data-page=board]').click()");
+    if (await run("!!$('.side-nav-row[data-page=board]')")) {
+      await run("$('.side-nav-row[data-page=board]').click()");
+    } else {
+      await run("$('.side-nav-row[data-page=more]').click()");
+      await until("!!$('.sidebar-menu [data-action=board]')");
+      await run("$('.sidebar-menu [data-action=board]').click()");
+    }
     await until("$('.task-new:not(:disabled)')");
     await run("$('.task-new').click()");
     await until("$('.task-dialog[open] .task-model-options summary')");

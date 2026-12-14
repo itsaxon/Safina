@@ -1115,7 +1115,7 @@ kbd {
 .home .composer textarea {
   min-height: 44px;
   max-height: 32vh;
-  font-size: var(--chat-font-size, 15px);
+  font-size: var(--chat-font-size, 16px);
   caret-color: var(--run);
 }
 .composer-home-card .comp-bar { margin-top: 10px; gap: 6px; }
@@ -1238,11 +1238,11 @@ kbd {
   max-width: 100%;
   min-width: 0;
   padding: 10px 15px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--bg-bubble);
+  border: 1px solid color-mix(in srgb, var(--cta-bg) 22%, var(--border));
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--cta-bg) 9%, var(--bg-main));
   color: var(--text-1);
-  font-size: var(--chat-font-size, 15px);
+  font-size: var(--chat-font-size, 16px);
   font-weight: var(--weight-regular);
   line-height: 1.66;
   overflow: hidden;
@@ -1265,8 +1265,8 @@ kbd {
   min-width: 0;
   max-width: 100%;
   color: var(--text-1);
-  font-size: var(--chat-font-size, 15px);
-  font-weight: var(--weight-regular);
+  font-size: var(--chat-font-size, 16px);
+  font-weight: var(--weight-medium);
   line-height: 1.74;
 }
 
@@ -2117,7 +2117,7 @@ kbd {
   color: var(--text-1);
   caret-color: #4f46e5;
   font-family: var(--font-ui);
-  font-size: var(--chat-font-size, 15px);
+  font-size: var(--chat-font-size, 16px);
   font-weight: var(--weight-regular);
   font-style: normal;
   line-height: 1.58;
@@ -2878,7 +2878,7 @@ kbd {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--chat-font-size, 15px);
+  font-size: var(--chat-font-size, 16px);
   line-height: 1.58;
   font-weight: var(--weight-regular);
   white-space: nowrap;
@@ -3279,7 +3279,7 @@ kbd {
   color: var(--text-1);
   caret-color: #4f46e5;
   font-family: var(--font-ui);
-  font-size: var(--chat-font-size, 15px);
+  font-size: var(--chat-font-size, 16px);
   font-weight: var(--weight-regular);
   line-height: 1.62;
 }
@@ -6234,10 +6234,10 @@ kbd {
   .comp-hint, .usage-trigger .usage-speed { display: none; }
   .usage-trigger { padding-inline: 8px; gap: 9px; }
   .comp-bar :is(.steer-btn, .queue-btn) { padding: 0 7px; }
-  .comp-bar:has(.queue-btn) .usage-trigger:has(.usage-context) .usage-tokens { display: none; }
+  .comp-bar:has(.queue-btn) .usage-trigger:has(.usage-context) .usage-cache { display: none; }
 }
 @container composer (max-width: 440px) {
-  .usage-trigger:has(.usage-context) .usage-tokens,
+  .usage-trigger:has(.usage-context) .usage-cache,
   .comp-bar :is(.steer-btn, .queue-btn) span { display: none; }
   .comp-bar :is(.steer-btn, .queue-btn) { width: 28px; padding: 0; justify-content: center; }
 }

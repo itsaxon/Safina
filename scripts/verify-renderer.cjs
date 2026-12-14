@@ -102,6 +102,18 @@ async function verify() {
       return true;
     })()`);
   }
+  // Nav rows collapsed into the More menu by the default sidebar layout.
+  async function openNav(page) {
+    const row = `.side-nav-row[data-page=${page}]`;
+    if (await evaluate(`!!document.querySelector(${JSON.stringify(row)})`)) {
+      await click(row);
+      return;
+    }
+    await click('.side-nav-row[data-page=more]');
+    const item = `.sidebar-menu [data-action=${page}]`;
+    await until('more menu ' + page, `!!document.querySelector(${JSON.stringify(item)})`);
+    await click(item);
+  }
   async function studio(view, condition) {
     await until(view + ' readiness message', `
       document.querySelector('.media-studio:not([hidden]) iframe:not([hidden])')?.src.endsWith('#${view}') &&
@@ -137,14 +149,14 @@ async function verify() {
     await until('theme picker', `Boolean(document.querySelector('.st-preset-trigger'))`);
     await click('.st-close');
     await click('.side-brand-btn');
-    await click('.side-nav-row[data-page=board]');
+    await openNav('board');
     await until('task board', `document.querySelectorAll('.task-board .task-column').length === 5 &&
       !document.querySelector('.task-tabs') &&
       document.querySelector('.task-board .task-new:not(:disabled)')?.clientWidth > 0 &&
       !document.querySelector('.task-board [role=alert], .task-card')`);
     console.log('  OK  Task board with five empty columns');
     await click('.side-brand-btn');
-    await click('.side-nav-row[data-page=schedule]');
+    await openNav('schedule');
     await until('schedule view', `document.querySelector('.task-board[data-view=schedule]') &&
       !document.querySelector('.task-tabs, .task-column') &&
       document.querySelector('.task-empty .task-button:not(:disabled)')?.clientWidth > 0 &&
@@ -167,7 +179,7 @@ async function verify() {
     await studio('prompt', `Boolean(document.querySelector('#grid') && document.querySelector('#favorites'))`);
     await until('empty gallery', `!!document.querySelector('.media-center h2') && !document.querySelector('.media-start')`);
     console.log('  OK  Isolated gallery frame and empty library');
-    await click('.side-nav-row[data-page=video]');
+    await openNav('video');
     await until('video studio', `document.querySelector('.video-studio [name=dramaTitle]')?.clientWidth > 0 &&
       document.querySelector('[data-drama=create]')?.disabled && document.querySelector('[data-drama=plan]')?.disabled`);
     await evaluate(`(() => {

@@ -1247,11 +1247,70 @@
       return { cell, elapsed, cancel, status };
     }
 
+    // Right-click a finished image to copy it to the OS clipboard as PNG.
+    let ctxMenu = null;
+    function closeCtxMenu() {
+      if (ctxMenu) { ctxMenu.remove(); ctxMenu = null; }
+    }
+    function openCtxMenu(x, y, image) {
+      closeCtxMenu();
+      const menu = canvasElement('div', 'gen-ctxmenu');
+      menu.setAttribute('role', 'menu');
+      const item = canvasElement('button', 'gen-ctxmenu__item');
+      item.type = 'button';
+      item.setAttribute('role', 'menuitem');
+      item.textContent = tx('genCopyImage');
+      item.addEventListener('click', () => { closeCtxMenu(); void copyImageToClipboard(image); });
+      menu.append(item);
+      document.body.append(menu);
+      const box = menu.getBoundingClientRect();
+      menu.style.left = Math.max(8, Math.min(x, innerWidth - box.width - 8)) + 'px';
+      menu.style.top = Math.max(8, Math.min(y, innerHeight - box.height - 8)) + 'px';
+      ctxMenu = menu;
+      item.focus({ preventScroll: true });
+    }
+    async function copyImageToClipboard(image) {
+      let blob = null;
+      try {
+        if (!image || !image.naturalWidth) throw Error('no image');
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        canvas.getContext('2d').drawImage(image, 0, 0);
+        blob = await new Promise((resolve, reject) =>
+          canvas.toBlob(b => (b ? resolve(b) : reject(Error('encode'))), 'image/png'));
+      } catch (_) {
+        toast(tx('genCopyFail'), true);
+        return;
+      }
+      try {
+        if (!navigator.clipboard || !window.ClipboardItem) throw Error('unsupported');
+        await Promise.race([
+          navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]),
+          new Promise((_, reject) => setTimeout(() => reject(Error('timeout')), 1500)),
+        ]);
+        toast(tx('genCopyDone'));
+      } catch (_) {
+        // Unfocused or offscreen documents cannot write the clipboard directly;
+        // the host writes it through the desktop bridge and reports back.
+        parent.postMessage({ type: 'studio:copy-image', blob }, '*');
+      }
+    }
+    function copyResult(ok) {
+      toast(tx(ok ? 'genCopyDone' : 'genCopyFail'), !ok);
+    }
+    function onImageContext(event, image) {
+      if (!image || image.hidden || !image.naturalWidth) return;
+      event.preventDefault();
+      openCtxMenu(event.clientX, event.clientY, image);
+    }
+
     function renderDoneCell({ cell, image, backdrop }, item) {
       cell.dataset.state = 'done';
       cell.dataset.cellKey = item.key;
       cell.tabIndex = 0;
       cell.setAttribute('role', 'button');
+      image.oncontextmenu = event => onImageContext(event, image);
       image.alt = itemPrompt(item).slice(0, 160);
       // Prefer the original on the large canvas. A cached preview is a fallback
       // if an older file has been moved or the service no longer has the job.
@@ -1633,6 +1692,7 @@
       }) : '—');
       if (els.lbImage) {
         const image = els.lbImage;
+        image.oncontextmenu = event => onImageContext(event, image);
         const thumb = item.thumbSrc;
         image.hidden = false;
         delete image.parentElement.dataset.unavailable;
@@ -2577,6 +2637,12 @@
       on(els.prompt, 'input', updatePromptCount);
       on(els.prompt, 'beforeinput', onPromptBeforeInput);
       on(els.prompt, 'paste', onPromptPaste);
+      on(document, 'pointerdown', event => {
+        if (ctxMenu && !ctxMenu.contains(event.target)) closeCtxMenu();
+      }, true);
+      on(document, 'scroll', closeCtxMenu, true);
+      on(window, 'resize', closeCtxMenu);
+      on(document, 'keydown', event => { if (event.key === 'Escape') closeCtxMenu(); });
       on(els.refInput, 'change', () => {
         if (els.refInput && els.refInput.files && els.refInput.files.length) {
           void addReferenceFiles(els.refInput.files);
@@ -2887,6 +2953,7 @@
       prefill(detail) {
         prefill(detail);
       },
+      copyResult,
       destroy,
     };
   }
@@ -2926,6 +2993,7 @@
     prefill,
     addReference(file) { return controller?.addReferenceFiles([file]); },
     reloadProviders() { return controller?.loadProviders({ reload: true }); },
+    copyResult(ok) { return controller?.copyResult(ok); },
     get mounted() { return !!controller; },
   };
 })();

@@ -72,6 +72,7 @@
       }
     }
     if (msg?.type === 'studio:reload') generator.reloadProviders();
+    if (msg?.type === 'studio:copy-result') generator.copyResult(msg.ok === true);
     if (msg?.type === 'studio:reference' && msg.file instanceof File) generator.addReference(msg.file);
     if (msg?.type === 'studio:apply') generator.prefill(msg.detail);
   });

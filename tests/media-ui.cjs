@@ -1,5 +1,5 @@
 // Electron smoke test of the shipped private protocol, UI and library importer.
-const { app, BrowserWindow, dialog, nativeImage } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage } = require('electron');
 const { resolve, join } = require('node:path');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
@@ -10,6 +10,12 @@ const profile = fs.mkdtempSync(join(out, 'studio-'));
 app.setPath('userData', profile);
 app.disableHardwareAcceleration();
 registerMediaScheme();
+ipcMain.handle('pi:clipboard:write-image', async (_event, buffer) => {
+  const image = nativeImage.createFromBuffer(Buffer.from(new Uint8Array(buffer)));
+  if (image.isEmpty()) return false;
+  clipboard.writeImage(image);
+  return true;
+});
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const widePrompt = [
@@ -341,6 +347,14 @@ async function verify() {
   };
   await checkPortrait();
   await snap('generated');
+  // Right-click the finished image and copy it through the custom context menu.
+  await create("document.querySelector('img.gen-cell__img').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 420, clientY: 320 }))");
+  await waitStudio("!!document.querySelector('.gen-ctxmenu')");
+  await snap('image-ctxmenu');
+  await create("document.querySelector('.gen-ctxmenu__item').click()");
+  await waitStudio("document.querySelector('#notice')?.textContent.includes('已复制图片')");
+  assert.ok(!clipboard.readImage().isEmpty(), 'Right-click copy must place the image on the OS clipboard');
+  await waitStudio("!document.querySelector('.gen-ctxmenu')");
   await click('#gen-fit[aria-pressed=false]');
   assert.ok(await create(`document.querySelector('#gen-fit[aria-pressed=true]').offsetWidth > 0
     && getComputedStyle(document.querySelector('img.gen-cell__img')).objectFit === 'cover'`));

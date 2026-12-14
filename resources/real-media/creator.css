@@ -265,6 +265,17 @@ header h2 { margin-right:auto; }
 #gen-ref-dock,#gen-model-chip { min-width:0; }
 .gen-composer__meta button { padding:5px 8px; }
 .gen-refslot { background:var(--paper); border-radius:9px; }
+.gen-ctxmenu {
+  position:fixed; z-index:70; min-width:136px; padding:4px;
+  background:var(--surface); border:1px solid var(--stroke); border-radius:10px;
+  box-shadow:0 12px 32px rgba(0,0,0,.18);
+}
+.gen-ctxmenu__item {
+  display:flex; width:100%; align-items:center; padding:7px 10px;
+  border:0; border-radius:7px; background:none; cursor:default;
+  font-size:13px; color:var(--ink); text-align:left;
+}
+.gen-ctxmenu__item:hover, .gen-ctxmenu__item:focus-visible { background:var(--hover); }
 .ref-plus { font-size:19px; line-height:16px; }
 .gen-refthumb { position:relative; margin:4px 6px 2px 0; }
 .gen-refthumb img { width:46px; height:46px; object-fit:cover; border-radius:9px; display:block; }

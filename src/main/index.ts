@@ -4,6 +4,7 @@ import {
   clipboard,
   dialog,
   ipcMain,
+  nativeImage,
   shell,
   type OpenDialogOptions,
 } from 'electron';
@@ -216,6 +217,18 @@ function registerIpc(): void {
   });
 
   ipcMain.handle(CH.readClipboardImage, async () => readNativeClipboardImage());
+  ipcMain.handle(CH.writeClipboardImage, async (_event, buffer: ArrayBuffer) => {
+    try {
+      const bytes = Buffer.from(new Uint8Array(buffer));
+      if (!bytes.length || bytes.length > MAX_CLIPBOARD_IMAGE_BYTES) return false;
+      const image = nativeImage.createFromBuffer(bytes);
+      if (image.isEmpty()) return false;
+      clipboard.writeImage(image);
+      return true;
+    } catch {
+      return false;
+    }
+  });
 
   ipcMain.handle(CH.createSession, async (_event, input: unknown) => {
     return sessionManager.create(parseCreateInput(input));

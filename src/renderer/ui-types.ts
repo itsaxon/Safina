@@ -90,10 +90,10 @@ export const DEFAULT_SIDEBAR_CONFIG: SidebarConfig = {
   navOrder: ['newChat', 'board', 'schedule', 'media', 'video', 'packages', 'more'],
   visibleNavItems: {
     newChat: true,
-    board: true,
-    schedule: true,
+    board: false,
+    schedule: false,
     media: true,
-    video: true,
+    video: false,
     packages: false,
     more: true,
   },

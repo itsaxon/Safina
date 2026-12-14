@@ -478,6 +478,7 @@ const Transcript = memo(function Transcript({
               entryId?: string;
               text: string;
               images?: ImageAttachment[];
+              ts?: number;
             } | null = null;
 
             return entries.map((entry) => {
@@ -489,6 +490,10 @@ const Transcript = memo(function Transcript({
                         steps={entry.steps}
                         dict={dict}
                         onInspect={pauseFollowing}
+                        durationMs={entry.timestamp && lastUser?.ts
+                          ? entry.timestamp - lastUser.ts
+                          : entry.turnStats?.durationMs}
+                        streaming={entry.streaming}
                       />
                     ) : null}
                     {entry.text || (entry.streaming && !entry.steps.length) ? (
@@ -562,6 +567,7 @@ const Transcript = memo(function Transcript({
                   entryId: item.entryId,
                   text: item.text,
                   images: item.images,
+                  ts: item.timestamp,
                 };
                 if (editingSeq === item.seq && onEditAndResend) {
                   return (

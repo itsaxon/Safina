@@ -22,7 +22,8 @@ const sessions = [
   chat('project', '桌面端性能优化', 'C:/Demo/pi-studio'),
 ];
 const items = [
-  { kind: 'message', seq: 1, role: 'user', text: '帮我检查构建结果，告诉我还有哪些问题。', entryId: 'q1' },
+  { kind: 'message', seq: 1, role: 'user', text: '帮我检查构建结果，告诉我还有哪些问题。', entryId: 'q1',
+    timestamp: new Date(2026, 2, 1, 15, 54, 50).getTime() },
   { kind: 'message', seq: 2, role: 'assistant', thinking: '检查项目配置', thinkingMs: 3000,
     text: '我先检查项目配置和构建日志。' },
   { kind: 'tool', seq: 3, call: { id: 'r', name: 'read', status: 'ok', input: { path: 'package.json' } } },
@@ -46,6 +47,7 @@ if (!settingsFixture || !localStorage.getItem('pi-studio:prefs-v2')) {
 }
 contextBridge.exposeInMainWorld('pi', {
   mediaSettings: patch => ipcRenderer.invoke('pi:media:settings', patch),
+  writeClipboardImage: buffer => ipcRenderer.invoke('pi:clipboard:write-image', buffer),
   textKeys: (provider, key) => ipcRenderer.invoke('pi:text:keys', provider, key),
   mediaKeys: (provider, key) => ipcRenderer.invoke('pi:media:keys', provider, key),
   importMedia: (kind) => ipcRenderer.invoke('pi:media:import', kind),

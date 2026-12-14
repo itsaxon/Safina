@@ -76,7 +76,7 @@ const WORKSPACES_KEY = 'pi-studio:workspaces';
 const HIDDEN_SCOPES_KEY = 'pi-studio:hidden-workspaces';
 const RAIL_WIDTH_KEY = 'pi-studio:rail-width';
 const PREFS_KEY = 'pi-studio:prefs-v2';
-const SIDEBAR_CONFIG_KEY = 'pi-studio:sidebar-config-v2';
+const SIDEBAR_CONFIG_KEY = 'pi-studio:sidebar-config-v3';
 const PINNED_KEY = 'pi-studio:pinned-v1';
 const MIN_RAIL = 212;
 const MAX_CACHED_INACTIVE_TRANSCRIPTS = 10;
@@ -565,8 +565,8 @@ export default function App() {
       prefs.chatFontSize === 'compact'
         ? '14px'
         : prefs.chatFontSize === 'relaxed'
-          ? '16px'
-          : '15px';
+          ? '17px'
+          : '16px';
     document.documentElement.style.setProperty('--chat-font-size', size);
   }, [prefs.chatFontSize]);
 
