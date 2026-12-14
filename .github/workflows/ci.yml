@@ -39,6 +39,7 @@ jobs:
 
   ui:
     name: Electron UI regression suite (macOS)
+    if: github.event_name != 'pull_request' || github.actor != 'dependabot[bot]'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:

@@ -1343,8 +1343,16 @@
         canvas.width = image.naturalWidth;
         canvas.height = image.naturalHeight;
         canvas.getContext('2d').drawImage(image, 0, 0);
-        blob = await new Promise((resolve, reject) =>
-          canvas.toBlob(b => (b ? resolve(b) : reject(Error('encode'))), 'image/png'));
+        // toDataURL is synchronous and deterministic. canvas.toBlob callbacks
+        // can stall indefinitely in offscreen/sandboxed Electron frames, which
+        // silently turned a copy click into a no-op.
+        const dataUrl = canvas.toDataURL('image/png');
+        const comma = dataUrl.indexOf(',');
+        if (comma < 0) throw Error('encode');
+        const binary = atob(dataUrl.slice(comma + 1));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        blob = new Blob([bytes], { type: 'image/png' });
       } catch (_) {
         toast(tx('genCopyFail'), true);
         return;
