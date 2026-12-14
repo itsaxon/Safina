@@ -751,6 +751,8 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text-1);
+  font-weight: var(--weight-medium);
 }
 
 .thread-title.is-generating,
@@ -1243,7 +1245,7 @@ kbd {
   background: color-mix(in srgb, var(--cta-bg) 14%, var(--bg-main));
   color: var(--text-1);
   font-size: var(--chat-font-size, 15px);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-medium);
   line-height: 1.66;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -1272,18 +1274,29 @@ kbd {
 
 .bubble-images {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
-  justify-content: flex-end;
   max-width: 100%;
+  margin-left: auto;
   margin-bottom: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.bubble-images button {
+  flex: 0 1 auto;
+  width: 96px;
+  min-width: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .bubble-img {
   display: block;
-  width: 112px;
-  height: 84px;
-  padding: 5px;
+  width: 100%;
+  height: 72px;
+  padding: 4px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--bg-elev);

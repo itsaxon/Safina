@@ -127,10 +127,9 @@ function CategoryIcon({ cat, status }: { cat: ToolCategory; status: ToolStatus }
   }
 }
 
-function buildProcessSummary(steps: ProcessStep[], dict: Dict): string {
+// While work is in flight the row names the current activity, never counts.
+function liveActivityLabel(steps: ProcessStep[], dict: Dict): string | null {
   const isEn = dict === MESSAGES.en;
-
-  // Active live state takes priority with a crisp 1-line description
   for (let i = steps.length - 1; i >= 0; i -= 1) {
     const step = steps[i];
     if (step.kind === 'tool') {
@@ -149,51 +148,23 @@ function buildProcessSummary(steps: ProcessStep[], dict: Dict): string {
       return dict.thinkingInProgress;
     }
   }
+  return null;
+}
 
-  let hasThinking = false;
-  let totalThinkMs = 0;
-  const counts: Record<ToolCategory, number> = {
-    read: 0,
-    search: 0,
-    edit: 0,
-    write: 0,
-    bash: 0,
-    other: 0,
-  };
-  let totalTools = 0;
-
-  for (const step of steps) {
-    if (step.kind === 'thinking') {
-      hasThinking = true;
-      if (step.thinkingMs && step.thinkingMs > 0) totalThinkMs += step.thinkingMs;
-    } else if (step.kind === 'tool') {
-      counts[classifyTool(step.call.name)] += 1;
-      totalTools += 1;
-    }
+// Finished turns without timing data name their last activity instead of a summary.
+function lastActivityLabel(steps: ProcessStep[], dict: Dict): string {
+  const step = steps[steps.length - 1];
+  if (!step) return dict.thoughtDone(0);
+  if (step.kind === 'thinking') {
+    return dict.thoughtDone(step.thinkingMs ? Math.max(1, Math.round(step.thinkingMs / 1000)) : 0);
   }
-
-  const toolParts: string[] = [];
-  if (counts.read) toolParts.push(dict.summaryRead(counts.read));
-  if (counts.search) toolParts.push(dict.summarySearch(counts.search));
-  if (counts.edit) toolParts.push(dict.summaryEdit(counts.edit));
-  if (counts.write) toolParts.push(dict.summaryWrite(counts.write));
-  if (counts.bash) toolParts.push(dict.summaryBash(counts.bash));
-  if (counts.other) toolParts.push(dict.summaryOther(counts.other));
-
-  const thinkSec = totalThinkMs > 0 ? Math.max(1, Math.round(totalThinkMs / 1000)) : 0;
-  const segments: string[] = [];
-  if (hasThinking) {
-    if (thinkSec > 0) {
-      segments.push(dict.thoughtDone(thinkSec));
-    } else if (totalTools === 0) {
-      segments.push(dict.thoughtDone(0));
-    }
+  if (step.kind === 'tool') {
+    const cat = classifyTool(step.call.name);
+    const target = shortToolTarget(step.call, cat).display;
+    const verb = categoryVerb(cat, step.call.name, dict);
+    return target ? `${verb} ${target}` : verb;
   }
-  if (toolParts.length > 0) {
-    segments.push(toolParts.join(isEn ? ', ' : '、'));
-  }
-
-  return segments.join(' · ') || dict.thoughtDone(0);
+  return dict.processDetails;
 }
 
 const ThinkingSubStep = memo(function ThinkingSubStep({
@@ -390,7 +361,7 @@ function sameTimeline(prev: WorkTimelineProps, next: WorkTimelineProps): boolean
 
 const WorkTimeline = memo(function WorkTimeline({ steps, dict, onInspect, durationMs, streaming }: WorkTimelineProps) {
   const [expanded, setExpanded] = useState(false);
-  const summary = buildProcessSummary(steps, dict);
+  const live = liveActivityLabel(steps, dict);
   const only = steps.length === 1 && steps[0].kind === 'thinking' ? steps[0] : null;
   const isRunning = steps.some((step) => {
     if (step.kind === 'thinking') return step.streaming;
@@ -402,7 +373,10 @@ const WorkTimeline = memo(function WorkTimeline({ steps, dict, onInspect, durati
     step.kind === 'tool' && resolveStatus(step.call) === 'error',
   ).length;
   const done = !streaming && durationMs !== undefined && durationMs > 0;
-  const label = done ? dict.turnDuration(formatDuration(durationMs)) : summary;
+  const label = done ? dict.turnDuration(formatDuration(durationMs))
+    : isRunning ? (live ?? dict.thinkingInProgress)
+      : streaming ? dict.answeringLive
+        : lastActivityLabel(steps, dict);
 
   return (
     <div className="work-group" onClickCapture={onInspect}>

@@ -779,9 +779,7 @@ const Composer = memo(
                   {queueFirst ? <ListPlus size={12.5} /> : <CornerDownLeft size={12} />}
                   <span>{props.dict.steer}</span>
                 </button>
-              ) : (
-                <span className="comp-hint">{props.dict.stopHint}</span>
-              )}
+              ) : null}
               <button
                 type="button"
                 className="send-btn is-stop"
