@@ -929,6 +929,7 @@
           button.style.setProperty('--shape-width', Math.min(20, 20 * aspect) + 'px');
           button.style.setProperty('--shape-height', Math.min(20, 20 / aspect) + 'px');
         }
+        button.setAttribute('role', 'option');
         button.setAttribute('aria-pressed', String(value === state.ratio));
         button.setAttribute('aria-selected', String(value === state.ratio));
         buttons.delete(value);

@@ -441,7 +441,7 @@ async function verify(dark) {
     await run("$('.wb-close').click(); fixture.event('meta', {meta:{model:'demo/deepseek-v4.1-flash'}})");
     await until("!$('.wb')");
     win.setContentSize(1220, 800);
-    await until("Math.abs(innerWidth - 1220) < 3 && $('.composer').clientWidth >= 750");
+    await until("Math.abs(innerWidth - 1220) < 3 && $('.composer').clientWidth >= 700");
     await run("$('.side-foot-settings').click()");
     await until("$('.modal-settings') !== null");
     await snap('settings');

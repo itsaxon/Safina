@@ -517,9 +517,10 @@ dd { overflow-wrap:anywhere; text-align:right; }
 
 @media (max-height:720px) {
   .content { padding-block:8px 10px; }
-  #gen-composer { gap:12px; }
-  .prompt-editor { min-height:150px; }
-  #gen-prompt { flex-basis:64px; min-height:64px; line-height:1.65; }
+  #gen-composer { gap:10px; }
+  .prompt-editor { min-height:120px; }
+  #gen-prompt { flex-basis:56px; min-height:56px; line-height:1.65; }
+  #gen-advanced-toggle > summary { min-height:24px; }
   #gen-submit { min-height:40px; }
 }
 @media (max-width:1060px) {
@@ -527,7 +528,7 @@ dd { overflow-wrap:anywhere; text-align:right; }
   .content:not(:has(> .film:not([hidden]))) { grid-template-columns:minmax(0,1fr) clamp(300px,34%,360px); }
   .field-row { gap:9px; }
 }
-@media (max-width:820px) {
+@media (max-width:640px) {
   .workspace { overflow:auto; }
   .content {
     display:flex;
@@ -546,7 +547,10 @@ dd { overflow-wrap:anywhere; text-align:right; }
   .result { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) minmax(170px,43%); }
   .result aside { padding:12px 18px; }
 }
+@media (max-width:760px) {
+  .canvas-actions button { padding:0 8px; }
+  .canvas-actions button span { display:none; }
+}
 @media (max-width:360px) {
   .gen-cost { display:none; }
-  .canvas-actions button { padding:0 8px; }
 }
