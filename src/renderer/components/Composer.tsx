@@ -127,6 +127,7 @@ const Composer = memo(
     const [cursorPos, setCursorPos] = useState(0);
     const [paletteIdx, setPaletteIdx] = useState(0);
     const [paletteDismissed, setPaletteDismissed] = useState(false);
+    const [previewImg, setPreviewImg] = useState<string | null>(null);
 
     const rimGlowEnabled = props.rimGlowEnabled === true;
     const sendKeyMode: SendKeyMode = props.sendKeyMode ?? 'enter';
@@ -139,6 +140,19 @@ const Composer = memo(
         textareaRef.current?.focus({ preventScroll: true });
       }
     }, [props.disabled]);
+
+    useEffect(() => {
+      if (!previewImg) return;
+      const onKey = (event: KeyboardEvent) => {
+        if (event.key === 'Escape' && !event.isComposing && event.keyCode !== 229) {
+          event.preventDefault();
+          event.stopPropagation();
+          setPreviewImg(null);
+        }
+      };
+      document.addEventListener('keydown', onKey, true);
+      return () => document.removeEventListener('keydown', onKey, true);
+    }, [previewImg]);
 
     useEffect(() => {
       if (!plusOpen) return;
@@ -648,7 +662,15 @@ const Composer = memo(
           >
             {images.map((img) => (
               <div className="attach-item" key={img.id}>
-                <img src={img.previewUrl} alt={img.name || 'image'} />
+                <button
+                  type="button"
+                  className="attach-open"
+                  onClick={() => setPreviewImg(img.previewUrl)}
+                  title={props.dict.previewContent}
+                  aria-label={`${props.dict.previewContent} ${img.name || ''}`.trim()}
+                >
+                  <img src={img.previewUrl} alt={img.name || 'image'} />
+                </button>
                 {props.onRemoveImage ? (
                   <button
                     type="button"
@@ -910,6 +932,31 @@ const Composer = memo(
         ) : null}
 
         <div className={shellClasses}>{composerInner}</div>
+
+        {previewImg ? (
+          <div
+            className="img-lightbox"
+            role="dialog"
+            aria-modal="true"
+            aria-label={props.dict.previewContent}
+            onClick={() => setPreviewImg(null)}
+          >
+            <button
+              type="button"
+              autoFocus
+              className="img-lightbox-close"
+              onClick={() => setPreviewImg(null)}
+              aria-label={props.dict.close}
+            >
+              <X size={16} />
+            </button>
+            <img
+              src={previewImg}
+              alt={props.dict.previewContent}
+              onClick={(event) => event.stopPropagation()}
+            />
+          </div>
+        ) : null}
       </div>
     );
   }),

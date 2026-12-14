@@ -4,18 +4,21 @@
   align-items: center;
   gap: 5px;
 }
-.media-header { min-height: 58px; padding: 9px 22px; justify-content: space-between; flex-wrap: wrap; }
+/* A quiet tab row pinned to the content edge, not a toolbar. */
+.media-header { min-height: 50px; padding: 6px 20px 4px; justify-content: flex-start; flex-wrap: wrap; }
 .media-selector { gap: 4px; }
-.media-header > .media-selector button { min-height: 36px; padding: 0 13px; border-radius: 10px; }
+.media-header > .media-selector button { min-height: 32px; padding: 0 14px; border: 1px solid transparent; }
 .media-studio button:focus-visible { outline: 2px solid var(--run); outline-offset: 1px; }
 .media-studio button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  padding: 8px 10px; font-weight: var(--weight-medium); font-size: 13px; border-radius: 8px; color: var(--text-2);
+  padding: 8px 10px; font-weight: var(--weight-medium); font-size: 13px; border-radius: 8px; color: var(--text-3);
 }
 .media-studio button:hover { background: var(--bg-hover); color: var(--text-1); }
 .media-selector button[aria-pressed='true'] {
-  background: var(--bg-active);
+  background: var(--bg-elev);
+  border-color: var(--border-med);
   color: var(--text-1);
+  box-shadow: 0 1px 3px rgb(15 15 30 / 0.06);
 }
 .media-selector small { color: var(--text-3); font-size: 11px; }
 .media-panels { position: relative; min-height: 0; flex: 1; overflow: hidden; background: var(--bg-main); }
@@ -30,6 +33,6 @@
 @keyframes studio-loading { to { transform: rotate(360deg); } }
 .media-spinner { animation: studio-loading .9s infinite linear; }
 @container main (max-width: 650px) {
-  .media-header { padding: 6px 10px; min-height: 48px; }
-  .media-header > .media-selector button { padding: 0 9px; }
+  .media-header { padding: 4px 10px; min-height: 44px; }
+  .media-header > .media-selector button { padding: 0 10px; }
 }

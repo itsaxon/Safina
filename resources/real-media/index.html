@@ -15,43 +15,56 @@
   <main data-view="generate">
     <div class="workspace">
       <div class="content">
+        <nav id="gen-film" class="film" hidden data-i18n-attr="aria-label:genSheet">
+          <div id="gen-film-list"></div>
+        </nav>
+
         <section class="gen-stage">
-          <button id="gen-empty" type="button" data-i18n-attr="aria-label:genRefAdd">
-            <svg class="blank-print" viewBox="0 0 120 102" aria-hidden="true">
-              <defs>
-                <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
-                  <stop stop-color="#46c7df"/><stop offset=".45" stop-color="#707aff"/>
-                  <stop offset=".8" stop-color="#cb87f0"/><stop offset="1" stop-color="#ffa57b"/>
-                </linearGradient>
-              </defs>
-              <g stroke="url(#ink)">
-                <rect x="23" y="21" width="76" height="60" rx="10" transform="rotate(-16 61 51)" fill="url(#ink)" fill-opacity=".20"/>
-                <rect x="23" y="21" width="76" height="60" rx="10" transform="rotate(-7 61 51)" fill="var(--surface)" fill-opacity=".72"/>
-                <rect x="23" y="21" width="76" height="60" rx="10" fill="var(--surface)"/>
-                <circle cx="47" cy="41" r="6" fill="url(#ink)" stroke="none"/>
-                <path d="M24 66 39 53Q43 49 47 53L65 68M56 60 73 43Q77 39 81 43L98 60V70Q98 80 88 80H34Q24 80 24 70Z" fill="url(#ink)" fill-opacity=".14"/>
-              </g>
-            </svg>
-            <span data-i18n="genRefAdd"></span>
-          </button>
-          <div id="gen-sheet"></div>
-          <button id="gen-fit" type="button" class="icon" aria-pressed="false"
-            data-i18n-attr="title:canvasFill,aria-label:canvasFill">
-            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">
-              <path class="expand" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>
-              <path class="contract" d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/>
-            </svg>
-          </button>
+          <div class="gen-canvas">
+            <button id="gen-empty" type="button" data-i18n-attr="aria-label:genRefAdd">
+              <svg class="blank-print" viewBox="0 0 120 102" aria-hidden="true">
+                <defs>
+                  <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
+                    <stop stop-color="#46c7df"/><stop offset=".45" stop-color="#707aff"/>
+                    <stop offset=".8" stop-color="#cb87f0"/><stop offset="1" stop-color="#ffa57b"/>
+                  </linearGradient>
+                </defs>
+                <g stroke="url(#ink)">
+                  <rect x="23" y="21" width="76" height="60" rx="10" transform="rotate(-16 61 51)" fill="url(#ink)" fill-opacity=".20"/>
+                  <rect x="23" y="21" width="76" height="60" rx="10" transform="rotate(-7 61 51)" fill="var(--surface)" fill-opacity=".72"/>
+                  <rect x="23" y="21" width="76" height="60" rx="10" fill="var(--surface)"/>
+                  <circle cx="47" cy="41" r="6" fill="url(#ink)" stroke="none"/>
+                  <path d="M24 66 39 53Q43 49 47 53L65 68M56 60 73 43Q77 39 81 43L98 60V70Q98 80 88 80H34Q24 80 24 70Z" fill="url(#ink)" fill-opacity=".14"/>
+                </g>
+              </svg>
+              <span data-i18n="genRefAdd"></span>
+            </button>
+            <div id="gen-sheet"></div>
+            <button id="gen-fit" type="button" class="icon" aria-pressed="false"
+              data-i18n-attr="title:canvasFill,aria-label:canvasFill">
+              <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">
+                <path class="expand" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>
+                <path class="contract" d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/>
+              </svg>
+            </button>
+          </div>
+
+          <div id="gen-actions" class="canvas-actions" hidden>
+            <button type="button" data-canvas-act="ref" data-i18n="genRefUse"></button>
+            <button type="button" data-canvas-act="again" data-i18n="genRedraw"></button>
+            <button type="button" data-canvas-act="copy" data-i18n="genCopyShort"></button>
+            <span class="canvas-actions__sep" aria-hidden="true"></span>
+            <button type="button" data-canvas-act="download" class="icon" data-i18n-attr="title:genDownload,aria-label:genDownload">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14"/></svg>
+            </button>
+            <button type="button" data-canvas-act="full" class="icon" data-i18n-attr="title:genFullscreen,aria-label:genFullscreen">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M9 4H4v5m6 0L4 3m11 1h5v5m0 0-6-6M9 20H4v-5m6 0-6 6m11-1h5v-5m0 0-6 6"/></svg>
+            </button>
+          </div>
         </section>
 
         <section id="gen-composer" data-i18n-attr="aria-label:genComposerAria">
           <div class="prompt-editor">
-            <header class="editor-head">
-              <span id="gen-prompt-count"></span>
-              <button id="gen-new" class="icon" data-i18n-attr="aria-label:resetDraft,title:resetDraft">
-                <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>
-              </button>
-            </header>
             <textarea id="gen-prompt" rows="4" maxlength="8000" spellcheck="false" data-i18n-attr="placeholder:genPromptPh,aria-label:genPrompt"></textarea>
             <div class="gen-composer__meta">
               <div id="gen-ref-dock">
@@ -59,61 +72,88 @@
                 <input id="gen-ref-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
               </div>
               <button id="gen-ref-clear" hidden data-i18n="genRefClear"></button>
-              <details id="gen-advanced-toggle" hidden>
-                <summary data-i18n-attr="aria-label:genNegative,title:genNegative"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M4 17h9m4 0h3M13 7a2 2 0 1 0-4 0 2 2 0 1 0 4 0M17 17a2 2 0 1 0-4 0 2 2 0 1 0 4 0"/></svg></summary>
-                <div class="gen-chip__menu picker-menu gen-advanced__panel" id="gen-advanced">
-                  <label id="gen-negative-wrap"><span data-i18n="genNegative"></span>
-                    <textarea id="gen-negative" rows="3" maxlength="2000" data-i18n-attr="placeholder:genNegativePh"></textarea>
-                  </label>
-                </div>
+              <span id="gen-prompt-count"></span>
+              <button id="gen-new" class="icon prompt-reset" data-i18n-attr="aria-label:resetDraft,title:resetDraft">
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label" data-i18n="genModel"></span>
+            <details id="gen-model-chip" class="select" data-i18n-attr="title:genModel">
+              <summary>
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5Zm-10 10 10 5 10-5M2 17l10 5 10-5"/></svg>
+                <span class="gen-chip__v" id="gen-model-current">…</span>
+                <svg class="select-chev" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <div class="gen-chip__menu picker-menu" id="gen-model-menu" role="listbox" data-i18n-attr="aria-label:genModel"></div>
+            </details>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <span class="field-label" data-i18n="genRatio"></span>
+              <details id="gen-ratio-chip" class="select" data-i18n-attr="title:genRatio">
+                <summary>
+                  <span class="ratio-glyph" id="gen-ratio-shape" aria-hidden="true"></span>
+                  <span class="gen-chip__v" id="gen-ratio-current">…</span>
+                  <small id="gen-size-readout"></small>
+                  <svg class="select-chev" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <div id="gen-ratio" class="gen-chip__menu picker-menu" role="listbox" data-i18n-attr="aria-label:genRatio"></div>
+              </details>
+            </div>
+            <div class="field">
+              <span class="field-label" data-i18n="genCount"></span>
+              <div id="gen-count-seg" class="segment" role="group" data-i18n-attr="aria-label:genCount">
+                <button type="button" data-count-choice="1" aria-pressed="true">1</button>
+                <button type="button" data-count-choice="2" aria-pressed="false">2</button>
+                <button type="button" data-count-choice="3" aria-pressed="false">3</button>
+                <button type="button" data-count-choice="4" aria-pressed="false">4</button>
+              </div>
+              <input id="gen-count" type="hidden" value="1">
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <span class="field-label" data-i18n="genTier"></span>
+              <div id="gen-tier" class="segment" role="group" data-i18n-attr="aria-label:genTier"></div>
+            </div>
+            <div class="field">
+              <span class="field-label" data-i18n="genQuality"></span>
+              <details id="gen-quality" class="select" data-i18n-attr="title:genQuality">
+                <summary>
+                  <span class="gen-chip__v">…</span>
+                  <svg class="select-chev" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <div class="gen-chip__menu picker-menu" role="listbox" data-i18n-attr="aria-label:genQuality"></div>
               </details>
             </div>
           </div>
 
-          <div class="param model-row">
-            <span data-i18n="genModel"></span>
-            <details id="gen-model-chip" data-i18n-attr="title:genModel">
-              <summary><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5Zm-10 10 10 5 10-5M2 17l10 5 10-5"/></svg><span class="gen-chip__v" id="gen-model-current">…</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
-              <div class="gen-chip__menu picker-menu" id="gen-model-menu" role="listbox" data-i18n-attr="aria-label:genModel"></div>
-            </details>
-          </div>
-          <div class="ratio-row">
-            <div><span data-i18n="genRatio"></span><small id="gen-size-readout"></small></div>
-            <div id="gen-ratio" role="group" data-i18n-attr="aria-label:genRatio"></div>
-          </div>
-          <div class="output-options">
-            <div class="param">
-              <span data-i18n="genTier"></span>
-              <details id="gen-tier" data-i18n-attr="title:genTier">
-                <summary><span class="gen-chip__v">…</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
-                <div class="gen-chip__menu picker-menu" role="listbox" data-i18n-attr="aria-label:genTier"></div>
-              </details>
+          <details id="gen-advanced-toggle" hidden>
+            <summary data-i18n-attr="aria-label:genAdvanced,title:genAdvanced">
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M4 17h9m4 0h3M13 7a2 2 0 1 0-4 0 2 2 0 1 0 4 0M17 17a2 2 0 1 0-4 0 2 2 0 1 0 4 0"/></svg>
+              <span data-i18n="genAdvanced"></span>
+            </summary>
+            <div class="advanced-panel" id="gen-advanced">
+              <label id="gen-negative-wrap"><span data-i18n="genNegative"></span>
+                <textarea id="gen-negative" rows="3" maxlength="2000" data-i18n-attr="placeholder:genNegativePh"></textarea>
+              </label>
             </div>
-            <div class="param quality-row">
-              <span data-i18n="genQuality"></span>
-              <details id="gen-quality" data-i18n-attr="title:genQuality">
-                <summary><span class="gen-chip__v">…</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
-                <div class="gen-chip__menu picker-menu" role="listbox" data-i18n-attr="aria-label:genQuality"></div>
-              </details>
-            </div>
-            <div class="param">
-              <span data-i18n="genCount"></span>
-              <div class="stepper">
-                <button id="gen-count-minus" data-i18n-attr="aria-label:genCountMinus">−</button>
-                <input id="gen-count" type="number" min="1" max="4" step="1" value="1" inputmode="numeric" data-i18n-attr="aria-label:genCount">
-                <button id="gen-count-plus" data-i18n-attr="aria-label:genCountPlus">+</button>
-              </div>
-            </div>
-          </div>
+          </details>
+
           <footer class="gen-statusbar">
             <div id="gen-status" role="status">
               <span data-i18n="genStatusRun"></span> <b data-gen-status="run"></b>
               <span data-i18n="genStatusQueue"></span> <b data-gen-status="queue"></b>
             </div>
-            <button id="gen-submit" class="primary" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl + Enter">
-              <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path d="m10 4 2.4 7.6L20 14l-7.6 2.4L10 24l-2.4-7.6L0 14l7.6-2.4ZM19 1v6m-3-3h6"/></svg>
+            <button id="gen-submit" class="primary" aria-keyshortcuts="Control+Enter Meta+Enter">
               <span data-i18n="genSubmit"></span>
               <span class="gen-cost"><span data-i18n="estimate"></span> <b id="gen-cost-total"></b></span>
+              <span class="gen-shortcut mono">Ctrl ↵</span>
             </button>
           </footer>
         </section>

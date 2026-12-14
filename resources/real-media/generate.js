@@ -65,6 +65,13 @@
     modelChip: 'gen-model-chip',
     modelMenu: 'gen-model-menu',
     modelName: 'gen-model-current',
+    ratioChip: 'gen-ratio-chip',
+    ratioName: 'gen-ratio-current',
+    ratioShape: 'gen-ratio-shape',
+    countSeg: 'gen-count-seg',
+    film: 'gen-film',
+    filmList: 'gen-film-list',
+    actions: 'gen-actions',
     prompt: 'gen-prompt',
     promptCount: 'gen-prompt-count',
     refDock: 'gen-ref-dock',
@@ -431,6 +438,7 @@
       height: null,
       count: clamp(Math.round(Number(prefs.count)) || 1, 1, COUNT_MAX),
       advancedOpen: false,
+      selectedKey: null,
       jobs: [],
       refImages: [],
       refPending: 0,
@@ -474,6 +482,7 @@
       // keep the i18n innerHTML pass from replacing them on a language switch.
       if (els.lbSync) els.lbSync.removeAttribute('data-i18n');
       els.stage = els.sheet.closest('.gen-stage');
+      els.canvas = els.sheet.closest('.gen-canvas');
       if (/Mac|iPhone|iPad/.test(navigator.platform)) setText($('.gen-shortcut', root), '⌘ ↵');
       els.genView = document.querySelector('[data-view="generate"]');
       const advancedId = els.advancedToggle && els.advancedToggle.getAttribute('aria-controls');
@@ -790,6 +799,11 @@
     function updateCount() {
       state.count = clamp(Math.round(Number(state.count)) || 1, 1, COUNT_MAX);
       if (els.count && els.count.value !== String(state.count)) els.count.value = String(state.count);
+      if (els.countSeg) {
+        $$('[data-count-choice]', els.countSeg).forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(Number(btn.dataset.countChoice) === state.count));
+        });
+      }
       if (els.countMinus) els.countMinus.disabled = state.count <= 1;
       if (els.countPlus) els.countPlus.disabled = state.count >= COUNT_MAX;
       renderCost();
@@ -845,7 +859,7 @@
     }
 
     function closeOtherChips(except) {
-      [els.modelChip, els.tier, els.quality, els.advancedToggle].forEach((el) => {
+      [els.modelChip, els.ratioChip, els.tier, els.quality, els.advancedToggle].forEach((el) => {
         if (el && el !== except) closeChip(el);
       });
     }
@@ -913,10 +927,17 @@
           button.style.setProperty('--shape-height', Math.min(20, 20 / aspect) + 'px');
         }
         button.setAttribute('aria-pressed', String(value === state.ratio));
+        button.setAttribute('aria-selected', String(value === state.ratio));
         buttons.delete(value);
         if (container.children[index] !== button) container.insertBefore(button, container.children[index] || null);
       });
       buttons.forEach(button => button.remove());
+      const selected = options.find(option => option.value === state.ratio) || options[0];
+      setText(els.ratioName, state.ratio || '—');
+      if (els.ratioShape && selected) {
+        els.ratioShape.style.setProperty('--shape-width', Math.max(8, Math.min(15, 15 * selected.aspect)) + 'px');
+        els.ratioShape.style.setProperty('--shape-height', Math.max(8, Math.min(15, 15 / selected.aspect)) + 'px');
+      }
       if (focused && focused !== document.activeElement) {
         const target = focused.isConnected ? focused : $('[aria-pressed=true]', container);
         target?.focus({ preventScroll: true });
@@ -945,7 +966,14 @@
         btn.disabled = !enabled;
         btn.hidden = !enabled;
         btn.dataset.unsupported = String(!enabled);
-        markChoice(btn, value === state[dataKey]);
+        const selected = value === state[dataKey];
+        if (container.classList.contains('segment')) {
+          btn.removeAttribute('role');
+          btn.setAttribute('aria-pressed', String(selected));
+        } else {
+          markChoice(btn, selected);
+          btn.setAttribute('aria-pressed', String(selected));
+        }
       });
     }
 
@@ -972,6 +1000,7 @@
         btn.setAttribute('data-quality', value);
         btn.className = 'gen-pick__opt';
         markChoice(btn, value === state.quality);
+        btn.setAttribute('aria-pressed', String(value === state.quality));
         btn.textContent = value.toUpperCase();
         menu.appendChild(btn);
       });
@@ -1362,7 +1391,13 @@
     function renderSheet() {
       const box = els.sheet;
       if (!mounted || !box) return;
-      const entries = sheetEntries();
+      // While a job runs (or after a failure) the canvas stacks the working
+      // cells; once settled it shows the single image picked in the filmstrip.
+      const working = state.jobs.length > 0 || state.failures.length > 0;
+      const current = selectedItem();
+      const entries = working
+        ? sheetEntries()
+        : (current ? [{ key: current.key, seq: current.seq, item: current }] : []);
       const visible = new Set(entries.map(entry => entry.key));
       for (const [key, shell] of canvasCells) {
         if (visible.has(key)) continue;
@@ -1386,8 +1421,50 @@
         if (box.children[index] !== cell) box.insertBefore(cell, box.children[index] || null);
       });
       box.dataset.count = String(entries.length);
-      els.stage.classList.toggle('has-content', entries.length > 0);
+      (els.canvas || els.stage).classList.toggle('has-content', entries.length > 0);
+      renderFilm();
+      renderActions();
       updateSubmit();
+    }
+
+    function selectedItem() {
+      const items = doneItems();
+      if (!items.length) return null;
+      return items.find(item => item.key === state.selectedKey) || items[0];
+    }
+
+    function renderFilm() {
+      const list = els.filmList;
+      if (!list) return;
+      const items = doneItems();
+      if (els.film) els.film.hidden = !items.length;
+      const current = selectedItem();
+      const hadFocus = list.contains(document.activeElement);
+      list.textContent = '';
+      items.forEach((item, index) => {
+        const button = canvasElement('button', 'film-thumb');
+        button.type = 'button';
+        button.dataset.filmKey = item.key;
+        button.setAttribute('aria-pressed', String(!!current && current.key === item.key));
+        button.setAttribute('aria-label', [tx('genOutput'), cellNo(index + 1)].join(' · '));
+        const image = document.createElement('img');
+        image.alt = '';
+        image.draggable = false;
+        image.loading = 'lazy';
+        const src = item.thumbSrc || item.url;
+        if (src) image.src = src;
+        image.onerror = () => {
+          if (item.url && image.getAttribute('src') !== item.url) image.src = item.url;
+        };
+        button.appendChild(image);
+        list.appendChild(button);
+      });
+      if (hadFocus) $('[aria-pressed="true"]', list)?.focus({ preventScroll: true });
+    }
+
+    function renderActions() {
+      if (!els.actions) return;
+      els.actions.hidden = !(selectedItem() && !state.jobs.length && !state.failures.length);
     }
 
     function jobImageUrl(jobId, image, index) {
@@ -1481,6 +1558,7 @@
       state.batchId = id;
       state.results = [];
       state.failures = [];
+      state.selectedKey = null;
     }
 
     function itemCostLabel(item) {
@@ -1863,6 +1941,9 @@
       // A resumed job may have been committed immediately before a reload.
       const current = new Set(results.map(item => item.key));
       state.results = state.results.filter(item => !current.has(item.key)).concat(results);
+      if (!state.selectedKey || !state.results.some(item => item.key === state.selectedKey)) {
+        state.selectedKey = results[0] ? results[0].key : null;
+      }
       void saveResults(results);
       // Make a completed sibling navigable without reloading the image in view.
       const viewing = lightboxCurrent();
@@ -2598,6 +2679,19 @@
       else toast(errText('PROVIDER_ERROR'), true);
     }
 
+    function downloadItem(item) {
+      if (!item) return;
+      const src = item.url || item.thumbSrc;
+      if (!src) return;
+      const link = document.createElement('a');
+      link.href = src;
+      link.download = downloadName(item);
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+
     function downloadResult(event) {
       const item = lightboxCurrent();
       const src = item && els.lbImage.getAttribute('src');
@@ -2633,6 +2727,44 @@
         syncModel();
         savePrefs();
         closeChip(els.modelChip);
+      });
+      on(els.filmList, 'click', (event) => {
+        const btn = event.target.closest && event.target.closest('[data-film-key]');
+        if (!btn) return;
+        state.selectedKey = btn.dataset.filmKey;
+        renderSheet();
+      });
+      on(els.actions, 'click', (event) => {
+        const btn = event.target.closest && event.target.closest('[data-canvas-act]');
+        if (!btn) return;
+        const item = selectedItem();
+        if (!item) return;
+        switch (btn.dataset.canvasAct) {
+          case 'ref':
+            void useItemAsReference(item);
+            break;
+          case 'again':
+            againFromItem(item);
+            break;
+          case 'copy': {
+            const image = $('.gen-cell__img', els.sheet);
+            if (image) void copyImageToClipboard(image);
+            break;
+          }
+          case 'download':
+            downloadItem(item);
+            break;
+          case 'full':
+            openLightbox(item);
+            break;
+        }
+      });
+      on(els.countSeg, 'click', (event) => {
+        const btn = event.target.closest && event.target.closest('[data-count-choice]');
+        if (!btn) return;
+        state.count = clamp(Number(btn.dataset.countChoice) || 1, 1, COUNT_MAX);
+        updateCount();
+        savePrefs();
       });
       on(els.prompt, 'input', updatePromptCount);
       on(els.prompt, 'beforeinput', onPromptBeforeInput);
@@ -2705,10 +2837,10 @@
           setAdvanced(!!els.advancedToggle.open);
         }
       });
-      [els.modelChip, els.tier, els.quality, els.advancedToggle].forEach(bindChipDismiss);
+      [els.modelChip, els.ratioChip, els.tier, els.quality, els.advancedToggle].forEach(bindChipDismiss);
       on(document, 'pointerdown', (event) => {
         const target = event.target;
-        [els.modelChip, els.tier, els.quality, els.advancedToggle].forEach((el) => {
+        [els.modelChip, els.ratioChip, els.tier, els.quality, els.advancedToggle].forEach((el) => {
           if (el && el.tagName === 'DETAILS' && el.open && !el.contains(target)) closeChip(el);
         });
         if (els.advancedToggle && els.advancedToggle.tagName !== 'DETAILS' && state.advancedOpen) {
@@ -2727,6 +2859,7 @@
         state.ratio = btn.dataset.ratio;
         renderChoices();
         savePrefs();
+        if (els.ratioChip && els.ratioChip.tagName === 'DETAILS') els.ratioChip.open = false;
       });
       on(els.tier, 'click', (event) => {
         const btn = event.target.closest && event.target.closest('[data-tier]');
@@ -2870,7 +3003,7 @@
             closeLightbox();
             return;
           }
-          const openChip = [els.modelChip, els.tier, els.quality, els.advancedToggle]
+          const openChip = [els.modelChip, els.ratioChip, els.tier, els.quality, els.advancedToggle]
             .find((el) => el && el.tagName === 'DETAILS' && el.open);
           if (openChip) {
             event.preventDefault();

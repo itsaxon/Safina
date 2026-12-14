@@ -2134,9 +2134,11 @@ kbd {
   background: var(--bg-main);
 }
 
+/* The composer's text column matches the transcript's 680px column: the box
+   is 680 + 2×15px padding + 2×1px border, centered under the same grid. */
 .dock-inner {
   position: relative;
-  max-width: 760px;
+  max-width: 712px;
   margin: 0 auto;
 }
 
@@ -2144,7 +2146,7 @@ kbd {
   position: relative;
   container: composer / inline-size;
   isolation: isolate;
-  padding: 12px 12px 9px 15px;
+  padding: 12px 15px 9px;
   border: 1px solid var(--border-med);
   border-radius: var(--radius-xl);
   background: var(--bg-elev);
@@ -2190,8 +2192,26 @@ kbd {
   display: block;
 }
 
+.attach-open {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.attach-open:focus-visible {
+  outline: 2px solid var(--run);
+  outline-offset: -2px;
+}
+
 .attach-remove {
   position: absolute;
+  z-index: 1;
   top: 3px;
   right: 3px;
   width: 18px;
@@ -5085,27 +5105,33 @@ kbd {
   transition: background 110ms ease;
 }
 
-.side-brand-logo {
-  width: 26px;
-  height: 26px;
-  flex: none;
-  object-fit: contain;
-  filter: drop-shadow(0 1px 1px rgba(12, 12, 18, .1));
-}
-
 .side-brand-btn:hover,
 .side-brand-btn.is-open {
   background: var(--bg-hover);
 }
 
+/* Wordmark instead of mark + label: a quiet serif logotype, like a book
+   colophon. Keeps the top bar to three elements. */
 .side-brand-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: var(--weight-semibold);
-  letter-spacing: -0.02em;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia,
+    "Times New Roman", serif;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.005em;
+  color: var(--text-1);
+}
+
+.app.rail-collapsed .side-brand-btn::before {
+  content: "S";
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia,
+    "Times New Roman", serif;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1;
   color: var(--text-1);
 }
 
@@ -5481,6 +5507,22 @@ kbd {
 
 .thread.is-run .thread-title {
   color: var(--text-1);
+}
+
+/* Running light: a single theme-colored dot before the title. */
+.thread-run-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--run);
+  box-shadow: 0 0 0 3px var(--run-soft);
+  animation: run-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes run-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 
 .thread-lead-ico {
@@ -6362,8 +6404,15 @@ kbd {
   }
   .content-drawer { width: min(90%, 520px); }
   .dock { padding-inline: 16px; }
+  .dock-inner { max-width: 728px; }
   .transcript-inner { padding-inline: 16px; }
   .tb-branch { max-width: 125px; }
+}
+
+/* Below the transcript max width both columns share the same edge; let the
+   composer bleed into the dock gutter so its text keeps the same x. */
+@container main (max-width: 760px) {
+  .dock-inner { margin-inline: -16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -6377,6 +6426,10 @@ kbd {
 
   .work-group .spin {
     animation-duration: 1.8s;
+  }
+
+  .thread-run-dot {
+    animation-duration: 4.5s !important;
   }
 
   .thinking-dots i {

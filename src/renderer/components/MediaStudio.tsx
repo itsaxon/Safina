@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Images, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import { Images, Loader2, RefreshCw } from 'lucide-react';
 import type { ThemeAppearance } from '@shared/types';
 import { getPi } from '../api';
 import { MESSAGES, type Dict } from '../i18n';
@@ -150,18 +150,18 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
     frame.postMessage({ type: 'studio:history', id: requestId, action }, ORIGIN);
   }, [requestId, action, ready]);
 
-  const galleryTitle = zh ? '我的图库' : 'Gallery';
-  const createTitle = zh ? '创作' : 'Create';
+  const galleryTitle = zh ? '图库' : 'Gallery';
+  const createTitle = zh ? '创作台' : 'Create';
 
   return (
     <section className="media-studio" hidden={!visible} aria-label={dict.mediaStudio}>
       <div className="media-header">
         <div className="media-selector">
           <button type="button" aria-pressed={!isGallery} onClick={() => setPanel('generate')}>
-            <Sparkles size={15} />{createTitle}
+            {createTitle}
           </button>
           <button type="button" aria-pressed={isGallery} onClick={showGallery}>
-            <Images size={15} />{galleryTitle}{count ? <small>{count}</small> : null}
+            {galleryTitle}{count ? <small>{count}</small> : null}
           </button>
         </div>
       </div>

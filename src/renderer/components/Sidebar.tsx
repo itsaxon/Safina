@@ -31,7 +31,6 @@ import { SidebarThread } from './SidebarThread';
 import { SidebarChats } from './SidebarChats';
 import { SidebarMenu } from './SidebarMenu';
 import { SidebarProjects, type ProjectMovement } from './SidebarProjects';
-import SafinaLogo from './SafinaLogo';
 import type {
   PinnedEntry,
   RecentsFilter,
@@ -651,6 +650,7 @@ const Sidebar = memo(function Sidebar({
               )}
             </span>
           ) : null}
+          {isRun ? <span className="thread-run-dot" aria-hidden="true" /> : null}
           <span className={`thread-title${session.titleGenerating ? ' is-generating' : ''}`}>
             {session.titleGenerating ? dict.generatingTitle : highlight(session.name || basename(session.cwd))}
           </span>
@@ -728,7 +728,6 @@ const Sidebar = memo(function Sidebar({
             title={dict.newSession}
             aria-label={`${dict.appName} · ${dict.newSession}`}
           >
-            <SafinaLogo mark className="side-brand-logo" decorative />
             <span className="side-brand-title">{dict.appName}</span>
           </button>
 
