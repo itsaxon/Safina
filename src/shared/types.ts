@@ -24,6 +24,11 @@ export type SessionStatus = 'idle' | 'running' | 'error' | 'closed';
 
 export type ThemeAppearance = 'dark' | 'light';
 
+export type WindowState = {
+  /** True while the native window is in fullscreen; macOS hides its window controls. */
+  fullscreen: boolean;
+};
+
 export type GeneratedContentKind = 'page' | 'slides' | 'doc' | 'diagram';
 
 export type GeneratedContentItem = {
@@ -401,7 +406,17 @@ export type PiApi = {
   importMedia(kind: 'gallery' | 'images'): Promise<{ imported: number; skipped: number } | null>;
   openMediaFolder(): Promise<void>;
   /** App/runtime info for the titlebar. */
-  info(): Promise<{ version: string; piVersion?: string; piPath?: string; platform: string; homeDir?: string }>;
+  info(): Promise<{
+    version: string;
+    piVersion?: string;
+    piPath?: string;
+    platform: string;
+    homeDir?: string;
+    fullscreen?: boolean;
+  }>;
+
+  /** Native window presentation changes that affect chrome insets. */
+  onWindowState(listener: (state: WindowState) => void): () => void;
 
   /** Pick a folder with the native dialog. */
   pickFolder(): Promise<string | null>;
@@ -615,6 +630,7 @@ export const CH = {
   exportSession: 'pi:session:export',
   extensionUiResponse: 'pi:session:extension-ui-response',
   event: 'pi:event',
+  windowState: 'pi:window:state',
 } as const;
 
 declare global {

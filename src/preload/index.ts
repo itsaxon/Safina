@@ -8,6 +8,7 @@ import type {
   PiConfigPatch,
   SessionEvent,
   ThemeAppearance,
+  WindowState,
 } from '../shared/types';
 import { CH } from '../shared/types';
 
@@ -26,6 +27,13 @@ const api: PiApi = {
   importMedia: (kind) => ipcRenderer.invoke(CH.importMedia, kind),
   openMediaFolder: () => ipcRenderer.invoke(CH.openMediaFolder),
   info: () => ipcRenderer.invoke(CH.info),
+  onWindowState: (listener: (state: WindowState) => void) => {
+    const handler = (_event: unknown, payload: WindowState): void => listener(payload);
+    ipcRenderer.on(CH.windowState, handler);
+    return () => {
+      ipcRenderer.removeListener(CH.windowState, handler);
+    };
+  },
   pickFolder: () => ipcRenderer.invoke(CH.pickFolder),
   readClipboardImage: () => ipcRenderer.invoke(CH.readClipboardImage),
   writeClipboardImage: (buffer: ArrayBuffer) => ipcRenderer.invoke(CH.writeClipboardImage, buffer),

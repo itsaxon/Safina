@@ -29,6 +29,7 @@ export type RuntimeInfo = {
   piPath?: string;
   platform: string;
   homeDir?: string;
+  fullscreen?: boolean;
 };
 
 export type SessionTelemetry = {

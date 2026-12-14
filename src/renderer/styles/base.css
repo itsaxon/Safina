@@ -298,7 +298,9 @@ kbd {
 }
 
 .app.rail-collapsed .side-top-bar {
+  display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
   gap: 6px;
   height: var(--header-h);
@@ -324,6 +326,8 @@ kbd {
 .app.rail-collapsed .side-foot-settings {
   width: 32px;
   height: 32px;
+  margin-left: 0;
+  max-width: none;
   padding: 0;
   justify-content: center;
 }
@@ -426,7 +430,7 @@ kbd {
   user-select: none;
 }
 
-.app.platform-mac .side-head {
+.app.platform-mac:not(.is-fullscreen) .side-head {
   padding-left: 78px;
 }
 
@@ -969,7 +973,7 @@ kbd {
   padding-right: 146px;
 }
 
-.app.rail-collapsed.platform-mac .titlebar {
+.app.rail-collapsed.platform-mac:not(.is-fullscreen) .titlebar {
   padding-left: 78px;
 }
 

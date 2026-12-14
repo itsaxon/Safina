@@ -114,6 +114,7 @@ export default function App() {
   const dict = MESSAGES[locale];
 
   const [runtimeInfo, setRuntimeInfo] = useState<RuntimeInfo | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
   const [sessions, setSessions] = useState<SessionMeta[]>([]);
   const [savedFolders, setSavedFolders] = useState<string[]>(() => loadStringArray(WORKSPACES_KEY));
   const [hiddenScopes, setHiddenScopes] = useState<string[]>(() =>
@@ -514,7 +515,10 @@ export default function App() {
       try {
         if (typeof api.info === 'function') {
           const info = await api.info();
-          if (alive) setRuntimeInfo(info);
+          if (alive) {
+            setRuntimeInfo(info);
+            if (typeof info.fullscreen === 'boolean') setFullscreen(info.fullscreen);
+          }
         }
       } catch {
         /* non-fatal */
@@ -632,6 +636,12 @@ export default function App() {
     } catch {
       /* ignore transient stats failure */
     }
+  }, []);
+
+  useEffect(() => {
+    const api = getPi();
+    if (typeof api.onWindowState !== 'function') return;
+    return api.onWindowState((state) => setFullscreen(state.fullscreen));
   }, []);
 
   // Flush batched text & thinking deltas once per animation frame
@@ -2093,6 +2103,7 @@ export default function App() {
     'app',
     railOpen ? '' : 'rail-collapsed',
     isResizing ? 'is-resizing' : '',
+    fullscreen ? 'is-fullscreen' : '',
     isMac ? 'platform-mac' : 'has-win-overlay',
   ]
     .filter(Boolean)

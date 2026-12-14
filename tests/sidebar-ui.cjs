@@ -269,6 +269,47 @@ async function verify() {
     await until("$('.sidebar-menu')");
     await click('[data-action=pin]');
     await until("!$('.is-pinned-row') && threads()[0] === '设计规范与组件库' && $('[data-scope=all]').ariaPressed === 'true'");
+    const macHeader = await run(`(() => {
+      const app = $('.app');
+      app.classList.add('platform-mac');
+      const title = $('.side-brand-title');
+      const wrap = $('.side-wrap').getBoundingClientRect();
+      const tools = $('.side-head-tools').getBoundingClientRect();
+      const titleRect = title.getBoundingClientRect();
+      app.classList.add('is-fullscreen');
+      const fullscreenLeft = title.getBoundingClientRect().left;
+      const result = {
+        name: title.textContent,
+        truncated: title.scrollWidth > title.clientWidth,
+        inside: titleRect.right <= wrap.right && tools.right <= wrap.right,
+        brandLeft: Math.round(titleRect.left),
+        belowActions: titleRect.top >= tools.bottom,
+        fullscreenLeft: Math.round(fullscreenLeft),
+      };
+      app.classList.remove('platform-mac', 'is-fullscreen');
+      return result;
+    })()`);
+    assert.deepEqual(macHeader,
+      { name: 'Safine', truncated: false, inside: true, brandLeft: 20, belowActions: true, fullscreenLeft: 20 },
+      'The wordmark must sit below the window-control row and align with the sidebar content');
+    await click('.side-head-tools button:last-child');
+    await until("$('.app.rail-collapsed')");
+    await wait(250);
+    const macRail = await run(`(() => {
+      const app = $('.app');
+      app.classList.add('platform-mac');
+      const wrap = $('.side-wrap').getBoundingClientRect();
+      const brand = $('.side-brand-btn').getBoundingClientRect();
+      const result = {
+        label: getComputedStyle($('.side-brand-btn'), '::before').content,
+        offset: Math.round((brand.left + brand.width / 2 - (wrap.left + wrap.width / 2)) * 100) / 100,
+        contained: brand.left >= wrap.left && brand.right <= wrap.right,
+      };
+      app.classList.remove('platform-mac');
+      return result;
+    })()`);
+    assert.deepEqual(macRail, { label: '"S"', offset: 0, contained: true },
+      'The collapsed monogram must stay centered inside the rail');
     assert.deepEqual(errors, []);
   } finally {
     win.destroy();

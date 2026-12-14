@@ -28,6 +28,11 @@ npm run dev        # Vite on 5273 + Electron with renderer hot reload
 Electron. Renderer changes reload automatically. Restart the command after changing
 `src/main` or `src/preload`.
 
+On macOS, `npm run dev` and `npm start` first rebrand the local Electron bundle in
+`node_modules/electron/dist` as `Safine.app` (bundle name, icon and `path.txt`). This makes
+the Dock tooltip, menu bar and app switcher show Safine during development. `npm ci`
+restores the stock Electron bundle, and the next dev or start command reapplies the brand.
+
 Checks and a production run:
 
 ```bash

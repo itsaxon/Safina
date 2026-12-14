@@ -759,19 +759,6 @@ const Sidebar = memo(function Sidebar({
     <div className="side-wrap" style={{ width }}>
       <aside className={`side density-${sidebarConfig.density}`} aria-label={dict.sidebarLabel}>
         <div className="side-top-bar">
-          <button
-            type="button"
-            className="side-brand-btn"
-            onClick={() => {
-              setCustomizeOpen(false);
-              onNewChatScoped();
-            }}
-            title={dict.newSession}
-            aria-label={`${dict.appName} · ${dict.newSession}`}
-          >
-            <span className="side-brand-title">{dict.appName}</span>
-          </button>
-
           <div className="side-head-tools" ref={customizeRef}>
             {!sidebarConfig.showFooter ? (
               <button className="icon-btn sm" type="button" onClick={onOpenSettings}
@@ -982,6 +969,18 @@ const Sidebar = memo(function Sidebar({
               </div>
             ) : null}
           </div>
+          <button
+            type="button"
+            className="side-brand-btn"
+            onClick={() => {
+              setCustomizeOpen(false);
+              onNewChatScoped();
+            }}
+            title={dict.newSession}
+            aria-label={`${dict.appName} · ${dict.newSession}`}
+          >
+            <span className="side-brand-title">{dict.appName}</span>
+          </button>
         </div>
 
         {/* Inline Quick Search */}

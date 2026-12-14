@@ -245,7 +245,13 @@ function registerIpc(): void {
   if (ipcRegistered) return;
   ipcRegistered = true;
 
-  handleIpc(CH.info, async () => runtimeInfo());
+  handleIpc(CH.info, async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    return {
+      ...(await runtimeInfo()),
+      fullscreen: Boolean(win && !win.isDestroyed() && win.isFullScreen()),
+    };
+  });
 
   handleIpc(CH.pickFolder, async (event) => {
     const options: OpenDialogOptions = { properties: ['openDirectory'] };
@@ -628,6 +634,20 @@ function appIconPath(): string | undefined {
   return undefined;
 }
 
+function applyDevDockIcon(): void {
+  // Packaged macOS builds take their icon from Safine.app. The dev launcher
+  // brands its Electron bundle too; setting the icon here also covers a plain
+  // `electron .` run from an unbranded installation.
+  if (process.platform !== 'darwin' || app.isPackaged) return;
+  const iconPath = appIconPath();
+  if (!iconPath) return;
+  try {
+    app.dock?.setIcon(iconPath);
+  } catch (error) {
+    console.warn('Could not set the macOS Dock icon:', error);
+  }
+}
+
 async function createWindow(): Promise<BrowserWindow> {
   const isMac = process.platform === 'darwin';
   const win = new BrowserWindow({
@@ -661,6 +681,15 @@ async function createWindow(): Promise<BrowserWindow> {
   // Never navigate the privileged desktop window to an agent-supplied page.
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
+  // Native window controls are hidden in fullscreen, so the renderer must stop
+  // reserving their inset. Send the initial state through info() as well.
+  const sendWindowState = () => {
+    if (win.isDestroyed() || win.webContents.isDestroyed()) return;
+    win.webContents.send(CH.windowState, { fullscreen: win.isFullScreen() });
+  };
+  win.on('enter-full-screen', sendWindowState);
+  win.on('leave-full-screen', sendWindowState);
 
   const reveal = () => {
     if (win.isDestroyed()) return;
@@ -717,6 +746,7 @@ app.on('second-instance', () => {
 if (primary) app
   .whenReady()
   .then(async () => {
+    applyDevDockIcon();
     await registerTextCredentials(path.join(app.getPath('userData'), 'text-models'), () => sessionManager.clearWarmPool(true));
     registerIpc();
     media = registerMedia();
