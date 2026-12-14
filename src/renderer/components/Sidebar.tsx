@@ -379,7 +379,41 @@ const Sidebar = memo(function Sidebar({
       });
     }
 
-    // Keep projects that have sessions (or match a project-name search)
+    // Generated pages belong to the project that produced them, next to the
+    // sessions, instead of dropping into the standalone chats list.
+    const includeGenerated = sidebarConfig.includeGeneratedInRecents;
+    if (includeGenerated) {
+      for (const g of generatedItems) {
+        // Follow the live session's folder: an artifact record written before
+        // a session moved must not drop into the standalone list.
+        const cwd = sessionMap.get(g.sessionId)?.cwd || g.cwd;
+        if (!isProjectCwd(cwd)) continue;
+        if (!matchesQuery(g.title, cwd)) continue;
+        if (pinnedKeySet.has(`generated:${g.id}`) && sidebarConfig.visibleSections.pinned) continue;
+        const key = normalizeCwdKey(cwd);
+        let group = groups.get(key);
+        if (!group) {
+          group = {
+            workspace: { key, cwd, label: basename(cwd) || cwd, count: 0 },
+            items: [],
+            latestTs: 0,
+          };
+          groups.set(key, group);
+        }
+        if (g.createdAt > group.latestTs) group.latestTs = g.createdAt;
+        group.items.push({
+          kind: 'generated',
+          key: `generated:${g.id}`,
+          id: g.id,
+          title: g.title,
+          cwd,
+          timestamp: g.createdAt,
+          artifact: g,
+        });
+      }
+    }
+
+    // Keep projects that have sessions or generated items (or match a name search)
     const list = [...groups.values()].filter((g) => {
       return g.items.length > 0 || matchesQuery(g.workspace.label, g.workspace.cwd);
     });
@@ -389,10 +423,13 @@ const Sidebar = memo(function Sidebar({
   }, [
     workspaces,
     sessions,
+    sessionMap,
+    generatedItems,
     homeDirKey,
     hiddenSet,
     pinnedKeySet,
     sidebarConfig.visibleSections.pinned,
+    sidebarConfig.includeGeneratedInRecents,
     searchQuery,
   ]);
 
@@ -424,13 +461,16 @@ const Sidebar = memo(function Sidebar({
     if (includeGenerated) {
       for (const g of generatedItems) {
         if (pinnedKeySet.has(`generated:${g.id}`) && sidebarConfig.visibleSections.pinned) continue;
-        if (!matchesQuery(g.title, g.cwd)) continue;
+        const cwd = sessionMap.get(g.sessionId)?.cwd || g.cwd;
+        if (isProjectCwd(cwd) && sidebarConfig.visibleSections.projects
+          && sidebarConfig.includeGeneratedInRecents) continue;
+        if (!matchesQuery(g.title, cwd)) continue;
         list.push({
           kind: 'generated',
           key: `generated:${g.id}`,
           id: g.id,
           title: g.title,
-          cwd: g.cwd,
+          cwd,
           timestamp: g.createdAt,
           artifact: g,
         });
@@ -440,6 +480,7 @@ const Sidebar = memo(function Sidebar({
     return list;
   }, [
     sessions,
+    sessionMap,
     generatedItems,
     homeDirKey,
     recentsFilter,

@@ -161,7 +161,7 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
             {createTitle}
           </button>
           <button type="button" aria-pressed={isGallery} onClick={showGallery}>
-            {galleryTitle}{count ? <small>{count}</small> : null}
+            {galleryTitle}
           </button>
         </div>
       </div>

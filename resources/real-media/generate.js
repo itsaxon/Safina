@@ -74,6 +74,7 @@
     actions: 'gen-actions',
     prompt: 'gen-prompt',
     promptCount: 'gen-prompt-count',
+    optimize: 'gen-optimize',
     refDock: 'gen-ref-dock',
     refList: 'gen-ref-list',
     refClear: 'gen-ref-clear',
@@ -91,6 +92,7 @@
     submit: 'gen-submit',
     composer: 'gen-composer',
     advancedToggle: 'gen-advanced-toggle',
+    advancedHint: 'gen-advanced-hint',
     lightbox: 'gen-lightbox',
     lbImage: 'gen-lb-image',
     lbMeta: 'gen-lb-meta',
@@ -123,6 +125,7 @@
   // for both the grid key and the lightbox action. The presentation attributes
   // size the lightbox copy (13px, stroke 1.6); the grid key's own CSS keeps its
   // 11px rendering. Same viewBox / round caps language as the site's other icons.
+  const REF_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
   const SYNC_ICON = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></svg>';
 
   let dbPromise = null;
@@ -676,11 +679,11 @@
         lbl.className = 'gen-refslot__lbl mono';
         lbl.dataset.i18n = 'genRefImage';
         lbl.textContent = tx('genRefImage');
-        const plus = document.createElement('span');
-        plus.textContent = '+';
-        plus.className = 'ref-plus';
-        plus.setAttribute('aria-hidden', 'true');
-        slot.append(plus, lbl);
+        const icon = document.createElement('span');
+        icon.className = 'ref-plus';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = REF_ICON;
+        slot.append(icon, lbl);
         els.refList.appendChild(slot);
         return;
       }
@@ -816,15 +819,15 @@
       const details = !!(els.advancedToggle && els.advancedToggle.tagName === 'DETAILS');
       if (els.negativeWrap) els.negativeWrap.hidden = !supported || (!details && !advancedVisible);
       if (els.negative) els.negative.disabled = !supported;
+      if (els.advancedHint) els.advancedHint.hidden = supported;
     }
 
     function syncAdvanced() {
-      const model = currentModel();
-      const available = !!(model && model.supportsNegative);
-      if (!available) state.advancedOpen = false;
       const details = !!(els.advancedToggle && els.advancedToggle.tagName === 'DETAILS');
       if (els.advancedToggle) {
-        els.advancedToggle.hidden = !available;
+        // The disclosure itself is stable for every model; unsupported knobs
+        // are replaced by a one-line note inside.
+        els.advancedToggle.hidden = false;
         els.advancedToggle.setAttribute('aria-expanded', String(state.advancedOpen));
         els.advancedToggle.dataset.open = String(state.advancedOpen);
         if (details && els.advancedToggle.open !== state.advancedOpen) {
@@ -1036,7 +1039,7 @@
       state.width = size ? size.width : null;
       state.height = size ? size.height : null;
       if (size && size.tier !== state.tier) state.tier = size.tier;
-      setText(els.sizeReadout, size ? `${size.width} × ${size.height}` : '—');
+      setText(els.sizeReadout, size ? `· ${size.width} × ${size.height}` : '—');
       renderCost();
       updateSubmit();
     }
@@ -2746,6 +2749,9 @@
           case 'again':
             againFromItem(item);
             break;
+          case 'video':
+            toast(tx('genToVideoSoon'));
+            break;
           case 'copy': {
             const image = $('.gen-cell__img', els.sheet);
             if (image) void copyImageToClipboard(image);
@@ -2769,6 +2775,10 @@
       on(els.prompt, 'input', updatePromptCount);
       on(els.prompt, 'beforeinput', onPromptBeforeInput);
       on(els.prompt, 'paste', onPromptPaste);
+      on(els.optimize, 'click', () => {
+        if (els.prompt && !els.prompt.value.trim()) els.prompt.focus({ preventScroll: true });
+        toast(tx('genOptimizeSoon'));
+      });
       on(document, 'pointerdown', event => {
         if (ctxMenu && !ctxMenu.contains(event.target)) closeCtxMenu();
       }, true);
