@@ -682,7 +682,7 @@ kbd {
 .sec-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .thread-row {
@@ -765,7 +765,7 @@ kbd {
 
 .thread-meta {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
   max-width: 82px;
   overflow: hidden;
@@ -1202,7 +1202,7 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-width: 768px;
+  max-width: 728px;
   margin: 0 auto;
   padding: 26px 24px 38px;
 }
@@ -1239,14 +1239,14 @@ kbd {
 .bubble {
   max-width: 100%;
   min-width: 0;
-  padding: 10px 15px;
+  padding: 12px 15px;
   border: 0;
-  border-radius: 20px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--cta-bg) 14%, var(--bg-main));
   color: var(--text-1);
-  font-size: var(--chat-font-size, 15px);
+  font-size: var(--chat-font-size, 14px);
   font-weight: var(--weight-medium);
-  line-height: 1.66;
+  line-height: 1.45;
   overflow: hidden;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -1267,9 +1267,9 @@ kbd {
   min-width: 0;
   max-width: 100%;
   color: var(--text-1);
-  font-size: var(--chat-font-size, 15px);
+  font-size: var(--chat-font-size, 14px);
   font-weight: var(--weight-medium);
-  line-height: 1.74;
+  line-height: 1.6;
 }
 
 .bubble-images {
@@ -1464,14 +1464,14 @@ kbd {
 }
 
 .md p {
-  margin: 0 0 11px;
+  margin: 0 0 14px;
 }
 
 .md h1,
 .md h2,
 .md h3,
 .md h4 {
-  margin: 18px 0 8px;
+  margin: 24px 0 8px;
   color: var(--text-1);
   font-family: var(--font-display);
   font-weight: var(--weight-semibold);
@@ -1493,7 +1493,7 @@ kbd {
 
 .md ul,
 .md ol {
-  margin: 6px 0 12px;
+  margin: 12px 0 14px;
   padding-left: 22px;
 }
 
@@ -1551,7 +1551,7 @@ kbd {
 
 .md th,
 .md td {
-  padding: 7px 11px;
+  padding: 12px 11px;
   border-bottom: 1px solid var(--border);
   border-right: 1px solid var(--border);
   text-align: left;
@@ -2130,7 +2130,7 @@ kbd {
   font-size: 14px;
   font-weight: var(--weight-regular);
   font-style: normal;
-  line-height: 1.58;
+  line-height: 1.45;
 }
 
 :root[data-theme='dark'] .composer textarea {
@@ -2889,7 +2889,7 @@ kbd {
   align-items: center;
   gap: 6px;
   font-size: 14px;
-  line-height: 1.58;
+  line-height: 1.45;
   font-weight: var(--weight-regular);
   white-space: nowrap;
   color: color-mix(in srgb, var(--text-3) 68%, var(--bg-elev));
@@ -3289,7 +3289,7 @@ kbd {
   color: var(--text-1);
   caret-color: #4f46e5;
   font-family: var(--font-ui);
-  font-size: var(--chat-font-size, 15px);
+  font-size: var(--chat-font-size, 14px);
   font-weight: var(--weight-regular);
   line-height: 1.62;
 }
@@ -5250,7 +5250,7 @@ kbd {
 .side-nav-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .side-nav-row {
@@ -5258,11 +5258,11 @@ kbd {
   align-items: center;
   gap: 9px;
   width: 100%;
-  height: 32px;
+  height: 28px;
   padding: 0 9px;
   border-radius: 8px;
   color: var(--text-2);
-  font-size: calc(var(--chat-font-size, 15px) - 1px);
+  font-size: calc(var(--chat-font-size, 14px) - 1px);
   font-weight: var(--weight-regular);
   text-align: left;
   transition: background 100ms ease, color 100ms ease;
@@ -5367,17 +5367,17 @@ kbd {
 
 /* Flat Minimalist Thread & Generated Rows */
 .thread {
-  height: 32px;
+  height: 28px;
   padding: 0 8px 0 9px;
   border-radius: 8px;
   gap: 7px;
-  font-size: calc(var(--chat-font-size, 15px) - 1px);
+  font-size: calc(var(--chat-font-size, 14px) - 1px);
   font-weight: var(--weight-regular);
 }
 
 .side.density-compact .thread {
-  height: 26px;
-  font-size: calc(var(--chat-font-size, 15px) - 2px);
+  height: 24px;
+  font-size: calc(var(--chat-font-size, 14px) - 2px);
 }
 
 .thread::before {
@@ -5537,7 +5537,7 @@ kbd {
 .proj-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .proj-group {
@@ -5556,11 +5556,11 @@ kbd {
   align-items: center;
   gap: 6px;
   width: 100%;
-  height: 32px;
+  height: 28px;
   padding: 0 28px 0 9px;
   border-radius: 8px;
   color: var(--text-1);
-  font-size: calc(var(--chat-font-size, 15px) - 1px);
+  font-size: calc(var(--chat-font-size, 14px) - 1px);
   font-weight: var(--weight-medium);
   text-align: left;
   min-width: 0;
@@ -6070,7 +6070,7 @@ kbd {
 }
 
 .user-bubble-time {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-4);
   padding-right: 2px;
 }

@@ -74,7 +74,7 @@ const VideoStudio = lazy(() => import('./components/video/VideoStudio'));
 
 const WORKSPACES_KEY = 'pi-studio:workspaces';
 const HIDDEN_SCOPES_KEY = 'pi-studio:hidden-workspaces';
-const RAIL_WIDTH_KEY = 'pi-studio:rail-width';
+const RAIL_WIDTH_KEY = 'pi-studio:rail-width-v2';
 const PREFS_KEY = 'pi-studio:prefs-v2';
 const SIDEBAR_CONFIG_KEY = 'pi-studio:sidebar-config-v3';
 const PINNED_KEY = 'pi-studio:pinned-v1';
@@ -290,7 +290,7 @@ function computeAvgTokPerSecFromItems(items: TranscriptItem[]): number | undefin
   return Math.max(1, Math.round((out / ms) * 1000));
 }
 const MAX_RAIL = 360;
-const DEFAULT_RAIL = 248;
+const DEFAULT_RAIL = 232;
 const MAX_IMAGES = 8;
 
 function loadStringArray(key: string): string[] {
@@ -563,10 +563,10 @@ export default function App() {
   useEffect(() => {
     const size =
       prefs.chatFontSize === 'compact'
-        ? '14px'
+        ? '13px'
         : prefs.chatFontSize === 'relaxed'
-          ? '16px'
-          : '15px';
+          ? '15px'
+          : '14px';
     document.documentElement.style.setProperty('--chat-font-size', size);
   }, [prefs.chatFontSize]);
 

@@ -96,8 +96,8 @@ async function verify(dark) {
       };
     })()`);
     assert.deepEqual(metrics, {
-      width: 720, body: 15, line: 26.1, paragraph: 11, title: 16,
-      listGap: 4, indent: 22, cell: 13, cellPadding: 7,
+      width: 680, body: 14, line: 22.4, paragraph: 14, title: 16,
+      listGap: 4, indent: 22, cell: 13, cellPadding: 12,
     });
     await snap('typography');
     await run("pi.getTranscript('chat').then(items => fixture.event('transcript_reset', {items}))");
