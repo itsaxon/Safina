@@ -565,8 +565,8 @@ export default function App() {
       prefs.chatFontSize === 'compact'
         ? '14px'
         : prefs.chatFontSize === 'relaxed'
-          ? '17px'
-          : '16px';
+          ? '16px'
+          : '15px';
     document.documentElement.style.setProperty('--chat-font-size', size);
   }, [prefs.chatFontSize]);
 

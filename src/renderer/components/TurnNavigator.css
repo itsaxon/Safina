@@ -45,6 +45,12 @@
 }
 
 .turn-tick[aria-current]::before {
+  width: 27%;
+}
+
+/* The active turn only stands out while the rail is hovered or focused. */
+.turn-rail:hover .turn-tick[aria-current]::before,
+.turn-rail:focus-within .turn-tick[aria-current]::before {
   width: 58%;
   background: var(--text-1);
   opacity: 1;

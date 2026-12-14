@@ -1115,7 +1115,7 @@ kbd {
 .home .composer textarea {
   min-height: 44px;
   max-height: 32vh;
-  font-size: var(--chat-font-size, 16px);
+  font-size: 14px;
   caret-color: var(--run);
 }
 .composer-home-card .comp-bar { margin-top: 10px; gap: 6px; }
@@ -1238,11 +1238,11 @@ kbd {
   max-width: 100%;
   min-width: 0;
   padding: 10px 15px;
-  border: 1px solid color-mix(in srgb, var(--cta-bg) 22%, var(--border));
+  border: 0;
   border-radius: 20px;
-  background: color-mix(in srgb, var(--cta-bg) 9%, var(--bg-main));
+  background: color-mix(in srgb, var(--cta-bg) 14%, var(--bg-main));
   color: var(--text-1);
-  font-size: var(--chat-font-size, 16px);
+  font-size: var(--chat-font-size, 15px);
   font-weight: var(--weight-regular);
   line-height: 1.66;
   overflow: hidden;
@@ -1265,7 +1265,7 @@ kbd {
   min-width: 0;
   max-width: 100%;
   color: var(--text-1);
-  font-size: var(--chat-font-size, 16px);
+  font-size: var(--chat-font-size, 15px);
   font-weight: var(--weight-medium);
   line-height: 1.74;
 }
@@ -1273,23 +1273,20 @@ kbd {
 .bubble-images {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
+  justify-content: flex-end;
   max-width: 100%;
-  margin-bottom: 6px;
-}
-
-.bubble-images:last-child {
-  margin-bottom: 0;
+  margin-bottom: 8px;
 }
 
 .bubble-img {
   display: block;
-  max-width: min(260px, 60vw);
-  max-height: 184px;
-  width: auto;
-  height: auto;
-  border-radius: 8px;
+  width: 112px;
+  height: 84px;
+  padding: 5px;
+  border-radius: 10px;
   border: 1px solid var(--border);
+  background: var(--bg-elev);
   object-fit: contain;
   cursor: zoom-in;
   transition: opacity 120ms ease;
@@ -2117,7 +2114,7 @@ kbd {
   color: var(--text-1);
   caret-color: #4f46e5;
   font-family: var(--font-ui);
-  font-size: var(--chat-font-size, 16px);
+  font-size: 14px;
   font-weight: var(--weight-regular);
   font-style: normal;
   line-height: 1.58;
@@ -2878,7 +2875,7 @@ kbd {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--chat-font-size, 16px);
+  font-size: 14px;
   line-height: 1.58;
   font-weight: var(--weight-regular);
   white-space: nowrap;
@@ -3279,7 +3276,7 @@ kbd {
   color: var(--text-1);
   caret-color: #4f46e5;
   font-family: var(--font-ui);
-  font-size: var(--chat-font-size, 16px);
+  font-size: var(--chat-font-size, 15px);
   font-weight: var(--weight-regular);
   line-height: 1.62;
 }
@@ -5252,7 +5249,7 @@ kbd {
   padding: 0 9px;
   border-radius: 8px;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--chat-font-size, 15px);
   font-weight: var(--weight-regular);
   text-align: left;
   transition: background 100ms ease, color 100ms ease;
@@ -5361,13 +5358,13 @@ kbd {
   padding: 0 8px 0 9px;
   border-radius: 8px;
   gap: 7px;
-  font-size: 12.9px;
+  font-size: var(--chat-font-size, 15px);
   font-weight: var(--weight-regular);
 }
 
 .side.density-compact .thread {
   height: 26px;
-  font-size: 12.4px;
+  font-size: calc(var(--chat-font-size, 15px) - 1px);
 }
 
 .thread::before {
@@ -5550,7 +5547,7 @@ kbd {
   padding: 0 28px 0 9px;
   border-radius: 8px;
   color: var(--text-1);
-  font-size: 12.8px;
+  font-size: var(--chat-font-size, 15px);
   font-weight: var(--weight-medium);
   text-align: left;
   min-width: 0;

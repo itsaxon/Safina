@@ -186,26 +186,28 @@ const UserBubble = memo(function UserBubble({
     <div className={`msg msg-user ${pending ? 'msg-pending' : 'turn-anchor'}`}
       id={seq != null ? `question-${seq}` : undefined}>
       <div className="user-bubble-wrap">
-        <div className="bubble">
-          {images && images.length > 0 ? (
-            <div className="bubble-images">
-              {images.map((img, i) => {
-                const src = `data:${img.mimeType};base64,${img.data}`;
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => onPreviewImage?.(src)}
-                    aria-label={`${dict.previewContent} ${i + 1}`}
-                  >
-                    <img className="bubble-img" src={src} alt="" />
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-          {text ? <div className="bubble-text">{text}</div> : null}
-        </div>
+        {images && images.length > 0 ? (
+          <div className="bubble-images">
+            {images.map((img, i) => {
+              const src = `data:${img.mimeType};base64,${img.data}`;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => onPreviewImage?.(src)}
+                  aria-label={`${dict.previewContent} ${i + 1}`}
+                >
+                  <img className="bubble-img" src={src} alt="" />
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+        {text ? (
+          <div className="bubble">
+            <div className="bubble-text">{text}</div>
+          </div>
+        ) : null}
         {!pending ? (
           <div className="user-bubble-acts">
             {timestamp ? (

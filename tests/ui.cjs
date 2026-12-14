@@ -96,7 +96,7 @@ async function verify(dark) {
       };
     })()`);
     assert.deepEqual(metrics, {
-      width: 720, body: 16, line: 27.8, paragraph: 11, title: 16,
+      width: 720, body: 15, line: 26.1, paragraph: 11, title: 16,
       listGap: 4, indent: 22, cell: 13, cellPadding: 7,
     });
     await snap('typography');
