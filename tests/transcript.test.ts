@@ -25,6 +25,17 @@ function onlyReply(entries: RenderEntry[]) {
   return replies[0];
 }
 
+test('progress preambles read as complete sentences instead of trailing colons', () => {
+  const zhReply = onlyReply(groupTranscript([user, { ...preamble, text: '先量取参考图与现状差异：' }, tool, answer]));
+  const zhStep = zhReply.steps[1];
+  assert.ok(zhStep.kind === 'progress');
+  assert.equal(zhStep.text, '先量取参考图与现状差异。');
+  const enReply = onlyReply(groupTranscript([user, { ...preamble, text: 'Checking the sidebar metrics:' }, tool, answer]));
+  const enStep = enReply.steps[1];
+  assert.ok(enStep.kind === 'progress');
+  assert.equal(enStep.text, 'Checking the sidebar metrics.');
+});
+
 test('one user turn has one answer, one ordered timeline and one set of stats', () => {
   const items = [user, preamble, tool, answer];
   const original = structuredClone(items);

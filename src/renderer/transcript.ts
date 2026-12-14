@@ -62,6 +62,15 @@ function hasText(item: ReplyItem): item is Message {
   return item.kind === 'message' && Boolean(item.text.trim());
 }
 
+// Preambles lead into tool calls with a colon; the timeline shows them as
+// complete sentences instead of a dangling colon.
+function completeSentence(text: string): string {
+  const trimmed = text.trimEnd();
+  if (!/[：:]$/.test(trimmed)) return trimmed;
+  const body = trimmed.slice(0, -1).trimEnd();
+  return body + (/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(body) ? '。' : '.');
+}
+
 function buildReply(items: ReplyItem[], active: boolean): RenderEntry {
   const steps: ProcessStep[] = [];
   const paragraphs: string[] = [];
@@ -90,7 +99,7 @@ function buildReply(items: ReplyItem[], active: boolean): RenderEntry {
     // Leave multiline results, code and the last text after a stop visible.
     if (i < lastText && items[i + 1]?.kind === 'tool' &&
         !/[\r\n]/.test(item.text.trim()) && !/^(?: {4}|\t|`{3}|~{3})/.test(item.text)) {
-      steps.push({ kind: 'progress', key: `progress-${item.seq}`, text: item.text });
+      steps.push({ kind: 'progress', key: `progress-${item.seq}`, text: completeSentence(item.text) });
     } else if (paragraphs.at(-1) !== item.text) {
       paragraphs.push(item.text);
     }
