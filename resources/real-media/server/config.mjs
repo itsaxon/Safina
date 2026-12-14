@@ -192,7 +192,7 @@ function builtinProviders() {
       id: 'openai',
       label: 'OpenAI',
       billing: 'metered',
-      envVar: 'OPEN_AI_API_KEY',
+      envVar: 'OPENAI_API_KEY',
       protocol: 'openai-images',
       baseUrl: 'https://api.openai.com/v1',
       editable: false,
