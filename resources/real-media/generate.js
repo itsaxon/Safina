@@ -555,7 +555,18 @@
       renderStatus();
     }
 
+    function resizePrompt() {
+      const el = els.prompt;
+      if (!el) return;
+      el.style.height = 'auto';
+      const max = Math.min(Math.round(innerHeight * 0.44), 560);
+      const next = Math.max(92, Math.min(el.scrollHeight, max));
+      el.style.height = next + 'px';
+      el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+    }
+
     function updatePromptCount() {
+      resizePrompt();
       const length = (els.prompt && els.prompt.value || '').length;
       els.composer.classList.toggle('has-prompt', !!els.prompt.value.trim());
       updateSubmit();
@@ -985,7 +996,7 @@
       const qualities = model && Array.isArray(model.qualities) ? model.qualities : [];
       if (!qualities.length) {
         els.quality.hidden = true;
-        closeChip(els.quality);
+        els.quality.textContent = '';
         state.quality = null;
         return;
       }
@@ -995,20 +1006,16 @@
         else if (model.defaultQuality && qualities.includes(model.defaultQuality)) state.quality = model.defaultQuality;
         else state.quality = qualities[0];
       }
-      const menu = $('.gen-chip__menu', els.quality) || els.quality;
-      menu.textContent = '';
+      els.quality.textContent = '';
       qualities.forEach((value) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.setAttribute('data-quality', value);
         btn.className = 'gen-pick__opt';
-        markChoice(btn, value === state.quality);
         btn.setAttribute('aria-pressed', String(value === state.quality));
         btn.textContent = value.toUpperCase();
-        menu.appendChild(btn);
+        els.quality.appendChild(btn);
       });
-      const qualityValue = $('.gen-chip__v', els.quality);
-      if (qualityValue) setText(qualityValue, String(state.quality || '—').toUpperCase());
     }
 
     function renderChoices() {
@@ -2783,7 +2790,7 @@
         if (ctxMenu && !ctxMenu.contains(event.target)) closeCtxMenu();
       }, true);
       on(document, 'scroll', closeCtxMenu, true);
-      on(window, 'resize', closeCtxMenu);
+      on(window, 'resize', () => { closeCtxMenu(); resizePrompt(); });
       on(document, 'keydown', event => { if (event.key === 'Escape') closeCtxMenu(); });
       on(els.refInput, 'change', () => {
         if (els.refInput && els.refInput.files && els.refInput.files.length) {

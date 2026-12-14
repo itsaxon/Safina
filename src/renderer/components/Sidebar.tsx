@@ -791,7 +791,7 @@ const Sidebar = memo(function Sidebar({
               aria-label={dict.search}
               aria-expanded={searchOpen}
             >
-              <Search size={16} />
+              <Search size={17} />
             </button>
             <button
               type="button"
@@ -800,7 +800,7 @@ const Sidebar = memo(function Sidebar({
               title={`${dict.hideSidebar} (Ctrl+B)`}
               aria-label={dict.hideSidebar}
             >
-              <PanelLeft size={16} />
+              <PanelLeft size={17} />
             </button>
 
             {customizeOpen ? (

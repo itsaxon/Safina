@@ -1,6 +1,6 @@
 {
   "name": "pi-studio",
-  "version": "0.3.30",
+  "version": "0.3.31",
   "private": true,
   "description": "Safina — minimalist desktop studio for the local pi coding agent",
   "author": "itsaxon",
@@ -36,6 +36,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/playfair-display": "^5.3.1",
     "lucide-react": "^1.89.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -87,9 +88,18 @@
       "artifactName": "Safina-Portable-${version}.${ext}"
     },
     "extraResources": [
-      { "from": "node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe", "to": "video/ffmpeg.exe" },
-      { "from": "node_modules/@ffprobe-installer/win32-x64/ffprobe.exe", "to": "video/ffprobe.exe" },
-      { "from": "resources/video", "to": "video" },
+      {
+        "from": "node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe",
+        "to": "video/ffmpeg.exe"
+      },
+      {
+        "from": "node_modules/@ffprobe-installer/win32-x64/ffprobe.exe",
+        "to": "video/ffprobe.exe"
+      },
+      {
+        "from": "resources/video",
+        "to": "video"
+      },
       {
         "from": "dist/main/pi-thinking.js",
         "to": "pi-thinking.cjs"
