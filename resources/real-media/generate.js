@@ -555,18 +555,7 @@
       renderStatus();
     }
 
-    function resizePrompt() {
-      const el = els.prompt;
-      if (!el) return;
-      el.style.height = 'auto';
-      const max = Math.min(Math.round(innerHeight * 0.44), 560);
-      const next = Math.max(92, Math.min(el.scrollHeight, max));
-      el.style.height = next + 'px';
-      el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
-    }
-
     function updatePromptCount() {
-      resizePrompt();
       const length = (els.prompt && els.prompt.value || '').length;
       els.composer.classList.toggle('has-prompt', !!els.prompt.value.trim());
       updateSubmit();
@@ -1437,8 +1426,35 @@
       updateSubmit();
     }
 
+    // Current batch first, then the rest of the local generation history.
+    // The filmstrip keeps showing older results while a new job is running.
+    function filmEntries() {
+      const entries = [];
+      const seen = new Set();
+      for (const item of doneItems()) {
+        seen.add(item.key);
+        entries.push({ key: item.key, item });
+      }
+      const history = [];
+      for (const record of state.history) {
+        const item = historyItem(record);
+        if (!item || seen.has(item.key)) continue;
+        const src = item.thumbSrc || item.url;
+        if (!src) continue;
+        seen.add(item.key);
+        history.push({ key: item.key, item });
+      }
+      history.sort((a, b) => (Number(b.item.ts) || 0) - (Number(a.item.ts) || 0));
+      entries.push(...history.slice(0, 36));
+      return entries;
+    }
+
+    function filmItems() {
+      return filmEntries().map(entry => entry.item);
+    }
+
     function selectedItem() {
-      const items = doneItems();
+      const items = filmItems();
       if (!items.length) return null;
       return items.find(item => item.key === state.selectedKey) || items[0];
     }
@@ -1446,7 +1462,7 @@
     function renderFilm() {
       const list = els.filmList;
       if (!list) return;
-      const items = doneItems();
+      const items = filmItems();
       if (els.film) els.film.hidden = !items.length;
       const current = selectedItem();
       const hadFocus = list.contains(document.activeElement);
@@ -1826,7 +1842,7 @@
 
     function openLightbox(item) {
       if (!item) return;
-      const list = doneItems();
+      const list = filmItems();
       let index = list.findIndex((row) => row.key === item.key);
       if (index < 0) {
         list.unshift(item);
@@ -1958,7 +1974,7 @@
       // Make a completed sibling navigable without reloading the image in view.
       const viewing = lightboxCurrent();
       if (viewing) {
-        const list = doneItems();
+        const list = filmItems();
         const index = list.findIndex(item => item.key === viewing.key);
         if (index >= 0) {
           state.lightboxItems = list;
@@ -2445,7 +2461,7 @@
 
     function refreshLightboxAfterDelete(previousKey, oldIndex) {
       if (!state.lightboxOpen) return;
-      const list = doneItems();
+      const list = filmItems();
       if (!list.length) {
         closeLightbox();
         return;
@@ -2782,6 +2798,16 @@
       on(els.prompt, 'input', updatePromptCount);
       on(els.prompt, 'beforeinput', onPromptBeforeInput);
       on(els.prompt, 'paste', onPromptPaste);
+      const promptCard = $('.prompt-editor', root);
+      on(promptCard, 'click', (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        if (target.closest('button, input, textarea, select, summary, a, [role=button]')) return;
+        if (!els.prompt) return;
+        els.prompt.focus({ preventScroll: true });
+        const end = els.prompt.value.length;
+        try { els.prompt.setSelectionRange(end, end); } catch (_) { /* ignore */ }
+      });
       on(els.optimize, 'click', () => {
         if (els.prompt && !els.prompt.value.trim()) els.prompt.focus({ preventScroll: true });
         toast(tx('genOptimizeSoon'));
@@ -2790,7 +2816,7 @@
         if (ctxMenu && !ctxMenu.contains(event.target)) closeCtxMenu();
       }, true);
       on(document, 'scroll', closeCtxMenu, true);
-      on(window, 'resize', () => { closeCtxMenu(); resizePrompt(); });
+      on(window, 'resize', closeCtxMenu);
       on(document, 'keydown', event => { if (event.key === 'Escape') closeCtxMenu(); });
       on(els.refInput, 'change', () => {
         if (els.refInput && els.refInput.files && els.refInput.files.length) {
