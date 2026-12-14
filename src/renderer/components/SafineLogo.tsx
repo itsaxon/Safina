@@ -12,8 +12,8 @@ type SafineLogoProps = {
 
 /**
  * Theme-adaptive Safine logo:
- * - Light mode: transparent background black-ink portrait
- * - Dark mode: crisp white rounded-squircle portrait badge
+ * - Light mode: black-ink portrait on the light logo backdrop
+ * - Dark mode: white-ink portrait on the dark logo backdrop
  */
 export default function SafineLogo({ className = '', alt = '', decorative = false, mark = false }: SafineLogoProps) {
   if (mark) {

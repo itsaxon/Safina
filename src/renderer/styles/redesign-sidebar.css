@@ -24,7 +24,7 @@
 
 /* ------------------------------------------- Minimalist Sidebar Redesign */
 
-/* Theme-adaptive in-app Safine logo: transparent in light mode, white squircle in dark mode */
+/* Theme-adaptive in-app Safine logo: light and dark artwork are swapped with the theme. */
 .safine-logo-wrap {
   display: inline-flex;
   align-items: center;
