@@ -27,7 +27,9 @@ const transcript = [
 ];
 localStorage.setItem('safine:theme', process.argv.includes('--dark-test') ? 'dark' : 'light');
 contextBridge.exposeInMainWorld('pi', {
-  info: async () => ({ platform: 'win32', homeDir: cwd, version: '0.1.0' }),
+  info: async () => ({
+    platform: 'win32', homeDir: cwd, version: '0.1.0', piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0',
+  }),
   listGlobalModels: async () => ({ model, models, thinking: 'high' }),
   listModels: async () => models,
   listSessions: async () => [session],

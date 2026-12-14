@@ -454,7 +454,17 @@
   padding-right: 4px;
 }
 
+.sec-hdr-heading {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+}
+
+.sec-hdr-heading .sec-hdr { flex: 1; min-width: 0; }
+
 .sec-hdr {
+  margin: 0;
   padding: 3px 9px 5px;
   color: var(--text-3);
   font-size: 12px;

@@ -66,20 +66,24 @@ async function verify() {
     await wait(100);
     writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
-  const checkPortrait = async () => {
+  const checkIntro = async () => {
     assert.ok(await run(`(() => {
-      const logo = rect('.home-avatar');
-      const area = rect('.home-center');
-      return logo.width > 0 && logo.bottom < rect('.home-dock').top &&
-        Math.abs(logo.left + logo.right - area.left - area.right) <= 2 &&
-        Math.abs(logo.top + logo.bottom - area.top - area.bottom) <= 2;
-    })()`), 'The portrait should be centered in the space above the dock');
+      const center = rect('.home-center');
+      const intro = rect('.home-intro');
+      const title = $('.home-title');
+      const actions = all('.home-action');
+      return title?.textContent.trim() === '新对话' && actions.length === 4 &&
+        Math.abs(intro.left + intro.right - center.left - center.right) <= 2 &&
+        title.getBoundingClientRect().bottom < rect('.home-dock').top &&
+        actions.every(button => button.getClientRects().length > 0 &&
+          button.getBoundingClientRect().bottom <= rect('.home-dock').top);
+    })()`), 'The home intro should stay centered above the dock');
   };
   const checkDock = async () => {
     const layout = await run(`(() => {
       const home = rect('.home');
       const composer = rect('.home .composer');
-      const controls = ['.home-toolbar .home-scope', '.composer textarea', '.home-image', '.comp-bar .mp-trigger', '.send-btn'];
+      const controls = ['.home-toolbar .home-scope', '.composer textarea', '.home .pill-plus-btn', '.comp-bar .mp-trigger', '.send-btn'];
       if ($('.home-mention')) controls.push('.home-mention');
       const hidden = controls.filter(selector => {
         const r = rect(selector);
@@ -113,7 +117,7 @@ async function verify() {
     await snap('home-project');
     await checkDock();
     assert.ok(await run("rect('.home-dock').right <= rect('.wb').left + 1"));
-    await checkPortrait();
+    await checkIntro();
     await run("$('.wb-expand').click()");
     await until("$('.wb.is-expanded') && $('.home').inert");
     await run("$('.wb-expand').click()");
@@ -130,7 +134,7 @@ async function verify() {
     await until("!$('.wb') && !$('.home').inert && $('.home textarea').value.startsWith('请结合')");
     await until("hit('.home .send-btn') && rect('.home').bottom <= innerHeight + 1");
     const gap = await checkDock();
-    await checkPortrait();
+    await checkIntro();
     await run("$('.home textarea').focus(); pasteSwatches()");
     await until("all('.attach-item').length === 8 && all('.attach-item img').every(img => img.naturalWidth)");
     const draft = [
@@ -171,7 +175,64 @@ async function verify() {
   }
 }
 
-app.whenReady().then(verify).then(() => {
-  console.log('Home layout, project, workbench and file picker passed');
+async function verifyNoPi() {
+  const win = new BrowserWindow({
+    show: false, frame: false, width: 1000, height: 700, useContentSize: true,
+    webPreferences: {
+      partition: 'home-no-pi', preload: join(__dirname, 'home-layout-preload.cjs'),
+      offscreen: true, backgroundThrottling: false, additionalArguments: ['--no-pi'],
+    },
+  });
+  const page = win.webContents;
+  const errors = [];
+  page.on('console-message', (event) => { if (event.level === 'error') errors.push(event.message); });
+  const run = source => page.executeJavaScript(source);
+  const until = async condition => {
+    for (let n = 0; n < 120; n++) {
+      if (await run('Boolean(' + condition + ')')) return;
+      await wait(30);
+    }
+    throw Error(condition + '\n' + await run('document.body.innerText') + '\n' + errors.join('\n'));
+  };
+  try {
+    await win.loadFile(resolve('dist/renderer/index.html'));
+    await run("window.$ = (selector) => document.querySelector(selector); void 0");
+    await until("$('.home-readiness') && $('.home textarea')");
+    const notice = await run(`(() => {
+      const node = $('.home-readiness');
+      return {
+        title: node.querySelector('strong')?.textContent,
+        body: node.querySelector('.home-readiness-copy span')?.textContent,
+        action: node.querySelector('.home-readiness-action')?.textContent.trim(),
+        actions: document.querySelectorAll('.home-action').length,
+      };
+    })()`);
+    assert.equal(notice.title, '未检测到 pi');
+    assert.ok(notice.body.includes('本地 pi CLI') && notice.body.includes('本地运行时'));
+    assert.equal(notice.action, '打开设置');
+    assert.equal(notice.actions, 4);
+    await wait(160);
+    page.invalidate();
+    await wait(80);
+    writeFileSync(join(out, 'home-readiness.png'), (await page.capturePage()).toPNG());
+
+    await run("$('.home textarea').focus()");
+    await page.insertText('保留草稿');
+    await until("$('.home textarea').value === '保留草稿'");
+    await run("$('.home-readiness-action').click()");
+    await until("$('.modal-settings') && $('.st-nav-item.active')?.textContent.includes('本地运行时')");
+    assert.equal(await run("$('.st-title')?.textContent"), '本地运行时');
+    await run("$('.st-close').click()");
+    await until("!$('.modal-settings')");
+    assert.equal(await run("$('.home textarea').value"), '保留草稿');
+    assert.deepEqual(errors, []);
+  } finally {
+    win.destroy();
+  }
+}
+
+app.on('window-all-closed', () => {});
+app.whenReady().then(verify).then(verifyNoPi).then(() => {
+  console.log('Home layout, project, workbench, file picker and pi readiness passed');
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });

@@ -63,17 +63,34 @@ async function verify() {
     await win.loadFile(resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run('(' + installHelpers.toString() + ')()');
     await until("order().length === 3 && $('.home textarea')");
+    await until("$('.home-scope')?.textContent.includes('本机主目录') && $('.home-scope')?.textContent.includes('C:/Demo')");
   };
 
   try {
     await load();
     const recent = ['safine', 'gallery', 'daily-chat'];
     assert.deepEqual(await run('order()'), recent);
+    assert.deepEqual(await run("all('.side-nav-row').map(el => el.dataset.page)"),
+      ['newChat', 'board', 'schedule', 'media', 'video', 'more']);
+    await until("$('.thread-options')");
+    assert.ok(await run("!!$('.proj-head .proj-heading')?.closest('h2') && !!$('.chat-head .chat-heading')?.closest('h2')"),
+      'Section labels should expose heading semantics');
+    const rowA11y = await run(`(() => {
+      const option = $('.thread-options');
+      return {
+        option: option.getAttribute('aria-label'),
+        row: $('.thread-row .thread')?.getAttribute('aria-label'),
+      };
+    })()`);
+    assert.ok(rowA11y.option?.endsWith('更多操作') && rowA11y.option.length > 4, JSON.stringify(rowA11y));
+    assert.ok(rowA11y.row && !rowA11y.row.includes('23:'), JSON.stringify(rowA11y));
     assert.ok(await run("$('.chat-create') && !chats().length"), 'New chat remains available with an empty history');
+    assert.ok(await run("$('.chat-list .side-empty')?.textContent.includes('暂无对话') && !!$('.chat-list .side-empty-btn')"),
+      'An empty chat section should explain itself and offer New chat');
     assert.ok(await run("all('.proj-head .icon-btn, .proj-heading svg').every(el => getComputedStyle(el).opacity === '0')"));
     await click('[data-page=more]');
-    await until("document.activeElement.dataset.action === 'board'");
-    assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"), ['任务看板', '定时任务', '视频创作', '我的图库', '扩展市场', '自定义侧栏']);
+    await until("document.activeElement.dataset.action === 'gallery'");
+    assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"), ['我的图库', '扩展市场', '自定义侧栏']);
     assert.equal(await run("all('.sidebar-menu h3, .sidebar-menu small').length"), 0);
     await snap('sidebar-more');
     await run("press('Escape')");
@@ -179,9 +196,19 @@ async function verify() {
     await run("press('Escape')");
     await until("!$('.side-search') && !$('.chat-list')");
     await click('.proj-add-btn');
-    await until("$('.home-scope').textContent.includes('safine')");
+    await until("$('.home-scope').textContent.includes('safine') && $('.home-scope').textContent.includes('C:/Demo/safine')");
     await click('.chat-create');
-    await until("$('.home-scope').textContent.includes('此计算机') && document.activeElement === $('.home textarea')");
+    await until("$('.home-scope').textContent.includes('safine') && document.activeElement === $('.home textarea')");
+    await click('[data-page=newChat]');
+    await until("$('.home-scope').textContent.includes('safine') && document.activeElement === $('.home textarea')");
+    await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true, cancelable: true }))");
+    await until("$('.home-scope').textContent.includes('safine') && document.activeElement === $('.home textarea')");
+    await run("$('.home-scope').click()");
+    await until("$('.ui-select-pop [role=option]')");
+    await run("all('.ui-select-option')[0].click()");
+    await until("$('.home-scope').textContent.includes('本机主目录') && $('.home-scope').textContent.includes('C:/Demo') && !$('.ui-select-pop')");
+    await click('[data-page=newChat]');
+    await until("$('.home-scope').textContent.includes('本机主目录') && document.activeElement === $('.home textarea')");
     assert.deepEqual(await run('chats()'), created.slice(1));
     await click('.chat-options');
     await click('[data-action=chat-generated]');

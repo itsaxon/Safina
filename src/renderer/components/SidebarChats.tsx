@@ -57,6 +57,10 @@ export function SidebarChats({
     );
   }, [items, byCreation]);
   if (searching && !sorted.length) return null;
+  const createChat = () => {
+    setPrefs({ ...prefs, folded: false });
+    onNew();
+  };
 
   return (
     <div className="side-sec">
@@ -64,10 +68,7 @@ export function SidebarChats({
         visible={visible} searching={searching} folded={folded}
         menuLabel={text.options} createLabel={dict.newSession}
         onToggle={() => searching ? setSearchFolded(!folded) : setPrefs({ ...prefs, folded: !folded })}
-        onCreate={() => {
-          setPrefs({ ...prefs, folded: false });
-          onNew();
-        }}
+        onCreate={createChat}
         items={[
           { id: 'chat-recent', label: text.recent, icon: <Clock3 size={16} />, checked: !byCreation,
             onSelect: () => setPrefs({ ...prefs, byCreation: false }) },
@@ -79,11 +80,20 @@ export function SidebarChats({
       />
       {!folded && (
         <div className="sec-list chat-list">
-          <SidebarRows key={query || limit} items={sorted} dict={dict}
-            limit={searching ? 30 : limit} auto={!searching && limit === 50}
-            current={current ? sorted.find(item => item.key === current) : undefined}>
-            {item => renderThread(item)}
-          </SidebarRows>
+          {sorted.length === 0 ? (
+            <div className="side-empty side-empty-action">
+              <span>{dict.noSessions}</span>
+              <button type="button" className="side-empty-btn" onClick={createChat}>
+                {dict.newSession}
+              </button>
+            </div>
+          ) : (
+            <SidebarRows key={query || limit} items={sorted} dict={dict}
+              limit={searching ? 30 : limit} auto={!searching && limit === 50}
+              current={current ? sorted.find(item => item.key === current) : undefined}>
+              {item => renderThread(item)}
+            </SidebarRows>
+          )}
         </div>
       )}
     </div>

@@ -45,9 +45,11 @@ export function SidebarSectionHeader({
 
   return (
     <div className={`sec-hdr-row sidebar-section-head ${section}-head`} data-open={open}>
-      <button type="button" className={`sec-hdr ${section}-heading`} aria-expanded={!folded} onClick={onToggle}>
-        {label}<ChevronDown size={13} />
-      </button>
+      <h2 className="sec-hdr-heading">
+        <button type="button" className={`sec-hdr ${section}-heading`} aria-expanded={!folded} onClick={onToggle}>
+          {label}<ChevronDown size={13} />
+        </button>
+      </h2>
       <button type="button" className={`icon-btn sm ${section}-options`} ref={trigger}
         title={menuLabel} aria-label={menuLabel} aria-haspopup="menu" aria-expanded={open}
         onKeyDown={event => {

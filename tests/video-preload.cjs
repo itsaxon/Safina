@@ -84,7 +84,7 @@ async function run(id, job) {
 }
 
 contextBridge.exposeInMainWorld('pi', {
-  info: async () => ({ platform: 'win32', homeDir }),
+  info: async () => ({ platform: 'win32', homeDir, piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0' }),
   listSessions: async () => [],
   listGlobalModels: async () => ({ model, models: [{ provider: 'demo', id: model.split('/')[1] }] }),
   readPiConfig: async () => ({ globalInstructions: '', agentDir: homeDir, sessionsDir: homeDir }),

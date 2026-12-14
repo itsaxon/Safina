@@ -6,7 +6,10 @@ localStorage.setItem('safine:theme', dark ? 'dark' : 'light');
 localStorage.setItem('safine:locale', dark ? 'en' : 'zh');
 contextBridge.exposeInMainWorld('pi', {
   tasks: createTasksApi(),
-  info: async () => ({ platform: 'win32', version: '0.1.0', homeDir: await ipcRenderer.invoke('fixture:folder') }),
+  info: async () => ({
+    platform: 'win32', version: '0.1.0', homeDir: await ipcRenderer.invoke('fixture:folder'),
+    piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0',
+  }),
   pickFolder: () => ipcRenderer.invoke('fixture:folder'),
   listGlobalModels: async () => ({ models: [] }),
   listSessions: async () => [{ id: 'chat-1', cwd: await ipcRenderer.invoke('fixture:folder'),

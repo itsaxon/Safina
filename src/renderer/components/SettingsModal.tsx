@@ -59,6 +59,7 @@ export type SettingsTab =
 
 type SettingsModalProps = {
   open: boolean;
+  initialTab?: SettingsTab;
   themeMode: ThemeMode;
   appearance: Appearance;
   locale: Locale;
@@ -96,6 +97,7 @@ function defaultModelRef(config: PiConfigSnapshot | null): string {
 
 export default function SettingsModal({
   open,
+  initialTab,
   themeMode,
   appearance,
   locale,
@@ -185,11 +187,18 @@ export default function SettingsModal({
   }, [open, configRevision, isZh]);
 
   useLayoutEffect(() => {
-    if (open && (imageProvider || videoSettings)) {
+    if (!open) return;
+    if (initialTab) {
+      setQuery('');
+      setTarget(undefined);
+      setActiveTab(initialTab);
+      return;
+    }
+    if (imageProvider || videoSettings) {
       setQuery('');
       setActiveTab(videoSettings ? 'videos' : 'images');
     }
-  }, [open, imageProvider, videoSettings]);
+  }, [open, imageProvider, videoSettings, initialTab]);
 
   // Loading packages can spawn pi. Defer it until needed and never reset an unsaved draft.
   useEffect(() => {

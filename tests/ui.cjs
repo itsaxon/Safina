@@ -264,6 +264,39 @@ async function verify(dark) {
     assert.ok(Math.abs(avatar.offset) <= 1 && avatar.size >= min && avatar.size <= max && avatar.aboveInput,
       JSON.stringify(avatar));
   };
+  const checkHome = async () => {
+    const selector = '.home .home-avatar img.is-' + (dark ? 'dark' : 'light');
+    await until("$('" + selector + "')?.naturalWidth > 0");
+    const info = await run(`(() => {
+      const title = $('.home .home-title');
+      const logo = $('.home .home-avatar');
+      const nav = $('.side-nav-row[data-page="newChat"]');
+      return {
+        title: title?.textContent.trim(),
+        titleTag: title?.tagName,
+        h1: document.querySelectorAll('.home .home-intro h1').length,
+        alts: [...document.querySelectorAll('.home .home-avatar img')].map(img => img.alt),
+        logoHidden: $('.home .safine-logo-wrap')?.getAttribute('aria-hidden'),
+        actions: [...document.querySelectorAll('.home .home-action')].map(button => button.innerText.trim()),
+        subtitle: $('.home .home-subtitle')?.textContent.trim(),
+        active: nav?.classList.contains('active') && nav?.getAttribute('aria-current') === 'page',
+        sendOpacity: getComputedStyle($('.home .send-btn')).opacity,
+        logoWidth: Math.round(logo.getBoundingClientRect().width),
+        aboveDock: title.getBoundingClientRect().bottom < $('.home-dock').getBoundingClientRect().top,
+      };
+    })()`);
+    assert.equal(info.title, '新对话');
+    assert.equal(info.titleTag, 'H1');
+    assert.equal(info.h1, 1);
+    assert.deepEqual(info.alts, ['', '']);
+    assert.equal(info.logoHidden, 'true');
+    assert.deepEqual(info.actions, ['图像创作', '视频创作', '任务看板', '选择工作目录']);
+    assert.ok(info.subtitle.includes('工作位置') && info.subtitle.includes('pi'), info.subtitle);
+    assert.ok(info.active, 'The home navigation item should be marked current');
+    assert.equal(info.sendOpacity, '0.28');
+    assert.ok(info.logoWidth >= 44 && info.logoWidth <= 72, String(info.logoWidth));
+    assert.ok(info.aboveDock, 'The title should sit above the composer');
+  };
   try {
     await win.loadFile(resolve('dist/renderer/index.html'));
     await run(`
@@ -282,20 +315,25 @@ async function verify(dark) {
       void 0;
     `);
     await until("all('.thread').length === 4 && $('.side-brand-title')?.textContent.trim().length > 0");
-    await checkAvatar('.home');
-    assert.equal(await run("all('.home-center svg, .home canvas, .home-hero-fx').length"), 0);
+    await checkHome();
+    assert.equal(await run("all('.home canvas, .home-hero-fx').length"), 0);
     assert.equal(await run("getComputedStyle($('.home-avatar-wrap'), '::before').content"), 'none');
     await until("$('.home .mp-trigger .model-icon[data-brand=deepseek]')?.naturalWidth > 0");
+    await run("$('.home .pill-plus-btn').click()");
+    await until("$('.home .pill-plus-menu [role=menuitem]')");
+    assert.deepEqual(await run("all('.home .pill-plus-menu [role=menuitem]').map(el => el.textContent.trim())"),
+      ['添加图片', '粘贴图片']);
+    assert.equal(await run("$('.home .pill-plus-btn').ariaLabel"), '添加图片');
     assert.ok(await run(`(() => {
-      const button = $('.home-image');
       let opened = false;
       $('.home input[type=file]').addEventListener('click', event => {
         event.preventDefault();
         opened = true;
       }, { once: true });
-      button.click();
-      return opened && button.querySelector('svg') && !button.textContent.trim() && !!button.ariaLabel;
+      $('.home .pill-plus-menu [role=menuitem]').click();
+      return opened;
     })()`));
+    await until("!$('.home .pill-plus-menu')");
     assert.equal(await run("getComputedStyle($('.proj-children')).borderLeftWidth"), '0px');
     assert.equal(await run("all('.proj-children .thread').length"), 1);
     assert.equal(await run("all('.home-shortcuts, .nav-hist-btns, select').length"), 0);
@@ -305,10 +343,12 @@ async function verify(dark) {
     await snap(dark ? 'scope-dark' : 'scope');
     await run("all('.ui-select-option').find(item => item.innerText.includes('safine')).click()");
     await until("$('.home-scope').textContent.includes('safine')");
+    assert.ok(await run("$('.home-scope').textContent.includes('C:/Demo/safine')"));
     await run("$('.home-scope').click()");
     await until("$('.ui-select-pop [role=option]')");
     await run("$('.ui-select-option').click()");
-    await until("$('.home-scope').textContent.includes('此计算机')");
+    await until("$('.home-scope').textContent.includes('本机主目录') && $('.home-scope').textContent.includes('C:/Demo')");
+    assert.ok(await run("$('.home-scope').getAttribute('aria-label').includes('工作位置') && $('.home-scope').getAttribute('aria-label').includes('C:/Demo')"));
     assert.ok(await run("$('.side-foot-settings').clientWidth >= $('.side-foot').clientWidth - 24"));
     assert.ok(await run(`(() => {
       const rect = $('.side-foot-settings').getBoundingClientRect();
@@ -364,7 +404,7 @@ async function verify(dark) {
       await run("$('.delete-chat').dispatchEvent(new Event('cancel', { cancelable: true }))");
       await until("!$('.delete-chat')");
       assert.deepEqual(await run("fixture.state().actions"), []);
-      for (const [title, scope] of [['桌面端性能优化', 'safine'], ['检查项目', '此计算机']]) {
+      for (const [title, scope] of [['桌面端性能优化', 'safine'], ['检查项目', '本机主目录']]) {
         await run("openChat('" + title + "')");
         await until("$('.tb-title')?.textContent.includes('" + title + "')");
         await run("press('b', {ctrlKey:true})");
@@ -505,7 +545,7 @@ async function verify(dark) {
     await snap('narrow');
     await run("$('.tb-acts button').click(); $('.side-brand-btn').click()");
     await until("$('.home') !== null");
-    await checkAvatar('.home');
+    await checkHome();
     await snap('home-narrow');
     await run("typeText('测试消息')");
     await run("$('.composer textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }))");

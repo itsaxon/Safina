@@ -51,7 +51,10 @@ contextBridge.exposeInMainWorld('pi', {
   textKeys: (provider, key) => ipcRenderer.invoke('pi:text:keys', provider, key),
   mediaKeys: (provider, key) => ipcRenderer.invoke('pi:media:keys', provider, key),
   importMedia: (kind) => ipcRenderer.invoke('pi:media:import', kind),
-  info: async () => ({ platform: 'win32', homeDir, version: process.env.npm_package_version || 'dev' }),
+  info: async () => ({
+    platform: 'win32', homeDir, version: process.env.npm_package_version || 'dev',
+    piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0',
+  }),
   getWorkspaceDiff: async (cwd) => ({
     cwd, isGitRepo: true, branch: 'main', totalAdditions: 0, totalDeletions: 0, files: [],
   }),

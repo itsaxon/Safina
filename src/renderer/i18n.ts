@@ -60,8 +60,15 @@ export const MESSAGES = {
     sectionWorkspaces: '项目',
     workingDirectory: '工作目录',
     currentChat: '当前对话',
-    thisComputer: '此计算机',
+    thisComputer: '本机主目录',
     selectProject: '选择项目',
+    workingLocationLabel: (label: string, path: string) => path ? `工作位置：${label}（${path}）` : `工作位置：${label}`,
+    homeIntro: '聊天和任务会在所选工作位置启动 pi；也可以直接开始图像与视频创作。',
+    piMissingTitle: '未检测到 pi',
+    piMissingBody: '聊天和任务需要本地 pi CLI。请安装 pi，或在 设置 → 本地运行时 中配置 PI_BIN，然后重新启动 Safine。',
+    openSettings: '打开设置',
+    projectContextLabel: (name: string) => `项目：${name}`,
+    updatedAtLabel: (time: string) => `更新于 ${time}`,
     newChatInProject: '在此项目中开始新对话',
     navQuickSpaces: '项目',
     navGenerated: '生成内容',
@@ -340,6 +347,9 @@ export const MESSAGES = {
     errAbort: (e: string) => `停止回复失败：${e}`,
     errTranscript: (e: string) => `无法加载对话记录：${e}`,
     errPrompt: (e: string) => `发送失败：${e}`,
+    errPiMissing: '未检测到可用的 pi CLI。请先安装 pi，或在 设置 → 本地运行时 中配置 PI_BIN，然后重新启动 Safine。',
+    errPiAuth: '模型供应商拒绝了这次请求。请检查 设置 → 文本模型 中的密钥和权限。',
+    errPiNetwork: '无法连接到模型供应商。请检查网络连接后重试。',
   },
   en: {
     appName: 'Safine',
@@ -379,8 +389,15 @@ export const MESSAGES = {
     sectionWorkspaces: 'Projects',
     workingDirectory: 'Working directory',
     currentChat: 'Current chat',
-    thisComputer: 'This computer',
+    thisComputer: 'Home folder',
     selectProject: 'Select project',
+    workingLocationLabel: (label: string, path: string) => path ? `Working location: ${label} (${path})` : `Working location: ${label}`,
+    homeIntro: 'Chats and tasks run pi in the selected working location. You can also start image or video creation.',
+    piMissingTitle: 'pi not detected',
+    piMissingBody: 'Chats and tasks need the local pi CLI. Install pi or set PI_BIN in Settings → Local runtime, then restart Safine.',
+    openSettings: 'Open settings',
+    projectContextLabel: (name: string) => `Project: ${name}`,
+    updatedAtLabel: (time: string) => `Updated ${time}`,
     newChatInProject: 'New chat in project',
     navQuickSpaces: 'Projects',
     navGenerated: 'Generated content',
@@ -650,6 +667,9 @@ export const MESSAGES = {
     errAbort: (e: string) => `Could not stop the turn: ${e}`,
     errTranscript: (e: string) => `Could not load transcript: ${e}`,
     errPrompt: (e: string) => `Prompt failed: ${e}`,
+    errPiMissing: 'Safine could not find a working pi CLI. Install pi or set PI_BIN in Settings → Local runtime, then restart Safine.',
+    errPiAuth: 'The model provider rejected the request. Check keys and permissions in Settings → Text models.',
+    errPiNetwork: 'Could not reach the model provider. Check your connection and try again.',
   },
 } as const;
 
@@ -730,4 +750,18 @@ export function thinkingDescription(level: string | undefined, dict: Dict, model
     default:
       return dict.thinkingDescMedium;
   }
+}
+
+/** Friendly recovery copy for the pi/provider failures users can act on. */
+export function piFailureText(message: string, dict: Dict): string | undefined {
+  if (/Could not find the pi CLI|PI_BIN (?:command was not found|does not point)|Failed to start pi/i.test(message)) {
+    return dict.errPiMissing;
+  }
+  if (/\b(?:401|403)\b|invalid api key|incorrect api key|unauthorized|authentication (?:failed|error)|invalid_api_key/i.test(message)) {
+    return dict.errPiAuth;
+  }
+  if (/(?:offline|network(?: error)?|fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|socket hang up)/i.test(message)) {
+    return dict.errPiNetwork;
+  }
+  return undefined;
 }

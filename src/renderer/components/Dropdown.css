@@ -45,6 +45,20 @@
 }
 .ui-select-label { flex: 1; }
 .ui-select-detail { margin-top: 2px; color: var(--text-3); font-size: 11.5px; font-weight: var(--weight-regular); }
+.ui-select-value {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+.ui-select-value .ui-select-label { flex: 0 1 auto; }
+.ui-select-value .ui-select-detail { flex: 0 1 auto; margin-top: 0; }
+.ui-select-value .ui-select-detail::before {
+  content: '·';
+  margin-right: 7px;
+  color: var(--text-4);
+}
 .ui-select-arrow { color: var(--text-3); transition: transform 140ms; }
 .ui-select[aria-expanded="true"] .ui-select-arrow { transform: rotate(180deg); }
 

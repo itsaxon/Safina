@@ -86,10 +86,11 @@ type Props<T> = Placement & {
   icon?: ReactNode;
   iconOnly?: boolean;
   placeholder?: string;
+  showDetail?: boolean;
 };
 
 export function Dropdown<const T extends string>({
-  options, label, value, onChange, name, className = '', disabled, icon, iconOnly, placeholder, ...placement
+  options, label, value, onChange, name, className = '', disabled, icon, iconOnly, placeholder, showDetail = false, ...placement
 }: Props<T>) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -153,7 +154,12 @@ export function Dropdown<const T extends string>({
           setCursor(current?.value ?? options[0].value);
         }}>
         {icon ?? current?.icon}
-        {!iconOnly && <span className="ui-select-label">{current?.label ?? placeholder ?? value}</span>}
+        {!iconOnly && (showDetail && current?.detail ? (
+          <span className="ui-select-value">
+            <span className="ui-select-label">{current.label}</span>
+            <span className="ui-select-detail">{current.detail}</span>
+          </span>
+        ) : <span className="ui-select-label">{current?.label ?? placeholder ?? value}</span>)}
         <ChevronDown className="ui-select-arrow" size={14} aria-hidden="true" />
       </button>
       {open && createPortal(

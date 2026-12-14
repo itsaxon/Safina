@@ -13,13 +13,17 @@ const files = [
   const name = base + '.tsx';
   return { name, dir, path: dir + '/' + name };
 });
+const missingPi = process.argv.includes('--no-pi');
 
 localStorage.setItem('safine:theme', 'dark');
 localStorage.setItem('safine:locale', 'zh');
 localStorage.setItem('safine:rail-width', '320');
 localStorage.setItem('safine:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
 contextBridge.exposeInMainWorld('pi', {
-  info: async () => ({ platform: 'win32', homeDir }),
+  info: async () => ({
+    platform: 'win32', homeDir, version: '0.1.0',
+    ...(missingPi ? {} : { piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0' }),
+  }),
   listGlobalModels: async () => ({
     model, thinking: 'high',
     models: [{ provider, id, name: 'Qwen3 Coder Plus', thinkingLevels: ['low', 'medium', 'high'] }],

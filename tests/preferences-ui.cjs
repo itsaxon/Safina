@@ -101,11 +101,11 @@ async function verify() {
 
   try {
     await load();
-    // The idle button uses a tint. Check the full accent on an actionable draft.
+    // Disabled buttons use the same reduced-opacity treatment on home and chat.
     assert.equal(await run("$('.home .send-btn').disabled"), true);
-    const idle = await run("colored('.home .send-btn', 'backgroundColor')");
+    assert.equal(await run("getComputedStyle($('.home .send-btn')).opacity"), '0.28');
     await run("setInput('.home textarea', '主题预览')");
-    await until("!$('.home .send-btn').disabled && colored('.home .send-btn', 'backgroundColor') !== " + JSON.stringify(idle));
+    await until("!$('.home .send-btn').disabled && getComputedStyle($('.home .send-btn')).opacity === '1'");
     await wait(150);
     const original = await run("colored('.home .send-btn', 'backgroundColor')");
     await settings();

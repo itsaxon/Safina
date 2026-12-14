@@ -107,6 +107,10 @@ export function SidebarProjects<T extends { id: string }>({
     if (searching) setSearchExpansion(prev => ({ ...prev, ...change }));
     else setPrefs(prev => ({ ...prev, ...change }));
   }
+  const createProject = () => {
+    expand({ folded: false });
+    onAdd();
+  };
 
   function movement(list: string, ids: string[], id: string): ProjectMovement {
     if (!manual || searching || ids.length < 2) return {};
@@ -168,7 +172,7 @@ export function SidebarProjects<T extends { id: string }>({
         visible={visible} searching={searching} folded={folded}
         menuLabel={text.options} createLabel={dict.newProject}
         onToggle={() => expand({ folded: !folded })}
-        onCreate={() => { expand({ folded: false }); onAdd(); }}
+        onCreate={createProject}
         items={[
           { id: 'sort', icon: <ArrowUpDown size={16} />, label: text.sort, children: [
             { id: 'recent', icon: <Calendar size={16} />, label: text.recent, checked: !manual,
@@ -183,49 +187,58 @@ export function SidebarProjects<T extends { id: string }>({
       />
       {!folded && (
         <div className="sec-list proj-list">
-          <SidebarRows key={query} items={rows} dict={dict} limit={14} auto
-            current={activeId ? rows.find(row => row.items.some(it => it.id === activeId)) : undefined}>
-            {({ workspace, items }) => {
-              const { key, cwd } = workspace;
-              const isCollapsed = collapsedKeys.has(key);
-              const open = () => expand({ collapsed: collapsed.filter(k => k !== key) });
-              const active = activeId ? items.find(it => it.id === activeId) : undefined;
-              const move = movement('projects', projects, key);
-              const chats = manual && !isCollapsed && !searching ? items.map(item => item.id) : [];
-              return (
-                <div className="proj-group" key={key}>
-                  <div className="proj-row-wrap">
-                    <button {...move} className={active ? 'proj-row has-active' : 'proj-row'} type="button"
-                      title={move.draggable ? cwd + '\n' + text.move : cwd}
-                      aria-expanded={items.length ? !isCollapsed : undefined}
-                      onClick={() => {
-                        if (!items.length) { open(); onNew(cwd); }
-                        else if (isCollapsed) open();
-                        else expand({ collapsed: [...collapsed, key] });
-                      }}>
-                      <span className="proj-ico">
-                        {isCollapsed ? <Folder size={16} /> : <FolderOpen size={16} />}
-                        {move.draggable && <GripVertical size={14} />}
-                      </span>
-                      <span className="proj-name">{workspace.label}</span>
-                      {isCollapsed && items.length > 0 && <span className="proj-cnt">{items.length}</span>}
-                    </button>
-                    <button type="button" className="proj-add-btn" title={dict.newChatInProject} aria-label={dict.newChatInProject}
-                      onClick={() => { open(); onNew(cwd); }}>
-                      <Plus size={13} />
-                    </button>
-                  </div>
-                  {!isCollapsed && items.length > 0 && (
-                    <div className="proj-children">
-                      <SidebarRows items={items} current={active} dict={dict} limit={searching ? 20 : 6}>
-                        {item => renderThread(item, movement(key, chats, item.id))}
-                      </SidebarRows>
+          {rows.length === 0 ? (
+            <div className="side-empty side-empty-action">
+              <span>{dict.noProjects}</span>
+              <button type="button" className="side-empty-btn" onClick={createProject}>
+                {dict.newProject}
+              </button>
+            </div>
+          ) : (
+            <SidebarRows key={query} items={rows} dict={dict} limit={14} auto
+              current={activeId ? rows.find(row => row.items.some(it => it.id === activeId)) : undefined}>
+              {({ workspace, items }) => {
+                const { key, cwd } = workspace;
+                const isCollapsed = collapsedKeys.has(key);
+                const open = () => expand({ collapsed: collapsed.filter(k => k !== key) });
+                const active = activeId ? items.find(it => it.id === activeId) : undefined;
+                const move = movement('projects', projects, key);
+                const chats = manual && !isCollapsed && !searching ? items.map(item => item.id) : [];
+                return (
+                  <div className="proj-group" key={key}>
+                    <div className="proj-row-wrap">
+                      <button {...move} className={active ? 'proj-row has-active' : 'proj-row'} type="button"
+                        title={move.draggable ? cwd + '\n' + text.move : cwd}
+                        aria-expanded={items.length ? !isCollapsed : undefined}
+                        onClick={() => {
+                          if (!items.length) { open(); onNew(cwd); }
+                          else if (isCollapsed) open();
+                          else expand({ collapsed: [...collapsed, key] });
+                        }}>
+                        <span className="proj-ico">
+                          {isCollapsed ? <Folder size={16} /> : <FolderOpen size={16} />}
+                          {move.draggable && <GripVertical size={14} />}
+                        </span>
+                        <span className="proj-name">{workspace.label}</span>
+                        {isCollapsed && items.length > 0 && <span className="proj-cnt">{items.length}</span>}
+                      </button>
+                      <button type="button" className="proj-add-btn" title={dict.newChatInProject} aria-label={dict.newChatInProject}
+                        onClick={() => { open(); onNew(cwd); }}>
+                        <Plus size={13} />
+                      </button>
                     </div>
-                  )}
-                </div>
-              );
-            }}
-          </SidebarRows>
+                    {!isCollapsed && items.length > 0 && (
+                      <div className="proj-children">
+                        <SidebarRows items={items} current={active} dict={dict} limit={searching ? 20 : 6}>
+                          {item => renderThread(item, movement(key, chats, item.id))}
+                        </SidebarRows>
+                      </div>
+                    )}
+                  </div>
+                );
+              }}
+            </SidebarRows>
+          )}
         </div>
       )}
     </div>

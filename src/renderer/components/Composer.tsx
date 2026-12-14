@@ -712,57 +712,50 @@ const Composer = memo(
                   event.target.value = '';
                 }}
               />
-              {isHomeCard ? (
-                <button type="button" className="home-image" onClick={() => fileInputRef.current?.click()}
-                  disabled={props.disabled} title={props.dict.attachImage} aria-label={props.dict.plusAddImage}>
-                  <Plus size={19} aria-hidden="true" />
+              <div className="pill-plus-wrap" ref={plusMenuRef}>
+                <button
+                  type="button"
+                  className={`pill-plus-btn${plusOpen ? ' is-open' : ''}`}
+                  disabled={props.disabled}
+                  onClick={() => setPlusOpen((v) => !v)}
+                  title={props.dict.plusAddImage}
+                  aria-label={props.dict.plusAddImage}
+                  aria-haspopup="menu"
+                  aria-expanded={plusOpen}
+                >
+                  <Plus size={16} strokeWidth={2} />
                 </button>
-              ) : (
-                <div className="pill-plus-wrap" ref={plusMenuRef}>
-                  <button
-                    type="button"
-                    className={`pill-plus-btn${plusOpen ? ' is-open' : ''}`}
-                    disabled={props.disabled}
-                    onClick={() => setPlusOpen((v) => !v)}
-                    title={props.dict.plusAddImage}
-                    aria-label={props.dict.plusAddImage}
-                    aria-haspopup="menu"
-                    aria-expanded={plusOpen}
-                  >
-                    <Plus size={16} strokeWidth={2} />
-                  </button>
-                  {plusOpen ? (
-                    <div className="menu menu-up pill-plus-menu" role="menu">
+                {plusOpen ? (
+                  <div className="menu menu-up pill-plus-menu" role="menu">
+                    <button
+                      type="button"
+                      className="menu-item"
+                      role="menuitem"
+                      onClick={() => {
+                        setPlusOpen(false);
+                        fileInputRef.current?.click();
+                      }}
+                    >
+                      <ImagePlus size={13.5} />
+                      <span>{props.dict.plusAddImage}</span>
+                    </button>
+                    {props.onPasteNativeClipboard ? (
                       <button
                         type="button"
                         className="menu-item"
                         role="menuitem"
                         onClick={() => {
                           setPlusOpen(false);
-                          fileInputRef.current?.click();
+                          props.onPasteNativeClipboard?.();
                         }}
                       >
-                        <ImagePlus size={13.5} />
-                        <span>{props.dict.plusAddImage}</span>
+                        <ClipboardPaste size={13.5} />
+                        <span>{props.dict.plusPasteImage}</span>
                       </button>
-                      {props.onPasteNativeClipboard ? (
-                        <button
-                          type="button"
-                          className="menu-item"
-                          role="menuitem"
-                          onClick={() => {
-                            setPlusOpen(false);
-                            props.onPasteNativeClipboard?.();
-                          }}
-                        >
-                          <ClipboardPaste size={13.5} />
-                          <span>{props.dict.plusPasteImage}</span>
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-              )}
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </>
           ) : null}
 

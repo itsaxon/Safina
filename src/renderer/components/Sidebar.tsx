@@ -124,7 +124,6 @@ type SidebarProps = {
   onUpdateSidebarConfig(patch: Partial<SidebarConfig>): void;
   onResetSidebarConfig(): void;
   onRecentsFilterChange(filter: RecentsFilter): void;
-  onNewChat(): void;
   onNewChatScoped(): void;
   onNewChatInProject(cwd: string): void;
   onToggleRail(): void;
@@ -166,7 +165,6 @@ const Sidebar = memo(function Sidebar({
   onUpdateSidebarConfig,
   onResetSidebarConfig,
   onRecentsFilterChange,
-  onNewChat,
   onNewChatScoped,
   onNewChatInProject,
   onToggleRail,
@@ -492,9 +490,9 @@ const Sidebar = memo(function Sidebar({
     searchQuery,
   ]);
 
-  const newStandaloneChat = () => {
+  const newScopedChat = () => {
     onRecentsFilterChange('all');
-    onNewChat();
+    onNewChatScoped();
   };
 
   const startRename = (session: SessionMeta) => {
@@ -561,8 +559,8 @@ const Sidebar = memo(function Sidebar({
         return {
           label: dict.newSession,
           icon: <SquarePen size={16} />,
-          active: false,
-          onClick: newStandaloneChat,
+          active: page === null && activeId === null,
+          onClick: newScopedChat,
         };
       case 'board':
         return { label: dict.taskBoard, icon: <Columns3 size={16} />, active: page === id, onClick: () => onOpenPage(id) };
@@ -600,6 +598,11 @@ const Sidebar = memo(function Sidebar({
       ? formatSessionTime(entry.timestamp, dict)
       : '';
     const meta = context || stamp;
+    const entryTitle = entry.kind === 'session'
+      ? (entry.session.titleGenerating
+        ? dict.generatingTitle
+        : entry.session.name || basename(entry.session.cwd))
+      : entry.artifact.title;
     const details = meta && (
       <span className={context ? 'thread-origin' : 'thread-when'} title={context ? entry.cwd : undefined}>
         {context ? highlight(context) : stamp}
@@ -611,6 +614,7 @@ const Sidebar = memo(function Sidebar({
       }
       return (
         <SidebarThread key={entry.key} visible={visible} dict={dict} pinned={isPinned}
+          label={entryTitle}
           position={pinnedMeta} onMove={onMovePinned}
           onPin={() => onTogglePin({ kind: entry.kind, id: entry.id })}
           onRename={entry.kind === 'session' ? () => startRename(entry.session) : undefined}
@@ -660,6 +664,7 @@ const Sidebar = memo(function Sidebar({
       const isActive = session.id === activeId && !activeContentId;
       const isRun = session.status === 'running';
       const isErr = session.status === 'error';
+      const statusDescription = isRun ? dict.statusWorking : isErr ? dict.statusError : undefined;
       const startedAt = runningSince[session.id] ?? session.lastActiveAt ?? session.createdAt;
       const hasGenerated = Boolean(session.artifacts && session.artifacts.length > 0);
       const primaryArtifactKind = session.artifacts?.[0]?.kind;
@@ -674,6 +679,10 @@ const Sidebar = memo(function Sidebar({
           onClick={() => onSelectSession(session.id)}
           onDoubleClick={() => { if (!session.id.startsWith('optimistic-')) startRename(session); }}
           aria-current={isActive ? 'page' : undefined}
+          aria-label={entryTitle}
+          aria-description={statusDescription ?? (context
+            ? dict.projectContextLabel(context)
+            : stamp ? dict.updatedAtLabel(stamp) : undefined)}
           title={
             session.cwd
               ? `${session.titleGenerating ? dict.generatingTitle : session.name}\n${session.cwd}`
@@ -726,6 +735,10 @@ const Sidebar = memo(function Sidebar({
         className={`thread is-generated${isActive ? ' active' : ''}${isPinned ? ' is-pinned-row' : ''}`}
         onClick={() => onOpenGenerated(art)}
         aria-current={isActive ? 'page' : undefined}
+        aria-label={art.title}
+        aria-description={[kindLabel, context
+          ? dict.projectContextLabel(context)
+          : stamp ? dict.updatedAtLabel(stamp) : undefined].filter(Boolean).join(' · ') || undefined}
         title={`${art.title} · ${kindLabel}`}
       >
         {isPinned ? (
@@ -974,7 +987,7 @@ const Sidebar = memo(function Sidebar({
             className="side-brand-btn"
             onClick={() => {
               setCustomizeOpen(false);
-              onNewChatScoped();
+              newScopedChat();
             }}
             title={dict.newSession}
             aria-label={`${dict.appName} · ${dict.newSession}`}
@@ -1102,7 +1115,7 @@ const Sidebar = memo(function Sidebar({
               if (resolvedPinned.length === 0) return null;
               return (
                 <div className="side-sec" key="pinned">
-                  <div className="sec-hdr">{dict.sectionPinned}</div>
+                  <h2 className="sec-hdr">{dict.sectionPinned}</h2>
                   <div className="sec-list">
                     {resolvedPinned.map(({ item, index }) =>
                       renderFeedRow(item, { index, total: pinnedEntries.length }),
@@ -1133,7 +1146,7 @@ const Sidebar = memo(function Sidebar({
                   onRecentsFilterChange('all');
                   onUpdateSidebarConfig({ includeGeneratedInRecents: !sidebarConfig.includeGeneratedInRecents });
                 }}
-                onNew={newStandaloneChat} renderThread={renderFeedRow}
+                onNew={newScopedChat} renderThread={renderFeedRow}
               />
             );
           })}

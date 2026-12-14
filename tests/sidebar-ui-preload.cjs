@@ -26,7 +26,7 @@ localStorage.setItem('safine:locale', 'zh');
 localStorage.setItem('safine:rail-width', '260');
 localStorage.setItem('safine:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
 contextBridge.exposeInMainWorld('pi', {
-  info: async () => ({ platform: 'win32', homeDir }),
+  info: async () => ({ platform: 'win32', homeDir, piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0' }),
   getTranscript: async () => [
     { kind: 'message', role: 'user', seq: 1, text: '这次设计评审需要准备什么？' },
     { kind: 'message', role: 'assistant', seq: 2, text: '建议准备三份材料。\n\n- 标注关键变化的前后对比图\n- 交互原型和键盘操作路径\n- 需要评审确认的问题清单' },

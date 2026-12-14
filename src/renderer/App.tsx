@@ -32,14 +32,14 @@ import HomeView from './components/HomeView';
 import type { PreviewSnippetPayload } from './components/Markdown';
 import PackagesModal from './components/PackagesModal';
 import RightSidebar from './components/RightSidebar';
-import SettingsModal from './components/SettingsModal';
+import SettingsModal, { type SettingsTab } from './components/SettingsModal';
 import Sidebar from './components/Sidebar';
 import type { WorkspaceEntry } from './components/Sidebar';
 import Titlebar from './components/Titlebar';
 import Transcript from './components/Transcript';
 import type { EditResendPayload } from './components/Transcript';
 import UsageBar from './components/UsageBar';
-import { loadLocale, MESSAGES, saveLocale } from './i18n';
+import { loadLocale, MESSAGES, piFailureText, saveLocale } from './i18n';
 import type { Locale } from './i18n';
 import {
   finalizeStreaming,
@@ -160,6 +160,7 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>();
   const [videoLoaded, setVideoLoaded] = useState(false);
   const [videoSettings, setVideoSettings] = useState(false);
   const [mediaLoaded, setMediaLoaded] = useState(false);
@@ -186,6 +187,7 @@ export default function App() {
   useEffect(() => {
     const handle = (event: Event) => {
       setMediaSettings((event as CustomEvent).detail?.provider === 'openai' ? 'openai' : 'ark');
+      setSettingsInitialTab(undefined);
       setSettingsOpen(true);
     };
     window.addEventListener('safine:media-settings', handle);
@@ -1272,7 +1274,8 @@ export default function App() {
       await submit(id, text.trim(), stripDraftImages(files));
     } catch (error) {
       recoverDraft(id, text, files);
-      setBanner({ level: 'error', text: dictRef.current.errPrompt(errorText(error)) });
+      const message = errorText(error);
+      setBanner({ level: 'error', text: piFailureText(message, dictRef.current) ?? dictRef.current.errPrompt(message) });
     }
   }, [clearDraft, recoverDraft]);
 
@@ -1392,7 +1395,8 @@ export default function App() {
         const rollBack = creations.current.get(tempId);
         if (!rollBack) return;
         rollBack();
-        setBanner({ level: 'error', text: dictRef.current.errCreateSession(errorText(error)) });
+        const message = errorText(error);
+        setBanner({ level: 'error', text: piFailureText(message, dictRef.current) ?? dictRef.current.errCreateSession(message) });
       }
     },
     [clearDraft, recoverDraft, homeCwd, homeModel, homeThinking, navigateTo, rememberFolder, runtimeInfo?.homeDir, sendMessageToSession],
@@ -1521,9 +1525,13 @@ export default function App() {
     setSearchOpen(true);
   }, []);
   const openGallery = useCallback(() => openPage('media', 'gallery'), [openPage]);
-  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const openSettings = useCallback((tab?: SettingsTab) => {
+    setSettingsInitialTab(tab);
+    setSettingsOpen(true);
+  }, []);
   const closeSettings = useCallback(() => {
     setSettingsOpen(false);
+    setSettingsInitialTab(undefined);
     setMediaSettings(undefined);
     setVideoSettings(false);
   }, []);
@@ -2007,8 +2015,7 @@ export default function App() {
       const key = event.key.toLowerCase();
       if (modifier && key === 'n') {
         event.preventDefault();
-        if (!railOpen) newInScope();
-        else goNewChat();
+        newInScope();
         return;
       }
       if (modifier && key === 'b') {
@@ -2048,7 +2055,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goNewChat, newInScope, page, abortTurn, railOpen, searchOpen, toggleSearch, showSearch, openSettings, rightRailOpen, activeContent, diffOpen]);
+  }, [newInScope, page, abortTurn, railOpen, searchOpen, toggleSearch, showSearch, openSettings, rightRailOpen, activeContent, diffOpen]);
 
   // Global paste listener so Ctrl+V pastes screenshots/copied image files even if textarea isn't focused yet
   useEffect(() => {
@@ -2189,7 +2196,6 @@ export default function App() {
         onUpdateSidebarConfig={updateSidebarConfig}
         onResetSidebarConfig={resetSidebarConfig}
         onRecentsFilterChange={setRecentsFilter}
-        onNewChat={goNewChat}
         onNewChatScoped={newInScope}
         onNewChatInProject={handleNewChatInProject}
         onToggleRail={toggleRail}
@@ -2254,7 +2260,7 @@ export default function App() {
         )}
         {videoLoaded && <Suspense fallback={null}>
           <VideoStudio visible={page === 'video'} zh={locale === 'zh'} model={homeModel}
-            openSettings={() => { setVideoSettings(true); setSettingsOpen(true); }} />
+            openSettings={() => { setVideoSettings(true); setSettingsInitialTab(undefined); setSettingsOpen(true); }} />
         </Suspense>}
         {page === 'media' || page === 'video' ? null : page === 'board' || page === 'schedule' ? (
           <TaskBoard key={page} view={page} dict={dict}
@@ -2298,7 +2304,7 @@ export default function App() {
                 <div className="dock-inner">
                   {promptError && !hasErrorNotice ? (
                     <div className="notice notice-error prompt-error" role="alert">
-                      <span>{dict.errPrompt(promptError)}</span>
+                      <span>{piFailureText(promptError, dict) ?? dict.errPrompt(promptError)}</span>
                       <button className="icon-btn sm" type="button"
                         onClick={() => setPromptErrors((prev) => omitKey(prev, activeSession.id))}
                         aria-label={dict.dismiss}>
@@ -2392,6 +2398,7 @@ export default function App() {
               workspaceFiles={activeWorkspaceFiles}
               prefs={prefs}
               dict={dict}
+              runtimeInfo={runtimeInfo}
               onDraftChange={setDraft}
               onAddImages={addDraftImages}
               onPasteNativeClipboard={pasteNativeDraftImage}
@@ -2399,6 +2406,8 @@ export default function App() {
               onSelectCwd={setHomeCwd}
               onBrowseFolder={() => void browseFolder()}
               onOpenModels={() => void loadGlobalModels()}
+              onOpenPage={openPage}
+              onOpenRuntimeSettings={() => openSettings('runtime')}
               onSelectModel={(model, effort) => setHomeChoice({ model, effort })}
               onSelectThinking={setHomeThinking}
               onRequestFiles={handleRequestFiles}
@@ -2418,6 +2427,7 @@ export default function App() {
       )}
       <SettingsModal
         open={settingsOpen}
+        initialTab={settingsInitialTab}
         imageProvider={mediaSettings}
         videoSettings={videoSettings}
         onHistory={manageHistory}

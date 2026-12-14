@@ -6,6 +6,7 @@ import { SidebarMenu } from './SidebarMenu';
 type Props = {
   children: ReactNode;
   dict: Dict;
+  label: string;
   visible: boolean;
   pinned: boolean;
   position?: { index: number; total: number };
@@ -17,10 +18,11 @@ type Props = {
 
 /** Keep long chat titles readable. Mouse, touch and keyboard share one menu. */
 export function SidebarThread({
-  children, dict, visible, pinned, position, onMove, onPin, onRename, onDelete,
+  children, dict, label, visible, pinned, position, onMove, onPin, onRename, onDelete,
 }: Props) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement | null>(null);
+  const actionLabel = `${label} · ${dict.moreActions}`;
   useEffect(() => { if (!visible) setOpen(false); }, [visible]);
   const actions = () => [
     ...(position && position.total > 1 ? [
@@ -55,11 +57,11 @@ export function SidebarThread({
       }}>
       {children}
       <button type="button" className="thread-options" aria-haspopup="menu" aria-expanded={open}
-        aria-label={dict.moreActions}
+        aria-label={actionLabel}
         onClick={e => { anchor.current = e.currentTarget; setOpen(!open); }}>
         <Ellipsis size={16} />
       </button>
-      {visible && open && <SidebarMenu anchor={anchor} label={dict.moreActions} placement="right"
+      {visible && open && <SidebarMenu anchor={anchor} label={actionLabel} placement="right"
         items={actions().filter(action => !('disabled' in action && action.disabled))}
         onClose={() => setOpen(false)} />}
     </div>
