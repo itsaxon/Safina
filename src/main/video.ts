@@ -1,6 +1,8 @@
 import { app, BrowserWindow, dialog, ipcMain, protocol, safeStorage, shell } from 'electron';
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { ensureUserPath, findOnPath } from './pi-rpc';
 import { KeyStore } from './key-store';
 import { videoChannels as ch, videoModels, type JobResult, type VideoJob, type VideoProvider, type VideoApi } from '../shared/video';
 import { extensions, mediaType, newFile, VideoStorage } from './video-storage';
@@ -11,8 +13,27 @@ import { exportVideo } from './video-export';
 import type { registerMedia } from './media';
 
 function executable(tool: 'ffmpeg' | 'ffprobe') {
-  if (app.isPackaged) return path.join(process.resourcesPath, 'video', tool + '.exe');
-  return path.join(app.getAppPath(), 'node_modules', '@' + tool + '-installer', 'win32-x64', tool + '.exe');
+  const configured = process.env[tool === 'ffmpeg' ? 'FFMPEG_PATH' : 'FFPROBE_PATH'];
+  if (configured) return configured;
+
+  const name = process.platform === 'win32' ? tool + '.exe' : tool;
+  const bundled = path.join(process.resourcesPath, 'video', name);
+  if (app.isPackaged && existsSync(bundled)) return bundled;
+
+  const localInstall = path.join(app.getAppPath(), 'node_modules', '@' + tool + '-installer',
+    process.platform + '-' + process.arch, name);
+  if (existsSync(localInstall)) return localInstall;
+
+  ensureUserPath();
+  const onPath = findOnPath(tool);
+  if (onPath) return onPath;
+  for (const directory of ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin']) {
+    const candidate = path.join(directory, name);
+    if (existsSync(candidate)) return candidate;
+  }
+
+  throw new Error(`未找到 ${tool}。请先安装：brew install ffmpeg，或设置 ${
+    tool === 'ffmpeg' ? 'FFMPEG_PATH' : 'FFPROBE_PATH'} 指向可执行文件`);
 }
 function mainWindow(event: Electron.IpcMainInvokeEvent) {
   const win = BrowserWindow.fromWebContents(event.sender);

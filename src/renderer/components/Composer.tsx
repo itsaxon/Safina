@@ -35,6 +35,7 @@ import type { PiCommandInfo, SessionQueue, WorkspaceFileEntry } from '@shared/ty
 import type { Dict } from '../i18n';
 import type { DraftImage, ModelMenuState, RunningSubmitMode, SendKeyMode } from '../ui-types';
 import { ModelThinkingPicker } from './Pickers';
+import { modKey } from '../utils';
 
 const MAX_TEXTAREA_HEIGHT = 220;
 const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|bmp)$/i;
@@ -412,8 +413,8 @@ const Composer = memo(
     const canFollowUp =
       canSubmit && Boolean(props.running) && Boolean(props.onFollowUp);
 
-    const primaryKey = sendKeyMode === 'ctrl-enter' ? 'Ctrl+Enter' : 'Enter';
-    const secondaryKey = sendKeyMode === 'ctrl-enter' ? 'Ctrl+Alt+Enter' : 'Alt+Enter';
+    const primaryKey = sendKeyMode === 'ctrl-enter' ? modKey('Enter') : 'Enter';
+    const secondaryKey = sendKeyMode === 'ctrl-enter' ? modKey('Alt+Enter') : 'Alt+Enter';
     const queueFirst = runningSubmitMode === 'follow-up';
     const submitPrimary = () => {
       if (props.disabled || props.switchingModel) return;

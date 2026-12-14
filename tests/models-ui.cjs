@@ -201,7 +201,7 @@ async function verify(light) {
     const selected = 'qwen-token-plan-individual-cn/deepseek/x';
     // Switch chats in between the two RPCs. The second command belongs to the first chat.
     await until("$('.mp-trigger:disabled[aria-busy=true]') && !$('.composer textarea').disabled");
-    await run(`$('.side-nav-row[title*="Ctrl+N"]').click()`);
+    await run(`$('.side-nav-row[data-page="newChat"]').click()`);
     await until("$('.home .mp-trigger:not(:disabled)')");
     await run('finishSwitch()');
     await until('modelActions().length === 2');

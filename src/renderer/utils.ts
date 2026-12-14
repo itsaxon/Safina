@@ -5,6 +5,16 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** macOS labels shortcuts with Command; Windows and Linux use Ctrl. */
+export function isMacPlatform(): boolean {
+  return typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent);
+}
+
+/** Format a shortcut the way the current platform writes it. */
+export function modKey(key: string, mac = isMacPlatform()): string {
+  return mac ? '⌘' + key : 'Ctrl+' + key;
+}
+
 /** Last path segment of a Windows or POSIX path. */
 export function basename(filePath: string | null | undefined): string {
   const raw = typeof filePath === 'string' ? filePath : '';

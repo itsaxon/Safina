@@ -31,6 +31,7 @@ import { getPi } from '../api';
 import type { Dict, Locale } from '../i18n';
 import SafinaLogo from './SafinaLogo';
 import { thinkingDescription, thinkingLabel } from '../i18n';
+import { modKey } from '../utils';
 import type { Appearance, ThemeMode } from '../theme';
 import type { AppPrefs, ChatFontSize, ModelMenuState, RuntimeInfo } from '../ui-types';
 import { errorText, modelRef } from '../utils';
@@ -413,8 +414,8 @@ export default function SettingsModal({
   const configBusy = !piConfig || savingConfig || savingInstructions;
   const settingsDisabled = configBusy || !getPi().updatePiConfig;
   const hasDraft = instructionsDraft !== null && instructionsDraft !== piConfig?.globalInstructions;
-  const sendKey = prefs.sendKey === 'ctrl-enter' ? 'Ctrl+Enter' : 'Enter';
-  const alternateKey = prefs.sendKey === 'ctrl-enter' ? 'Ctrl+Alt+Enter' : 'Alt+Enter';
+  const sendKey = prefs.sendKey === 'ctrl-enter' ? modKey('Enter') : 'Enter';
+  const alternateKey = prefs.sendKey === 'ctrl-enter' ? modKey('Alt+Enter') : 'Alt+Enter';
 
   return (
     <div ref={backdrop} className="modal-backdrop st-window" role="presentation">
@@ -591,7 +592,7 @@ export default function SettingsModal({
                         className={`seg-opt${prefs.sendKey === 'ctrl-enter' ? ' active' : ''}`}
                         onClick={() => onPrefsChange({ sendKey: 'ctrl-enter' })}
                       >
-                        Ctrl+Enter
+                        {modKey('Enter')}
                       </button>
                     </div>
                   </div>
@@ -1094,19 +1095,19 @@ export default function SettingsModal({
                 <div className="st-card" data-setting="navigation">
                   <div className="st-row">
                     <span className="st-row-title">{dict.shortcutNew}</span>
-                    <kbd>Ctrl+N</kbd>
+                    <kbd>{modKey('N')}</kbd>
                   </div>
                   <div className="st-row">
                     <span className="st-row-title">{dict.shortcutSearch}</span>
-                    <kbd>Ctrl+K</kbd>
+                    <kbd>{modKey('K')}</kbd>
                   </div>
                   <div className="st-row">
                     <span className="st-row-title">{dict.shortcutSidebar}</span>
-                    <kbd>Ctrl+B</kbd>
+                    <kbd>{modKey('B')}</kbd>
                   </div>
                   <div className="st-row">
                     <span className="st-row-title">{isZh ? '打开设置' : 'Open settings'}</span>
-                    <kbd>Ctrl+,</kbd>
+                    <kbd>{modKey(',')}</kbd>
                   </div>
                   <div className="st-row">
                     <span className="st-row-title">{dict.shortcutAbort}</span>
@@ -1150,7 +1151,7 @@ export default function SettingsModal({
                   </div>
                   <div className="st-row">
                     <span className="st-row-title">{isZh ? '粘贴截图或图片' : 'Paste screenshot or image file'}</span>
-                    <kbd>Ctrl+V</kbd>
+                    <kbd>{modKey('V')}</kbd>
                   </div>
                 </div>
               </div>

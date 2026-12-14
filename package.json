@@ -1,6 +1,6 @@
 {
   "name": "pi-studio",
-  "version": "0.3.35",
+  "version": "0.3.36",
   "private": true,
   "description": "Safina — minimalist desktop studio for the local pi coding agent",
   "author": "itsaxon",
@@ -16,8 +16,10 @@
     "build:renderer": "vite build",
     "build:main": "tsc -p tsconfig.main.json",
     "start": "npm run build && electron .",
-    "pack": "npm run build && electron-builder --win --dir",
-    "dist": "npm run build && electron-builder --win",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder",
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:mac": "npm run build && electron-builder --mac",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit"
   },
   "devDependencies": {
@@ -74,7 +76,34 @@
         }
       ],
       "icon": "build/icon.ico",
-      "signAndEditExecutable": false
+      "signAndEditExecutable": false,
+      "extraResources": [
+        {
+          "from": "node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe",
+          "to": "video/ffmpeg.exe"
+        },
+        {
+          "from": "node_modules/@ffprobe-installer/win32-x64/ffprobe.exe",
+          "to": "video/ffprobe.exe"
+        },
+        {
+          "from": "resources/video",
+          "to": "video"
+        }
+      ]
+    },
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        {
+          "target": "dmg"
+        }
+      ],
+      "icon": "build/icon.png",
+      "identity": null
+    },
+    "dmg": {
+      "artifactName": "Safina-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -88,18 +117,6 @@
       "artifactName": "Safina-Portable-${version}.${ext}"
     },
     "extraResources": [
-      {
-        "from": "node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe",
-        "to": "video/ffmpeg.exe"
-      },
-      {
-        "from": "node_modules/@ffprobe-installer/win32-x64/ffprobe.exe",
-        "to": "video/ffprobe.exe"
-      },
-      {
-        "from": "resources/video",
-        "to": "video"
-      },
       {
         "from": "dist/main/pi-thinking.js",
         "to": "pi-thinking.cjs"

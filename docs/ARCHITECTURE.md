@@ -1,6 +1,6 @@
 # Safina architecture
 
-Safina is a Windows desktop app built with Electron, React, TypeScript and Vite.
+Safina is a desktop app for macOS and Windows built with Electron, React, TypeScript and Vite.
 It runs the local `pi` CLI in the working directory selected for each chat.
 pi handles provider access. A remote provider can receive prompts and file contents.
 
@@ -77,15 +77,16 @@ Chat attachments and references are copied only when the user selects the action
 
 ## Runtime and controls
 
-- `PI_BIN` overrides CLI discovery. Otherwise Safina checks `PATH` and the Windows
-  fallback at `~/.pi/agent/bin/pi.cmd`.
+- `PI_BIN` overrides CLI discovery. Otherwise Safina checks `PATH`, then the login
+  shell PATH on macOS, then the platform fallback (`~/.pi/agent/bin/pi` on macOS,
+  `~/.pi/agent/bin/pi.cmd` on Windows).
 - `PI_CODING_AGENT_DIR` overrides the default `~/.pi/agent` directory.
   `PI_CODING_AGENT_SESSION_DIR` overrides the saved sessions directory.
 - `npm run dev` sets `PI_STUDIO_DEV=1` for Electron and loads the Vite renderer at
   `http://localhost:5273`. Packaged builds load `dist/renderer/index.html`.
 - The default send key is `Enter`. Use `Shift+Enter` for a new line. Settings can change
-  sending to `Ctrl+Enter` and the default action during a running turn.
-- `Ctrl+N` opens a new chat, `Ctrl+K` toggles chat search and `Ctrl+B` toggles the sidebar.
-  `Esc` dismisses open controls or stops a running reply.
+  sending to `⌘Enter` on macOS (`Ctrl+Enter` on Windows) and the default action during a running turn.
+- `⌘N` (`Ctrl+N`) opens a new chat, `⌘K` (`Ctrl+K`) toggles chat search and `⌘B` (`Ctrl+B`)
+  toggles the sidebar. `Esc` dismisses open controls or stops a running reply.
 
-See [Building Safina on Windows](BUILD.md) for tests and packaging.
+See [Building on Windows](BUILD.md) and [Building on macOS](BUILD-MACOS.md) for tests and packaging.

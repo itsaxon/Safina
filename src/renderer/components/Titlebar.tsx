@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { SessionMeta } from '@shared/types';
 import type { Dict } from '../i18n';
-import { basename } from '../utils';
+import { basename, modKey } from '../utils';
 
 type TitlebarProps = {
   session: SessionMeta | null;
@@ -136,7 +136,7 @@ const Titlebar = memo(function Titlebar({
             type="button"
             className="icon-btn"
             onClick={onToggleRail}
-            title={`${dict.showSidebar} (Ctrl+B)`}
+            title={`${dict.showSidebar} (${modKey('B')})`}
             aria-label={dict.showSidebar}
           >
             <PanelLeftOpen size={15} />

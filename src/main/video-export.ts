@@ -9,6 +9,13 @@ const sizes = { '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080] 
 const fps = 30;
 const samplesPerFrame = 48000 / fps;
 
+// ASS styles name one font, so pick the CJK family that ships with the platform.
+export function captionFontFor(platform: NodeJS.Platform): string {
+  return platform === 'darwin' ? 'PingFang SC' : 'Microsoft YaHei';
+}
+
+const captionFont = captionFontFor(process.platform);
+
 export type ExportInput = {
   /** Trusted executables supplied by the main process, never the renderer. */
   ffmpeg: string;
@@ -79,7 +86,7 @@ function captions(shots: Shot[], ratio: ExportInput['ratio'], ass: boolean): str
     rows.unshift('[Script Info]', 'ScriptType: v4.00+', 'PlayResX: ' + w, 'PlayResY: ' + h,
       'ScaledBorderAndShadow: yes', 'WrapStyle: 0', '', '[V4+ Styles]',
       'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-      'Style: Default,Microsoft YaHei,56,&H00FFFFFF,&H00FFFFFF,&H00101010,&H60000000,0,0,0,0,100,100,0,0,1,3,1,2,54,54,' + Math.round(h * .07) + ',1',
+      'Style: Default,' + captionFont + ',56,&H00FFFFFF,&H00FFFFFF,&H00101010,&H60000000,0,0,0,0,100,100,0,0,1,3,1,2,54,54,' + Math.round(h * .07) + ',1',
       '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text');
   }
   return '\uFEFF' + (rows.join('\n') + '\n').replace(/\n/g, '\r\n');

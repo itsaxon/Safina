@@ -1,4 +1,4 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -114,8 +114,23 @@ function quoteForCommandScript(value: string): string {
 }
 
 /**
- * Resolve pi in the documented order: PI_BIN, PATH, then the standard Windows
- * user install location.
+ * Standard install locations checked after PATH. The macOS installer places the
+ * CLI in the user's agent directory, and Homebrew users often keep it on a PATH
+ * that GUI-launched apps cannot see.
+ */
+export function piFallbackCandidates(platform: NodeJS.Platform, home: string): string[] {
+  if (platform === 'win32') return [path.join(home, '.pi', 'agent', 'bin', 'pi.cmd')];
+  return [
+    path.join(home, '.pi', 'agent', 'bin', 'pi'),
+    path.join(home, '.local', 'bin', 'pi'),
+    '/opt/homebrew/bin/pi',
+    '/usr/local/bin/pi',
+  ];
+}
+
+/**
+ * Resolve pi in the documented order: PI_BIN, PATH, then the platform's
+ * standard user install location.
  */
 export function resolvePiBinary(): string {
   const configured = nonEmptyString(process.env.PI_BIN);
@@ -124,11 +139,53 @@ export function resolvePiBinary(): string {
   const fromPath = findOnPath('pi');
   if (fromPath) return fromPath;
 
+  // A macOS app launched from Finder inherits a minimal PATH. Read the login
+  // shell once so pi installed through its script is still discovered.
+  ensureUserPath();
+  const fromUserPath = findOnPath('pi');
+  if (fromUserPath) return fromUserPath;
+
   const home = process.env.USERPROFILE || os.homedir();
-  const fallback = path.join(home, '.pi', 'agent', 'bin', 'pi.cmd');
-  if (isExecutableFile(fallback)) return fallback;
+  for (const candidate of piFallbackCandidates(process.platform, home)) {
+    if (isExecutableFile(candidate)) return candidate;
+  }
 
   throw new Error('Could not find the pi CLI. Set PI_BIN or install pi on PATH.');
+}
+
+let userPathLoaded = false;
+
+/**
+ * Prepend the login shell's PATH on macOS and Linux. Only runs once and only
+ * when a GUI launch cannot see the user's shell configuration.
+ */
+export function ensureUserPath(): void {
+  if (userPathLoaded) return;
+  userPathLoaded = true;
+  if (process.platform === 'win32') return;
+
+  const marker = '__SAFINA_PATH__';
+  const shell = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/sh');
+  let output: string;
+  try {
+    output = execFileSync(shell, ['-ilc', `printf '${marker}%s\\n' "$PATH"`], {
+      encoding: 'utf8',
+      timeout: 5_000,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return;
+  }
+
+  const line = output.split(/\r?\n/).reverse().find((row) => row.includes(marker));
+  if (!line) return;
+  const directories = line.slice(line.indexOf(marker) + marker.length)
+    .split(path.delimiter)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  if (!directories.length) return;
+  const inherited = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  process.env.PATH = [...new Set([...directories, ...inherited])].join(path.delimiter);
 }
 
 function resolveManagedNodeLaunch(
@@ -181,7 +238,8 @@ function spawnPiProcess(
   };
 
   // Fast path: bypass cmd.exe + pi-launcher.js double-spawn on Windows managed installs.
-  const direct = resolveManagedNodeLaunch(binaryPath);
+  // On macOS the managed `pi` script resolves its own Node runtime, so run it as-is.
+  const direct = process.platform === 'win32' ? resolveManagedNodeLaunch(binaryPath) : null;
   if (direct) {
     return spawn('node', [direct.cliPath, ...args], {
       ...common,

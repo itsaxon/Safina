@@ -330,7 +330,7 @@ async function verify() {
     await run("document.dispatchEvent(new KeyboardEvent('keydown',{key:',',code:'Comma',ctrlKey:true,bubbles:true,cancelable:true}))");
     await until("!!$('.modal-settings') && document.activeElement === $('.st-search input')");
     await run("$('#st-tab-shortcuts').click()");
-    await until("all('.st-row kbd').some(key => key.textContent === 'Ctrl+,')");
+    await until("all('.st-row kbd').some(key => ['Ctrl+,', '⌘,'].includes(key.textContent))");
     await run("$('#st-tab-appearance').click()");
     await until("!!$('[data-setting=language]')");
     await run("all('[data-setting=language] button')[1].click()");

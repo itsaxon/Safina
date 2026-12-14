@@ -1,6 +1,7 @@
 # Building Safina on Windows
 
 The [electron-builder](https://www.electron.build/) configuration creates two Windows x64 executables.
+macOS builds use the DMG target described in [BUILD-MACOS.md](BUILD-MACOS.md).
 
 | Artifact | File | Notes |
 |---|---|---|
@@ -50,6 +51,9 @@ node -e "require('esbuild').transformSync('const ok = 1')"
 ```powershell
 npm run dist
 ```
+
+`npm run dist` builds for the current platform; `npm run dist:win` is the explicit
+Windows command and is what CI uses.
 
 The build runs in two stages.
 

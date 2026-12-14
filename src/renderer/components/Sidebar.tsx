@@ -39,7 +39,7 @@ import type {
   StudioPage,
   SidebarSectionId,
 } from '../ui-types';
-import { basename, formatElapsed, formatSessionTime, normalizeCwdKey } from '../utils';
+import { basename, formatElapsed, formatSessionTime, modKey, normalizeCwdKey } from '../utils';
 
 const fold = (text: string) => text.normalize('NFKC').toLowerCase().replaceAll('\\', '/');
 const resultSelector = '.thread, .proj-row:not([aria-expanded]), .side-show-more';
@@ -787,7 +787,7 @@ const Sidebar = memo(function Sidebar({
               type="button"
               className={`icon-btn sm${searchOpen ? ' active' : ''}`}
               onClick={() => (visible ? onToggleSearch() : onShowSearch())}
-              title={`${dict.search} (Ctrl+K)`}
+              title={`${dict.search} (${modKey('K')})`}
               aria-label={dict.search}
               aria-expanded={searchOpen}
             >
@@ -797,7 +797,7 @@ const Sidebar = memo(function Sidebar({
               type="button"
               className="icon-btn sm rail-toggle-btn"
               onClick={onToggleRail}
-              title={`${dict.hideSidebar} (Ctrl+B)`}
+              title={`${dict.hideSidebar} (${modKey('B')})`}
               aria-label={dict.hideSidebar}
             >
               <PanelLeft size={17} />
@@ -1086,7 +1086,7 @@ const Sidebar = memo(function Sidebar({
                           aria-current={meta.active && navId !== 'more' ? 'page' : undefined}
                           onClick={meta.onClick}
                           aria-expanded={navId === 'more' ? moreExpanded : undefined}
-                          title={navId === 'newChat' ? `${meta.label} (Ctrl+N)` : meta.label}
+                          title={navId === 'newChat' ? `${meta.label} (${modKey('N')})` : meta.label}
                           data-tip={meta.label}
                         >
                           <span className="side-nav-ico">{meta.icon}</span>
