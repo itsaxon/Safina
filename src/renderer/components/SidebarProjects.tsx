@@ -204,7 +204,7 @@ export function SidebarProjects<T extends { id: string }>({
                         else expand({ collapsed: [...collapsed, key] });
                       }}>
                       <span className="proj-ico">
-                        {isCollapsed ? <Folder size={14} /> : <FolderOpen size={14} />}
+                        {isCollapsed ? <Folder size={16} /> : <FolderOpen size={16} />}
                         {move.draggable && <GripVertical size={14} />}
                       </span>
                       <span className="proj-name">{workspace.label}</span>
