@@ -2489,6 +2489,7 @@ export default function App() {
         onResetSidebarConfig={resetSidebarConfig}
         onRecentsFilterChange={setRecentsFilter}
         onNewChat={goNewChat}
+        onNewChatScoped={newInScope}
         onNewChatInProject={handleNewChatInProject}
         onToggleRail={toggleRail}
         onToggleSearch={toggleSearch}
@@ -2503,9 +2504,6 @@ export default function App() {
           session={page ? null : activeSession}
           pageTitle={page === 'video' ? dict.videoStudio : page === 'media' ? dict.mediaStudio : undefined}
           onReturnChat={page && page !== 'media' && page !== 'video' ? returnToChat : undefined}
-          onNewChat={newInScope}
-          onSearch={showSearch}
-          projectName={projectCwd ? basename(projectCwd) : undefined}
           railOpen={railOpen}
           rightSidebarOpen={rightSidebarVisible}
           dict={dict}

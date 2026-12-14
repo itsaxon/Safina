@@ -126,6 +126,7 @@ type SidebarProps = {
   onResetSidebarConfig(): void;
   onRecentsFilterChange(filter: RecentsFilter): void;
   onNewChat(): void;
+  onNewChatScoped(): void;
   onNewChatInProject(cwd: string): void;
   onToggleRail(): void;
   onToggleSearch(): void;
@@ -167,6 +168,7 @@ const Sidebar = memo(function Sidebar({
   onResetSidebarConfig,
   onRecentsFilterChange,
   onNewChat,
+  onNewChatScoped,
   onNewChatInProject,
   onToggleRail,
   onToggleSearch,
@@ -721,7 +723,7 @@ const Sidebar = memo(function Sidebar({
             className="side-brand-btn"
             onClick={() => {
               setCustomizeOpen(false);
-              onNewChat();
+              onNewChatScoped();
             }}
             title={dict.newSession}
             aria-label={`${dict.appName} · ${dict.newSession}`}

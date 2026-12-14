@@ -4,6 +4,38 @@ import type { SessionStats } from '@shared/types';
 import type { Dict } from '../i18n';
 import { formatCost, formatTokens } from '../utils';
 
+// One speed readout: live while streaming, then an eased glide to the average
+// of the finished run. Reduced motion slows the glide instead of removing it.
+function useSmoothedSpeed(live: number, target: number, running: boolean): number {
+  const [display, setDisplay] = useState(running ? live : target);
+  const current = useRef(display);
+  current.current = display;
+  useEffect(() => {
+    if (running) {
+      setDisplay(live);
+      return;
+    }
+    const from = current.current;
+    if (from === target) {
+      setDisplay(target);
+      return;
+    }
+    const slow = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = slow ? 1200 : 600;
+    const start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - k, 3);
+      setDisplay(Math.round(from + (target - from) * eased));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [running, live, target]);
+  return display;
+}
+
 function ContextRing({ percent }: { percent: number }) {
   const clamped = Math.max(0, Math.min(100, percent));
   const r = 5.5;
@@ -52,7 +84,6 @@ const UsageBar = memo(function UsageBar({
   stats,
   tokPerSec,
   avgTokPerSec,
-  totalCostAllSessions,
   running,
   dict,
   onCompact,
@@ -98,8 +129,8 @@ const UsageBar = memo(function UsageBar({
 
   const liveSpeed = running && tokPerSec && tokPerSec > 0 ? Math.round(tokPerSec) : null;
   const averageSpeed = Math.round(avgTokPerSec || stats?.avgTokPerSec || 0);
-  const displaySpeed = liveSpeed || averageSpeed || Math.round(tokPerSec || 0);
-  const speedLabel = liveSpeed ? dict.usageLiveSpeed : averageSpeed ? dict.usageAvgSpeed : dict.usageThroughput;
+  const displaySpeed = useSmoothedSpeed(liveSpeed ?? 0, averageSpeed, running);
+  const speedLabel = running ? dict.usageLiveSpeed : averageSpeed ? dict.usageAvgSpeed : dict.usageThroughput;
 
   if (!hasData) {
     return displaySpeed ? (
@@ -136,6 +167,7 @@ const UsageBar = memo(function UsageBar({
     `${dict.usageCacheHit} ${cacheHitPct !== null ? `${cacheHitPct}%` : '—'}`,
     ctxPct !== null && `${dict.usageContextWindow} ${ctxPct}%`,
     displaySpeed > 0 && `${speedLabel} ${displaySpeed} tok/s`,
+    `${dict.usageThisSession} ${formatCost(stats.cost)}`,
   ].filter(Boolean).join(' · ');
 
   return (
@@ -173,25 +205,10 @@ const UsageBar = memo(function UsageBar({
       </button>
       {open ? (
         <div className="usage-pop" id={panelId} role="dialog" aria-label={dict.usageTitle}>
-          <div className="pop-head">
-            <span className="pop-title">{dict.usageTitle}</span>
-            <span className="pop-sub num">{dict.usageTurnsSteps(turns, steps)}</span>
-          </div>
-
           {ctxWindow ? (
             <div className="ctx-box">
               <div className="ctx-row">
                 <span>{dict.usageContextWindow}</span>
-                <span className="num">
-                  <strong>{ctxTokens !== null ? formatTokens(ctxTokens) : '—'}</strong>
-                  {` / ${formatTokens(ctxWindow)}`}
-                  {ctxPct !== null ? ` · ${ctxPct}%` : ''}
-                </span>
-              </div>
-              <div className="ctx-foot">
-                <div className="ctx-bar">
-                  <div className={ctxBarClass} style={{ width: `${Math.min(100, ctxPct ?? 0)}%` }} />
-                </div>
                 <button
                   type="button"
                   className="compact-btn"
@@ -205,55 +222,46 @@ const UsageBar = memo(function UsageBar({
                   <span>{dict.usageCompactNow}</span>
                 </button>
               </div>
+              <div className="ctx-main">
+                <strong className="ctx-pct num">{ctxPct !== null ? `${ctxPct}%` : '—'}</strong>
+                <span className="ctx-tokens num">
+                  {ctxTokens !== null ? formatTokens(ctxTokens) : '—'} / {formatTokens(ctxWindow)}
+                </span>
+              </div>
+              <div className="ctx-bar">
+                <div className={ctxBarClass} style={{ width: `${Math.min(100, ctxPct ?? 0)}%` }} />
+                <i className="ctx-tick" aria-hidden="true" />
+              </div>
             </div>
           ) : null}
 
-          <div className="tok-grid num">
-            <div className="tok-cell">
+          <div className="tok-rows num">
+            <div className="tok-row">
+              <span className="k">{dict.usageTotalTokens}</span>
+              <span className="v">{total} <span className="unit">tokens</span></span>
+            </div>
+            <div className="tok-row">
               <span className="k">{dict.usageInput}</span>
               <span className="v">{formatTokens(stats.tokens.input)}</span>
             </div>
-            <div className="tok-cell">
+            <div className="tok-row">
               <span className="k">{dict.usageOutput}</span>
               <span className="v">{formatTokens(stats.tokens.output)}</span>
             </div>
-            <div className="tok-cell">
+            <div className="tok-row">
               <span className="k">{dict.usageCacheRead}</span>
               <span className="v">
-                {formatTokens(stats.tokens.cacheRead)}
                 {cacheHitPct !== null && stats.tokens.cacheRead > 0 ? (
-                  <span className="sub">{cacheHitPct}%</span>
+                  <span className="hit-pill">{cacheHitPct}%</span>
                 ) : null}
+                {formatTokens(stats.tokens.cacheRead)}
               </span>
-            </div>
-            <div className="tok-cell">
-              <span className="k">{dict.usageCacheWrite}</span>
-              <span className="v">{formatTokens(stats.tokens.cacheWrite)}</span>
             </div>
           </div>
 
           <div className="pop-foot num">
-            <span>{dict.usageTotalTokens} <strong>{total}</strong></span>
-            {displaySpeed > 0 && (
-              <span>
-                {speedLabel} <strong>{displaySpeed} tok/s</strong>
-                {liveSpeed && averageSpeed > 0 && averageSpeed !== displaySpeed ? (
-                  <>
-                    {' · '}
-                    {dict.usageAvgSpeed} <strong>{averageSpeed} tok/s</strong>
-                  </>
-                ) : null}
-              </span>
-            )}
-            <span>
-              {dict.usageThisSession} <strong>{formatCost(stats.cost)}</strong>
-              {totalCostAllSessions > stats.cost ? (
-                <>
-                  {' · '}
-                  {dict.usageAllSessions} <strong>{formatCost(totalCostAllSessions)}</strong>
-                </>
-              ) : null}
-            </span>
+            <span>{dict.usageTurnsSteps(turns, steps)}</span>
+            {displaySpeed > 0 && <span>{displaySpeed} tok/s</span>}
           </div>
         </div>
       ) : null}

@@ -245,9 +245,9 @@ async function verify() {
     await click('.proj-row');
     await until("$('.proj-row.has-active')?.ariaExpanded === 'false'");
     await click('.side-head-tools button:last-child');
-    await until("$('.app.rail-collapsed') && !$('.side-wrap').inert && $('.tb-search') && !!$('.side-nav-row')");
-    await click('.tb-search');
-    await until("!$('.side-wrap').inert && document.activeElement.matches('.side-search input')");
+    await until("$('.app.rail-collapsed') && !$('.side-wrap').inert && !!$('.side-nav-row') && !$('.tb-search')");
+    await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }))");
+    await until("!$('.app.rail-collapsed') && document.activeElement.matches('.side-search input')");
     await page.insertText('设计规范');
     await until("all('.thread').length === 1");
     await run("press('ArrowDown')");

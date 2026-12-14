@@ -323,8 +323,8 @@ async function verify(dark) {
     assert.deepEqual(await run("all('.usage-trigger > span').map(el => el.innerText)"), ['0%', '1%', '75 tok/s']);
     await run("$('.usage-trigger').click()");
     await until("$('.usage-pop') !== null");
-    assert.ok(await run("$('.usage-pop').innerText.includes('$0.0010') && $('.usage-pop').innerText.includes('1.3k')"));
-    assert.equal(await run("$('.ctx-foot').innerText.trim()"), '立即压缩');
+    assert.ok(await run("$('.usage-pop').innerText.includes('1.3k') && $('.usage-pop').innerText.includes('tokens')"));
+    assert.equal(await run("$('.ctx-box .compact-btn').innerText.trim()"), '压缩');
     await snap(dark ? 'usage-dark' : 'usage');
     await run("$('.usage-pop .compact-btn').focus(); press('Escape')");
     await until("!$('.usage-pop') && document.activeElement === $('.usage-trigger')");
@@ -360,8 +360,8 @@ async function verify(dark) {
         await run("openChat('" + title + "')");
         await until("$('.tb-title')?.textContent.includes('" + title + "')");
         await run("press('b', {ctrlKey:true})");
-        await until("$('.tb-new')");
-        await run("$('.tb-new').click()");
+        await until("$('.app.rail-collapsed') && $('.side-brand-btn')");
+        await run("$('.side-brand-btn').click()");
         await until("$('.home-scope')?.textContent.includes('" + scope + "')");
         if (scope === 'pi-studio') await snap('collapsed');
         await run("$('.tb-left-chrome button').click()");
