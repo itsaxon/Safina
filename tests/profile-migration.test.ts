@@ -13,34 +13,47 @@ function fixture(t: TestContext) {
   return { appData, current: path.join(appData, 'Safine') };
 }
 
-test('moves the legacy Safina profile into the Safine directory', (t) => {
+test('migrates app data even when Electron already created runtime folders', (t) => {
   const { appData, current } = fixture(t);
   const legacy = path.join(appData, 'Safina');
   fs.mkdirSync(path.join(legacy, 'image-studio'), { recursive: true });
   fs.writeFileSync(path.join(legacy, 'tasks.json'), '{"version":1,"tasks":[]}');
   fs.writeFileSync(path.join(legacy, 'image-studio', 'ark.enc'), 'secret');
+  fs.writeFileSync(path.join(legacy, 'Local State'), 'old chromium state');
+  fs.mkdirSync(path.join(current, 'Crashpad'), { recursive: true });
+  fs.writeFileSync(path.join(current, 'Crashpad', 'settings.dat'), 'runtime');
 
   assert.equal(migrateLegacyProfile({ appDataDir: appData, userDataDir: current }), legacy);
-  assert.equal(fs.existsSync(legacy), false, 'the old profile is moved, not duplicated');
   assert.equal(fs.readFileSync(path.join(current, 'tasks.json'), 'utf8'), '{"version":1,"tasks":[]}');
   assert.equal(fs.readFileSync(path.join(current, 'image-studio', 'ark.enc'), 'utf8'), 'secret');
+  assert.equal(fs.readFileSync(path.join(current, 'Crashpad', 'settings.dat'), 'utf8'), 'runtime');
+  assert.equal(fs.existsSync(path.join(current, 'Local State')), false, 'Chromium state is not merged');
+  // Entries that were renamed are no longer in the legacy folder; it can stay.
+  assert.equal(fs.existsSync(path.join(legacy, 'tasks.json')), false);
 });
 
-test('replaces an empty current profile but never overwrites existing data', (t) => {
+test('never overwrites existing Safine data or merges into an initialized profile', (t) => {
   const { appData, current } = fixture(t);
   fs.mkdirSync(path.join(appData, 'Safina'));
-  fs.writeFileSync(path.join(appData, 'Safina', 'marker'), 'old');
-  fs.mkdirSync(current);
-  assert.equal(migrateLegacyProfile({ appDataDir: appData, userDataDir: current }), path.join(appData, 'Safina'));
-  assert.equal(fs.readFileSync(path.join(current, 'marker'), 'utf8'), 'old');
-
-  fs.writeFileSync(path.join(current, 'keep'), 'new');
+  fs.writeFileSync(path.join(appData, 'Safina', 'tasks.json'), 'old');
+  fs.writeFileSync(path.join(appData, 'Safina', 'stray'), 'old');
+  fs.mkdirSync(current, { recursive: true });
+  fs.writeFileSync(path.join(current, 'tasks.json'), 'new');
   assert.equal(migrateLegacyProfile({ appDataDir: appData, userDataDir: current }), undefined);
-  assert.equal(fs.readFileSync(path.join(current, 'keep'), 'utf8'), 'new');
+  assert.equal(fs.readFileSync(path.join(current, 'tasks.json'), 'utf8'), 'new');
+  assert.equal(fs.existsSync(path.join(current, 'stray')), false);
+
+  const { appData: app2, current: cur2 } = fixture(t);
+  fs.mkdirSync(path.join(app2, 'Safina'));
+  fs.writeFileSync(path.join(app2, 'Safina', 'tasks.json'), 'old');
+  fs.mkdirSync(path.join(cur2, 'video-studio'), { recursive: true });
+  assert.equal(migrateLegacyProfile({ appDataDir: app2, userDataDir: cur2 }), undefined);
+  assert.equal(fs.existsSync(path.join(cur2, 'tasks.json')), false);
 });
 
 test('does nothing when no legacy profile exists', (t) => {
   const { appData, current } = fixture(t);
   assert.equal(migrateLegacyProfile({ appDataDir: appData, userDataDir: current }), undefined);
-  assert.equal(fs.existsSync(current), false);
+  assert.equal(fs.existsSync(current), true);
+  assert.deepEqual(fs.readdirSync(current), []);
 });

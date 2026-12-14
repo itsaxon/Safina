@@ -102,10 +102,12 @@ change to those private-to-pi shapes must be covered by the contract tests.
 | Video studio | `<userData>/video-studio/` |
 | Keys | encrypted `*.enc` files in the relevant profile folder, or environment variables |
 
-`src/main/profile-migration.ts` moves a pre-rename profile directory into the current
-`userData` location before any subsystem reads credentials, tasks or studio projects. An
-existing non-empty current profile always wins. Encrypted model thinking helpers and
-protocol schemes use the Safine names only.
+`src/main/profile-migration.ts` moves task, image/video studio and encrypted-key entries
+from a pre-rename profile into the current `userData` location before any subsystem reads
+them. Electron may create runtime folders such as Crashpad before the main script runs,
+so migration checks for Safine data entries rather than directory emptiness. Existing
+Safine data or an already-initialized profile wins; nothing is overwritten. Encrypted
+model thinking helpers and protocol schemes use the Safine names only.
 
 ## Source map
 
