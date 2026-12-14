@@ -1,156 +1,151 @@
-# Building Safina on Windows
+# Building Safine on Windows
 
-The [electron-builder](https://www.electron.build/) configuration creates two Windows x64 executables.
-macOS builds use the DMG target described in [BUILD-MACOS.md](BUILD-MACOS.md).
+Safine uses [electron-builder](https://www.electron.build/) to create Windows x64
+installers and a portable executable. macOS builds use the DMG targets described in
+[BUILD-MACOS.md](BUILD-MACOS.md).
 
 | Artifact | File | Notes |
 |---|---|---|
-| NSIS installer | `release/Safina-Setup-<version>.exe` | Per-user install, choose the folder, uninstall entry |
-| Portable | `release/Safina-Portable-<version>.exe` | Single self-extracting `.exe`, no install |
+| NSIS installer | `release/Safine-Setup-<version>.exe` | Per-user install, choose the folder, uninstall entry |
+| Portable | `release/Safine-Portable-<version>.exe` | Single self-extracting `.exe`, no install |
+| Unpacked app | `release/win-unpacked/Safine.exe` | Created by `npm run pack` |
 
-The default builds are unsigned. Windows may display a SmartScreen warning.
+Builds are unsigned by default. Windows may show a SmartScreen warning.
 
 ## Prerequisites
 
 - Windows 10 or 11, x64.
-- **Node.js 20 or newer** (CI uses Node 20). `node --version` and `npm --version` should work.
-- A configured [pi CLI](https://pi.dev) to use the app. Verify `pi --version` in a new terminal
-  or set `PI_BIN` to the executable path. Packaging works without pi.
-- Internet access for the initial dependency, Electron and packaging-tool downloads.
+- **Node.js 22.12 or newer** (CI uses Node 22.19). `node --version` and `npm --version`
+  should work.
+- A configured [pi CLI](https://pi.dev) to use the app. Verify `pi --version` in a new
+  terminal or set `PI_BIN` to the executable path. Packaging does not need pi.
+- Internet access for dependencies, the Electron binary and packaging tools.
 
 ## Install dependencies and run checks
 
-Run these commands from the repository root.
+Run these commands from the repository root. The lockfile is `package-lock.json`; use npm.
 
 ```powershell
 npm ci
+node scripts/ensure-electron.cjs
+npm run verify:release-version
+npm run lint
 npm run typecheck
 npm test
 npm run test:ui
 ```
 
-`npm run dev` compiles the main process and preload bridge, starts Vite on port 5273
+`npm run dev` compiles the main process and bundled preload, starts Vite on port 5273
 and opens Electron. Renderer changes reload automatically. Restart the command after
-changing the main process or preload bridge. `npm start` builds and runs the local app
-with the bundled renderer.
+changing `src/main` or `src/preload`. `npm start` builds and runs the local app with the
+bundled renderer. The UI suite needs FFmpeg on `PATH` for its video fixtures; the
+`@ffmpeg-installer/win32-x64` optional dependency already provides it.
 
 ### Missing Electron or esbuild binaries
 
-When npm skips install scripts, `node_modules/electron/dist/electron.exe` or the esbuild
-binary may be missing. The release workflow uses the packages' own installers.
+npm can skip install scripts through policy or cache settings. The repository allowlists
+Electron 45's install script and exposes a presence check with a clear error:
 
 ```powershell
-node node_modules/electron/install.js
-Test-Path node_modules/electron/dist/electron.exe
-node node_modules/esbuild/install.js
-node -e "require('esbuild').transformSync('const ok = 1')"
+node scripts/ensure-electron.cjs
 ```
+
+If Electron is still missing, run `node node_modules/electron/install.js` and check that
+`node_modules/electron/path.txt` exists. esbuild was replaced by Vite 8's Rolldown
+pipeline and is no longer a direct dependency.
 
 ## Build the installers
 
 ```powershell
-npm run dist
+npm run dist:win
 ```
 
-`npm run dist` builds for the current platform; `npm run dist:win` is the explicit
-Windows command and is what CI uses.
+The build runs in three stages:
 
-The build runs in two stages.
-
-1. `npm run build` → Vite bundles the renderer into `dist/renderer/`, `tsc` compiles the main
-   process, preload and shared types into `dist/main/`, `dist/preload/`, `dist/shared/`.
-2. `electron-builder --win` → packages NSIS and portable targets for x64 using the `build`
-   block in `package.json`. The `build/after-pack.cjs` hook embeds the icon and version in
-   `Safina.exe` when `rcedit-x64.exe` is available in the electron-builder cache.
+1. `npm run build`: Vite bundles the renderer into `dist/renderer/` (with the production
+   Content-Security-Policy injected), `tsc` compiles main/preload/shared into `dist/`, and
+   `vite build --config vite.preload.config.mts` emits the single-file sandboxed preload
+   at `dist/preload/index.js`.
+2. `electron-builder --win --publish never`: packages NSIS and portable targets for x64
+   using the `build` block in `package.json`. The `build/after-pack.cjs` hook embeds the
+   icon and version in `Safine.exe` when `rcedit-x64.exe` is available in the
+   electron-builder cache.
+3. `--publish never` keeps builds local. Only the Release workflow uploads assets, so a
+   local or tag build cannot fail for a missing GitHub token or publish twice.
 
 The desktop build copies the application code and licensed resources under
 `resources/real-media` separately from the application archive. The image creation module
-does not need an external Node process, a web server or the original project folder.
-Do not add a local image library, API keys, provider overrides or output caches to
-the packaged resource list.
+does not need an external Node process, a web server or the original project folder. Do
+not add a local image library, API keys, provider overrides or output caches to the
+packaged resource list.
 
-The output directory includes the following files for version 0.2.1.
+For version 0.4.0 the output directory includes:
 
 ```text
 release/
-  Safina-Setup-0.2.1.exe        NSIS installer
-  Safina-Portable-0.2.1.exe     portable exe
-  latest.yml                    update metadata
+  Safine-Setup-0.4.0.exe        NSIS installer
+  Safine-Portable-0.4.0.exe     portable exe
   *.blockmap                    differential-update blocks
   win-unpacked/                 unpacked app used by the packagers
 ```
 
-Git ignores `release/`. Set the version in `package.json` before tagging.
+Git ignores `release/`. Update `package.json` and `package-lock.json` together (for
+example with `npm version --no-git-tag-version`), update the heading of
+`docs/SAFINE-ZH.md`, then tag `v0.4.0`. `npm run verify:release-version` checks all of
+these before anything is built.
 
-For a quick test, build just the unpacked app.
+For a quick local test, build only the unpacked app:
 
 ```powershell
 npm run pack
-& .\release\win-unpacked\Safina.exe
+& .\release\win-unpacked\Safine.exe
 ```
 
-## Sanity-check the build
-
-The PowerShell checker reads the expected filenames and version from `package.json` and
-checks that both executables are at least 40 MB. It launches the portable build, waits for
-the packaged renderer URL on the local debugging port and stops the process tree it started.
-Its Electron profile and pi session paths are under `.test-build/`.
-
-```powershell
-# Check the current version and launch the portable build
-.\scripts\verify-build.ps1
-
-# Exercise the packaged dashboard, schedule, provider list and gallery (Node 22.4+)
-pwsh -NoProfile -File scripts/verify-build.ps1 -CheckRenderer -ReleaseDir release/production -TimeoutSeconds 90
-
-# Check the filenames and sizes without launching anything
-.\scripts\verify-build.ps1 -ArtifactsOnly
-
-# Select another debugging port or allow more startup time
-.\scripts\verify-build.ps1 -Port 9555 -TimeoutSeconds 90
-
-# Test only the unpacked app after npm run pack
-.\scripts\verify-build.ps1 -PortablePath "release/win-unpacked/Safina.exe"
-```
-
-For a manual check, launch the installer or portable build and open a chat in a test folder.
-If Safina cannot find pi, check the `PATH` or `PI_BIN` available to the process that launched it.
-Explorer and an already open terminal may have different environment variables.
+`npm run verify:release-artifacts -- --platform win` checks that both expected
+executables exist and are at least 40 MB.
 
 ## CI
 
 ### Landing page
 
-`.github/workflows/pages.yml` publishes `site/` to GitHub Pages on every push to `main` (and on
-manual dispatch). The URL is **https://itsaxon.github.io/pi-studio/**.
+`.github/workflows/pages.yml` publishes `site/` to GitHub Pages on every push to `main`
+(and on manual dispatch). The URL is **https://itsaxon.github.io/Safine/**.
 
-Select **GitHub Actions** under **Settings → Pages → Build and deployment** if the workflow
-cannot enable Pages automatically.
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes to `main`, pull requests and manual dispatch:
+
+- **Checks** on Ubuntu: Node 22.19, `npm ci`, Electron presence, release metadata check,
+  oxlint, typecheck and `npm test`.
+- **UI** on macOS: installs FFmpeg when missing, builds, and runs `npm run test:ui` —
+  the sandboxed preload smoke test and the Electron renderer regression suite.
 
 ### Release
 
-`.github/workflows/release.yml` runs when a `v*` tag is pushed. The workflow uses
-`windows-latest`, Node 20 and `npm ci`. It runs the Electron and esbuild install scripts,
-builds with `npm run dist`, checks that both executables are at least 40 MB, then attaches
-`release/*.exe` and `release/latest*.yml` to the GitHub Release for the tag.
+`.github/workflows/release.yml` runs when a `v*` tag is pushed. It first verifies that
+the tag matches `package.json`, `package-lock.json` and the Chinese manual heading, then
+builds in parallel:
 
-The workflow assumes the following.
+- **Windows** (`windows-latest`): Node 22.19, `npm ci`, typecheck, unit tests,
+  `npm run dist:win`, and `verify-release-artifacts --platform win`.
+- **macOS** (`macos-latest`): Node 22.19, `npm ci`, typecheck, unit tests,
+  `npm run dist:mac:both`, and `verify-release-artifacts --platform mac`.
+- **Publish** (Ubuntu): downloads both artifact sets and creates or updates the GitHub
+  Release with the installers, portable exe and both DMGs.
 
-- The tag version matches `package.json` (`v0.2.1` → `0.2.1`). The package version controls
-  the output filenames.
-- `GITHUB_TOKEN` may create releases. In **Settings → Actions → General → Workflow permissions**,
-  choose **Read and write permissions** if the repository or organization default is read-only.
-- The runner can download electron-builder's cached tools (NSIS, winCodeSign). These downloads
-  occasionally time out. Retry the job if needed.
-- The default workflow builds unsigned executables without signing secrets.
+The workflow assumes the tag version matches `package.json` (`v0.4.0` → `0.4.0`).
+`GITHUB_TOKEN` only needs the workflow's `contents: write` permission; no personal token
+or signing secret is required. The runner can download electron-builder's cached tools
+(NSIS, winCodeSign); retry the job if those downloads time out. The default workflow
+builds unsigned executables.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| `Electron failed to install correctly` | Check `node_modules/electron/dist/electron.exe` and `node_modules/electron/path.txt` |
-| Missing Electron or esbuild binary | Follow the installer steps above |
+| `Electron failed to install correctly` | Check `node_modules/electron/dist/electron.exe`, run `node scripts/ensure-electron.cjs`, then `npm ci` again if needed |
+| Missing Electron or esbuild binary | Run `node node_modules/electron/install.js`; esbuild is no longer required directly |
 | `EPERM` / `EBUSY` while packaging | Close any running copy of the unpacked build before retrying |
 | electron-builder download timeout | Retry the build after checking the network connection |
-| `verify-build.ps1` times out | Run the portable executable manually and check that the chosen port is free |
 | Blank window | Check for `dist/renderer/index.html` and run `npm run test:ui` |
+| UI video tests fail finding ffmpeg | Ensure `ffmpeg` is on `PATH` (the optional Windows FFmpeg package normally provides it) |

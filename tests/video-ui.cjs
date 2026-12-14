@@ -7,15 +7,15 @@ const { mkdirSync, mkdtempSync, readFileSync, writeFileSync } = require('node:fs
 const { join, resolve } = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
 
-const out = resolve(process.env.SAFINA_TEST_VIDEO_OUT || '.test-build/ui');
-const renderer = resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html');
+const out = resolve(process.env.SAFINE_TEST_VIDEO_OUT || '.test-build/ui');
+const renderer = resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html');
 mkdirSync(out, { recursive: true });
 const profile = mkdtempSync(join(out, 'video-test-'));
 app.setPath('userData', profile);
 app.disableHardwareAcceleration();
 app.on('window-all-closed', () => {});
 protocol.registerSchemesAsPrivileged([{
-  scheme: 'safina-video', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true },
+  scheme: 'safine-video', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true },
 }]);
 
 function helpers() {
@@ -61,8 +61,11 @@ function movie(still, landscape) {
   const name = landscape ? 'landscape' : 'portrait';
   const source = join(profile, name + '.png');
   const file = join(profile, name + '.webm');
+  const ffmpeg = process.env.FFMPEG_PATH || (process.platform === 'win32'
+    ? resolve('node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe')
+    : 'ffmpeg');
   writeFileSync(source, still);
-  execFileSync(resolve('node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe'), [
+  execFileSync(ffmpeg, [
     '-nostdin', '-v', 'error', '-loop', '1', '-framerate', '8', '-i', source, '-t', '5',
     '-vf', landscape ? 'scale=576:324' : 'scale=324:576', '-c:v', 'libvpx', '-b:v', '450k', '-pix_fmt', 'yuv420p', '-threads', '2', file,
   ], { windowsHide: true, timeout: 20000 });
@@ -83,7 +86,7 @@ async function verify(en) {
   let png, webm;
   page.session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
     (_, callback) => { errors.push('Unexpected network request'); callback({ cancel: true }); });
-  page.session.protocol.handle('safina-video', request => {
+  page.session.protocol.handle('safine-video', request => {
     const url = new URL(request.url);
     const video = url.pathname.endsWith('.webm');
     const data = video ? webm : png;
@@ -99,7 +102,7 @@ async function verify(en) {
     if (range) headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + data.length;
     return new Response(data.subarray(start, end + 1), { status: range ? 206 : 200, headers });
   });
-  page.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
+  page.on('console-message', (event) => { if (event.level === 'error') errors.push(event.message); });
   const run = script => page.executeJavaScript(script);
   const until = async expression => {
     for (let i = 0; i < 150; i++) {
@@ -311,7 +314,7 @@ async function verify(en) {
     await until("$('#st-tab-videos')?.ariaSelected === 'true' && $('[name=defaultVideoModel]')");
     await dropdown('defaultVideoModel', 'wan');
     await fill('.st-instructions-area', en ? 'Keep the horizon low.' : '保留清晰的海平线。');
-    await until("localStorage.getItem('safina:video-provider') === 'wan' && localStorage.getItem('safina:writer:plan')");
+    await until("localStorage.getItem('safine:video-provider') === 'wan' && localStorage.getItem('safine:writer:plan')");
     await snap(en ? 'settings-dark' : 'settings');
     await click('.st-close');
     await until("!$('.modal-settings')");
@@ -326,7 +329,7 @@ async function verify(en) {
     await until("$('[name=script]')?.value.length > 20");
     assert.deepEqual(await run('lib()'), saved, 'Reopening a saved project must not discard edits');
     assert.equal(await run('jobs().length'), count, 'Reloading must not repeat completed jobs');
-    assert.equal(await run("localStorage.getItem('safina:video-provider')"), 'wan');
+    assert.equal(await run("localStorage.getItem('safine:video-provider')"), 'wan');
     if (!en) await step('edit');
     win.setContentSize(960, 640);
     // Windows scales the frame and viewport separately at fractional DPI.

@@ -1,27 +1,62 @@
-# Safina architecture
+# Safine architecture
 
-Safina is a desktop app for macOS and Windows built with Electron, React, TypeScript and Vite.
-It runs the local `pi` CLI in the working directory selected for each chat.
-pi handles provider access. A remote provider can receive prompts and file contents.
+Safine is a macOS and Windows desktop workbench and local creation studio for the
+[pi coding agent](https://github.com/earendil-works/pi). It is built with Electron 45,
+React 19, TypeScript 7 and Vite 8. It runs the local `pi` CLI in the folder chosen for
+each chat; pi remains responsible for provider access and credentials. A remote provider
+can receive prompts, attachments and file contents.
+
+## Processes and trust boundaries
+
+- **Renderer** (`src/renderer/`): React UI loaded from `dist/renderer/index.html` (or the
+  Vite dev server). The BrowserWindow runs with `contextIsolation: true`,
+  `nodeIntegration: false` and `sandbox: true`. It cannot navigate away from the app;
+  window-open requests are denied and external links open through `shell.openExternal`
+  only for http(s) URLs.
+- **Preload** (`src/preload/`): `window.pi` bridge built into one CommonJS file by
+  `vite.preload.config.mts`. It only requires Electron and runs inside the sandbox.
+- **Main process** (`src/main/`): windows, IPC handlers, pi RPC processes, task scheduler,
+  persistence and the private studio protocols.
+- **Image studio frames** (`resources/real-media/`): served from
+  `safine-media://studio` in sandboxed iframes (`allow-same-origin allow-scripts
+  allow-downloads`), with no preload bridge. Their IndexedDB data lives on that origin.
+- **Video files** are streamed over the private `safine-video://library/` protocol.
+- **Typed IPC**: channels live in `src/shared/types.ts`, `src/shared/tasks.ts` and
+  `src/shared/video.ts`. Every handler rejects calls that do not come from the main frame
+  of a desktop window. The renderer gets a Content-Security-Policy at build time
+  (`vite.config.ts`) that blocks remote scripts, frames and connections; media and
+  document frames must use the private protocols or local/data/blob sources.
+
+The image-studio frame's HTML/SVG preview remains an explicit exception to the main
+window's CSP: generated HTML previews run in a sandboxed `srcdoc` iframe, so the main
+policy allows inline scripts but still blocks network-loaded scripts.
 
 ## How a message travels
 
 1. The React renderer calls `window.pi` through the preload bridge. Electron's main
    process handles the IPC request and finds or starts the chat's pi process.
-2. `PiRpc` sends JSON objects over stdin, one per line. It reads responses and events
-   from stdout and matches command responses by request ID.
-3. `SessionManager` turns pi events into transcript items, status updates and deltas.
+2. `PiRpc` (`src/main/pi-rpc.ts`) sends JSON objects over stdin, one per line. It reads
+   responses and events from stdout and matches command responses by request ID.
+3. `SessionManager` (`src/main/session-manager.ts`) turns pi events into transcript items,
+   status updates and deltas; pure parsing helpers live in `src/main/session-utils.ts`.
    The renderer batches text and thinking deltas per animation frame.
 4. Each user message starts a new turn. The renderer groups the turn's assistant text,
-   thinking and tool results for display. The raw items keep their sequence numbers
-   and saved entry IDs for editing and branching.
-5. `agent_settled` ends an active run. A prompt handled directly by a command can
-   return a `handled` disposition without starting an agent turn.
+   thinking and tool results for display. Raw items keep sequence numbers and saved entry
+   IDs for editing and branching.
+5. `agent_settled` ends an active run. A prompt handled directly by a command can return
+   a `handled` disposition without starting an agent turn.
 
-Chats use a long-lived `pi --mode rpc` process. Saved chats can be read from disk
-before resuming a process. Safina can also prepare idle processes for selected folders.
-Title and follow-up suggestions use separate `pi --print` requests with tools and
-session persistence disabled.
+Chats use a long-lived `pi --mode rpc` process. Saved chats are read from disk before a
+process is resumed. Safine can prepare idle processes for selected folders. Titles and
+follow-up suggestions use separate `pi --print` requests with tools and session
+persistence disabled.
+
+## pi integration
+
+See [PI-INTEGRATION.md](PI-INTEGRATION.md). In short, Safine uses pi's documented RPC mode,
+ephemeral print mode, session/settings files under the pi agent directory, and a small
+`--extension` that corrects a few model thinking-level descriptors at session start. Any
+change to those private-to-pi shapes must be covered by the contract tests.
 
 ## RPC commands
 
@@ -34,59 +69,94 @@ session persistence disabled.
 | Run a shell command or compact context | `bash`, `compact` |
 | Respond to an extension or export HTML | `extension_ui_response`, `export_html` |
 
-## Desktop tools
+## Desktop tools, tasks and creation studio
 
-The right workspace groups recent tool calls and sources, alongside tabs for file
-previews, project changes, and generated content. File previews validate the real
-path against the selected root, including any directory junctions, then enforce size
-limits of 512 KiB for text and 8 MiB for images. HTTP and HTTPS links open externally.
+- **Workspace** (`src/main/workspace-tools.ts`): file discovery, read-only previews and
+  Git changes. File previews validate the real path against the selected root, including
+  directory junctions, and enforce limits of 512 KiB for text and 8 MiB for images.
+- **Task board and schedules** (`src/main/tasks.ts`): one scheduler per profile. Changes
+  to `tasks.json` are serialized and committed by writing a temporary file and replacing
+  the old version. Claiming a scheduled run advances the next due time in the same write.
+  A missed recurring schedule runs once at startup; an interrupted run stays interrupted.
+  Scheduled jobs create ordinary pi chats, do not auto-approve extensions, time out after
+  30 minutes and allow up to three concurrent runs.
+- **Image studio** (`src/main/media.ts`, `resources/real-media/`): a private Electron
+  protocol routes assets and the REAL MEDIA API without a listening socket. Built-in
+  credentials come from Electron `safeStorage` or the environment. Imported galleries
+  contribute JSON data and supported local images; code and provider settings in the
+  chosen folder are never executed or copied. Originals, the gallery and optional provider
+  configuration live in the profile's `image-studio` folder.
+- **Video studio** (`src/main/video.ts`, `video-*.ts`): JSON projects and an opaque-ID
+  media library under the profile's `video-studio` folder. Provider adapters poll remote
+  video jobs; local export runs FFmpeg/FFprobe as separate executables with argument arrays
+  (never a shell). Windows builds bundle those binaries; macOS uses system binaries.
 
-One desktop instance per profile owns the task scheduler. The main process serializes
-changes to `tasks.json`, writing a temporary file and replacing the old version.
-Claiming a scheduled run advances the next due time in the same write. A missed
-recurring schedule runs once at startup. An interrupted run stays marked interrupted.
-Scheduled jobs create ordinary pi chats and wait for the turn to settle. They do not
-auto-approve extensions, and they time out after 30 minutes.
+## Storage and profile migration
 
-The studio uses sandboxed frames on `safina-media://studio`. A private Electron
-protocol routes a fixed list of assets and the REAL MEDIA API without a listening
-socket. The main process reads built-in credentials from Electron safeStorage or the
-existing environment. Imported galleries contribute JSON data and supported local
-images. Code and provider settings in the chosen folder are never executed or copied.
-The app keeps image originals, its own gallery and optional provider configuration
-in the profile's `image-studio` directory. IndexedDB stores the history index.
-Chat attachments and references are copied only when the user selects the action.
+| Data | Location |
+|---|---|
+| pi sessions, settings and instructions | pi agent directory (`PI_CODING_AGENT_DIR`, default `~/.pi/agent`) |
+| Safine profile (task board, Chromium state) | Electron `userData` (`Safine` directory) |
+| Task board | `<userData>/tasks.json` |
+| Image studio | `<userData>/image-studio/` |
+| Video studio | `<userData>/video-studio/` |
+| Keys | encrypted `*.enc` files in the relevant profile folder, or environment variables |
+
+`src/main/profile-migration.ts` moves a pre-rename profile directory into the current
+`userData` location before any subsystem reads credentials, tasks or studio projects. An
+existing non-empty current profile always wins. Encrypted model thinking helpers and
+protocol schemes use the Safine names only.
 
 ## Source map
 
 | Path | Responsibility |
 |---|---|
-| `src/main/index.ts` | Electron windows, application lifecycle and IPC handlers |
+| `src/main/index.ts` | Electron windows, lifecycle, validated IPC handlers |
+| `src/main/profile-migration.ts` | One-time legacy profile directory move |
+| `src/main/pi-rpc.ts`, `src/main/session-utils.ts` | pi process launch, RPC traffic, parsing helpers |
+| `src/main/session-manager.ts`, `src/main/session-store.ts` | Session state machine, saved sessions, branches and usage |
 | `src/main/tasks.ts`, `src/shared/tasks.ts`, `src/preload/tasks.ts` | Task scheduler, persistence and IPC |
-| `src/main/media.ts`, `resources/real-media/` | Isolated image creation and gallery pages, local import and provider adapters |
+| `src/main/media.ts`, `resources/real-media/` | Isolated image creation and gallery, imports and provider adapters |
+| `src/main/video*.ts`, `src/shared/video.ts`, `src/preload/video.ts` | Video projects, providers, library and FFmpeg export |
 | `src/main/workspace-tools.ts` | File discovery, read-only preview and Git changes |
-| `src/main/pi-rpc.ts` | Find the CLI, launch child processes and handle RPC traffic |
-| `src/main/session-manager.ts` | Manage active sessions, queue state, event processing and branches |
-| `src/main/session-store.ts` | Read pi settings, saved sessions, branch history and usage |
-| `src/main/ai-helper.ts` | Generate chat titles and suggested follow-ups |
+| `src/main/key-store.ts`, `src/main/text-credentials.ts` | Encrypted credentials and pi environment injection |
+| `src/main/packages.ts` | pi package catalog and install/remove/update helpers |
+| `src/main/pi-thinking.ts` | pi extension correcting model thinking descriptors |
+| `src/renderer/App.tsx`, `state.ts`, `storage.ts`, `attachments.ts`, `transcript.ts` | UI orchestration, event merging, persisted preferences, attachments, turn grouping |
+| `src/renderer/styles/` | Ordered feature stylesheets imported by `main.tsx` |
 | `src/shared/types.ts`, `src/preload/index.ts` | Typed IPC contract and `window.pi` bridge |
-| `src/renderer/App.tsx`, `src/renderer/state.ts` | Handle live events and merge transcript snapshots |
-| `src/renderer/drafts.ts` | Keep per-chat drafts in memory |
-| `src/renderer/transcript.ts` | Group messages and work steps by user turn |
-| `src/renderer/components/` | Render the sidebar, transcript, composer, settings and previews |
+| `vite.config.ts`, `vite.preload.config.mts` | Renderer build with CSP, single-file sandboxed preload build |
 
-## Runtime and controls
+## Runtime, controls and packaging
 
-- `PI_BIN` overrides CLI discovery. Otherwise Safina checks `PATH`, then the login
+- `PI_BIN` overrides CLI discovery. Otherwise Safine checks `PATH`, then the login
   shell PATH on macOS, then the platform fallback (`~/.pi/agent/bin/pi` on macOS,
   `~/.pi/agent/bin/pi.cmd` on Windows).
-- `PI_CODING_AGENT_DIR` overrides the default `~/.pi/agent` directory.
+- `PI_CODING_AGENT_DIR` overrides the default pi directory and
   `PI_CODING_AGENT_SESSION_DIR` overrides the saved sessions directory.
-- `npm run dev` sets `PI_STUDIO_DEV=1` for Electron and loads the Vite renderer at
+- `npm run dev` sets `SAFINE_DEV=1` for Electron and loads the Vite renderer at
   `http://localhost:5273`. Packaged builds load `dist/renderer/index.html`.
-- The default send key is `Enter`. Use `Shift+Enter` for a new line. Settings can change
-  sending to `⌘Enter` on macOS (`Ctrl+Enter` on Windows) and the default action during a running turn.
-- `⌘N` (`Ctrl+N`) opens a new chat, `⌘K` (`Ctrl+K`) toggles chat search and `⌘B` (`Ctrl+B`)
-  toggles the sidebar. `Esc` dismisses open controls or stops a running reply.
+- `npm run build` creates the renderer, compiles main/preload with TypeScript and bundles
+  the preload entry. `npm run dist` / `dist:win` / `dist:mac` / `dist:mac:both` pass
+  `--publish never`; only `.github/workflows/release.yml` publishes assets.
+- The default send key is `Enter`; `Shift+Enter` inserts a newline. Settings can switch
+  sending to `⌘Enter` / `Ctrl+Enter` and configure the running-turn action.
+- Shortcuts: `⌘N`/`Ctrl+N` new chat, `⌘K`/`Ctrl+K` search, `⌘B`/`Ctrl+B` toggle the
+  sidebar, `⌘,`/`Ctrl+,` settings, `Esc` dismiss controls or stop a run.
 
-See [Building on Windows](BUILD.md) and [Building on macOS](BUILD-MACOS.md) for tests and packaging.
+## Quality gates and release
+
+- `.github/workflows/ci.yml`: Node 22.19, `npm ci`, Electron presence check, release
+  metadata check, oxlint, typecheck and unit/integration tests on Ubuntu; the built-renderer
+  Electron UI regression suite runs on macOS with FFmpeg available for video fixtures.
+- `npm test` covers RPC/session contracts, pi model thinking, video/image pipelines,
+  workspace safety, tasks, storage and profile migration. `npm run test:ui` runs the
+  sandboxed preload smoke test plus the UI suites (`preload-smoke.cjs`, `ui.cjs`,
+  `home-layout.cjs`, `sidebar-ui.cjs`, `rim-ui.cjs`, `thinking-ui.cjs`,
+  `preferences-ui.cjs`, `models-ui.cjs`, `workbench.cjs`, `tasks-ui.cjs`,
+  `media-ui.cjs`, `video-ui.cjs`).
+- `scripts/verify-release-version.mjs` checks that the tag, `package.json`,
+  `package-lock.json` and the Chinese manual agree. `scripts/verify-release-artifacts.mjs`
+  checks expected Windows executables or macOS DMGs and their minimum size.
+
+See [Building on Windows](BUILD.md) and [Building on macOS](BUILD-MACOS.md).

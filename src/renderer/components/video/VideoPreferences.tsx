@@ -3,12 +3,12 @@ import { videoModels, type VideoProvider, type WriterAction } from '@shared/vide
 import { Dropdown } from '../Dropdown';
 import { KeyEditor } from '../ModelSettings';
 
-const key = 'safina:video-provider';
+const key = 'safine:video-provider';
 export function selectedProvider(): VideoProvider {
   const value = localStorage.getItem(key);
   return value && Object.hasOwn(videoModels, value) ? value as VideoProvider : 'ark';
 }
-export const instruction = (action: WriterAction) => localStorage.getItem('safina:writer:' + action) ?? '';
+export const instruction = (action: WriterAction) => localStorage.getItem('safine:writer:' + action) ?? '';
 export const models = (Object.keys(videoModels) as VideoProvider[]).map(value => ({ value, label: videoModels[value].name }));
 
 export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string, error?: boolean): void }) {
@@ -21,7 +21,7 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
     <div className="st-card"><div className="st-row" data-setting="video-model">
       <span className="st-row-title">{zh ? '默认模型' : 'Default model'}</span>
       <Dropdown className="st-select st-select-wide" name="defaultVideoModel" align="right" label={zh ? '视频模型' : 'Video model'}
-        options={models} value={model} onChange={value => { localStorage.setItem(key, value); select(value); window.dispatchEvent(new Event('safina:video-provider')); }} />
+        options={models} value={model} onChange={value => { localStorage.setItem(key, value); select(value); window.dispatchEvent(new Event('safine:video-provider')); }} />
     </div></div>
     <KeyEditor key={model} kind="video" initial={model} zh={zh} toast={toast}
       labels={{ ark: zh ? '火山方舟' : 'Volcengine', wan: zh ? '阿里云百炼' : 'Alibaba Cloud', minimax: 'MiniMax' }} change={() => {}} />
@@ -34,7 +34,7 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
       <textarea key={action} className="st-instructions-area" rows={5} maxLength={2000} defaultValue={instruction(action)}
         aria-label={names[['plan','rewrite','extract','storyboard','prompts'].indexOf(action)]}
         placeholder={zh ? '附加指令（可选）' : 'Optional instructions'}
-        onChange={e => localStorage.setItem('safina:writer:' + action, e.target.value)} />
+        onChange={e => localStorage.setItem('safine:writer:' + action, e.target.value)} />
     </div>
   </div>;
 }

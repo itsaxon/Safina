@@ -1,11 +1,11 @@
-// Run against a fresh, isolated Safina smoke profile only:
+// Run against a fresh, isolated Safine smoke profile only:
 // node scripts/verify-renderer.cjs [loopback-port] [timeout-seconds]
 const assert = require('node:assert/strict');
 const { setTimeout: delay } = require('node:timers/promises');
 
 const port = Number(process.argv[2] || 9445);
 const seconds = Number(process.argv[3] || 45);
-const origin = 'safina-media://studio';
+const origin = 'safine-media://studio';
 
 async function connect() {
   assert.ok(Number.isInteger(port) && port > 0 && port <= 65535, 'Invalid loopback port');
@@ -16,7 +16,7 @@ async function connect() {
   });
   const targets = (await response.json()).filter(target => target.type === 'page' &&
     /^file:\/\/.*\/dist\/renderer\/index\.html(?:[?#].*)?$/.test(target.url));
-  assert.equal(targets.length, 1, 'Expected one packaged Safina page on the selected port');
+  assert.equal(targets.length, 1, 'Expected one packaged Safine page on the selected port');
   const url = new URL(targets[0].webSocketDebuggerUrl);
   assert.equal(url.origin, `ws://127.0.0.1:${port}`);
   assert.equal(url.pathname, '/devtools/page/' + targets[0].id);
@@ -133,7 +133,7 @@ async function verify() {
   try {
     await send('Runtime.enable');
     await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
-    await until('Safina home', `document.title.startsWith('Safina') &&
+    await until('Safine home', `document.title.startsWith('Safine') &&
       document.querySelector('.side-brand-logo')?.naturalWidth > 0 &&
       document.querySelector('.home .composer textarea:not(:disabled)')?.clientWidth > 0 &&
       document.querySelector('.home-dock .mp-trigger') && document.querySelector('.home-scope') &&

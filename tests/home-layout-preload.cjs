@@ -1,7 +1,7 @@
 // A private renderer with one project, no filesystem access and no pi process.
 const { contextBridge } = require('electron');
 const homeDir = 'C:/Demo';
-const cwd = homeDir + '/pi-studio';
+const cwd = homeDir + '/safine';
 const provider = 'qwen';
 const id = 'qwen3-coder-plus';
 const model = provider + '/' + id;
@@ -14,10 +14,10 @@ const files = [
   return { name, dir, path: dir + '/' + name };
 });
 
-localStorage.setItem('pi-studio:theme', 'dark');
-localStorage.setItem('pi-studio:locale', 'zh');
-localStorage.setItem('pi-studio:rail-width', '320');
-localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
+localStorage.setItem('safine:theme', 'dark');
+localStorage.setItem('safine:locale', 'zh');
+localStorage.setItem('safine:rail-width', '320');
+localStorage.setItem('safine:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
 contextBridge.exposeInMainWorld('pi', {
   info: async () => ({ platform: 'win32', homeDir }),
   listGlobalModels: async () => ({

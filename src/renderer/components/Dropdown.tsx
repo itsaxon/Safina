@@ -8,7 +8,7 @@ type Placement = { minWidth?: number; maxHeight?: number; align?: 'left' | 'righ
 // Portals escape scroll containers. A native modal must keep its popups inside
 // the dialog, since the rest of document.body becomes inert while it is open.
 export function useAnchoredPopup(
-  open: boolean, trigger: RefObject<HTMLElement>, panel: RefObject<HTMLElement>, onClose: () => void,
+  open: boolean, trigger: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>, onClose: () => void,
   { minWidth = 170, maxHeight = 320, align = 'left' }: Placement = {},
 ) {
   const close = useRef(onClose);

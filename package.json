@@ -1,54 +1,68 @@
 {
-  "name": "pi-studio",
-  "version": "0.3.36",
+  "name": "safine",
+  "version": "0.4.0",
   "private": true,
-  "description": "Safina — minimalist desktop studio for the local pi coding agent",
+  "description": "Safine — desktop workbench and local creation studio for the pi coding agent",
   "author": "itsaxon",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/itsaxon/Safine.git"
+  },
+  "homepage": "https://itsaxon.github.io/Safine/",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "main": "dist/main/index.js",
   "type": "commonjs",
   "scripts": {
     "dev": "concurrently -k \"vite\" \"npm:dev:electron\"",
-    "dev:electron": "npm run build:main && wait-on tcp:5273 && cross-env PI_STUDIO_DEV=1 electron .",
+    "dev:electron": "npm run build:main && npm run build:preload && wait-on tcp:5273 && cross-env SAFINE_DEV=1 electron .",
     "test": "tsc -p tsconfig.tests.json && node --test \".test-build/tests/*.test.js\" tests/media.test.cjs tests/gallery-archive.test.cjs",
-    "test:ui": "npm run build && electron tests/ui.cjs && electron tests/home-layout.cjs && electron tests/sidebar-ui.cjs && electron tests/rim-ui.cjs && electron tests/thinking-ui.cjs && electron tests/preferences-ui.cjs && electron tests/models-ui.cjs && electron tests/workbench.cjs && electron tests/tasks-ui.cjs && electron tests/media-ui.cjs && electron tests/video-ui.cjs",
-    "build": "npm run build:renderer && npm run build:main",
+    "test:ui": "npm run build && electron tests/preload-smoke.cjs && electron tests/ui.cjs && electron tests/home-layout.cjs && electron tests/sidebar-ui.cjs && electron tests/rim-ui.cjs && electron tests/thinking-ui.cjs && electron tests/preferences-ui.cjs && electron tests/models-ui.cjs && electron tests/workbench.cjs && electron tests/tasks-ui.cjs && electron tests/media-ui.cjs && electron tests/video-ui.cjs",
+    "build": "npm run build:renderer && npm run build:main && npm run build:preload",
     "build:renderer": "vite build",
     "build:main": "tsc -p tsconfig.main.json",
+    "build:preload": "vite build --config vite.preload.config.mts",
     "start": "npm run build && electron .",
-    "pack": "npm run build && electron-builder --dir",
-    "dist": "npm run build && electron-builder",
-    "dist:win": "npm run build && electron-builder --win",
-    "dist:mac": "npm run build && electron-builder --mac",
+    "pack": "npm run build && electron-builder --dir --publish never",
+    "dist": "npm run build && electron-builder --publish never",
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:mac:both": "npm run build && electron-builder --mac --arm64 --x64 --publish never",
+    "lint": "oxlint src tests scripts",
+    "verify:release-version": "node scripts/verify-release-version.mjs",
+    "verify:release-artifacts": "node scripts/verify-release-artifacts.mjs",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit"
   },
   "devDependencies": {
-    "@types/node": "^22.10.2",
-    "@types/react": "^18.3.17",
-    "@types/react-dom": "^18.3.5",
-    "@vitejs/plugin-react": "^4.3.4",
-    "concurrently": "^9.1.0",
-    "cross-env": "^7.0.3",
-    "electron": "^33.2.1",
-    "electron-builder": "^25.1.8",
-    "typescript": "^5.7.2",
-    "vite": "^6.0.3",
-    "wait-on": "^8.0.1"
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "wait-on": "^9.5.1"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/playfair-display": "^5.3.1",
-    "lucide-react": "^1.89.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "shiki": "^4.6.1"
   },
   "build": {
-    "appId": "dev.itsaxon.safina",
-    "productName": "Safina",
+    "appId": "dev.itsaxon.safine",
+    "productName": "Safine",
     "afterPack": "build/after-pack.cjs",
     "directories": {
       "output": "release",
@@ -103,18 +117,18 @@
       "identity": null
     },
     "dmg": {
-      "artifactName": "Safina-${version}-${arch}.${ext}"
+      "artifactName": "Safine-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
-      "artifactName": "Safina-Setup-${version}.${ext}",
+      "artifactName": "Safine-Setup-${version}.${ext}",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "Safina-Portable-${version}.${ext}"
+      "artifactName": "Safine-Portable-${version}.${ext}"
     },
     "extraResources": [
       {
@@ -158,8 +172,7 @@
     ]
   },
   "allowScripts": {
-    "electron@33.4.11": true,
-    "esbuild@0.25.12": true
+    "electron@45.7.0": true
   },
   "optionalDependencies": {
     "@ffmpeg-installer/win32-x64": "4.1.0",

@@ -305,3 +305,10 @@ export function extractEditPair(input: unknown): { oldText: string; newText: str
 export function normalizeCwdKey(cwd: string): string {
   return cwd.replace(/[\\/]+$/, '').toLowerCase();
 }
+
+export function omitKey<T>(items: Record<string, T>, key: string): Record<string, T> {
+  if (!(key in items)) return items;
+  const copy = { ...items };
+  delete copy[key];
+  return copy;
+}

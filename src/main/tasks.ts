@@ -217,7 +217,7 @@ export class TaskController {
       if (run?.status === 'running') {
         run.status = 'interrupted';
         run.finishedAt = task.updatedAt = this.now();
-        run.error = 'Safina closed before the task finished';
+        run.error = 'Safine closed before the task finished';
         task.status = 'todo';
         changed = true;
       }
@@ -350,7 +350,7 @@ export class TaskController {
   }
 
   private async start(task: Task, trigger: TaskRun['trigger']): Promise<Task> {
-    if (this.closing) throw new Error('Safina is closing');
+    if (this.closing) throw new Error('Safine is closing');
     const now = this.now();
     const active: ActiveRun = { taskId: task.id };
     // Advance the schedule and claim the run in the same durable write. A
@@ -488,7 +488,7 @@ export class TaskController {
     clearTimeout(this.timer);
     await this.serial;
     await Promise.allSettled([...this.active.values()].map(run =>
-      this.finish(run, 'interrupted', 'Safina closed before the task finished', true)));
+      this.finish(run, 'interrupted', 'Safine closed before the task finished', true)));
   }
 }
 

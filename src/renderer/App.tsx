@@ -7,7 +7,6 @@ import type {
   ExtensionUiRequest,
   ExtensionUiResponsePayload,
   GeneratedContentItem,
-  ImageAttachment,
   PiCommandInfo,
   PiModelInfo,
   SessionEvent,
@@ -21,6 +20,7 @@ import type {
 } from '@shared/types';
 import { useChatDrafts } from './drafts';
 import { getPi } from './api';
+import { inferImageMime, MAX_IMAGES, normalizeModelInfo, readImageFiles, stripDraftImages, toDraftImage } from './attachments';
 import { extractGeneratedFromTranscript } from './artifacts';
 import BranchTreeModal from './components/BranchTreeModal';
 import Composer from './components/Composer';
@@ -49,7 +49,7 @@ import {
   upsertItem,
 } from './state';
 import { useTheme } from './theme';
-import { DEFAULT_APP_PREFS, DEFAULT_SIDEBAR_CONFIG } from './ui-types';
+import { DEFAULT_SIDEBAR_CONFIG } from './ui-types';
 import type {
   AppPrefs,
   BannerMessage,
@@ -61,221 +61,32 @@ import type {
   RuntimeInfo,
   SessionTelemetry,
   SidebarConfig,
-  SidebarNavItemId,
   StudioPage,
-  SidebarSectionId,
 } from './ui-types';
-import { basename, errorText, isRecord, modelRef, normalizeCwdKey } from './utils';
+import {
+  HIDDEN_SCOPES_KEY,
+  loadAppPrefs,
+  loadPinnedEntries,
+  loadRailWidth,
+  loadSidebarConfig,
+  loadStringArray,
+  MAX_RAIL,
+  MIN_RAIL,
+  RAIL_WIDTH_KEY,
+  saveAppPrefs,
+  savePinnedEntries,
+  saveSidebarConfig,
+  saveStringArray,
+  WORKSPACES_KEY,
+} from './storage';
+import { basename, errorText, isRecord, modelRef, normalizeCwdKey, omitKey } from './utils';
 
 const EMPTY_ITEMS: TranscriptItem[] = [];
 const EMPTY_PENDING: PendingMessage[] = [];
 const EMPTY_QUEUE: SessionQueue = { steering: [], followUp: [] };
 const VideoStudio = lazy(() => import('./components/video/VideoStudio'));
 
-const WORKSPACES_KEY = 'pi-studio:workspaces';
-const HIDDEN_SCOPES_KEY = 'pi-studio:hidden-workspaces';
-const RAIL_WIDTH_KEY = 'pi-studio:rail-width-v2';
-const PREFS_KEY = 'pi-studio:prefs-v2';
-const SIDEBAR_CONFIG_KEY = 'pi-studio:sidebar-config-v3';
-const PINNED_KEY = 'pi-studio:pinned-v1';
-const MIN_RAIL = 212;
 const MAX_CACHED_INACTIVE_TRANSCRIPTS = 10;
-
-const VALID_SECTIONS: SidebarSectionId[] = ['nav', 'pinned', 'projects', 'sessions'];
-const VALID_NAV_ITEMS = DEFAULT_SIDEBAR_CONFIG.navOrder;
-
-function loadSidebarConfig(): SidebarConfig {
-  try {
-    const raw = window.localStorage.getItem(SIDEBAR_CONFIG_KEY);
-    if (raw) {
-      const parsed: unknown = JSON.parse(raw);
-      if (isRecord(parsed)) {
-        const rawSecOrder = Array.isArray(parsed.sectionOrder)
-          ? parsed.sectionOrder.filter((s): s is SidebarSectionId =>
-              VALID_SECTIONS.includes(s as SidebarSectionId),
-            )
-          : [];
-        const sectionOrder: SidebarSectionId[] = [
-          ...new Set([...rawSecOrder, ...DEFAULT_SIDEBAR_CONFIG.sectionOrder]),
-        ];
-
-        const rawNavOrder = Array.isArray(parsed.navOrder)
-          ? parsed.navOrder.filter((s): s is SidebarNavItemId =>
-              VALID_NAV_ITEMS.includes(s as SidebarNavItemId),
-            )
-          : [];
-        if (!rawNavOrder.some((id) => ['board', 'schedule', 'media'].includes(id))) {
-          rawNavOrder.splice(rawNavOrder.indexOf('newChat') + 1, 0, 'board', 'schedule', 'media');
-        }
-        if (!rawNavOrder.includes('video') && rawNavOrder.includes('media')) {
-          rawNavOrder.splice(rawNavOrder.indexOf('media') + 1, 0, 'video');
-        }
-        const navOrder: SidebarNavItemId[] = [
-          ...new Set([...rawNavOrder, ...DEFAULT_SIDEBAR_CONFIG.navOrder]),
-        ];
-
-        const visSec = isRecord(parsed.visibleSections) ? parsed.visibleSections : {};
-        const visNav = isRecord(parsed.visibleNavItems) ? parsed.visibleNavItems : {};
-        const recentsLimit =
-          parsed.recentsLimit === 6 ||
-          parsed.recentsLimit === 10 ||
-          parsed.recentsLimit === 15 ||
-          parsed.recentsLimit === 50
-            ? parsed.recentsLimit
-            : DEFAULT_SIDEBAR_CONFIG.recentsLimit;
-
-        return {
-          sectionOrder,
-          visibleSections: {
-            nav:
-              typeof visSec.nav === 'boolean'
-                ? visSec.nav
-                : DEFAULT_SIDEBAR_CONFIG.visibleSections.nav,
-            pinned:
-              typeof visSec.pinned === 'boolean'
-                ? visSec.pinned
-                : DEFAULT_SIDEBAR_CONFIG.visibleSections.pinned,
-            projects:
-              typeof visSec.projects === 'boolean'
-                ? visSec.projects
-                : DEFAULT_SIDEBAR_CONFIG.visibleSections.projects,
-            sessions:
-              typeof visSec.sessions === 'boolean'
-                ? visSec.sessions
-                : DEFAULT_SIDEBAR_CONFIG.visibleSections.sessions,
-          },
-          navOrder,
-          visibleNavItems: {
-            board: visNav.board !== false,
-            schedule: visNav.schedule !== false,
-            media: visNav.media !== false,
-            video: visNav.video !== false,
-            newChat:
-              typeof visNav.newChat === 'boolean'
-                ? visNav.newChat
-                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.newChat,
-            packages:
-              typeof visNav.packages === 'boolean'
-                ? visNav.packages
-                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.packages,
-            more:
-              typeof visNav.more === 'boolean'
-                ? visNav.more
-                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.more,
-          },
-          includeGeneratedInRecents:
-            typeof parsed.includeGeneratedInRecents === 'boolean'
-              ? parsed.includeGeneratedInRecents
-              : DEFAULT_SIDEBAR_CONFIG.includeGeneratedInRecents,
-          recentsLimit,
-          density:
-            parsed.density === 'compact' || parsed.density === 'comfortable'
-              ? parsed.density
-              : DEFAULT_SIDEBAR_CONFIG.density,
-          showItemBadges:
-            typeof parsed.showItemBadges === 'boolean'
-              ? parsed.showItemBadges
-              : DEFAULT_SIDEBAR_CONFIG.showItemBadges,
-          showFooter:
-            typeof parsed.showFooter === 'boolean'
-              ? parsed.showFooter
-              : DEFAULT_SIDEBAR_CONFIG.showFooter,
-        };
-      }
-    }
-  } catch {
-    /* ignore */
-  }
-  return {
-    ...DEFAULT_SIDEBAR_CONFIG,
-    sectionOrder: [...DEFAULT_SIDEBAR_CONFIG.sectionOrder],
-    visibleSections: { ...DEFAULT_SIDEBAR_CONFIG.visibleSections },
-    navOrder: [...DEFAULT_SIDEBAR_CONFIG.navOrder],
-    visibleNavItems: { ...DEFAULT_SIDEBAR_CONFIG.visibleNavItems },
-  };
-}
-
-function saveSidebarConfig(cfg: SidebarConfig): void {
-  try {
-    window.localStorage.setItem(SIDEBAR_CONFIG_KEY, JSON.stringify(cfg));
-  } catch {
-    /* ignore */
-  }
-}
-
-function loadPinnedEntries(): PinnedEntry[] {
-  try {
-    const raw = window.localStorage.getItem(PINNED_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is PinnedEntry =>
-        isRecord(item) &&
-        (item.kind === 'session' || item.kind === 'generated') &&
-        typeof item.id === 'string' &&
-        item.id.length > 0,
-    );
-  } catch {
-    return [];
-  }
-}
-
-function savePinnedEntries(list: PinnedEntry[]): void {
-  try {
-    window.localStorage.setItem(PINNED_KEY, JSON.stringify(list.slice(0, 64)));
-  } catch {
-    /* ignore */
-  }
-}
-
-function loadAppPrefs(): AppPrefs {
-  try {
-    const raw = window.localStorage.getItem(PREFS_KEY);
-    if (raw) {
-      const parsed: unknown = JSON.parse(raw);
-      if (isRecord(parsed)) {
-        return {
-          ...DEFAULT_APP_PREFS,
-          ...(typeof parsed.composerRimGlow === 'boolean'
-            ? { composerRimGlow: parsed.composerRimGlow }
-            : {}),
-          ...(parsed.chatFontSize === 'compact' ||
-          parsed.chatFontSize === 'standard' ||
-          parsed.chatFontSize === 'relaxed'
-            ? { chatFontSize: parsed.chatFontSize }
-            : {}),
-          ...(parsed.sendKey === 'enter' || parsed.sendKey === 'ctrl-enter'
-            ? { sendKey: parsed.sendKey }
-            : {}),
-          ...(parsed.runningSubmit === 'steer' || parsed.runningSubmit === 'follow-up'
-            ? { runningSubmit: parsed.runningSubmit }
-            : {}),
-          ...(typeof parsed.editorCmd === 'string' && parsed.editorCmd.trim()
-            ? { editorCmd: parsed.editorCmd.trim() }
-            : {}),
-          ...(typeof parsed.prewarmEnabled === 'boolean'
-            ? { prewarmEnabled: parsed.prewarmEnabled }
-            : {}),
-          ...(typeof parsed.desktopNotify === 'boolean'
-            ? { desktopNotify: parsed.desktopNotify }
-            : {}),
-        };
-      }
-    }
-  } catch {
-    /* ignore */
-  }
-  return { ...DEFAULT_APP_PREFS };
-}
-
-function saveAppPrefs(prefs: AppPrefs): void {
-  try {
-    window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-  } catch {
-    /* ignore */
-  }
-}
 
 function computeAvgTokPerSecFromItems(items: TranscriptItem[]): number | undefined {
   let out = 0;
@@ -288,127 +99,6 @@ function computeAvgTokPerSecFromItems(items: TranscriptItem[]): number | undefin
   }
   if (ms < 150 || out <= 0) return undefined;
   return Math.max(1, Math.round((out / ms) * 1000));
-}
-const MAX_RAIL = 360;
-const DEFAULT_RAIL = 232;
-const MAX_IMAGES = 8;
-
-function loadStringArray(key: string): string[] {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return parsed.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0);
-    }
-  } catch {
-    /* ignore */
-  }
-  return [];
-}
-
-function saveStringArray(key: string, list: string[], limit = 64): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(list.slice(0, limit)));
-  } catch {
-    /* ignore */
-  }
-}
-
-function loadRailWidth(): number {
-  try {
-    const raw = Number(window.localStorage.getItem(RAIL_WIDTH_KEY));
-    if (Number.isFinite(raw) && raw >= MIN_RAIL && raw <= MAX_RAIL) return raw;
-  } catch {
-    /* ignore */
-  }
-  return DEFAULT_RAIL;
-}
-
-function normalizeModelInfo(raw: unknown): PiModelInfo | null {
-  if (!isRecord(raw)) return null;
-  const id = typeof raw.id === 'string' ? raw.id : '';
-  const name = typeof raw.name === 'string' ? raw.name : '';
-  if (!id && !name) return null;
-  const provider = typeof raw.provider === 'string' ? raw.provider : '';
-  const thinkingLevels = Array.isArray(raw.thinkingLevels)
-    ? raw.thinkingLevels.filter(
-        (level): level is string => typeof level === 'string' && level.length > 0,
-      )
-    : undefined;
-  const contextWindow = typeof raw.contextWindow === 'number' ? raw.contextWindow : undefined;
-  return { id: id || name, name: name || id, provider, thinkingLevels, contextWindow,
-    thinkingToggle: raw.thinkingToggle === true };
-}
-
-let imageCounter = 0;
-
-function inferImageMime(file: File): string | null {
-  if (file.type && file.type.startsWith('image/')) return file.type;
-  const lower = file.name.toLowerCase();
-  if (lower.endsWith('.png')) return 'image/png';
-  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
-  if (lower.endsWith('.webp')) return 'image/webp';
-  if (lower.endsWith('.gif')) return 'image/gif';
-  if (lower.endsWith('.bmp')) return 'image/bmp';
-  return null;
-}
-
-function readImageFiles(files: File[]): Promise<DraftImage[]> {
-  const imageFiles = files
-    .map((file) => ({ file, mimeType: inferImageMime(file) }))
-    .filter((entry): entry is { file: File; mimeType: string } => entry.mimeType !== null)
-    .slice(0, MAX_IMAGES);
-  return Promise.all(
-    imageFiles.map(
-      ({ file, mimeType }) =>
-        new Promise<DraftImage | null>((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => {
-            const result = typeof reader.result === 'string' ? reader.result : '';
-            const comma = result.indexOf(',');
-            if (comma < 0) {
-              resolve(null);
-              return;
-            }
-            const data = result.slice(comma + 1);
-            imageCounter += 1;
-            resolve({
-              id: `img-${Date.now()}-${imageCounter}`,
-              data,
-              mimeType,
-              previewUrl: `data:${mimeType};base64,${data}`,
-              name: file.name || 'pasted-image.png',
-            });
-          };
-          reader.onerror = () => resolve(null);
-          reader.readAsDataURL(file);
-        }),
-    ),
-  ).then((items) => items.filter((item): item is DraftImage => item !== null));
-}
-
-function toDraftImage(img: ImageAttachment & { name?: string }): DraftImage {
-  imageCounter += 1;
-  return {
-    id: `img-${Date.now()}-${imageCounter}`,
-    data: img.data,
-    mimeType: img.mimeType,
-    previewUrl: `data:${img.mimeType};base64,${img.data}`,
-    name: img.name || 'clipboard.png',
-  };
-}
-
-function stripDraftImages(list: DraftImage[]): ImageAttachment[] | undefined {
-  if (list.length === 0) return undefined;
-  return list.map(({ data, mimeType }) => ({ data, mimeType }));
-}
-
-function omitKey<T>(items: Record<string, T>, key: string): Record<string, T> {
-  if (!(key in items)) return items;
-  const copy = { ...items };
-  delete copy[key];
-  return copy;
 }
 
 type BufferedDelta = {
@@ -481,7 +171,7 @@ export default function App() {
     setHistoryAction({ id, action });
     return new Promise<boolean>(resolve => {
       const finish = (ok: boolean) => {
-        window.removeEventListener('safina:media-history-result', handleResult);
+        window.removeEventListener('safine:media-history-result', handleResult);
         setHistoryAction(current => current?.id === id ? undefined : current);
         resolve(ok);
       };
@@ -489,7 +179,7 @@ export default function App() {
         const detail = (event as CustomEvent).detail;
         if (detail?.id === id) finish(detail.ok === true);
       };
-      window.addEventListener('safina:media-history-result', handleResult);
+      window.addEventListener('safine:media-history-result', handleResult);
     });
   }, []);
   useEffect(() => {
@@ -497,8 +187,8 @@ export default function App() {
       setMediaSettings((event as CustomEvent).detail?.provider === 'openai' ? 'openai' : 'ark');
       setSettingsOpen(true);
     };
-    window.addEventListener('safina:media-settings', handle);
-    return () => window.removeEventListener('safina:media-settings', handle);
+    window.addEventListener('safine:media-settings', handle);
+    return () => window.removeEventListener('safine:media-settings', handle);
   }, []);
   const openPage = useCallback((next: StudioPage, panel: 'generate' | 'gallery' = 'generate') => {
     setBanner(null);
@@ -776,7 +466,7 @@ export default function App() {
     ]);
   }, []);
 
-  const loadingGlobalModels = useRef<symbol>();
+  const loadingGlobalModels = useRef<symbol | undefined>(undefined);
   const loadGlobalModels = useCallback(async (force = false) => {
     const api = getPi();
     if (typeof api.listGlobalModels !== 'function' || (loadingGlobalModels.current && !force)) return;
@@ -1052,14 +742,14 @@ export default function App() {
           setText(sessionId, req.text);
         } else if (req.method === 'setStatus' && req.statusKey) {
           setExtStatusBySession((prev) => {
-            const cur = { ...(prev[sessionId] ?? {}) };
+            const cur = { ...prev[sessionId] };
             if (req.statusText) cur[req.statusKey!] = req.statusText;
             else delete cur[req.statusKey!];
             return { ...prev, [sessionId]: cur };
           });
         } else if (req.method === 'setWidget' && req.widgetKey) {
           setExtWidgetsBySession((prev) => {
-            const cur = { ...(prev[sessionId] ?? {}) };
+            const cur = { ...prev[sessionId] };
             if (req.widgetLines && req.widgetLines.length > 0) cur[req.widgetKey!] = req.widgetLines;
             else delete cur[req.widgetKey!];
             return { ...prev, [sessionId]: cur };

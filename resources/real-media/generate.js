@@ -1350,6 +1350,10 @@
         return;
       }
       try {
+        // Embedded in Safine: let the trusted host perform the clipboard write.
+        // Sandboxed/offscreen frames otherwise spend up to 1.5s waiting for a
+        // rejected navigator.clipboard call before reaching the same fallback.
+        if (window.parent !== window) throw Error('delegated');
         if (!navigator.clipboard || !window.ClipboardItem) throw Error('unsupported');
         await Promise.race([
           navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]),

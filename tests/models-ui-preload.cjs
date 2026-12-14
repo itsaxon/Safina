@@ -25,7 +25,7 @@ function update(sessionId, key, value) {
   session[key] = value;
   receiveEvent({ sessionId, kind: 'meta', meta: { ...session } });
 }
-localStorage.setItem('pi-studio:theme', process.argv.includes('--models-light') ? 'light' : 'dark');
+localStorage.setItem('safine:theme', process.argv.includes('--models-light') ? 'light' : 'dark');
 contextBridge.exposeInMainWorld('pi', {
   info: async () => ({ platform: 'win32', homeDir: 'C:/Demo' }),
   tasks: { list: async () => [], onChange: () => () => {} },

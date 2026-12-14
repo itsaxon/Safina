@@ -19,11 +19,11 @@ async function verify(dark) {
   });
   const page = win.webContents;
   const errors = [];
-  page.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
+  page.on('console-message', (event) => { if (event.level === 'error') errors.push(event.message); });
   const run = (source) => page.executeJavaScript(source);
   const until = async (condition) => {
     for (let n = 0; n < 100; n++) {
-      if (await run(condition)) return;
+      if (await run('Boolean(' + condition + ')')) return;
       await sleep(30);
     }
     throw Error('Timed out: ' + condition + '\n' + await run('document.body.innerText') + '\n' + errors.join('\n'));

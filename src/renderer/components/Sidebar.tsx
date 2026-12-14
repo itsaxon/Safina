@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent } from 'react';
 import {
   CalendarClock,

@@ -141,7 +141,7 @@ export function TextCredentials({ zh, toast, onChange, providers, preferred }: C
   return <KeyEditor kind="text" zh={zh} toast={toast} initial={initial} labels={labels} known={providers} change={onChange} />;
 }
 
-const reload = () => window.dispatchEvent(new CustomEvent('safina:media-reload'));
+const reload = () => window.dispatchEvent(new CustomEvent('safine:media-reload'));
 
 export function ImagePreferences({ zh, toast, initialProvider, onHistory }: Common & {
   initialProvider?: MediaProvider;

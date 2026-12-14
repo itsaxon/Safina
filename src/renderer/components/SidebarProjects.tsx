@@ -6,7 +6,7 @@ import type { WorkspaceEntry } from './Sidebar';
 import { SidebarRows } from './SidebarRows';
 import { SidebarSectionHeader } from './SidebarMenu';
 
-const STORAGE_KEY = 'pi-studio:project-list-v1';
+const STORAGE_KEY = 'safine:project-list-v1';
 const labels = {
   zh: {
     options: '项目选项', sort: '聊天排序方式', recent: '最近更新', manual: '手动排序',
@@ -135,7 +135,7 @@ export function SidebarProjects<T extends { id: string }>({
       onDragStart(event) {
         dragging.current = { list, id };
         event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('application/x-safina-row', 'move');
+        event.dataTransfer.setData('application/x-safine-row', 'move');
       },
       onDragOver(event) {
         const from = dragging.current;

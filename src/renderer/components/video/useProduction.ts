@@ -17,12 +17,12 @@ const message = (error: unknown) => String(error instanceof Error ? error.messag
 export function useProduction() {
   const api = getPi().video;
   const [library, setLibrary] = useState<Library>();
-  const current = useRef<Library>();
+  const current = useRef<Library | undefined>(undefined);
   const [issue, warn] = useState('');
   const [saveIssue, setSaveIssue] = useState(false);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const queue = useRef<QueueEntry[]>([]);
-  const running = useRef<QueueEntry>();
+  const running = useRef<QueueEntry | undefined>(undefined);
   const stopped = useRef(false);
   const revision = useRef(0);
   const report = (error: unknown) => warn(message(error));

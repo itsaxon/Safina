@@ -2,10 +2,12 @@ import {
   app,
   BrowserWindow,
   clipboard,
+  ClipboardItem,
   dialog,
   ipcMain,
   nativeImage,
   shell,
+  type IpcMainInvokeEvent,
   type OpenDialogOptions,
 } from 'electron';
 import { spawn } from 'node:child_process';
@@ -40,13 +42,18 @@ import { registerTasks, type TaskController } from './tasks';
 import { registerTextCredentials } from './text-credentials';
 import { registerMedia, registerMediaScheme } from './media';
 import { registerVideo } from './video';
+import { migrateLegacyProfile } from './profile-migration';
 
 registerMediaScheme();
 let video: ReturnType<typeof registerVideo> | undefined;
 let taskController: TaskController | undefined;
 let media: ReturnType<typeof registerMedia> | undefined;
 
-const isDev = process.env.PI_STUDIO_DEV === '1';
+const isDev = process.env.SAFINE_DEV === '1';
+
+// The product rename changes Electron's profile directory. Move an existing
+// profile before any subsystem reads credentials, tasks, or studio projects.
+migrateLegacyProfile({ appDataDir: app.getPath('appData'), userDataDir: app.getPath('userData') });
 
 type RuntimeInfo = Awaited<ReturnType<PiApi['info']>>;
 
@@ -125,11 +132,34 @@ function mimeFromImageExt(filePath: string): string | undefined {
   }
 }
 
-function readNativeClipboardImage(): (ImageAttachment & { name?: string }) | null {
+async function readClipboardPayload(format: string): Promise<Buffer | undefined> {
   try {
-    const nativeImg = clipboard.readImage();
-    if (!nativeImg.isEmpty()) {
-      const png = nativeImg.toPNG();
+    for (const item of await clipboard.read()) {
+      const type = item.types.find(t => t === format || t.toLowerCase() === format.toLowerCase());
+      if (!type) continue;
+      const payload = await item.getType(type);
+      if (typeof payload === 'string') return Buffer.from(payload, 'utf8');
+      if (payload && typeof (payload as Blob).arrayBuffer === 'function') {
+        return Buffer.from(await (payload as Blob).arrayBuffer());
+      }
+    }
+  } catch {
+    /* Ignore unavailable or unsupported clipboard formats. */
+  }
+  return undefined;
+}
+
+async function readNativeClipboardImage(): Promise<(ImageAttachment & { name?: string }) | null> {
+  try {
+    for (const item of await clipboard.read()) {
+      const type = item.types.find(t => /^image\/(?:png|jpe?g|webp|gif|bmp)$/i.test(t));
+      if (!type) continue;
+      const payload = await item.getType(type);
+      if (!payload || typeof payload === 'string') continue;
+      const bytes = Buffer.from(await (payload as Blob).arrayBuffer());
+      if (!bytes.length || bytes.length > MAX_CLIPBOARD_IMAGE_BYTES) continue;
+      const nativeImg = nativeImage.createFromBuffer(bytes);
+      const png = nativeImg.isEmpty() ? bytes : nativeImg.toPNG();
       if (png.length > 0 && png.length <= MAX_CLIPBOARD_IMAGE_BYTES) {
         return { data: png.toString('base64'), mimeType: 'image/png', name: 'clipboard.png' };
       }
@@ -141,7 +171,7 @@ function readNativeClipboardImage(): (ImageAttachment & { name?: string }) | nul
   // Windows File Explorer Ctrl+C on an image file populates FileNameW (UTF-16LE null-terminated path).
   if (process.platform === 'win32') {
     try {
-      const buf = clipboard.readBuffer('FileNameW');
+      const buf = await readClipboardPayload('electron application/osclipboard;format="FileNameW"');
       if (buf && buf.length >= 2) {
         const rawPath = buf.toString('utf16le').replace(/\0.*$/, '').trim();
         const mimeType = rawPath ? mimeFromImageExt(rawPath) : undefined;
@@ -201,13 +231,23 @@ function runtimeInfo(): Promise<RuntimeInfo> {
   return runtimeInfoPromise;
 }
 
+/** Only the main document's preload bridge may invoke desktop IPC. */
+function handleIpc<A extends unknown[]>(channel: string, listener: (event: IpcMainInvokeEvent, ...args: A) => unknown): void {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
+      throw new Error('Invalid IPC request');
+    }
+    return listener(event, ...(args as A));
+  });
+}
+
 function registerIpc(): void {
   if (ipcRegistered) return;
   ipcRegistered = true;
 
-  ipcMain.handle(CH.info, async () => runtimeInfo());
+  handleIpc(CH.info, async () => runtimeInfo());
 
-  ipcMain.handle(CH.pickFolder, async (event) => {
+  handleIpc(CH.pickFolder, async (event) => {
     const options: OpenDialogOptions = { properties: ['openDirectory'] };
     const owner = BrowserWindow.fromWebContents(event.sender);
     const result = owner
@@ -216,85 +256,87 @@ function registerIpc(): void {
     return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
   });
 
-  ipcMain.handle(CH.readClipboardImage, async () => readNativeClipboardImage());
-  ipcMain.handle(CH.writeClipboardImage, async (_event, buffer: ArrayBuffer) => {
+  handleIpc(CH.readClipboardImage, async () => readNativeClipboardImage());
+  handleIpc(CH.writeClipboardImage, async (_event, buffer: ArrayBuffer) => {
     try {
       const bytes = Buffer.from(new Uint8Array(buffer));
       if (!bytes.length || bytes.length > MAX_CLIPBOARD_IMAGE_BYTES) return false;
       const image = nativeImage.createFromBuffer(bytes);
       if (image.isEmpty()) return false;
-      clipboard.writeImage(image);
+      await clipboard.write([
+        new ClipboardItem({ 'image/png': new Blob([new Uint8Array(image.toPNG())], { type: 'image/png' }) }),
+      ]);
       return true;
     } catch {
       return false;
     }
   });
 
-  ipcMain.handle(CH.createSession, async (_event, input: unknown) => {
+  handleIpc(CH.createSession, async (_event, input: unknown) => {
     return sessionManager.create(parseCreateInput(input));
   });
-  ipcMain.handle(CH.warmWorkspace, async (_event, cwd: unknown) => {
+  handleIpc(CH.warmWorkspace, async (_event, cwd: unknown) => {
     if (typeof cwd === 'string' && cwd.trim()) {
       void sessionManager.warmWorkspace(cwd);
     }
   });
-  ipcMain.handle(CH.listSessions, async () => sessionManager.listSessions(false));
-  ipcMain.handle(CH.refreshSessions, async () => sessionManager.listSessions(true));
-  ipcMain.handle(CH.closeSession, async (_event, id: unknown) => {
+  handleIpc(CH.listSessions, async () => sessionManager.listSessions(false));
+  handleIpc(CH.refreshSessions, async () => sessionManager.listSessions(true));
+  handleIpc(CH.closeSession, async (_event, id: unknown) => {
     await sessionManager.closeSession(requiredString(id, 'session id'));
   });
-  ipcMain.handle(CH.deleteSession, async (_event, id: unknown) => {
+  handleIpc(CH.deleteSession, async (_event, id: unknown) => {
     await sessionManager.deleteSession(requiredString(id, 'session id'), (fp) => shell.trashItem(fp));
   });
-  ipcMain.handle(CH.renameSession, async (_event, id: unknown, name: unknown) => {
+  handleIpc(CH.renameSession, async (_event, id: unknown, name: unknown) => {
     return sessionManager.renameSession(requiredString(id, 'session id'), requiredString(name, 'name'));
   });
-  ipcMain.handle(CH.prompt, async (_event, id: unknown, text: unknown, images?: unknown) => {
+  handleIpc(CH.prompt, async (_event, id: unknown, text: unknown, images?: unknown) => {
     const parsedImages = parseImages(images);
     const msg = typeof text === 'string' ? text : '';
     if (!msg.trim() && !parsedImages) throw new Error('prompt must contain text or images');
     await sessionManager.prompt(requiredString(id, 'session id'), msg, parsedImages);
   });
-  ipcMain.handle(CH.steer, async (_event, id: unknown, text: unknown, images?: unknown) => {
+  handleIpc(CH.steer, async (_event, id: unknown, text: unknown, images?: unknown) => {
     const parsedImages = parseImages(images);
     const msg = typeof text === 'string' ? text : '';
     if (!msg.trim() && !parsedImages) throw new Error('steering message must contain text or images');
     await sessionManager.steer(requiredString(id, 'session id'), msg, parsedImages);
   });
-  ipcMain.handle(CH.followUp, async (_event, id: unknown, text: unknown, images?: unknown) => {
+  handleIpc(CH.followUp, async (_event, id: unknown, text: unknown, images?: unknown) => {
     const parsedImages = parseImages(images);
     const msg = typeof text === 'string' ? text : '';
     if (!msg.trim() && !parsedImages) throw new Error('follow-up message must contain text or images');
     await sessionManager.followUp(requiredString(id, 'session id'), msg, parsedImages);
   });
-  ipcMain.handle(CH.clearQueue, async (_event, id: unknown) => {
+  handleIpc(CH.clearQueue, async (_event, id: unknown) => {
     return sessionManager.clearQueue(requiredString(id, 'session id'));
   });
-  ipcMain.handle(CH.abort, async (_event, id: unknown) => {
+  handleIpc(CH.abort, async (_event, id: unknown) => {
     await sessionManager.abort(requiredString(id, 'session id'));
   });
-  ipcMain.handle(CH.transcript, async (_event, id: unknown) => {
+  handleIpc(CH.transcript, async (_event, id: unknown) => {
     return sessionManager.getTranscript(requiredString(id, 'session id'));
   });
-  ipcMain.handle(CH.stats, async (_event, id: unknown) => {
+  handleIpc(CH.stats, async (_event, id: unknown) => {
     return sessionManager.getStats(requiredString(id, 'session id'));
   });
-  ipcMain.handle(CH.listModels, async (_event, id: unknown) => {
+  handleIpc(CH.listModels, async (_event, id: unknown) => {
     return sessionManager.listModels(requiredString(id, 'session id'));
   });
-  ipcMain.handle(CH.globalModels, async () => {
+  handleIpc(CH.globalModels, async () => {
     return sessionManager.listGlobalModels();
   });
-  ipcMain.handle(CH.setModel, async (_event, id: unknown, model: unknown) => {
+  handleIpc(CH.setModel, async (_event, id: unknown, model: unknown) => {
     await sessionManager.setModel(requiredString(id, 'session id'), requiredString(model, 'model'));
   });
-  ipcMain.handle(CH.setThinking, async (_event, id: unknown, level: unknown) => {
+  handleIpc(CH.setThinking, async (_event, id: unknown, level: unknown) => {
     await sessionManager.setThinking(requiredString(id, 'session id'), requiredString(level, 'thinking level'));
   });
-  ipcMain.handle(CH.compact, async (_event, id: unknown) => {
+  handleIpc(CH.compact, async (_event, id: unknown) => {
     await sessionManager.compact(requiredString(id, 'session id'));
   });
-  ipcMain.handle(CH.titlebarTheme, (event, theme: unknown, background?: unknown, foreground?: unknown) => {
+  handleIpc(CH.titlebarTheme, (event, theme: unknown, background?: unknown, foreground?: unknown) => {
     if (theme !== 'dark' && theme !== 'light') return;
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || win.isDestroyed()) return;
@@ -312,7 +354,7 @@ function registerIpc(): void {
       }
     }
   });
-  ipcMain.handle(CH.openExplorer, async (_event, cwd: unknown) => {
+  handleIpc(CH.openExplorer, async (_event, cwd: unknown) => {
     const dir = requiredString(cwd, 'cwd');
     const failure = await shell.openPath(dir);
     if (failure) throw new Error(failure);
@@ -327,14 +369,14 @@ function registerIpc(): void {
     // Use the actual PATH entry: an editor can ship a native executable or a cmd shim.
     const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(bin);
     const executable = shim ? process.env.ComSpec || 'cmd.exe' : bin;
-    const args = shim ? ['/d', '/v:off', '/s', '/c', '""%SAFINA_EDITOR%" "%SAFINA_FOLDER%""'] : [folder];
+    const args = shim ? ['/d', '/v:off', '/s', '/c', '""%SAFINE_EDITOR%" "%SAFINE_FOLDER%""'] : [folder];
     await new Promise<void>((resolve, reject) => {
       const child = spawn(executable, args, {
         detached: true,
         stdio: 'ignore',
         windowsHide: true,
         windowsVerbatimArguments: shim,
-        env: shim ? { ...process.env, SAFINA_EDITOR: bin, SAFINA_FOLDER: folder } : process.env,
+        env: shim ? { ...process.env, SAFINE_EDITOR: bin, SAFINE_FOLDER: folder } : process.env,
       });
       child.once('error', reject);
       child.once('spawn', () => {
@@ -343,16 +385,16 @@ function registerIpc(): void {
       });
     });
   };
-  ipcMain.handle(CH.openEditor, async (_event, cwd: unknown, editorCmd?: unknown) => {
+  handleIpc(CH.openEditor, async (_event, cwd: unknown, editorCmd?: unknown) => {
     const dir = requiredString(cwd, 'cwd');
     if (!(await fs.promises.stat(dir)).isDirectory()) throw new Error(dir);
     await openEditor(dir, editorCmd);
   });
-  ipcMain.handle(CH.openWorkspaceFile, async (_event, cwd: unknown, file: unknown) =>
+  handleIpc(CH.openWorkspaceFile, async (_event, cwd: unknown, file: unknown) =>
     openEditor(await resolveWorkspaceFile(requiredString(cwd, 'cwd'), requiredString(file, 'file'))));
-  ipcMain.handle(CH.previewWorkspaceFile, (_event, cwd: unknown, file: unknown) =>
+  handleIpc(CH.previewWorkspaceFile, (_event, cwd: unknown, file: unknown) =>
     previewWorkspaceFile(requiredString(cwd, 'cwd'), requiredString(file, 'file')));
-  ipcMain.handle(CH.openTerminal, async (_event, cwd: unknown) => {
+  handleIpc(CH.openTerminal, async (_event, cwd: unknown) => {
     const dir = await fs.promises.realpath(requiredString(cwd, 'cwd'));
     if (!(await fs.promises.stat(dir)).isDirectory()) throw new Error('Invalid working directory');
     const [bin, args]: [string, string[]] = process.platform === 'win32'
@@ -367,9 +409,9 @@ function registerIpc(): void {
     });
   });
 
-  ipcMain.handle(CH.readPiConfig, async () => readPiConfigSnapshot());
+  handleIpc(CH.readPiConfig, async () => readPiConfigSnapshot());
 
-  ipcMain.handle(CH.updatePiConfig, async (_event, patch: unknown) => {
+  handleIpc(CH.updatePiConfig, async (_event, patch: unknown) => {
     const rec = isRecord(patch) ? patch : {};
     const clean: PiConfigPatch = {
       ...(typeof rec.defaultProvider === 'string' ? { defaultProvider: rec.defaultProvider } : {}),
@@ -391,13 +433,13 @@ function registerIpc(): void {
     return next;
   });
 
-  ipcMain.handle(CH.saveGlobalInstructions, async (_event, content: unknown) => {
+  handleIpc(CH.saveGlobalInstructions, async (_event, content: unknown) => {
     if (typeof content !== 'string') throw new Error('instructions must be a string');
     await writeGlobalInstructions(content);
     void sessionManager.clearWarmPool();
   });
 
-  ipcMain.handle(CH.openExternal, async (_event, url: unknown) => {
+  handleIpc(CH.openExternal, async (_event, url: unknown) => {
     const target = requiredString(url, 'url').trim();
     if (!/^https?:\/\//i.test(target)) {
       throw new Error('Only http(s) URLs can be opened externally');
@@ -405,7 +447,7 @@ function registerIpc(): void {
     await shell.openExternal(target);
   });
 
-  ipcMain.handle(CH.packagesCatalog, async (_event, query?: unknown) => {
+  handleIpc(CH.packagesCatalog, async (_event, query?: unknown) => {
     const parsed: PackageCatalogQuery = isRecord(query)
       ? {
           query: typeof query.query === 'string' ? query.query : undefined,
@@ -427,11 +469,11 @@ function registerIpc(): void {
     return fetchPackageCatalog(parsed);
   });
 
-  ipcMain.handle(CH.packagesInstalled, async (_event, cwd?: unknown) => {
+  handleIpc(CH.packagesInstalled, async (_event, cwd?: unknown) => {
     return listInstalledPackages(typeof cwd === 'string' && cwd.trim() ? cwd.trim() : undefined);
   });
 
-  ipcMain.handle(CH.packagesInstall, async (_event, source: unknown, options?: unknown) => {
+  handleIpc(CH.packagesInstall, async (_event, source: unknown, options?: unknown) => {
     const opts = isRecord(options)
       ? {
           local: options.local === true,
@@ -443,7 +485,7 @@ function registerIpc(): void {
     return res;
   });
 
-  ipcMain.handle(CH.packagesRemove, async (_event, source: unknown, options?: unknown) => {
+  handleIpc(CH.packagesRemove, async (_event, source: unknown, options?: unknown) => {
     const opts = isRecord(options)
       ? {
           local: options.local === true,
@@ -455,45 +497,45 @@ function registerIpc(): void {
     return res;
   });
 
-  ipcMain.handle(CH.packagesUpdate, async () => {
+  handleIpc(CH.packagesUpdate, async () => {
     const res = await updatePackages();
     if (res.ok) void sessionManager.clearWarmPool();
     return res;
   });
 
-  ipcMain.handle(CH.listCommands, async (_event, sessionId?: unknown, cwd?: unknown) => {
+  handleIpc(CH.listCommands, async (_event, sessionId?: unknown, cwd?: unknown) => {
     const id = typeof sessionId === 'string' && sessionId.trim() ? sessionId.trim() : undefined;
     const dir = typeof cwd === 'string' && cwd.trim() ? cwd.trim() : undefined;
     return sessionManager.listCommands(id, dir);
   });
 
-  ipcMain.handle(CH.runBash, async (_event, sessionId: unknown, command: unknown) => {
+  handleIpc(CH.runBash, async (_event, sessionId: unknown, command: unknown) => {
     return sessionManager.runBash(
       requiredString(sessionId, 'session id'),
       requiredString(command, 'command'),
     );
   });
 
-  ipcMain.handle(CH.workspaceFiles, async (_event, cwd: unknown) => {
+  handleIpc(CH.workspaceFiles, async (_event, cwd: unknown) => {
     return listWorkspaceFiles(requiredString(cwd, 'cwd'));
   });
 
-  ipcMain.handle(CH.workspaceDiff, async (_event, cwd: unknown) => {
+  handleIpc(CH.workspaceDiff, async (_event, cwd: unknown) => {
     return getWorkspaceDiff(requiredString(cwd, 'cwd'));
   });
 
-  ipcMain.handle(CH.sessionTree, async (_event, sessionId: unknown) => {
+  handleIpc(CH.sessionTree, async (_event, sessionId: unknown) => {
     return sessionManager.getSessionTree(requiredString(sessionId, 'session id'));
   });
 
-  ipcMain.handle(CH.forkSession, async (_event, sessionId: unknown, entryId: unknown) => {
+  handleIpc(CH.forkSession, async (_event, sessionId: unknown, entryId: unknown) => {
     return sessionManager.forkSession(
       requiredString(sessionId, 'session id'),
       requiredString(entryId, 'entry id'),
     );
   });
 
-  ipcMain.handle(CH.editAndResend, async (_event, sessionId: unknown, input: unknown) => {
+  handleIpc(CH.editAndResend, async (_event, sessionId: unknown, input: unknown) => {
     const id = requiredString(sessionId, 'session id');
     if (!isRecord(input)) throw new Error('editAndResend input must be an object');
     const text = typeof input.text === 'string' ? input.text : '';
@@ -511,11 +553,11 @@ function registerIpc(): void {
     );
   });
 
-  ipcMain.handle(CH.cloneSession, async (_event, sessionId: unknown) => {
+  handleIpc(CH.cloneSession, async (_event, sessionId: unknown) => {
     return sessionManager.cloneSession(requiredString(sessionId, 'session id'));
   });
 
-  ipcMain.handle(CH.exportSession, async (event, sessionId: unknown, format: unknown) => {
+  handleIpc(CH.exportSession, async (event, sessionId: unknown, format: unknown) => {
     const id = requiredString(sessionId, 'session id');
     const fmt = format === 'html' ? 'html' : 'markdown';
     const owner = BrowserWindow.fromWebContents(event.sender);
@@ -557,7 +599,7 @@ function registerIpc(): void {
     return { path: res.filePath };
   });
 
-  ipcMain.handle(CH.extensionUiResponse, async (_event, sessionId: unknown, response: unknown) => {
+  handleIpc(CH.extensionUiResponse, async (_event, sessionId: unknown, response: unknown) => {
     if (!isRecord(response) || typeof response.id !== 'string') {
       throw new Error('Invalid extension UI response');
     }
@@ -590,7 +632,7 @@ async function createWindow(): Promise<BrowserWindow> {
   const isMac = process.platform === 'darwin';
   const win = new BrowserWindow({
     icon: appIconPath(),
-    title: 'Safina',
+    title: 'Safine',
     width: 1320,
     height: 860,
     minWidth: 880,
@@ -612,7 +654,7 @@ async function createWindow(): Promise<BrowserWindow> {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
 
@@ -632,11 +674,11 @@ async function createWindow(): Promise<BrowserWindow> {
     const zh = app.getLocale().startsWith('zh');
     const choice = dialog.showMessageBoxSync(win, {
       type: 'warning',
-      title: 'Safina',
-      message: zh ? '仍有任务在运行，确定退出吗？' : 'Tasks are still running. Quit Safina?',
+      title: 'Safine',
+      message: zh ? '仍有任务在运行，确定退出吗？' : 'Tasks are still running. Quit Safine?',
       detail: zh ? '退出会中断当前操作。已提交的模型请求可能仍会计费。' :
         'Quitting interrupts active work. Providers may charge for requests already sent.',
-      buttons: zh ? ['继续运行', '退出 Safina'] : ['Keep running', 'Quit Safina'],
+      buttons: zh ? ['继续运行', '退出 Safine'] : ['Keep running', 'Quit Safine'],
       defaultId: 0, cancelId: 0,
     });
     if (choice !== 1) event.preventDefault();
@@ -657,7 +699,7 @@ async function createWindow(): Promise<BrowserWindow> {
 }
 
 if (process.platform === 'win32') {
-  app.setAppUserModelId('dev.itsaxon.safina');
+  app.setAppUserModelId('dev.itsaxon.safine');
 }
 
 // One scheduler owns a profile. A second launch brings the current window forward.
@@ -688,7 +730,7 @@ if (primary) app
     });
   })
   .catch((error) => {
-    console.error('Could not start Safina:', error);
+    console.error('Could not start Safine:', error);
     app.quit();
   });
 

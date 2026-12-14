@@ -101,7 +101,7 @@ export class VideoStorage {
   async response(req: Request): Promise<Response> {
     try {
       const url = new URL(req.url);
-      if (url.protocol !== 'safina-video:' || url.host !== 'library' || !['GET', 'HEAD'].includes(req.method)) {
+      if (url.protocol !== 'safine-video:' || url.host !== 'library' || !['GET', 'HEAD'].includes(req.method)) {
         return new Response(null, { status: 403 });
       }
       const id = url.pathname.slice(1);

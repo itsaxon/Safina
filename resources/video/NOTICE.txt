@@ -1,4 +1,4 @@
-Windows builds of Safina launch the unmodified Windows x64 FFmpeg and FFprobe programs bundled with the installer.
+Windows builds of Safine launch the unmodified Windows x64 FFmpeg and FFprobe programs bundled with the installer.
 macOS builds do not bundle these binaries; video export uses the system FFmpeg installed through Homebrew, PATH, FFMPEG_PATH or FFPROBE_PATH instead.
 These third-party programs have separate licenses. See GPL-3.0.txt in this directory.
 

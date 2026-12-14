@@ -13,7 +13,7 @@ fs.mkdirSync(out, { recursive: true });
 app.setPath('userData', path.join(out, 'task-profile'));
 app.on('window-all-closed', () => {});
 const root = fs.mkdtempSync(path.join(out, 'task-fixture-'));
-const cwd = path.join(root, 'pi-studio');
+const cwd = path.join(root, 'safine');
 fs.mkdirSync(cwd);
 const calls = [];
 const stopped = [];
@@ -45,7 +45,7 @@ async function verify(tasks, dark) {
   });
   const page = win.webContents;
   const errors = [];
-  page.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
+  page.on('console-message', (event) => { if (event.level === 'error') errors.push(event.message); });
   const run = (js) => page.executeJavaScript(js);
   const until = async (js) => {
     for (let n = 0; n < 150; n++) {
@@ -85,7 +85,7 @@ async function verify(tasks, dark) {
     await until("!$('.ui-select-pop')");
   };
   try {
-    await win.loadFile(path.resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
+    await win.loadFile(path.resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run(`
       window.$ = (sel) => document.querySelector(sel);
       window.all = (sel) => [...document.querySelectorAll(sel)];

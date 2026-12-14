@@ -25,7 +25,7 @@ const transcript = [
   tool(8, 'write', { path: 'report.md', content: '# 项目摘要\n\n检查完成。' }),
   { kind: 'message', seq: 9, role: 'assistant', text: '已将摘要写入 report.md。' },
 ];
-localStorage.setItem('pi-studio:theme', process.argv.includes('--dark-test') ? 'dark' : 'light');
+localStorage.setItem('safine:theme', process.argv.includes('--dark-test') ? 'dark' : 'light');
 contextBridge.exposeInMainWorld('pi', {
   info: async () => ({ platform: 'win32', homeDir: cwd, version: '0.1.0' }),
   listGlobalModels: async () => ({ model, models, thinking: 'high' }),

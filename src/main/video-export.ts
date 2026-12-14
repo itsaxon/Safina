@@ -93,8 +93,11 @@ function captions(shots: Shot[], ratio: ExportInput['ratio'], ass: boolean): str
 }
 
 function localPath(file: string) {
+  const rest = path.parse(file).root.length;
+  const relativePart = file.slice(rest);
+  const hasControlCharacter = [...relativePart].some(ch => ch.charCodeAt(0) <= 0x1f);
   if (typeof file !== 'string' || !path.isAbsolute(file) || /^[\\/]{2}/.test(file) ||
-      /[\x00-\x1f:]/.test(file.slice(path.parse(file).root.length)) ||
+      hasControlCharacter || relativePart.includes(':') ||
       (process.platform === 'win32' && !/^[a-z]:[\\/]/i.test(file))) {
     throw new Error('只支持本机文件的绝对路径');
   }
@@ -371,7 +374,7 @@ export async function exportVideo(input: ExportInput, targetPath: string, signal
     if (e.code !== 'ENOENT') throw e;
   });
   if (existing && (format === 'jianying' || !existing.isFile())) throw new Error('目标已存在，请选择新位置');
-  const work = await mkdtemp(path.join(parent, '.safina-export-'));
+  const work = await mkdtemp(path.join(parent, '.safine-export-'));
   let last = -1;
   const progress = (value: number) => {
     if (!signal.aborted && Number.isFinite(value) && Math.floor(value) > last) {

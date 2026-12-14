@@ -15,7 +15,7 @@ const render = (input: ExportInput, output: string, progress: (value: number) =>
   exportVideo(input, output, new AbortController().signal, progress);
 
 function folder(t: TestContext) {
-  const root = mkdtempSync(join(tmpdir(), "Safina 画面 ' & "));
+  const root = mkdtempSync(join(tmpdir(), "Safine 画面 ' & "));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 4 }));
   return root;
 }

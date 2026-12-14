@@ -1,0 +1,57 @@
+name: Bug report
+description: Report a reproducible problem in Safine
+title: "[bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include API keys, session dumps or personal files. For security issues use the private reporting link in SECURITY.md instead.
+  - type: input
+    id: version
+    attributes:
+      label: Safine version
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and architecture
+      placeholder: "macOS 15 arm64 / Windows 11 x64"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the chat/task/studio flow and any relevant setup (pi version, provider, ffmpeg).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Add screenshots or logs if useful, with secrets removed.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Workbench / chats
+        - Task board / schedules
+        - Image studio
+        - Video studio
+        - Settings / models
+        - Packaging / installation
+        - Other
+    validations:
+      required: true

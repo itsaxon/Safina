@@ -2,8 +2,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const { createTasksApi } = require('../dist/preload/tasks.js');
 const dark = process.argv.includes('--tasks-dark');
-localStorage.setItem('pi-studio:theme', dark ? 'dark' : 'light');
-localStorage.setItem('pi-studio:locale', dark ? 'en' : 'zh');
+localStorage.setItem('safine:theme', dark ? 'dark' : 'light');
+localStorage.setItem('safine:locale', dark ? 'en' : 'zh');
 contextBridge.exposeInMainWorld('pi', {
   tasks: createTasksApi(),
   info: async () => ({ platform: 'win32', version: '0.1.0', homeDir: await ipcRenderer.invoke('fixture:folder') }),

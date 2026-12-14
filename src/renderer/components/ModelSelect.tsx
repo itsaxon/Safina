@@ -76,9 +76,9 @@ export function ModelSelect({
   const search = useRef<HTMLInputElement>(null);
   const submenu = useRef<HTMLDivElement>(null);
   const activeNode = useRef<HTMLElement | null>(null);
-  const hover = useRef<number>();
-  const pointedRow = useRef<number>();
-  const pointer = useRef<Point>();
+  const hover = useRef<number | undefined>(undefined);
+  const pointedRow = useRef<number | undefined>(undefined);
+  const pointer = useRef<Point | undefined>(undefined);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [provider, setProvider] = useState<string>();

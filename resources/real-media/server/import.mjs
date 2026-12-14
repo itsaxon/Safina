@@ -1,4 +1,4 @@
-// Safina desktop import. The selected project's JS, adapters, keys, caches and
+// Safine desktop import. The selected project's JS, adapters, keys, caches and
 // configuration are never loaded. Parse a JSON assignment and copy only images.
 import fs from 'node:fs/promises';
 import path from 'node:path';

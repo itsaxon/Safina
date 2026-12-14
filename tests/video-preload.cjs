@@ -9,9 +9,9 @@ const keys = providers => ({ encryptedStorage: true, providers });
 const keyStatus = { ark: 'stored', wan: 'stored', minimax: 'none' };
 const read = (key, fallback) => JSON.parse(localStorage.getItem('fixture:' + key)) ?? fallback;
 const write = (key, value) => localStorage.setItem('fixture:' + key, JSON.stringify(value));
-localStorage.setItem('pi-studio:theme', en ? 'dark' : 'light');
-localStorage.setItem('pi-studio:locale', en ? 'en' : 'zh');
-localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
+localStorage.setItem('safine:theme', en ? 'dark' : 'light');
+localStorage.setItem('safine:locale', en ? 'en' : 'zh');
+localStorage.setItem('safine:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
 const pick = (zh, english) => en ? english : zh;
 const idea = pick('停航十年后，守塔人收到了一封没有邮戳的信。', 'Ten years after the last ferry, the lighthouse keeper receives an unstamped letter.');
 const script = pick(

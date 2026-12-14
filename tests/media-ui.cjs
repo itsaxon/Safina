@@ -1,9 +1,9 @@
 // Electron smoke test of the shipped private protocol, UI and library importer.
-const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage } = require('electron');
+const { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeImage } = require('electron');
 const { resolve, join } = require('node:path');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const { registerMediaScheme, registerMedia } = require(resolve(process.env.SAFINA_TEST_MAIN || 'dist/main', 'media.js'));
+const { registerMediaScheme, registerMedia } = require(resolve(process.env.SAFINE_TEST_MAIN || 'dist/main', 'media.js'));
 const out = resolve('.test-build/ui');
 fs.mkdirSync(out, { recursive: true });
 const profile = fs.mkdtempSync(join(out, 'studio-'));
@@ -13,7 +13,9 @@ registerMediaScheme();
 ipcMain.handle('pi:clipboard:write-image', async (_event, buffer) => {
   const image = nativeImage.createFromBuffer(Buffer.from(new Uint8Array(buffer)));
   if (image.isEmpty()) return false;
-  clipboard.writeImage(image);
+  await clipboard.write([
+    new ClipboardItem({ 'image/png': new Blob([new Uint8Array(image.toPNG())], { type: 'image/png' }) }),
+  ]);
   return true;
 });
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -41,7 +43,7 @@ async function verify() {
   const requests = [];
   globalThis.fetch = async (url, init) => {
     assert.match(String(url), /^https:\/\/ark\.cn-beijing\.volces\.com\/api\/v3\/images\/generations$/);
-    assert.equal(init.headers.Authorization, 'Bearer safina-synthetic-key');
+    assert.equal(init.headers.Authorization, 'Bearer safine-synthetic-key');
     const { prompt, size } = JSON.parse(init.body);
     const { signal } = init;
     const png = await new Promise((finish, reject) => {
@@ -54,7 +56,7 @@ async function verify() {
   const project = join(profile, 'demo');
   fs.mkdirSync(project);
   fs.writeFileSync(join(project, 'demo.png'), lighthouse);
-  const works = [{ id: '10', image: 'demo.png', title: 'Safina', prompt: '一座海边灯塔', tags: ['Landscape'] },
+  const works = [{ id: '10', image: 'demo.png', title: 'Safine', prompt: '一座海边灯塔', tags: ['Landscape'] },
     { id: '11', image: '../outside.png' }];
   fs.writeFileSync(join(project, 'works.js'), 'window.GALLERY_WORKS = ' + JSON.stringify(works) + ';');
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [project] });
@@ -66,7 +68,7 @@ async function verify() {
   });
   const page = win.webContents;
   const errors = [];
-  page.on('console-message', (_, level, message) => { if (level >= 3) { errors.push(message); console.error(message); } });
+  page.on('console-message', (event) => { if (event.level === 'error') { errors.push(event.message); console.error(event.message); } });
   const run = (source) => page.executeJavaScript(source);
   const sub = (hash, source) => {
     const frame = page.mainFrame.frames.find((f) => hash === '#' ? !f.url.endsWith('#generate') : f.url.includes(hash));
@@ -74,7 +76,7 @@ async function verify() {
   };
   const until = async (condition, hash) => {
     for (let n = 0; n < 125; n++) {
-      if (await (hash ? sub(hash, condition) : run(condition))) return;
+      if (await (hash ? sub(hash, 'Boolean(' + condition + ')') : run('Boolean(' + condition + ')'))) return;
       await sleep(50);
     }
     console.error(page.mainFrame.frames.map((f) => f.url), await run('document.body.innerText.slice(-200)'));
@@ -87,7 +89,7 @@ async function verify() {
     await sleep(120);
     fs.writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
-  await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
+  await win.loadFile(resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
   await run("window.$ = s => document.querySelector(s); void 0");
   await until("!!$('.side-nav-row[data-page=media]')");
   const openImages = async () => {
@@ -102,7 +104,7 @@ async function verify() {
   };
   // History maintenance must work even before opening the creation workspace.
   await openImages();
-  await run("window.results = []; window.addEventListener('safina:media-history-result', e => window.results.push(e.detail)); $('[name=restoreHistory]').click()");
+  await run("window.results = []; window.addEventListener('safine:media-history-result', e => window.results.push(e.detail)); $('[name=restoreHistory]').click()");
   await until("window.results.length === 1");
   assert.equal(await run("window.results[0].ok && !!$('.media-studio[hidden]')"), true);
   await closeSettings();
@@ -267,14 +269,14 @@ async function verify() {
   await click('#gen-submit:enabled');
   await until("!!$('#studio-key-input:not(:disabled)')");
   assert.equal(await run("$('[name=imageProvider]').textContent"), '火山方舟');
-  await run("$('#studio-key-input').value = 'safina-synthetic-key'; $('.image-key-editor button[type=submit]').click()");
+  await run("$('#studio-key-input').value = 'safine-synthetic-key'; $('.image-key-editor button[type=submit]').click()");
   await until("!!$('.image-key-editor [name=remove]:not(:disabled)')");
   await snap('image-settings');
   await closeSettings();
   assert.ok(await create("document.querySelector('#gen-prompt').value.includes('灯塔')"));
   await until("fetch('/api/providers').then(r => r.json()).then(d => d.providers.some(p => p.id === 'ark' && p.keyPresent))", '#generate');
   const enc = fs.readFileSync(join(profile, 'library', 'ark.enc'));
-  assert.equal(enc.includes('safina-synthetic-key'), false);
+  assert.equal(enc.includes('safine-synthetic-key'), false);
   assert.equal(await sub('#generate', "fetch('/ark.enc').then(r => r.status)"), 404);
   const submit = async (prompt, expectedRequests, jobs = 1) => {
     await setPrompt(prompt);
@@ -387,9 +389,16 @@ async function verify() {
   await create("document.querySelector('img.gen-cell__img').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 420, clientY: 320 }))");
   await waitStudio("!!document.querySelector('.gen-ctxmenu')");
   await snap('image-ctxmenu');
+  clipboard.clear();
   await create("document.querySelector('.gen-ctxmenu__item').click()");
-  await waitStudio("document.querySelector('#notice')?.textContent.includes('已复制图片')");
-  assert.ok(!clipboard.readImage().isEmpty(), 'Right-click copy must place the image on the OS clipboard');
+  // The toast can be overwritten by a late cancellation notice from an earlier
+  // job, so wait on the actual clipboard contents instead of the toast text.
+  let copied = false;
+  for (let i = 0; i < 120 && !copied; i++) {
+    copied = await clipboard.has('image/png');
+    if (!copied) await sleep(50);
+  }
+  assert.ok(copied, 'Right-click copy must place the image on the OS clipboard');
   await waitStudio("!document.querySelector('.gen-ctxmenu')");
   win.setContentSize(880, 580);
   await waitStudio("innerHeight < 580 && innerWidth < 880");
@@ -468,7 +477,7 @@ async function verify() {
   await until("document.activeElement.matches('#order [role=option][aria-selected=true]')", '#prompt');
   await key('#prompt', 'Home');
   await key('#prompt', 'Enter');
-  await sub('#prompt', "[...document.querySelectorAll('#grid .card')].find(card => card.textContent.includes('Safina')).querySelector('.card__open').click()");
+  await sub('#prompt', "[...document.querySelectorAll('#grid .card')].find(card => card.textContent.includes('Safine')).querySelector('.card__open').click()");
   await until("document.querySelector('#viewer').getAttribute('aria-hidden') === 'false' && document.querySelector('#v-img').naturalWidth > 0", '#');
   await snap('gallery-viewer');
   await sub('#', "document.querySelector('#v-favorite').click(); document.querySelector('#v-zoom-in').click()");

@@ -8,14 +8,14 @@ import { getWorkspaceDiff, previewWorkspaceFile, resolveWorkspaceFile } from '..
 
 function fixture(t: TestContext) {
   const temp = path.resolve(os.tmpdir());
-  const root = fs.mkdtempSync(path.join(temp, 'safina-diff-'));
+  const root = fs.mkdtempSync(path.join(temp, 'safine-diff-'));
   t.after(() => {
     assert.equal(path.dirname(root), temp);
-    assert.match(path.basename(root), /^safina-diff-/);
+    assert.match(path.basename(root), /^safine-diff-/);
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 });
   });
   const git = (...args: string[]) => execFileSync('git', [
-    '-c', 'user.name=Safina Test', '-c', 'user.email=test@example.invalid',
+    '-c', 'user.name=Safine Test', '-c', 'user.email=test@example.invalid',
     '-c', 'core.hooksPath=disabled-test-hooks', '-c', 'commit.gpgSign=false',
     '-c', 'core.autocrlf=false', ...args,
   ], { cwd: root, windowsHide: true, stdio: 'pipe' });
@@ -27,12 +27,12 @@ test('workspace previews reject traversal, junctions, binary data and oversized 
   const { root, write } = fixture(t);
   const child = path.join(root, 'child');
   fs.mkdirSync(child);
-  write('child/readme.txt', 'Hello, Safina');
+  write('child/readme.txt', 'Hello, Safine');
   write('child/data.dat', 'this\0is binary');
   write('child/large.txt', 'a'.repeat(512 * 1024 + 1));
   write('outside.txt', 'private');
   fs.symlinkSync(root, path.join(child, 'junction'), 'junction');
-  assert.deepEqual(await previewWorkspaceFile(child, 'readme.txt'), { kind: 'text', content: 'Hello, Safina' });
+  assert.deepEqual(await previewWorkspaceFile(child, 'readme.txt'), { kind: 'text', content: 'Hello, Safine' });
   assert.equal((await previewWorkspaceFile(child, 'large.txt')).kind, 'unsupported');
   assert.equal((await previewWorkspaceFile(child, 'data.dat')).kind, 'unsupported');
   for (const invalid of ['../outside.txt', path.join(root, 'outside.txt'), 'junction/outside.txt', 'readme.txt:stream']) {

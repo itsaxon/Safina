@@ -10,7 +10,7 @@ const main = path.resolve(process.argv[2] || path.join(__dirname, '../dist/main'
 const root = path.join(os.homedir(), '.pi/agent');
 const version = fs.readFileSync(path.join(root, 'install/current-version'), 'utf8').trim();
 const piAi = path.join(root, 'install/releases', version, 'node_modules/@earendil-works/pi-ai/dist');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'safina-pi-effort-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'safine-pi-effort-'));
 const plan = 'qwen-token-plan-individual-cn';
 const env = {
   PI_CODING_AGENT_DIR: dir, PI_CODING_AGENT_SESSION_DIR: path.join(dir, 'sessions'), PI_OFFLINE: '1',
@@ -53,7 +53,7 @@ async function verify() {
   }
   fs.cpSync(path.join(main, '../shared'), path.join(packaged, '../shared'), { recursive: true });
   const { PiRpc } = require(path.join(packaged, 'pi-rpc.js'));
-  const { modelThinking } = require(path.join(main, 'session-manager.js'));
+  const { modelThinking } = require(path.join(main, 'session-utils.js'));
   const rpc = new PiRpc({ cwd: dir, env, noSession: true,
     binaryPath: path.join(root, 'bin', process.platform === 'win32' ? 'pi.cmd' : 'pi') });
   try {
@@ -105,6 +105,6 @@ async function verify() {
 
 verify().finally(() => {
   assert.equal(path.dirname(dir), path.resolve(os.tmpdir()));
-  assert.ok(path.basename(dir).startsWith('safina-pi-effort-'));
+  assert.ok(path.basename(dir).startsWith('safine-pi-effort-'));
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
 });

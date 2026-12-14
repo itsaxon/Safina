@@ -229,7 +229,7 @@ test('cold starts restore an explicitly requested or per-model off after pi init
   const manager = new SessionManager(() => {});
   t.after(() => manager.closeAll());
   const model = { provider: 'qwen-token-plan-individual-cn', id: 'deepseek-v4.1-flash-1017',
-    safinaThinkingPatched: true, thinkingLevelMap: { off: 'none', low: 'low', high: 'high', max: 'max' } };
+    safineThinkingPatched: true, thinkingLevelMap: { off: 'none', low: 'low', high: 'high', max: 'max' } };
   const ref = model.provider + '/' + model.id;
   const levels = new Map<PiRpc, unknown>();
   t.mock.method(PiRpc.prototype, 'start', async () => {});

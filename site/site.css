@@ -1,4 +1,4 @@
-/* Safina landing page — dark, near-black, one accent. No build step. */
+/* Safine landing page — dark, near-black, one accent. No build step. */
 
 :root {
   --bg: #0b0b0c;
@@ -922,5 +922,49 @@ h2 {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+/* Product showcase -------------------------------------------------------- */
+
+.shot:not(.shot-missing) .shot-stage {
+  aspect-ratio: 1220 / 800;
+}
+
+.showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.showcase-card {
+  min-width: 0;
+  margin: 0;
+}
+
+.showcase-card .shot-stage {
+  aspect-ratio: 16 / 10;
+  border-radius: 12px;
+}
+
+.showcase-card figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.showcase-card figcaption strong {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .showcase-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

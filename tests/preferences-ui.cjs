@@ -5,13 +5,13 @@ const { mkdirSync, writeFileSync, mkdtempSync, readFileSync, existsSync } = requ
 const { join, resolve } = require('node:path');
 
 const output = resolve('.test-build', 'ui');
-const renderer = resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html');
+const renderer = resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(output, { recursive: true });
 app.disableHardwareAcceleration();
 const profile = mkdtempSync(join(output, 'preferences-'));
 app.setPath('userData', profile);
-const root = resolve(process.env.SAFINA_TEST_MAIN || 'dist/main');
+const root = resolve(process.env.SAFINE_TEST_MAIN || 'dist/main');
 const { registerTextCredentials, piEnvironment } = require(join(root, 'text-credentials.js'));
 const { registerMediaScheme, registerMedia } = require(join(root, 'media.js'));
 registerMediaScheme();
@@ -39,16 +39,16 @@ async function verify() {
   });
   const page = window.webContents;
   const errors = [];
-  page.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
+  page.on('console-message', (event) => { if (event.level === 'error') errors.push(event.message); });
   const run = (source) => page.executeJavaScript(source);
   const until = async (condition) => {
     for (let i = 0; i < 120; i++) {
-      if (await run(condition)) return;
+      if (await run('Boolean(' + condition + ')')) return;
       await wait(30);
     }
     throw Error(condition + '\n' + await run(`JSON.stringify({
       theme: document.documentElement.dataset.theme,
-      appearance: localStorage.getItem('pi-studio:appearance'),
+      appearance: localStorage.getItem('safine:appearance'),
       focus: document.activeElement.tagName,
       hex: $('.st-hex input[type=text]')?.value,
       width: innerWidth, height: innerHeight,
@@ -156,7 +156,7 @@ async function verify() {
     await snap('settings-text');
     const readCount = await run("fixture.state().modelReads");
     const previous = process.env.OPENAI_API_KEY;
-    const token = 'offline-safina-test-key';
+    const token = 'offline-safine-test-key';
     await run("setInput('#text-key-input','   '); $('.text-key-editor [type=submit]').click()");
     await until("$('.st-toast')?.getAttribute('role') === 'alert'");
     assert.equal(resets, 0);
@@ -168,12 +168,12 @@ async function verify() {
     await until("!!$('.ui-select-option[data-value=openai]')");
     await run("$('.ui-select-option[data-value=openai]').click()");
     await until("$('[name=textProvider]').value === 'openai'");
-    await run("setInput('#text-key-input','offline-safina-test-key'); $('.text-key-editor [type=submit]').click()");
+    await run("setInput('#text-key-input','offline-safine-test-key'); $('.text-key-editor [type=submit]').click()");
     await until("!!$('.text-key-editor [name=remove]') && fixture.state().modelReads > " + readCount);
     assert.equal(resets, 1);
     assert.equal(readFileSync(join(folder, 'openai.enc')).includes(token), false);
     assert.equal(await run("$('#text-key-input').value"), '');
-    assert.equal(await run("pi.textKeys().then(data=>JSON.stringify(data).includes('offline-safina-test-key'))"), false);
+    assert.equal(await run("pi.textKeys().then(data=>JSON.stringify(data).includes('offline-safine-test-key'))"), false);
     assert.equal(process.env.OPENAI_API_KEY === previous, true);
     assert.equal(piEnvironment({}).OPENAI_API_KEY, token);
     await run("$('.text-key-editor [name=remove]').click()");
@@ -223,7 +223,7 @@ async function verify() {
     await run("$('#st-tab-appearance').click()");
     await until("!!$('.st-preset-trigger')");
     const rimToggle = "$('input[name=composerRimGlow]')";
-    const storedPrefs = "JSON.parse(localStorage.getItem('pi-studio:prefs-v2'))";
+    const storedPrefs = "JSON.parse(localStorage.getItem('safine:prefs-v2'))";
     assert.equal(await run(rimToggle + ".closest('.st-card').querySelectorAll('input, button').length"), 1);
     await run(rimToggle + ".click()");
     await until("!$('.composer-rim-track') && " + storedPrefs + ".composerRimGlow === false");

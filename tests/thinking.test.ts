@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import piThinking = require('../src/main/pi-thinking');
-import { modelThinking } from '../src/main/session-manager';
+import { modelThinking } from '../src/main/session-utils';
 import { findModel, selectedThinking } from '../src/renderer/model-catalog';
 import { MESSAGES, thinkingLabel } from '../src/renderer/i18n';
 
@@ -46,7 +46,7 @@ test('Token Plan effective levels differ by model and the patch is idempotent', 
   native.thinkingLevelMap!.off = 'none';
   activate([], native);
   assert.deepEqual(modelThinking(native).thinkingLevels, ['off', 'low', 'high', 'xhigh']);
-  assert.equal(native.safinaThinkingPatched, undefined);
+  assert.equal(native.safineThinkingPatched, undefined);
 });
 
 test('same names at other providers and explicit or new mappings are left alone', () => {

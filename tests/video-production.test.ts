@@ -115,7 +115,7 @@ test('reusing a look or a take moves it to the front without duplicate versions 
   assert.equal(shot.start, 0);
   assert.equal(shot.clip, 'a.mp4');
   assert.deepEqual(shot.versions, ['a.mp4', 'b.mp4']);
-  assert.equal(fileUrl('a #b.mp4'), 'safina-video://library/a%20%23b.mp4');
+  assert.equal(fileUrl('a #b.mp4'), 'safine-video://library/a%20%23b.mp4');
 });
 
 test('explicit assets and @mentions share ordered deduplicated still references', () => {

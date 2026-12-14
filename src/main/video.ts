@@ -50,7 +50,7 @@ export function registerVideo(media: ReturnType<typeof registerMedia>) {
   let loaded: Promise<void> | undefined;
   const loadKeys = () => loaded ??= vault.load();
   const active = new Map<string, { abort: AbortController; done: Promise<JobResult> }>();
-  protocol.handle('safina-video', req => storage.response(req));
+  protocol.handle('safine-video', req => storage.response(req));
 
   function handle<K extends Exclude<keyof VideoApi, 'onProgress'>>(key: K,
     handler: (win: BrowserWindow, ...args: Parameters<VideoApi[K]>) => ReturnType<VideoApi[K]>) {
@@ -123,7 +123,7 @@ export function registerVideo(media: ReturnType<typeof registerMedia>) {
             voice: clip.voice && !caption ? await storage.existing(clip.voice, 'audio') : undefined,
           };
         }));
-        const name = title.replace(/[^\p{L}\p{N}_ -]/gu, '').trim().slice(0, 80) || 'Safina';
+        const name = title.replace(/[^\p{L}\p{N}_ -]/gu, '').trim().slice(0, 80) || 'Safine';
         let target: string;
         if (format === 'jianying') {
           const pick = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: '选择剪映草稿目录' });

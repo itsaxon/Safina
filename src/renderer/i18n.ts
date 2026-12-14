@@ -1,6 +1,6 @@
 export type Locale = 'zh' | 'en';
 
-const STORAGE_KEY = 'pi-studio:locale';
+const STORAGE_KEY = 'safine:locale';
 
 export function loadLocale(): Locale {
   try {
@@ -22,7 +22,7 @@ export function saveLocale(locale: Locale): void {
 
 export const MESSAGES = {
   zh: {
-    appName: 'Safina',
+    appName: 'Safine',
     // Sidebar
     search: '搜索',
     sidebarLabel: '侧栏',
@@ -101,7 +101,7 @@ export const MESSAGES = {
     viewerPrevSlide: '上一张幻灯片',
     viewerNextSlide: '下一张幻灯片',
     viewerLoadingOrFile: '暂无预览，可在项目中打开文件。',
-    homeDisclaimer: 'Safina 可能会出错，请核查重要改动。',
+    homeDisclaimer: 'Safine 可能会出错，请核查重要改动。',
     plusAddImage: '添加图片',
     plusPasteImage: '粘贴图片',
     statusError: '异常',
@@ -158,7 +158,7 @@ export const MESSAGES = {
     thinking: '思考',
     defaultLabel: '默认',
     loadingModels: '正在加载模型…',
-    modelSwitchUnavailable: '当前版本不支持此操作，请更新 Safina。',
+    modelSwitchUnavailable: '当前版本不支持此操作，请更新 Safine。',
     noModels: '暂无可用模型',
     noMatchingModels: '没有匹配的模型',
     searchModels: '搜索模型…',
@@ -264,8 +264,8 @@ export const MESSAGES = {
     jumpToLatest: '回到底部',
     copy: '复制',
     copied: '已复制',
-    working: 'Safina 正在处理…',
-    startingTitle: '正在启动 Safina',
+    working: 'Safine 正在处理…',
+    startingTitle: '正在启动 Safine',
     startingHint: '正在检查本地对话…',
     toolRead: '读取',
     toolEdit: '编辑',
@@ -310,7 +310,7 @@ export const MESSAGES = {
     runtime: '本地运行时',
     piVersion: 'pi 版本',
     piBinary: 'pi 可执行文件',
-    appVersion: 'Safina 版本',
+    appVersion: 'Safine 版本',
     notDetected: '未检测到',
     shortcuts: '快捷键',
     shortcutNew: '新对话',
@@ -342,7 +342,7 @@ export const MESSAGES = {
     errPrompt: (e: string) => `发送失败：${e}`,
   },
   en: {
-    appName: 'Safina',
+    appName: 'Safine',
     search: 'Search',
     sidebarLabel: 'Sidebar',
     sidebarNavLabel: 'Main navigation',
@@ -420,7 +420,7 @@ export const MESSAGES = {
     viewerPrevSlide: 'Previous slide',
     viewerNextSlide: 'Next slide',
     viewerLoadingOrFile: 'No preview available. Open the file in your project.',
-    homeDisclaimer: 'Safina can make mistakes.',
+    homeDisclaimer: 'Safine can make mistakes.',
     plusAddImage: 'Attach image',
     plusPasteImage: 'Paste clipboard image',
     statusError: 'Error',
@@ -474,7 +474,7 @@ export const MESSAGES = {
     thinking: 'Thinking',
     defaultLabel: 'Default',
     loadingModels: 'Loading models…',
-    modelSwitchUnavailable: 'Update Safina to use this feature.',
+    modelSwitchUnavailable: 'Update Safine to use this feature.',
     noModels: 'No models available',
     noMatchingModels: 'No matching models',
     searchModels: 'Search models…',
@@ -578,8 +578,8 @@ export const MESSAGES = {
     jumpToLatest: 'Jump to latest',
     copy: 'Copy',
     copied: 'Copied',
-    working: 'Safina is working…',
-    startingTitle: 'Starting Safina',
+    working: 'Safine is working…',
+    startingTitle: 'Starting Safine',
     startingHint: 'Checking local chats…',
     toolRead: 'Read',
     toolEdit: 'Edit',
@@ -622,7 +622,7 @@ export const MESSAGES = {
     runtime: 'Local runtime',
     piVersion: 'pi version',
     piBinary: 'pi executable',
-    appVersion: 'Safina version',
+    appVersion: 'Safine version',
     notDetected: 'Not detected',
     shortcuts: 'Shortcuts',
     shortcutNew: 'New chat',
@@ -655,7 +655,7 @@ export const MESSAGES = {
 
 export type Dict = (typeof MESSAGES)['zh'] | (typeof MESSAGES)['en'];
 
-/** Translate only Safina's built-in status messages, preserving any provider details. */
+/** Translate only Safine's built-in status messages, preserving any provider details. */
 export function localizeNotice(text: string, dict: Dict): string {
   if (dict !== MESSAGES.zh) return text;
   switch (text) {

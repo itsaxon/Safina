@@ -1,74 +1,87 @@
-# Safina
+# Safine
 
-Safina is a macOS and Windows desktop app for the **[pi](https://pi.dev)** coding agent.
-It runs your local `pi` CLI and uses the models and credentials you configure there.
-Your chosen provider may receive prompts and file contents. Safina also uses pi for
-automatic chat titles and follow-up suggestions.
+Safine is a local-first desktop **workbench and creation studio** for the [pi coding agent](https://pi.dev), for macOS and Windows. It runs the `pi` CLI you already use for chats, tasks and planning, and adds image and video production on top of your own providers.
 
-[中文使用说明](docs/SAFINA-ZH.md)
+[中文使用说明](docs/SAFINE-ZH.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Releases](https://github.com/itsaxon/Safine/releases/latest)
+
+![Safine home screen](site/safine-home.png)
 
 ## What it does
 
-- Track work on a five-column board, review results against a checklist and send feedback on a rerun.
-- Schedule one-time, daily or weekly jobs separately. Keep Safina running for on-time execution.
-- Choose from models reported by pi, grouped by provider. Search by model name or ID and adjust supported thinking levels separately.
-- Choose a theme and customize button, text and background colors in **Settings → Appearance**.
-- Search project files, view changes and inspect sources in the tabbed workspace.
-- In **Create images**, start with a prompt, add references and choose model settings. Browse and favorite images, import a REAL MEDIA gallery, or attach a result to a chat.
-- In **Create videos**, turn a script into episodes, reusable assets and shots. Import media or generate it, compare takes, trim and arrange clips, then mix dialogue and music. Export MP4, subtitles or a Jianying draft locally.
-- Set the video provider under **Settings → Video models**. Text planning uses your selected pi model. Stills use the image studio default and its spending limit. Video requests are billed separately. Stopping local polling may leave a remote job running.
-- Start chats in a project folder or reopen a saved pi chat.
-- Read each reply as it streams. Expand the work log to inspect tool calls, errors and output.
-- Attach images, edit messages or start a conversation branch.
-- Use `⌘N` (`Ctrl+N`) for a new chat, `⌘K` (`Ctrl+K`) to search chats, and `⌘B` (`Ctrl+B`) to toggle the sidebar.
-  `Esc` dismisses open controls or stops a running reply.
+**Workbench**
+
+- Start chats in a project folder or reopen saved pi sessions from the sidebar. Branch, edit a message, clone and export conversations.
+- Read replies while they stream, expand the work log, attach images, and jump between turns.
+- Preview project files, inspect Git changes and open the folder in your editor or terminal.
+- Run work on a five-column task board with acceptance checklists, or schedule one-off, daily and weekly pi runs. Keep Safine running for on-time execution.
+- Browse the models and thinking levels pi reports, manage provider keys for pi in Settings, and browse the pi package catalog.
+- Use light/dark themes and a compact, customizable sidebar. `⌘N`/`Ctrl+N` starts a chat, `⌘K`/`Ctrl+K` searches, `⌘B`/`Ctrl+B` toggles the sidebar, and `Esc` stops a running reply.
+
+**Creation studio**
+
+- **Images:** generate from a prompt and up to four references, batch variations, compare and zoom results, keep a local gallery with favourites, and attach images to chats.
+- **Videos:** turn a script into episodes, reusable assets, storyboard shots and takes; trim and arrange clips; add voice, music and subtitles; then export MP4, SRT, ASS or a Jianying draft locally.
+- Image and video keys are stored with the operating system's encryption (or read from environment variables). Image jobs support a default model and a per-run spend cap; video providers are configured separately.
+
+| Chat | Task board |
+|---|---|
+| ![Safine chat](site/safine-chat.png) | ![Safine task board](site/safine-tasks.png) |
+
+| Image studio | Video studio |
+|---|---|
+| ![Safine image studio](site/safine-create.png) | ![Safine video studio](site/safine-video.png) |
 
 ## Requirements
 
 - macOS 12+ (Apple Silicon or Intel) or Windows 10/11 x64
-- Node.js 20+ to build from source
-- A configured [pi CLI](https://pi.dev) on `PATH` or a `PI_BIN` environment variable pointing to it
-- FFmpeg for video export: `brew install ffmpeg` on macOS; Windows builds bundle their own copies
+- A configured [pi CLI](https://pi.dev) on `PATH`, or a `PI_BIN` environment variable pointing to it
+- FFmpeg for local video export: Windows builds bundle FFmpeg and FFprobe; on macOS run `brew install ffmpeg` (or set `FFMPEG_PATH` / `FFPROBE_PATH`)
+- Node.js 22.12+ only when building from source
+
+Chat models, credentials and saved sessions use your local pi setup. Image and video providers are separate: image generation uses Ark or an OpenAI-compatible image endpoint, and video generation supports Seedance, Wan and MiniMax. A provider may receive your prompts, references and file contents. App titles and suggested follow-ups are also generated through pi.
 
 ## Install
 
-Check [Releases](https://github.com/itsaxon/pi-studio/releases/latest) for available builds.
+Download the latest build from [Releases](https://github.com/itsaxon/Safine/releases/latest):
 
-- `Safina-Setup-<version>.exe` installs the app for your Windows user.
-- `Safina-Portable-<version>.exe` runs without installation.
-- `Safina-<version>-<arch>.dmg` is the unsigned macOS build; right-click → Open the first time.
+- `Safine-Setup-<version>.exe` installs Safine for your Windows user.
+- `Safine-Portable-<version>.exe` runs without installation.
+- `Safine-<version>-arm64.dmg` and `Safine-<version>-x64.dmg` are unsigned macOS builds for Apple Silicon and Intel. Right-click → Open the first time, or allow the app under **System Settings → Privacy & Security**.
+
+Current builds are unsigned. See [Building on macOS](docs/BUILD-MACOS.md) for signing and notarization notes if you distribute the app yourself.
 
 ## Build from source
 
-Install dependencies and start development mode.
+Requires Node.js 22.12 or newer. The lockfile is `package-lock.json`; use npm.
 
 ```bash
 npm ci
-npm run dev        # Start Vite and Electron with renderer hot reload
+npm run dev        # Vite renderer plus Electron with hot reload
 ```
 
-Use a separate terminal for checks and packaging.
+Checks and packaging:
 
 ```bash
-npm run typecheck  # Check the main process and renderer
-npm test           # Run regression tests
-npm run test:ui    # Test the renderer in Electron
-npm run dist       # Build for the current platform into release/
+npm run verify:release-version
+npm run lint
+npm run typecheck
+npm test           # unit and integration tests
+npm run test:ui    # built renderer regression suite in Electron (needs ffmpeg for video fixtures)
+npm run dist       # package for the current platform into release/
 ```
 
-Use `npm run dist:win` or `npm run dist:mac` to target one platform explicitly.
-See [Building on Windows](docs/BUILD.md) and [Building on macOS](docs/BUILD-MACOS.md).
+See [Building on Windows](docs/BUILD.md) and [Building on macOS](docs/BUILD-MACOS.md). Release tags follow `v<package.json version>`; the [Release workflow](.github/workflows/release.yml) builds Windows installers plus arm64/x64 macOS DMGs and publishes them together.
 
 ## Architecture
 
-Electron manages `pi --mode rpc` processes for active chats. The React renderer communicates
-through a preload bridge. See the [architecture overview](docs/ARCHITECTURE.md).
+Electron owns the desktop window, a sandboxed preload bridge and the `pi --mode rpc` processes used by active chats. The sandboxed process structure, typed IPC contract, local studio protocols, profile storage and pi integration points are described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The pi-facing surface is covered by [docs/PI-INTEGRATION.md](docs/PI-INTEGRATION.md).
+
+User data lives under the Electron profile directory (`~/Library/Application Support/Safine` on macOS, `%APPDATA%\Safine` on Windows); pi sessions remain in `~/.pi/agent`. On first launch after upgrading from earlier Safina builds, the old profile directory is moved into the new one so tasks, studio projects and encrypted keys carry over. Browser-side state tied to the old names — the image gallery's history index and local UI preferences such as theme or sidebar layout — starts fresh; original images, gallery files, workspace folders and pi sessions remain intact.
+
+## Contributing
+
+Bug reports, reproductions and focused pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting on a larger change. Security issues should follow [SECURITY.md](SECURITY.md).
 
 ## License
 
-Safina uses the MIT license. The integrated REAL MEDIA code is distributed under
-[Apache-2.0](resources/real-media/LICENSE) with its [notice](resources/real-media/NOTICE).
-Video export launches FFmpeg and FFprobe as separate executables. Windows builds bundle the
-x64 binaries listed in [the third-party notices](resources/video/NOTICE.txt); macOS uses the
-system `ffmpeg` / `ffprobe` from `PATH`, `/opt/homebrew/bin` or `/usr/local/bin`.
-Your personal gallery, video projects and model credentials are excluded from the app package.
+Safine is MIT licensed. The integrated REAL MEDIA code is distributed under [Apache-2.0](resources/real-media/LICENSE) with its [notice](resources/real-media/NOTICE). Video export launches FFmpeg and FFprobe as separate executables; Windows builds bundle the x64 binaries listed in the [third-party notices](resources/video/NOTICE.txt). Your personal gallery, video projects, credentials and pi sessions are not part of the app package.

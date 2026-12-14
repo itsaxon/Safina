@@ -25,7 +25,7 @@ const IMAGES_DIR = join(PROJECT_ROOT, 'media', 'prompt', 'images');
 const THUMBS_DIR = join(PROJECT_ROOT, 'media', 'prompt', 'thumbs');
 const THUMBS_SM_DIR = join(THUMBS_DIR, 'sm');
 
-// Safina desktop: imports and generation share one atomic write queue.
+// Safine desktop: imports and generation share one atomic write queue.
 function readGallery() {
   return parseWorks(readWorksText());
 }

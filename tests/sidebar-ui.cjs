@@ -39,7 +39,7 @@ async function verify() {
   });
   const page = win.webContents;
   const errors = [];
-  page.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
+  page.on('console-message', (event) => { if (event.level === 'error') errors.push(event.message); });
   const run = source => page.executeJavaScript(source);
   const until = async condition => {
     for (let n = 0; n < 100; n++) {
@@ -60,14 +60,14 @@ async function verify() {
     writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
   const load = async () => {
-    await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
+    await win.loadFile(resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run('(' + installHelpers.toString() + ')()');
     await until("order().length === 3 && $('.home textarea')");
   };
 
   try {
     await load();
-    const recent = ['safina', 'gallery', 'daily-chat'];
+    const recent = ['safine', 'gallery', 'daily-chat'];
     assert.deepEqual(await run('order()'), recent);
     assert.ok(await run("$('.chat-create') && !chats().length"), 'New chat remains available with an empty history');
     assert.ok(await run("all('.proj-head .icon-btn, .proj-heading svg').every(el => getComputedStyle(el).opacity === '0')"));
@@ -118,7 +118,7 @@ async function verify() {
     await run("press('ArrowDown'); document.activeElement.click()");
     await until("$('.proj-row').draggable && document.activeElement === $('.proj-options')");
     await run("drag(...all('.proj-row'))");
-    const manual = ['gallery', 'safina', 'daily-chat'];
+    const manual = ['gallery', 'safine', 'daily-chat'];
     assert.deepEqual(await run('order()'), manual);
     await run("all('.thread')[1].focus(); press('ArrowDown', true)");
     await until("threads()[1] === '准备发布日志' && document.activeElement === all('.thread')[2]");
@@ -179,7 +179,7 @@ async function verify() {
     await run("press('Escape')");
     await until("!$('.side-search') && !$('.chat-list')");
     await click('.proj-add-btn');
-    await until("$('.home-scope').textContent.includes('safina')");
+    await until("$('.home-scope').textContent.includes('safine')");
     await click('.chat-create');
     await until("$('.home-scope').textContent.includes('此计算机') && document.activeElement === $('.home textarea')");
     assert.deepEqual(await run('chats()'), created.slice(1));
@@ -194,18 +194,20 @@ async function verify() {
     // Large histories must stay searchable past both initial page sizes.
     await run(`
       localStorage.setItem('fixture-large', '1');
-      localStorage.removeItem('pi-studio:project-list-v1');
-      localStorage.setItem('pi-studio:pinned-v1', JSON.stringify([{kind: 'session', id: 'history-0'}]));
+      localStorage.removeItem('safine:project-list-v1');
+      localStorage.setItem('safine:pinned-v1', JSON.stringify([{kind: 'session', id: 'history-0'}]));
     `);
     win.setContentSize(1250, 890);
     await load();
-    await until("$('.is-pinned-row .thread-origin')?.textContent === 'safina' && chats().length === 10");
+    await until("$('.is-pinned-row .thread-origin')?.textContent === 'safine' && chats().length === 10");
     assert.ok(await run("all('.thread').length < 30 && !threads().includes('设计规范与组件库')"));
     assert.equal(await run("$('.proj-children .side-show-more span').textContent"), '795');
+    const threadCount = await run('threads().length');
     await click('.proj-children .side-show-more');
-    assert.equal(await run('threads().length'), 48);
+    await until(`threads().length === ${threadCount + 40}`);
+    const chatCount = await run('chats().length');
     await click('.chat-list .side-show-more');
-    assert.equal(await run('chats().length'), 50);
+    await until(`chats().length === ${chatCount + 40}`);
     await click('.side-head-tools [aria-expanded]');
     await until("document.activeElement.matches('.side-search input')");
     await page.insertText('设计');
@@ -227,7 +229,7 @@ async function verify() {
     await until("$('.side-result-count')?.textContent === '1593'");
     assert.ok(await run("all('.thread').length <= 50"));
     await click('.side-search-box button');
-    await page.insertText('DEMO\\safina ＱＷＥＮ [v2]');
+    await page.insertText('DEMO\\safine ＱＷＥＮ [v2]');
     await until("threads()[0] === '设计稿归档 [v2]' && all('.thread').length === 1");
     await run("press('Enter')");
     await until("!$('.side-search') && $('.thread.active .thread-title')?.textContent === '设计稿归档 [v2]' && $('.md')");

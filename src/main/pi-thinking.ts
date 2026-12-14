@@ -11,7 +11,7 @@ type Model = {
   reasoning: boolean;
   thinkingLevels?: string[];
   thinkingLevelMap?: Record<string, string | null>;
-  safinaThinkingPatched?: boolean;
+  safineThinkingPatched?: boolean;
   compat?: { thinkingFormat?: string; supportsReasoningEffort?: boolean };
 };
 
@@ -35,7 +35,7 @@ function correct(model: Model) {
       map && Object.keys(map).length === levels.length && map.off === 'none' &&
       map.minimal === null && map.max === null && map.low === 'low' && map.medium === 'medium' &&
       map.high === 'high' && map.xhigh === 'xhigh') {
-    model.safinaThinkingPatched = true;
+    model.safineThinkingPatched = true;
     model.thinkingLevelMap = { ...map, off: null };
     return;
   }
@@ -44,12 +44,12 @@ function correct(model: Model) {
   if (!map && model.compat.supportsReasoningEffort === false) {
     if (model.id === 'qwen3.6-flash') {
       model.compat = { ...model.compat, supportsReasoningEffort: true };
-      model.safinaThinkingPatched = true;
+      model.safineThinkingPatched = true;
       model.thinkingLevelMap = {
         off: 'none', minimal: null, low: 'low', medium: 'medium', high: null, xhigh: 'xhigh', max: null,
       };
     } else if (model.id === 'kimi-k2.7-code') {
-      model.safinaThinkingPatched = true;
+      model.safineThinkingPatched = true;
       // Thinking is mandatory. pi uses a non-off level to send enable_thinking=true.
       model.thinkingLevelMap = {
         off: null, minimal: null, low: null, medium: 'medium', high: null, xhigh: null, max: null,
@@ -62,7 +62,7 @@ function correct(model: Model) {
       map.minimal === null && map.low === null && map.medium === null && map.high === 'high' &&
       map.xhigh === null && map.max === 'max') {
     // The GLM-specific guide rejects max for this version. Use xhigh.
-    model.safinaThinkingPatched = true;
+    model.safineThinkingPatched = true;
     model.thinkingLevelMap = { ...map, off: 'none', xhigh: 'xhigh', max: null };
     return;
   }
@@ -75,7 +75,7 @@ function correct(model: Model) {
   if (model.id === 'kimi-k3.1-pro') enabled = ['low', 'medium', 'high', 'max'];
   if (enabled && levels.every(level => map[level] === (enabled.includes(level) ? level : null))) {
     // pi's own adapter can now emit enable_thinking:false.
-    model.safinaThinkingPatched = true;
+    model.safineThinkingPatched = true;
     model.thinkingLevelMap = { ...map, off: 'none' };
   }
 }

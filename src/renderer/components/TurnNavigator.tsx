@@ -8,8 +8,8 @@ type Turn = { seq: number; question: string; reply: string };
 type Preview = { index: number; seq: number; top: number };
 type Props = {
   entries: RenderEntry[];
-  scrollRef: RefObject<HTMLDivElement>;
-  innerRef: RefObject<HTMLDivElement>;
+  scrollRef: RefObject<HTMLDivElement | null>;
+  innerRef: RefObject<HTMLDivElement | null>;
   dict: Dict;
   onNavigate(): void;
 };
@@ -58,7 +58,7 @@ const TurnNavigator = memo(function TurnNavigator({ entries, scrollRef, innerRef
   const [peek, setPeek] = useState<Preview>();
   const active = Math.max(0, Math.min(current, count - 1));
   const selected = peek && turns[peek.index]?.seq === peek.seq ? turns[peek.index] : undefined;
-  const pinned = useRef<{ node: HTMLElement; top: number }>();
+  const pinned = useRef<{ node: HTMLElement; top: number } | undefined>(undefined);
 
   // The message list uses content-visibility. Read only the question boxes
   // needed for binary search, once per frame, even during a long stream.

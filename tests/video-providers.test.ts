@@ -31,7 +31,7 @@ function mockHttp(t: TestContext, ...responses: Response[]) {
 }
 
 async function output(t: TestContext) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'safina-video-offline-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'safine-video-offline-'));
   t.after(async () => {
     assert.equal(path.dirname(root), path.resolve(os.tmpdir()));
     await fs.rm(root, { recursive: true, force: true });

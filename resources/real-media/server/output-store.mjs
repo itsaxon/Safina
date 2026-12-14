@@ -29,7 +29,7 @@ const EXT_BY_MIME = {
 const JOB_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$/;
 const DATE_DIR_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Safina keeps each profile's render archive separate. */
+/** Safine keeps each profile's render archive separate. */
 export function outputRoot() {
   return join(PROJECT_ROOT, 'generated');
 }

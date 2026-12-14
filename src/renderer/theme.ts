@@ -7,8 +7,8 @@ export type { Appearance, ThemePalette } from './palette';
 
 export type ThemeMode = 'system' | 'dark' | 'light';
 
-const STORAGE_KEY = 'pi-studio:theme';
-const APPEARANCE_KEY = 'pi-studio:appearance';
+const STORAGE_KEY = 'safine:theme';
+const APPEARANCE_KEY = 'safine:appearance';
 
 function loadAppearance(): Appearance {
   try {

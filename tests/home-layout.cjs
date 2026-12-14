@@ -51,7 +51,7 @@ async function verify() {
   });
   const page = win.webContents;
   const errors = [];
-  page.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
+  page.on('console-message', (event) => { if (event.level === 'error') errors.push(event.message); });
   const run = source => page.executeJavaScript(source);
   const until = async condition => {
     for (let n = 0; n < 120; n++) {
@@ -99,14 +99,14 @@ async function verify() {
   };
 
   try {
-    await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
+    await win.loadFile(resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run('(' + installHelpers.toString() + ')()');
     await until("$('.home > .home-center .home-avatar img.is-dark')?.naturalWidth && $('.home > .home-dock .mp-trigger')?.value && $('.proj-children .thread')");
     await checkDock();
     await run("$('.home-scope').click()");
-    await until("all('.ui-select-option').some(item => item.textContent.includes('pi-studio'))");
-    await run("all('.ui-select-option').find(item => item.textContent.includes('pi-studio')).click()");
-    await until("$('.home-scope').textContent.includes('pi-studio') && !$('.ui-select-pop')");
+    await until("all('.ui-select-option').some(item => item.textContent.includes('safine'))");
+    await run("all('.ui-select-option').find(item => item.textContent.includes('safine')).click()");
+    await until("$('.home-scope').textContent.includes('safine') && !$('.ui-select-pop')");
     await run("$('.tb-home-acts button').click()");
     await until("$('.home-workspace .wb-project')");
     assert.ok(await run("!$('.home').inert && !$('.home-dismiss-workspace').clientWidth"));

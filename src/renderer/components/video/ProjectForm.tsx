@@ -63,7 +63,7 @@ export function ProjectForm({ zh, existing, production, accept, cancel }: {
     accept({ ...project, title: name, ratio, style, language, updated: Date.now() },plan);
   }
   return <div className="vs-form">
-    <div className="vs-cover"><FilmPoster/><span>{title || 'Safina'}</span></div>
+    <div className="vs-cover"><FilmPoster/><span>{title || 'Safine'}</span></div>
     <div className="vs-fields">
       <h2>{existing ? zh ? '项目设置' : 'Project settings' : zh ? '新建视频项目' : 'New video project'}</h2>
       <input aria-label={zh ? '项目名称' : 'Project title'} name="dramaTitle" placeholder={zh ? '项目名称' : 'Project title'} value={title}

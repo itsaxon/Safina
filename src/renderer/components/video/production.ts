@@ -1,7 +1,7 @@
 import type { Asset, Drama, Episode, MovieRequest, Shot, VideoFile, VideoProvider, WriterAction, WriterResult } from '@shared/video';
 
 export const uid = () => crypto.randomUUID();
-export const fileUrl = (id: string) => 'safina-video://library/' + encodeURIComponent(id);
+export const fileUrl = (id: string) => 'safine-video://library/' + encodeURIComponent(id);
 export function blankEpisode(title: string, source = ''): Episode {
   return { title, source, id: uid(), script: '', history: [], shots: [] };
 }

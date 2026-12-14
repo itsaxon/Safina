@@ -46,7 +46,7 @@ export async function makeStill(job: ImageJob, storage: VideoStorage, request: (
   if (typeof job.prompt !== 'string' || !job.prompt.trim()) throw Error('请先填写图片提示词');
   if (!Array.isArray(job.references) || job.references.length > 4) throw Error('最多 4 张参考图');
   const send = async (route: string, body?: object) => {
-    const res = await request(new Request('safina-media://studio' + route, body && {
+    const res = await request(new Request('safine-media://studio' + route, body && {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     }));
     if (!res.ok) {

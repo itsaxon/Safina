@@ -16,7 +16,7 @@ type Action = {
 };
 
 type Props = {
-  anchor: RefObject<HTMLButtonElement>;
+  anchor: RefObject<HTMLButtonElement | null>;
   placement: 'right' | 'below';
   label: string;
   items: Action[];

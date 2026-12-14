@@ -243,7 +243,7 @@ function Tile({ entry, rank, active, select, drop, zh }: {
     if (active) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [active, rank]);
   const label = (zh ? '镜头 ' : 'Shot ') + digits(rank + 1);
-  const dragType = 'application/x-safina-shot';
+  const dragType = 'application/x-safine-shot';
   return <button ref={ref} className="tl-tile" aria-pressed={active} data-target={target} data-drama="cut"
     title={shot.description || label} aria-label={label} onClick={select} draggable
     onDragStart={e => { e.dataTransfer.setData(dragType, shot.id); e.dataTransfer.effectAllowed = 'move'; }}

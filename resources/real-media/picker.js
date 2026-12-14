@@ -1,4 +1,4 @@
-// Shared by the two isolated Safina image views. Keep the options in their
+// Shared by the two isolated Safine image views. Keep the options in their
 // original details element so focus and translated labels stay together.
 (() => {
   'use strict';

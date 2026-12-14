@@ -18,8 +18,8 @@ export default function Storyboard({ project, episode, production, pick, write, 
   const [compare, setCompare] = useState('');
   useEffect(() => {
     const reload = () => setProvider(selectedProvider());
-    window.addEventListener('safina:video-provider', reload);
-    return () => window.removeEventListener('safina:video-provider', reload);
+    window.addEventListener('safine:video-provider', reload);
+    return () => window.removeEventListener('safine:video-provider', reload);
   }, []);
   const t = (a: string,b: string) => zh ? a : b;
   const { shots } = episode;

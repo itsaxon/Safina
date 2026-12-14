@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { app } from 'electron';
 import type {
   InstalledPackage,
   PackageActionResult,
@@ -13,6 +14,7 @@ import { runPiCli } from './pi-rpc';
 
 const CATALOG_BASE_URL = 'https://pi.dev/packages';
 const CATALOG_CACHE_TTL_MS = 5 * 60_000;
+const USER_AGENT = `Safine/${app.getVersion()}`;
 
 type CacheEntry = {
   at: number;
@@ -154,7 +156,7 @@ async function fetchFromNpmFallback(query: PackageCatalogQuery): Promise<Package
     : 'keywords:pi-package';
   const url = `https://registry.npmjs.org/-/v1/search?text=${encodeURIComponent(search)}&size=${size}&from=${from}`;
   const res = await fetch(url, {
-    headers: { 'User-Agent': 'pi-studio/0.1.0' },
+    headers: { 'User-Agent': USER_AGENT },
     signal: AbortSignal.timeout(12_000),
   });
   if (!res.ok) throw new Error(`npm registry returned HTTP ${res.status}`);
@@ -214,7 +216,7 @@ export async function fetchPackageCatalog(
   try {
     const res = await fetch(url, {
       headers: {
-        'User-Agent': 'pi-studio/0.1.0',
+        'User-Agent': USER_AGENT,
         Accept: 'text/html,application/xhtml+xml',
       },
       signal: AbortSignal.timeout(15_000),

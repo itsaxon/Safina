@@ -41,7 +41,7 @@ function studio(storage: VideoStorage, intercept?: (pathname: string, stop: () =
   const references: string[] = [];
   const request = async (req: Request) => {
     const { pathname } = new URL(req.url);
-    assert.equal(req.url, 'safina-media://studio' + pathname);
+    assert.equal(req.url, 'safine-media://studio' + pathname);
     assert.equal(req.headers.get('authorization'), null);
     assert.equal(req.method, pathname === '/api/generate' || pathname === cancel ? 'POST' : 'GET');
     calls.push(pathname);

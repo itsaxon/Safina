@@ -16,10 +16,10 @@ type Studio = {
 
 export function registerMediaScheme() {
   protocol.registerSchemesAsPrivileged([{
-    scheme: 'safina-media',
+    scheme: 'safine-media',
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
   }, {
-    scheme: 'safina-video',
+    scheme: 'safine-video',
     privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true },
   }]);
 }
@@ -41,7 +41,7 @@ export function registerMedia(resources = path.join(app.isPackaged ? process.res
     }
     return studio;
   };
-  protocol.handle('safina-media', async (request) => {
+  protocol.handle('safine-media', async (request) => {
     try {
       return await (await getStudio()).request(request);
     } catch {

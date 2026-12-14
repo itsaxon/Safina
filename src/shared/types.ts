@@ -1,5 +1,5 @@
 /**
- * Pi Studio — shared contract between main, preload and renderer.
+ * Safine — shared contract between main, preload and renderer.
  *
  * OWNERSHIP: this file is owned by the integrator. Workers must not change the
  * shape of what is already here; if something is missing, ask for it.

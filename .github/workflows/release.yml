@@ -1,4 +1,4 @@
-name: Release Windows build
+name: Release
 
 on:
   push:
@@ -13,82 +13,97 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  verify:
+    name: Verify version and tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.19.0
+      - name: Verify release version
+        run: node scripts/verify-release-version.mjs "${{ github.ref_name }}"
+
+  windows:
+    name: Build Windows installers
+    needs: verify
     runs-on: windows-latest
     timeout-minutes: 45
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22.19.0
           cache: npm
-
       - name: Install dependencies
-        run: npm ci
-
-      # npm can skip Electron's and esbuild's install scripts (ignore-scripts,
-      # a policy, or a cache restore without binaries). Re-run them explicitly
-      # so packaging fails here, with a clear message, rather than midway
-      # through electron-builder.
-      - name: Ensure Electron and esbuild binaries
-        shell: pwsh
-        run: |
-          if (Test-Path "node_modules/electron/install.js") {
-            node node_modules/electron/install.js
-          }
-          if (-not (Test-Path "node_modules/electron/dist/electron.exe")) {
-            throw "Electron binary missing at node_modules/electron/dist/electron.exe. npm skipped Electron's postinstall; run 'node node_modules/electron/install.js' or approve its install script before building."
-          }
-
-          if (Test-Path "node_modules/esbuild/install.js") {
-            node node_modules/esbuild/install.js
-          }
-          node -e "require('esbuild').transformSync('const ok = 1'); console.log('esbuild runtime OK')"
-
-      - name: Build Windows installers
-        run: npm run dist
+        run: npm ci --no-audit --no-fund
+      - name: Ensure Electron binary
+        run: node scripts/ensure-electron.cjs
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build installers
+        run: npm run dist:win
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-
       - name: Verify release artifacts
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "release")) {
-            throw "electron-builder produced no release/ folder."
-          }
+        run: node scripts/verify-release-artifacts.mjs --platform win
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: safine-windows
+          path: release/*.exe
+          if-no-files-found: error
 
-          $exes = @(Get-ChildItem -Path "release" -Filter "*.exe" -File)
-          if ($exes.Count -eq 0) {
-            throw "No .exe files in release/. Packaging did not produce an installer."
-          }
+  macos:
+    name: Build macOS DMGs
+    needs: verify
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.19.0
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Ensure Electron binary
+        run: node scripts/ensure-electron.cjs
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build unsigned DMGs (arm64 and x64)
+        run: npm run dist:mac:both
+      - name: Verify release artifacts
+        run: node scripts/verify-release-artifacts.mjs --platform mac
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: safine-macos
+          path: release/*.dmg
+          if-no-files-found: error
 
-          $setup = @($exes | Where-Object { $_.Name -like "Safina-Setup-*.exe" })
-          $portable = @($exes | Where-Object { $_.Name -like "Safina-Portable-*.exe" })
-          if ($setup.Count -eq 0) { throw "Missing Safina-Setup-*.exe (NSIS target)." }
-          if ($portable.Count -eq 0) { throw "Missing Safina-Portable-*.exe (portable target)." }
-
-          foreach ($exe in $exes) {
-            $mb = [math]::Round($exe.Length / 1MB, 1)
-            if ($exe.Length -lt 40MB) {
-              throw "$($exe.Name) is only $mb MB; expected more than 40 MB."
-            }
-          }
-
-          Get-ChildItem -Path "release" -File |
-            Select-Object Name, @{ Name = "MB"; Expression = { [math]::Round($_.Length / 1MB, 1) } } |
-            Format-Table -AutoSize
-
-      - name: Publish GitHub Release
+  publish:
+    name: Publish GitHub Release
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v7
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Create or update release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            release/*.exe
-            release/latest*.yml
+          files: assets/*
           generate_release_notes: true
           draft: false
+          prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

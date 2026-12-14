@@ -19,13 +19,13 @@ async function verify(dark) {
   });
   const page = win.webContents;
   const errors = [];
-  page.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
+  page.on('console-message', (event) => { if (event.level === 'error') errors.push(event.message); });
   const run = (source) => page.executeJavaScript(source).catch(error => {
     throw Error(source + '\n' + error.message + '\n' + errors.join('\n'));
   });
   const until = async (condition) => {
     for (let n = 0; n < 100; n++) {
-      if (await run(condition)) return;
+      if (await run('Boolean(' + condition + ')')) return;
       await sleep(30);
     }
     throw Error('Timed out: ' + condition + '\n' + await run('document.body.innerText') + '\n' + errors.join('\n'));
@@ -258,7 +258,7 @@ async function verify(dark) {
         aboveInput: rect.top >= 0 && rect.bottom < $('.composer').getBoundingClientRect().top,
       };
     })()`);
-    assert.deepEqual(avatar.labels, ['Safina']);
+    assert.deepEqual(avatar.labels, ['Safine']);
     assert.equal(avatar.heading, '');
     const [min, max] = scope === '.home' ? [108, 144] : [86, 116];
     assert.ok(Math.abs(avatar.offset) <= 1 && avatar.size >= min && avatar.size <= max && avatar.aboveInput,
@@ -303,8 +303,8 @@ async function verify(dark) {
     await run("$('.home-scope').click()");
     await until("$('.ui-select-pop [role=option]')");
     await snap(dark ? 'scope-dark' : 'scope');
-    await run("all('.ui-select-option').find(item => item.innerText.includes('pi-studio')).click()");
-    await until("$('.home-scope').textContent.includes('pi-studio')");
+    await run("all('.ui-select-option').find(item => item.innerText.includes('safine')).click()");
+    await until("$('.home-scope').textContent.includes('safine')");
     await run("$('.home-scope').click()");
     await until("$('.ui-select-pop [role=option]')");
     await run("$('.ui-select-option').click()");
@@ -364,14 +364,14 @@ async function verify(dark) {
       await run("$('.delete-chat').dispatchEvent(new Event('cancel', { cancelable: true }))");
       await until("!$('.delete-chat')");
       assert.deepEqual(await run("fixture.state().actions"), []);
-      for (const [title, scope] of [['桌面端性能优化', 'pi-studio'], ['检查项目', '此计算机']]) {
+      for (const [title, scope] of [['桌面端性能优化', 'safine'], ['检查项目', '此计算机']]) {
         await run("openChat('" + title + "')");
         await until("$('.tb-title')?.textContent.includes('" + title + "')");
         await run("press('b', {ctrlKey:true})");
         await until("$('.app.rail-collapsed') && $('.side-brand-btn')");
         await run("$('.side-brand-btn').click()");
         await until("$('.home-scope')?.textContent.includes('" + scope + "')");
-        if (scope === 'pi-studio') await snap('collapsed');
+        if (scope === 'safine') await snap('collapsed');
         await run("$('.tb-left-chrome button').click()");
         await until("!$('.tb-new') && all('.thread').length === 4 && $('.thread').clientWidth > 0");
       }

@@ -19,11 +19,14 @@ async function verify(light) {
   });
   const page = win.webContents;
   const errors = [];
-  page.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
-  const run = (source) => page.executeJavaScript(source);
+  page.on('console-message', (event) => { if (event.level === 'error') errors.push(event.message); });
+  const run = (source) => page.executeJavaScript(source).catch((error) => {
+    console.error('Renderer evaluation failed:', source);
+    throw error;
+  });
   const until = async (condition) => {
     for (let i = 0; i < 100; i++) {
-      if (await run(condition)) return;
+      if (await run('Boolean(' + condition + ')')) return;
       await wait(30);
     }
     throw Error(condition + '\n' + await run('document.body.innerText') + '\n' + errors.join('\n'));
@@ -85,7 +88,7 @@ async function verify(light) {
     await wait(30);
     move(between(gapX));
     await wait(180);
-    assert.ok(await run("all('.mp-option')[2].querySelector('[aria-expanded=true]')"));
+    assert.ok(await run("!!all('.mp-option')[2].querySelector('[aria-expanded=true]')"));
     move(target);
     await until("$('.mp-effort-option[data-active=true]')?.dataset.value === 'high'");
     await snap('models-pointer');
@@ -119,10 +122,10 @@ async function verify(light) {
     await press('ArrowRight');
     await until("$('.mp-list').scrollTop > 10000");
     await wait(100);
-    assert.ok(await run("all('.mp-option').at(-1).querySelector('[aria-expanded=true]')"));
+    assert.ok(await run("!!all('.mp-option').at(-1).querySelector('[aria-expanded=true]')"));
   };
   try {
-    await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
+    await win.loadFile(resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run("window.$ = s => document.querySelector(s); window.all = s => Array.from(document.querySelectorAll(s)); void 0");
 
     await until("$('.home .mp-trigger')?.value === 'openai/gpt-test'");
@@ -180,6 +183,9 @@ async function verify(light) {
 
     await run("$('.thread').click()");
     await until("$('.mp-trigger')?.value === 'openai/gpt-test' && !$('.home')");
+    // Switching chats schedules a composer focus on the next animation frame;
+    // let it run before opening a picker that manages its own focus.
+    await wait(80);
     await run("$('.mp-trigger').click()");
     await until("document.activeElement === $('.mp-search input')");
     await run("all('.mp-provider')[1].click()");

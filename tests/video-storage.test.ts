@@ -75,7 +75,7 @@ test('imports preserve Unicode names and bytes, normalize extensions and roll ba
 test('only valid opaque file IDs and the local media origin can read the library', async t => {
   const { store, source } = await fixture(t);
   const [video] = await store.import([await source('clip.mp4', '01234')], 'video');
-  const base = 'safina-video://library/';
+  const base = 'safine-video://library/';
   for (const invalid of [
     '../clip.mp4', '..\\clip.mp4', store.file(video.id), video.id + '/file.mp4',
     '..%2F' + video.id, '-'.repeat(36) + '.mp4', video.id.replace('.mp4', '.html'),
@@ -86,7 +86,7 @@ test('only valid opaque file IDs and the local media origin can read the library
   const dir = newFile('fake.mp4', 'mp4');
   await fs.mkdir(store.file(dir.id));
   await assert.rejects(store.existing(dir.id), /不可用/);
-  for (const prefix of ['https://library/', 'safina-video://studio/']) {
+  for (const prefix of ['https://library/', 'safine-video://studio/']) {
     assert.equal((await store.response(new Request(prefix + video.id))).status, 403);
   }
   assert.equal((await store.response(new Request(base + video.id, { method: 'POST' }))).status, 403);
@@ -98,7 +98,7 @@ test('only valid opaque file IDs and the local media origin can read the library
 test('video requests stream exact ranges, including suffixes, and reject unsatisfiable seeks', async t => {
   const { store, source } = await fixture(t);
   const [clip] = await store.import([await source('clip.mp4', '0123456789')], 'video');
-  const stream = (range?: string, method = 'GET') => store.response(new Request('safina-video://library/' + clip.id, {
+  const stream = (range?: string, method = 'GET') => store.response(new Request('safine-video://library/' + clip.id, {
     method, headers: range ? { Range: range } : undefined,
   }));
   const full = await stream();

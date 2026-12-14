@@ -60,14 +60,14 @@ export function labels(dict: Dict) {
     result: t('运行详情', 'Run details'), chat: t('打开对话', 'Open chat'),
     title: t('任务名称', 'Task name'), prompt: t('任务指令', 'Instructions'),
     status: t('看板状态', 'Board status'), timing: t('执行频率', 'Frequency'),
-    unavailable: t('无法连接本地任务服务，请重启 Safina 后重试。', 'Restart Safina to reconnect to the local task service.'),
+    unavailable: t('无法连接本地任务服务，请重启 Safine 后重试。', 'Restart Safine to reconnect to the local task service.'),
     permission: t(
       '任务沿用本机 pi 权限，可读写文件、运行命令。需要人工确认的操作不会自动批准。每次运行最长 30 分钟。',
-      'Tasks use local pi permissions to edit files and run commands for up to 30 minutes. Safina never approves requests for you.',
+      'Tasks use local pi permissions to edit files and run commands for up to 30 minutes. Safine never approves requests for you.',
     ),
     scheduleNote: t(
-      'Safina 运行时按本机时间自动执行。退出期间错过的计划会在下次启动时补跑一次。',
-      'Leave Safina running for local-time schedules. Missed runs are combined into one at the next launch.',
+      'Safine 运行时按本机时间自动执行。退出期间错过的计划会在下次启动时补跑一次。',
+      'Leave Safine running for local-time schedules. Missed runs are combined into one at the next launch.',
     ),
   };
 }
@@ -101,7 +101,7 @@ export function taskError(error: unknown, { t }: Labels): string {
     case 'Task is not running': return t('任务已结束。', raw);
     case 'Task not found': return t('任务不存在。', raw);
     case 'Task timed out': return t('任务运行超时', raw);
-    case 'Safina closed before the task finished': return t('任务完成前 Safina 已退出', raw);
+    case 'Safine closed before the task finished': return t('任务完成前 Safine 已退出', raw);
     case 'The conversation closed unexpectedly': return t('对话意外关闭', raw);
     case 'Task cancelled': return t('任务已取消', raw);
     default: return raw;

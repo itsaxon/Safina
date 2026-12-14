@@ -6,7 +6,7 @@ const { join, resolve } = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
 
 const out = resolve('.test-build', 'ui');
-const renderer = resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html');
+const renderer = resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html');
 mkdirSync(out, { recursive: true });
 app.disableHardwareAcceleration();
 app.setPath('userData', join(out, 'rim-profile'));
@@ -84,7 +84,7 @@ function controls(page) {
   const run = source => page.executeJavaScript(source);
   const until = async condition => {
     for (let i = 0; i < 100; i++) {
-      if (await run(condition)) return;
+      if (await run('Boolean(' + condition + ')')) return;
       await wait(30);
     }
     throw Error('Timeout: ' + condition);
@@ -113,10 +113,10 @@ async function verifyPreferences() {
     await load();
     const enabled = "!!document.querySelector('.rim-glow')";
     assert.equal(await run(enabled), await run("!matchMedia('(prefers-reduced-motion: reduce)').matches"));
-    await run("localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({composerRimGlow:true, rimSpeed:'brisk'}))");
+    await run("localStorage.setItem('safine:prefs-v2', JSON.stringify({composerRimGlow:true, rimSpeed:'brisk'}))");
     await load();
     await checkTiming();
-    await run("localStorage.setItem('pi-studio:prefs-v2', JSON.stringify({composerRimGlow:false, rimSpeed:'medium'}))");
+    await run("localStorage.setItem('safine:prefs-v2', JSON.stringify({composerRimGlow:false, rimSpeed:'medium'}))");
     await load();
     assert.equal(await run(enabled), false);
   } finally {
