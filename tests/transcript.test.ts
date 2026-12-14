@@ -82,14 +82,14 @@ test('reply rates require actual speeds or paired measurements from the same mes
   assert.equal(turnSpeed(recorded.turnStats), 75);
 });
 
-test('streaming keeps the last text visible until a nonempty answer replaces the progress note', () => {
+test('streaming folds the running preamble into the timeline until a nonempty answer arrives', () => {
   const start = [user, preamble, tool];
   const waiting = onlyReply(groupTranscript([...start, {
     ...answer, text: '', thinkingStreaming: true, streaming: true,
   }], true));
-  assert.equal(waiting.text, preamble.text);
+  assert.equal(waiting.text, '');
   assert.equal(waiting.streaming, true);
-  assert.deepEqual(waiting.steps.map((step) => step.kind), ['thinking', 'tool', 'thinking']);
+  assert.deepEqual(waiting.steps.map((step) => step.kind), ['thinking', 'progress', 'tool', 'thinking']);
   const partial = onlyReply(groupTranscript([...start, { ...answer, text: '文件', streaming: true }], true));
   assert.equal(partial.key, waiting.key);
   assert.equal(partial.text, '文件');
@@ -97,6 +97,19 @@ test('streaming keeps the last text visible until a nonempty answer replaces the
   const final = onlyReply(groupTranscript([...start, answer]));
   assert.equal(final.key, partial.key);
   assert.equal(final.streaming, false);
+});
+
+test('a running colon preamble is folded and completed, an aborted one stays visible', () => {
+  const colon = { ...preamble, text: '先量取参考图与现状差异：' };
+  const running = onlyReply(groupTranscript([user, colon, tool], true));
+  assert.equal(running.text, '');
+  const step = running.steps.find((s) => s.kind === 'progress');
+  assert.ok(step && step.kind === 'progress');
+  assert.equal(step.text, '先量取参考图与现状差异。');
+  const aborted = onlyReply(groupTranscript([user, colon, tool, {
+    kind: 'notice', seq: 9, code: 'aborted', text: 'Assistant response aborted', level: 'info',
+  }]));
+  assert.equal(aborted.text, '先量取参考图与现状差异。');
 });
 
 test('interrupted work preserves its only text and a single retry notice', () => {

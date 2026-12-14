@@ -95,13 +95,16 @@ function buildReply(items: ReplyItem[], active: boolean): RenderEntry {
       });
     }
     if (!hasText(item)) continue;
-    // Only fold a single-line tool preamble once a later answer exists.
-    // Leave multiline results, code and the last text after a stop visible.
-    if (i < lastText && items[i + 1]?.kind === 'tool' &&
+    // Fold single-line tool preambles into the timeline. While the turn is
+    // running this happens immediately so a dangling colon never shows as
+    // provisional answer text; after a stop without an answer the last
+    // preamble stays visible as the only output of the turn.
+    if ((active || i < lastText) && items[i + 1]?.kind === 'tool' &&
         !/[\r\n]/.test(item.text.trim()) && !/^(?: {4}|\t|`{3}|~{3})/.test(item.text)) {
       steps.push({ kind: 'progress', key: `progress-${item.seq}`, text: completeSentence(item.text) });
-    } else if (paragraphs.at(-1) !== item.text) {
-      paragraphs.push(item.text);
+    } else {
+      const shown = completeSentence(item.text);
+      if (paragraphs.at(-1) !== shown) paragraphs.push(shown);
     }
   }
   const latest = items[lastText];
