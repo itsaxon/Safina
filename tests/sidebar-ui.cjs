@@ -63,7 +63,7 @@ async function verify() {
     await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run('(' + installHelpers.toString() + ')()');
     await until("order().length === 3 && $('.home textarea')");
-    await until("$('.home-scope')?.textContent.includes('本机主目录') && !$('.home-scope')?.textContent.includes('C:/Demo')");
+    await until("$('.home-scope')?.textContent.includes('默认工作区') && !$('.home-scope')?.textContent.includes('C:/Demo')");
   };
 
   try {
@@ -356,9 +356,9 @@ async function verify() {
     await run("$('.home-scope').click()");
     await until("$('.ui-select-pop [role=option]')");
     await run("all('.ui-select-option')[0].click()");
-    await until("$('.home-scope').textContent.includes('本机主目录') && !$('.home-scope').textContent.includes('C:/Demo') && !$('.ui-select-pop')");
+    await until("$('.home-scope').textContent.includes('默认工作区') && !$('.home-scope').textContent.includes('C:/Demo') && !$('.ui-select-pop')");
     await click('.chat-create');
-    await until("$('.home-scope').textContent.includes('本机主目录') && document.activeElement === $('.home textarea')");
+    await until("$('.home-scope').textContent.includes('默认工作区') && document.activeElement === $('.home textarea')");
     assert.deepEqual(await run('chats()'), created.slice(1));
     await click('.chat-options');
     await click('[data-action=chat-generated]');

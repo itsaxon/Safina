@@ -77,7 +77,7 @@ export default function HomeView({
     ? dict.homePlaceholderWithFolder(folder)
     : dict.homePlaceholderNoFolder;
   const scopeOptions = [
-    { value: '', label: dict.thisComputer, icon: <Laptop size={15} /> },
+    { value: '', label: dict.defaultWorkspace, icon: <Laptop size={15} /> },
     ...workspaces.map(ws => ({
       value: ws.cwd, label: ws.label, icon: <Folder size={15} />,
     })),
@@ -87,7 +87,7 @@ export default function HomeView({
     { value: ':browse', label: dict.chooseAnotherFolder, icon: <FolderPlus size={15} /> },
   ];
   const selectedScope = scopeOptions.find(option => option.value === (selectedCwd || ''));
-  const scopeLabel = selectedScope?.label ?? (selectedCwd ? folder : dict.thisComputer);
+  const scopeLabel = selectedScope?.label ?? (selectedCwd ? folder : dict.defaultWorkspace);
   const scopePicker = (
     <Dropdown className={`home-scope${selectedCwd ? ' is-project' : ''}`} label={dict.workingLocationLabel(scopeLabel)} minWidth={284}
       value={selectedCwd || ''}

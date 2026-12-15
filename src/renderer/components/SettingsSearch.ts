@@ -46,7 +46,7 @@ const targets: Record<SettingsTab, Target[]> = {
   ],
   instructions: [['instructions', '全局指令', 'Global instructions', 'agents.md 提示词 偏好 自定义规则 prompt']],
   workspaces: [
-    ['chats', MESSAGES.zh.refreshSessions, MESSAGES.en.refreshSessions, '刷新本地会话 本地对话存储目录 扫描 sessions chat storage directory'],
+    ['chats', MESSAGES.zh.refreshSessions, MESSAGES.en.refreshSessions, '刷新本地会话 本地对话存储目录 默认工作区对话目录 扫描 sessions chat storage directory default workspace'],
     ['projects', '项目工作目录', 'Project folders', '隐藏 显示 添加项目 hide show workspace'],
   ],
   packages: [['packages', '全局扩展包', 'Global packages', '更新 扩展市场 插件 update marketplace']],

@@ -420,8 +420,8 @@ async function verify(dark) {
     await run("$('.home-scope').click()");
     await until("$('.ui-select-pop [role=option]')");
     await run("$('.ui-select-option').click()");
-    await until("$('.home-scope').textContent.includes('本机主目录') && !$('.home-scope').textContent.includes('C:/Demo')");
-    assert.ok(await run("$('.home-scope').getAttribute('aria-label').includes('工作位置') && $('.home-scope').getAttribute('aria-label').includes('本机主目录') && !$('.home-scope').getAttribute('aria-label').includes('C:/Demo')"));
+    await until("$('.home-scope').textContent.includes('默认工作区') && !$('.home-scope').textContent.includes('C:/Demo')");
+    assert.ok(await run("$('.home-scope').getAttribute('aria-label').includes('工作位置') && $('.home-scope').getAttribute('aria-label').includes('默认工作区') && !$('.home-scope').getAttribute('aria-label').includes('C:/Demo')"));
     assert.ok(await run("$('.side-foot-settings').clientWidth >= $('.side-foot').clientWidth - 24"));
     assert.ok(await run(`(() => {
       const rect = $('.side-foot-settings').getBoundingClientRect();
@@ -477,7 +477,7 @@ async function verify(dark) {
       await run("$('.delete-chat').dispatchEvent(new Event('cancel', { cancelable: true }))");
       await until("!$('.delete-chat')");
       assert.deepEqual(await run("fixture.state().actions"), []);
-      for (const [title, scope] of [['桌面端性能优化', 'safina'], ['检查项目', '本机主目录']]) {
+      for (const [title, scope] of [['桌面端性能优化', 'safina'], ['检查项目', '默认工作区']]) {
         await run("openChat('" + title + "')");
         await until("$('.tb-title')?.textContent.includes('" + title + "')");
         await run("press('b', {ctrlKey:true})");

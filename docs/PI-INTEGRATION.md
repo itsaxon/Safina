@@ -16,7 +16,7 @@ maintenance steps live in [EMBEDDED-PI.md](EMBEDDED-PI.md).
 | Installed `@earendil-works/pi-ai` package | Built-in text provider catalog (ids, display names, auth env vars, model counts) shown in Settings → Text models | `src/main/pi-provider-catalog.ts` |
 | Bundled official pi standalone runtime | Fallback pi executable when no local pi is found; also supplies the model/provider catalog snapshot for that pinned release | `build/pi-runtime.json`, `scripts/prepare-pi-runtime.mjs`, `src/main/pi-runtime.ts`, `resources/pi-runtime/` |
 | Provider catalog snapshot | Built-in provider metadata when the local pi package cannot be imported (for example with only the bundled runtime) | `resources/pi-runtime/provider-catalog.json`, `scripts/update-pi-provider-catalog.mjs` |
-| Session and settings files | Listing saved sessions, reading branches/metadata, root settings and instructions | `src/main/session-store.ts` |
+| Session and settings files | Listing saved sessions (including `Documents/YYYY-MM-DD` for default-workspace chats), reading branches/metadata, root settings and instructions | `src/main/session-store.ts` |
 | `--extension` | Correcting selected model thinking-level descriptors before a session starts; registering Safina-local custom API providers at launch | `src/main/pi-thinking.ts`, generated `<userData>/text-models/custom-providers.extension.cjs` |
 | pi package commands | Browse/install/remove/update pi packages and skills | `src/main/packages.ts` |
 

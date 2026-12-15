@@ -6,8 +6,9 @@ import { PiRpc, type PiRpcOptions, type RpcCommand } from '../src/main/pi-rpc';
 import { SessionManager } from '../src/main/session-manager';
 import {
   appendRenameToDiskSession, buildPiDefaults, parseListModelsOutput, readDiskSessionDetail, readDiskSessionTree,
-  readPiConfigSnapshot, updatePiConfigFile,
+  readPiConfigSnapshot, scanDiskSessions, updatePiConfigFile,
 } from '../src/main/session-store';
+import { localDateKey } from '../src/main/default-workspace';
 import { mergeTranscript, normalizeMeta, upsertItem } from '../src/renderer/state';
 import type { SessionEvent, TranscriptItem } from '../src/shared/types';
 
@@ -19,6 +20,7 @@ async function fixture(t: TestContext) {
     PI_CODING_AGENT_DIR: root,
     PI_CODING_AGENT_SESSION_DIR: root,
     PI_BIN: path.join(root, 'no-real-cli'),
+    SAFINA_DEFAULT_WORKSPACE: path.join(root, 'Documents'),
   };
   for (const [key, value] of Object.entries(env)) {
     const original = process.env[key];
@@ -39,7 +41,9 @@ async function fixture(t: TestContext) {
   const save = (entries: unknown[], dest = file) =>
     fs.writeFile(dest, entries.map((entry) => JSON.stringify(entry)).join('\n'));
   await save([header, user, model, reply]);
-  return { root, file, fork, header, user, model, reply, save };
+  const documents = path.join(root, 'Documents');
+  await fs.mkdir(documents, { recursive: true });
+  return { root, documents, file, fork, header, user, model, reply, save };
 }
 
 async function mockSession(t: TestContext) {
@@ -414,4 +418,45 @@ test('shorter final responses and tool results replace stale partial content', (
   assert.equal(result.kind === 'tool' && result.call.output, 'ok');
   const broken = normalizeMeta({ status: 'error', error: 'offline' }, 'same');
   assert.equal(normalizeMeta({ status: 'idle' }, 'same', broken).error, undefined);
+});
+
+test('date folders use the local calendar day', () => {
+  assert.equal(localDateKey(new Date(2026, 11, 15, 23, 59, 59)), '2026-12-15');
+  assert.equal(localDateKey(new Date(2027, 0, 1, 0, 0, 1)), '2027-01-01');
+});
+
+test('default workspace sessions use a dated session directory while projects keep the pi default', async (t) => {
+  const { root, documents } = await fixture(t);
+  const launched: PiRpcOptions[] = [];
+  t.mock.method(PiRpc.prototype, 'start', async function (this: PiRpc) {
+    launched.push((this as unknown as { options: PiRpcOptions }).options);
+  });
+  t.mock.method(PiRpc.prototype, 'send', async (command: RpcCommand) => {
+    if (command.type === 'get_state') {
+      return { model: { provider: 'gateway', id: 'org/model', thinkingLevel: 'low' } };
+    }
+    return {};
+  });
+  const manager = new SessionManager(() => {});
+  t.after(() => manager.closeAll());
+  await manager.create({ cwd: documents });
+  await manager.create({ cwd: root });
+  const dated = path.join(documents, localDateKey());
+  assert.equal(launched[0].sessionDir, dated);
+  assert.equal(launched[1].sessionDir, undefined);
+  assert.equal((await fs.stat(dated)).isDirectory(), true);
+});
+
+test('dated workspace sessions are listed with the normal local chats', async (t) => {
+  const { documents } = await fixture(t);
+  const sessionFile = (dir: string, id: string, cwd: string) => fs.mkdir(dir, { recursive: true })
+    .then(() => fs.writeFile(path.join(dir, 'session.jsonl'),
+      JSON.stringify({ type: 'session', version: 3, id, cwd, timestamp: '2026-12-15T08:00:00.000Z' }) + '\n'));
+  await sessionFile(path.join(documents, '2026-12-15'), 'dated-1', documents);
+  await sessionFile(path.join(documents, '2026-12-16'), 'dated-2', documents);
+  await sessionFile(path.join(documents, 'notes'), 'not-a-date', documents);
+  const sessions = await scanDiskSessions();
+  const ids = sessions.map((session) => session.id);
+  assert.ok(ids.includes('dated-1') && ids.includes('dated-2'));
+  assert.equal(ids.includes('not-a-date'), false);
 });

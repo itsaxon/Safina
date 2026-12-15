@@ -1,6 +1,7 @@
 // A private renderer with one project, no filesystem access and no pi process.
 const { contextBridge } = require('electron');
 const homeDir = 'C:/Demo';
+const defaultWorkspaceDir = homeDir + '/Documents';
 const cwd = homeDir + '/safina';
 const provider = 'qwen';
 const id = 'qwen3-coder-plus';
@@ -21,7 +22,7 @@ localStorage.setItem('safina:rail-width', '320');
 localStorage.setItem('safina:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
 contextBridge.exposeInMainWorld('pi', {
   info: async () => ({
-    platform: 'win32', homeDir, version: '0.1.0',
+    platform: 'win32', homeDir, defaultWorkspaceDir, version: '0.1.0',
     ...(missingPi ? {} : { piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0' }),
   }),
   listGlobalModels: async () => ({
@@ -31,6 +32,7 @@ contextBridge.exposeInMainWorld('pi', {
   listSessions: async () => [
     { id: 'project', cwd, name: '优化首页布局', createdAt: Date.now(), status: 'idle' },
     { id: 'chat', cwd: homeDir, name: '整理设计文档', createdAt: Date.now(), status: 'idle' },
+    { id: 'docs-chat', cwd: defaultWorkspaceDir, name: '默认工作区对话', createdAt: Date.now(), status: 'idle' },
   ],
   listWorkspaceFiles: async path => path === cwd ? files : [],
   getWorkspaceDiff: async () => ({

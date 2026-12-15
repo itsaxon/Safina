@@ -101,8 +101,9 @@ notarization steps there when you are ready to ship signed builds.
 - `dist/preload/index.js` is the only preload entry. It is bundled by
   `vite.preload.config.mts` and runs with Electron's sandbox enabled.
 
-User data lives under `~/Library/Application Support/Safina`; pi sessions stay in
-`~/.pi/agent` unless overridden.
+User data lives under `~/Library/Application Support/safina`. Project sessions and pi
+configuration stay in `~/.pi/agent` unless overridden; default-workspace sessions live in
+`~/Documents/YYYY-MM-DD/`.
 
 ## Troubleshooting
 

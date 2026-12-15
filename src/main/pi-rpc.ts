@@ -6,6 +6,7 @@ import type { PiEvent, PiRuntimeSource } from '../shared/types';
 import { customProviderExtensionPath, piEnvironment } from './text-credentials';
 import { qwenTokenPlanExtensionPath } from './qwen-token-plan-sync';
 import { findBundledPiRuntime, type BundledPiSearch } from './pi-runtime';
+import { defaultWorkspaceDir } from './default-workspace';
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
 const STDERR_LIMIT = 32_768;
@@ -16,6 +17,7 @@ export type RpcCommand = Record<string, unknown> & { type: string };
 export type PiRpcOptions = {
   cwd: string;
   sessionFile?: string;
+  sessionDir?: string;
   noSession?: boolean;
   model?: string;
   thinking?: string;
@@ -350,7 +352,7 @@ export async function runPiCli(
   options?: { cwd?: string; timeoutMs?: number; binaryPath?: string },
 ): Promise<{ stdout: string; stderr: string }> {
   const binaryPath = options?.binaryPath ?? resolvePiBinary();
-  const cwd = options?.cwd || os.homedir();
+  const cwd = options?.cwd || defaultWorkspaceDir();
   const timeoutMs = options?.timeoutMs ?? 120_000;
   return runPiCommand(binaryPath, args, cwd, timeoutMs);
 }
@@ -381,7 +383,7 @@ export async function runPiListModels(binaryPath = resolvePiBinary()): Promise<s
   if (customExtension) args.push('--extension', customExtension);
   const tokenPlanExtension = qwenTokenPlanExtensionPath();
   if (tokenPlanExtension) args.push('--extension', tokenPlanExtension);
-  const { stdout } = await runPiCommand(binaryPath, args, os.homedir(), 15_000, piEnvironment());
+  const { stdout } = await runPiCommand(binaryPath, args, defaultWorkspaceDir(), 15_000, piEnvironment());
   return stdout;
 }
 
@@ -432,7 +434,7 @@ export function runPiPrintPrompt(options: PiPrintOptions): Promise<string> {
   }
 
   const binaryPath = options.binaryPath ?? resolvePiBinary();
-  const cwd = options.cwd || os.homedir();
+  const cwd = options.cwd || defaultWorkspaceDir();
   const timeoutMs = options.timeoutMs ?? 25_000;
 
   const args = [
@@ -591,6 +593,7 @@ export class PiRpc {
     if (customExtension) args.push('--extension', customExtension);
     const tokenPlanExtension = qwenTokenPlanExtensionPath();
     if (tokenPlanExtension) args.push('--extension', tokenPlanExtension);
+    if (this.options.sessionDir) args.push('--session-dir', this.options.sessionDir);
     if (this.options.sessionFile) {
       args.push('--session', this.options.sessionFile);
     } else if (this.options.noSession) {

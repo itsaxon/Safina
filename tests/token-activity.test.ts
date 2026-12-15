@@ -27,7 +27,15 @@ async function fixture(t: TestContext) {
     await fs.writeFile(file, text);
     return file;
   };
-  return { home, write };
+  const workspace = path.join(home, 'Documents');
+  await fs.mkdir(workspace, { recursive: true });
+  const previousWorkspace = process.env.SAFINA_DEFAULT_WORKSPACE;
+  process.env.SAFINA_DEFAULT_WORKSPACE = workspace;
+  t.after(() => {
+    if (previousWorkspace === undefined) delete process.env.SAFINA_DEFAULT_WORKSPACE;
+    else process.env.SAFINA_DEFAULT_WORKSPACE = previousWorkspace;
+  });
+  return { home, workspace, write };
 }
 
 test('reads only pi assistant usage, deduplicates entries and exposes no content', async t => {
@@ -64,6 +72,21 @@ test('defaults to the configured pi sessions directory', async t => {
     else process.env[key] = previous;
   });
   assert.deepEqual(await readTokenActivity(), { days: [day(12)] });
+});
+
+test('includes dated default-workspace sessions without scanning other Documents folders', async t => {
+  const { home, write } = await fixture(t);
+  const sessions = path.join(home, 'pi-empty');
+  const key = 'PI_CODING_AGENT_SESSION_DIR';
+  const previous = process.env[key];
+  process.env[key] = sessions;
+  t.after(() => {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  });
+  await write('Documents/2026-12-15/--Users-demo-Documents--/chat.jsonl', lines(message('dated', 9)));
+  await write('Documents/not-a-date/--private--/chat.jsonl', lines(message('ignored', 900)));
+  assert.deepEqual(await readTokenActivity(), { days: [day(9)] });
 });
 
 test('refreshes a growing file including a partial tail, replacement and removal', async t => {

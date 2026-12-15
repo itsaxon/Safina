@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { stripVTControlCharacters } from 'node:util';
+import { DATE_FOLDER_NAME, defaultWorkspaceDir } from './default-workspace';
 import type {
   ForkableMessage,
   GeneratedContentItem,
@@ -60,6 +61,28 @@ export function resolveSessionsRoot(): string {
   const explicit = process.env.PI_CODING_AGENT_SESSION_DIR?.trim();
   if (explicit) return path.resolve(explicit);
   return path.join(resolveAgentDir(), 'sessions');
+}
+
+/**
+ * Dated folders written with `--session-dir` for default-workspace chats.
+ * Only YYYY-MM-DD folders are read; other Documents content is never scanned.
+ */
+export async function defaultWorkspaceSessionRoots(): Promise<string[]> {
+  const workspace = path.resolve(defaultWorkspaceDir());
+  let entries: fs.Dirent[];
+  try {
+    entries = await fs.promises.readdir(workspace, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return entries
+    .filter((entry) => entry.isDirectory() && DATE_FOLDER_NAME.test(entry.name))
+    .map((entry) => path.join(workspace, entry.name));
+}
+
+export async function sessionScanRoots(): Promise<string[]> {
+  const roots = [path.resolve(resolveSessionsRoot()), ...await defaultWorkspaceSessionRoots()];
+  return [...new Set(roots)];
 }
 
 export async function readPiSettingsDefaults(modelRef?: string): Promise<{
@@ -699,18 +722,13 @@ async function inspectSessionFile(
   }
 }
 
-export async function scanDiskSessions(): Promise<DiskSessionMeta[]> {
-  const root = resolveSessionsRoot();
-  if (!fs.existsSync(root)) return [];
-
-  const filePaths: string[] = [];
+async function collectSessionFiles(root: string, filePaths: Set<string>): Promise<void> {
   let entries: fs.Dirent[];
   try {
     entries = await fs.promises.readdir(root, { withFileTypes: true });
   } catch {
-    return [];
+    return;
   }
-
   await Promise.all(
     entries.map(async (entry) => {
       const full = path.join(root, entry.name);
@@ -719,24 +737,31 @@ export async function scanDiskSessions(): Promise<DiskSessionMeta[]> {
           const children = await fs.promises.readdir(full, { withFileTypes: true });
           for (const child of children) {
             if (child.isFile() && child.name.endsWith('.jsonl')) {
-              filePaths.push(path.join(full, child.name));
+              filePaths.add(path.join(full, child.name));
             }
           }
         } catch {
           /* unreadable subfolder */
         }
       } else if (entry.isFile() && entry.name.endsWith('.jsonl')) {
-        filePaths.push(full);
+        filePaths.add(full);
       }
     }),
   );
+}
+
+export async function scanDiskSessions(): Promise<DiskSessionMeta[]> {
+  const roots = await sessionScanRoots();
+  const filePaths = new Set<string>();
+  await Promise.all(roots.map((root) => collectSessionFiles(root, filePaths)));
+  const files = [...filePaths];
 
   const branchCache = new Map<string, string | undefined>();
   const results: DiskSessionMeta[] = [];
   const CONCURRENCY = 16;
 
-  for (let i = 0; i < filePaths.length; i += CONCURRENCY) {
-    const batch = filePaths.slice(i, i + CONCURRENCY);
+  for (let i = 0; i < files.length; i += CONCURRENCY) {
+    const batch = files.slice(i, i + CONCURRENCY);
     const parsed = await Promise.all(batch.map((fp) => inspectSessionFile(fp, branchCache)));
     for (const item of parsed) {
       if (item) results.push(item);

@@ -101,7 +101,7 @@ type SidebarProps = {
   sessions: SessionMeta[];
   generatedItems: GeneratedContentItem[];
   workspaces: WorkspaceEntry[];
-  homeDir?: string;
+  defaultDirs: string[];
   hiddenScopes: string[];
   activeId: string | null;
   activeContentId: string | null;
@@ -143,7 +143,7 @@ const Sidebar = memo(function Sidebar({
   sessions,
   generatedItems,
   workspaces,
-  homeDir,
+  defaultDirs,
   hiddenScopes,
   activeId,
   activeContentId,
@@ -221,7 +221,10 @@ const Sidebar = memo(function Sidebar({
   }, [visible, activeId, activeContentId, query]);
 
   const hiddenSet = useMemo(() => new Set(hiddenScopes), [hiddenScopes]);
-  const homeDirKey = useMemo(() => (homeDir ? normalizeCwdKey(homeDir) : ''), [homeDir]);
+  const defaultKeys = useMemo(
+    () => new Set(defaultDirs.map(normalizeCwdKey)),
+    [defaultDirs],
+  );
 
   useEffect(() => {
     if (!visible || !searchOpen) return;
@@ -260,7 +263,7 @@ const Sidebar = memo(function Sidebar({
     if (!cwd) return false;
     const key = normalizeCwdKey(cwd);
     if (!key) return false;
-    if (homeDirKey && key === homeDirKey) return false;
+    if (defaultKeys.has(key)) return false;
     return !hiddenSet.has(key);
   };
 
@@ -311,10 +314,10 @@ const Sidebar = memo(function Sidebar({
       { workspace: WorkspaceEntry; items: FeedEntry[]; latestTs: number }
     >();
 
-    // Seed from visible project workspaces (excluding homeDir)
+    // Seed from visible project workspaces (excluding the default workspace and home)
     for (const ws of workspaces) {
       if (hiddenSet.has(ws.key)) continue;
-      if (homeDirKey && ws.key === homeDirKey) continue;
+      if (defaultKeys.has(ws.key)) continue;
       groups.set(ws.key, {
         workspace: ws,
         items: [],
@@ -395,7 +398,7 @@ const Sidebar = memo(function Sidebar({
     sessions,
     sessionMap,
     generatedItems,
-    homeDirKey,
+    defaultKeys,
     hiddenSet,
     pinnedKeySet,
     sidebarConfig.includeGeneratedInRecents,
@@ -450,7 +453,7 @@ const Sidebar = memo(function Sidebar({
     sessions,
     sessionMap,
     generatedItems,
-    homeDirKey,
+    defaultKeys,
     recentsFilter,
     sidebarConfig.includeGeneratedInRecents,
     pinnedKeySet,

@@ -11,6 +11,7 @@ import type {
   PiCatalogPackage,
 } from '../shared/types';
 import { runPiCli } from './pi-rpc';
+import { defaultWorkspaceDir } from './default-workspace';
 
 const CATALOG_BASE_URL = 'https://pi.dev/packages';
 const CATALOG_CACHE_TTL_MS = 5 * 60_000;
@@ -315,7 +316,7 @@ export async function listInstalledPackages(cwd?: string): Promise<InstalledPack
   ];
 
   try {
-    const { stdout } = await runPiCli(['list'], { cwd: cwd || home, timeoutMs: 15_000 });
+    const { stdout } = await runPiCli(['list'], { cwd: cwd || defaultWorkspaceDir(), timeoutMs: 15_000 });
     const parsed = parsePiListOutput(stdout);
     if (parsed.length > 0) return parsed;
   } catch {
@@ -333,7 +334,7 @@ export async function installPackage(
   const args = ['install', spec, ...(options?.local ? ['-l'] : [])];
   try {
     const { stdout, stderr } = await runPiCli(args, {
-      cwd: options?.cwd || os.homedir(),
+      cwd: options?.cwd || defaultWorkspaceDir(),
       timeoutMs: 180_000,
     });
     return { ok: true, output: [stdout.trim(), stderr.trim()].filter(Boolean).join('\n') };
@@ -355,7 +356,7 @@ export async function removePackage(
   const args = ['remove', spec, ...(options?.local ? ['-l'] : [])];
   try {
     const { stdout, stderr } = await runPiCli(args, {
-      cwd: options?.cwd || os.homedir(),
+      cwd: options?.cwd || defaultWorkspaceDir(),
       timeoutMs: 90_000,
     });
     return { ok: true, output: [stdout.trim(), stderr.trim()].filter(Boolean).join('\n') };

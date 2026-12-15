@@ -44,6 +44,7 @@ import { hasConfiguredQwenTokenPlanKey, qwenTokenPlanExtensionPath } from './qwe
 import { registerMedia, registerMediaScheme } from './media';
 import { registerVideo } from './video';
 import { readTokenActivity } from './token-activity';
+import { defaultWorkspaceDir } from './default-workspace';
 
 registerMediaScheme();
 let video: ReturnType<typeof registerVideo> | undefined;
@@ -196,7 +197,7 @@ function parseCreateInput(value: unknown): CreateSessionInput {
   if (!isRecord(value)) throw new Error('createSession input must be an object');
   const rawCwd = optionalString(value.cwd, 'cwd');
   return {
-    cwd: rawCwd && rawCwd.trim() ? rawCwd.trim() : os.homedir(),
+    cwd: rawCwd && rawCwd.trim() ? rawCwd.trim() : defaultWorkspaceDir(),
     name: optionalString(value.name, 'name'),
     model: optionalString(value.model, 'model'),
     thinking: optionalString(value.thinking, 'thinking'),
@@ -214,6 +215,7 @@ function runtimeInfo(): Promise<RuntimeInfo> {
         version: app.getVersion(),
         platform: process.platform,
         homeDir,
+        defaultWorkspaceDir: defaultWorkspaceDir(),
         piPath,
         piSource: runtime.source,
         ...(piVersion ? { piVersion } : {}),
@@ -224,6 +226,7 @@ function runtimeInfo(): Promise<RuntimeInfo> {
         version: app.getVersion(),
         platform: process.platform,
         homeDir,
+        defaultWorkspaceDir: defaultWorkspaceDir(),
       };
     }
   })();
@@ -755,6 +758,8 @@ if (primary) app
   .whenReady()
   .then(async () => {
     applyDevDockIcon();
+    await fs.promises.mkdir(defaultWorkspaceDir(), { recursive: true })
+      .catch((error) => console.warn('Could not create the default workspace:', error));
     await registerTextCredentials(
       path.join(app.getPath('userData'), 'text-models'),
       () => sessionManager.clearWarmPool(true),

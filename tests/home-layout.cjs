@@ -110,6 +110,10 @@ async function verify() {
     await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run('(' + installHelpers.toString() + ')()');
     await until("$('.home > .home-center .home-avatar img.is-dark')?.naturalWidth && $('.home > .home-dock .mp-trigger')?.value && $('.proj-children .thread')");
+    await until("all('.chat-list .thread-title').some(node => node.textContent === '默认工作区对话')");
+    assert.ok(await run("all('.chat-list .thread-title').some(node => node.textContent === '整理设计文档')"
+      + " && all('.proj-name').every(node => node.textContent.trim() !== 'Documents')"),
+    'Default-workspace chats stay together in Chats, not in a dated or project group');
     await checkDock();
     await run("$('.home-scope').click()");
     await until("all('.ui-select-option').some(item => item.textContent.includes('safina'))");

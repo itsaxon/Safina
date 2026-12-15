@@ -30,6 +30,7 @@ export type RuntimeInfo = {
   piSource?: PiRuntimeSource;
   platform: string;
   homeDir?: string;
+  defaultWorkspaceDir?: string;
   fullscreen?: boolean;
 };
 

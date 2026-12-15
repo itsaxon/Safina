@@ -459,6 +459,7 @@ export type PiApi = {
     piSource?: PiRuntimeSource;
     platform: string;
     homeDir?: string;
+    defaultWorkspaceDir?: string;
     fullscreen?: boolean;
   }>;
 

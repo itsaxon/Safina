@@ -108,10 +108,11 @@ The bundled runtime, its resolution order and its update process are documented 
 
 | Data | Location |
 |---|---|
-| pi sessions, settings and instructions | pi agent directory (`PI_CODING_AGENT_DIR`, default `~/.pi/agent`) |
+| pi settings, instructions and project sessions | pi agent directory (`PI_CODING_AGENT_DIR`, default `~/.pi/agent`) |
+| Default-workspace sessions | `Documents/YYYY-MM-DD/` in the user's Documents folder (`SAFINA_DEFAULT_WORKSPACE` overrides it); local calendar day at creation |
 | Bundled pi runtime | app resources `pi-runtime/`; development cache `.pi-cache/runtime/<platform>-<arch>/pi/` |
 | Provider catalog snapshot | `resources/pi-runtime/provider-catalog.json`, copied into the bundled runtime |
-| Safina profile (task board, Chromium state) | Electron `userData` (`Safina` directory) |
+| Safina profile (task board, Chromium state) | Electron `userData` (`safina` directory; `~/Library/Application Support/safina` on macOS, `%APPDATA%\safina` on Windows) |
 | Task board | `<userData>/tasks.json` |
 | Image studio | `<userData>/image-studio/` |
 | Video studio | `<userData>/video-studio/` |
@@ -147,6 +148,8 @@ The bundled runtime, its resolution order and its update process are documented 
   `.pi-cache/runtime/<platform>-<arch>/pi/` after `npm run pi:prepare`.
 - `PI_CODING_AGENT_DIR` overrides the default pi directory and
   `PI_CODING_AGENT_SESSION_DIR` overrides the saved sessions directory.
+- `SAFINA_DEFAULT_WORKSPACE` overrides the default Documents workspace; default-workspace
+  sessions are stored in its `YYYY-MM-DD` date folders via pi's `--session-dir`.
 - `npm run dev` sets `SAFINA_DEV=1` for Electron and loads the Vite renderer at
   `http://localhost:5273`. Packaged builds load `dist/renderer/index.html`.
 - `npm run build` creates the renderer, compiles main/preload with TypeScript and bundles

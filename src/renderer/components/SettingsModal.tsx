@@ -976,7 +976,7 @@ export default function SettingsModal({
                 <div className="st-card">
                   <div data-setting="chats" className="st-row">
                     <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '本地对话存储目录' : 'Chat storage directory'}</div>
+                      <div className="st-row-title">{isZh ? '项目对话存储目录' : 'Project chat storage directory'}</div>
                       <div className="st-row-desc mono">{piConfig?.sessionsDir || '~/.pi/agent/sessions'}</div>
                     </div>
                     <div className="st-row-acts">
@@ -994,6 +994,23 @@ export default function SettingsModal({
                         className="pkg-act-btn is-remove"
                         onClick={() => openPath(piConfig?.sessionsDir)}
                         disabled={!piConfig?.sessionsDir}
+                      >
+                        <FolderOpen size={12} />
+                        <span>{isZh ? '打开目录' : 'Open'}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="st-row">
+                    <div className="st-row-text">
+                      <div className="st-row-title">{isZh ? '默认工作区对话目录' : 'Default workspace chat directory'}</div>
+                      <div className="st-row-desc mono">{`${runtimeInfo?.defaultWorkspaceDir || 'Documents'}/YYYY-MM-DD`}</div>
+                    </div>
+                    <div className="st-row-acts">
+                      <button
+                        type="button"
+                        className="pkg-act-btn is-remove"
+                        onClick={() => openPath(runtimeInfo?.defaultWorkspaceDir)}
+                        disabled={!runtimeInfo?.defaultWorkspaceDir}
                       >
                         <FolderOpen size={12} />
                         <span>{isZh ? '打开目录' : 'Open'}</span>

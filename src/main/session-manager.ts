@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import type {
   CreateSessionInput,
@@ -28,6 +27,7 @@ import {
   generateSessionTitle,
 } from './ai-helper';
 import { PiRpc, runPiListModels } from './pi-rpc';
+import { defaultWorkspaceDir, defaultWorkspaceSessionDir, isDefaultWorkspace } from './default-workspace';
 import { syncQwenTokenPlanModels } from './qwen-token-plan-sync';
 import {
   appendRenameToDiskSession,
@@ -158,6 +158,7 @@ class Session {
     this.rpc = new PiRpc({
       cwd,
       sessionFile: resumed?.sessionFile,
+      sessionDir: isDefaultWorkspace(cwd) ? defaultWorkspaceSessionDir() : undefined,
       model: this.isResumed ? undefined : input.model,
       thinking: this.isResumed ? undefined : input.thinking,
       onEvent: (event) => this.handleEvent(event),
@@ -1726,7 +1727,7 @@ export class SessionManager {
   private readonly diskDetailCache = new Map<string, { mtimeMs: number; detail: DiskSessionDetail }>();
   private readonly startingSessions = new Map<string, Promise<Session>>();
   private readonly emitEvent: (event: SessionEvent) => void;
-  private warmSlot: { cwdKey: string; promise: Promise<Session | null> } | null = null;
+  private warmSlot: { cwdKey: string; sessionDir?: string; promise: Promise<Session | null> } | null = null;
   private diskLoaded = false;
   private catalog?: { rpc: PiRpc; request: Promise<PiDefaults> };
   private statsModels?: PiModelInfo[];
@@ -1763,7 +1764,9 @@ export class SessionManager {
     }
 
     const cwdKey = normalizePathKey(cwd);
-    if (this.warmSlot?.cwdKey === cwdKey) return;
+    const sessionDir = isDefaultWorkspace(cwd) ? defaultWorkspaceSessionDir() : undefined;
+    if (this.warmSlot?.cwdKey === cwdKey && this.warmSlot.sessionDir === sessionDir) return;
+    if (sessionDir) await fs.promises.mkdir(sessionDir, { recursive: true });
 
     const previous = this.warmSlot;
     this.warmSlot = null;
@@ -1788,7 +1791,7 @@ export class SessionManager {
         await warmSession.close().catch(() => undefined);
         return null;
       });
-    this.warmSlot = { cwdKey, promise };
+    this.warmSlot = { cwdKey, sessionDir, promise };
     await promise;
   }
 
@@ -1821,9 +1824,11 @@ export class SessionManager {
     if (!stats.isDirectory()) throw new Error(`Session cwd is not a directory: ${cwd}`);
 
     const cwdKey = normalizePathKey(cwd);
+    const sessionDir = isDefaultWorkspace(cwd) ? defaultWorkspaceSessionDir() : undefined;
     let session: Session | null = null;
+    if (sessionDir) await fs.promises.mkdir(sessionDir, { recursive: true });
 
-    if (this.warmSlot?.cwdKey === cwdKey) {
+    if (this.warmSlot?.cwdKey === cwdKey && this.warmSlot.sessionDir === sessionDir) {
       const slot = this.warmSlot;
       this.warmSlot = null;
       const candidate = await slot.promise;
@@ -2086,7 +2091,7 @@ export class SessionManager {
     // sign-ins, sign-outs and extensions changed outside Safina.
     if (!this.catalog) {
       const rpc = new PiRpc({
-        cwd: os.homedir(), noSession: true, env: { ...process.env, PI_OFFLINE: '1' },
+        cwd: defaultWorkspaceDir(), noSession: true, env: { ...process.env, PI_OFFLINE: '1' },
       });
       const request = this.readGlobalModels(rpc).finally(() => {
         if (this.catalog?.rpc === rpc) this.catalog = undefined;
@@ -2375,6 +2380,7 @@ export class SessionManager {
         if (sent(detail?.transcript ?? []) < sent(existing.getTranscript())) return existing;
       }
       await existing?.close(false);
+      if (isDefaultWorkspace(cwd)) await fs.promises.mkdir(defaultWorkspaceSessionDir(), { recursive: true });
       const session = new Session(
         { cwd, model: source.model, thinking: source.thinking },
         cwd,

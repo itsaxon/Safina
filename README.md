@@ -37,7 +37,7 @@ Safina is a local-first desktop **workbench and creation studio** for the [pi co
 - No separate pi installation is required: Safina bundles the official pi standalone runtime. A local `pi` CLI on `PATH` is used first when present; `PI_BIN` overrides discovery.
 - Node.js 22.12+ only when building from source
 
-Chat models, credentials and saved sessions live in the pi agent directory (`~/.pi/agent`), shared by the bundled and local runtimes. Without a local pi, add model API keys in Settings → Text models; subscription sign-in through `pi auth login` requires a local pi CLI. Image and video providers are separate: image generation uses Ark or an OpenAI-compatible image endpoint, and video generation supports Seedance, Wan and MiniMax. A provider may receive your prompts, references and file contents. App titles and suggested follow-ups are also generated through pi.
+Chat models, credentials and project sessions live in the pi agent directory (`~/.pi/agent`), shared by the bundled and local runtimes. The default workspace is the user's Documents folder; new chats created there are stored under `Documents/YYYY-MM-DD/` by their local creation date, while still appearing together in the sidebar's Chats list. Without a local pi, add model API keys in Settings → Text models; subscription sign-in through `pi auth login` requires a local pi CLI. Image and video providers are separate: image generation uses Ark or an OpenAI-compatible image endpoint, and video generation supports Seedance, Wan and MiniMax. A provider may receive your prompts, references and file contents. App titles and suggested follow-ups are also generated through pi.
 
 ## Install
 
@@ -78,7 +78,7 @@ Electron owns the desktop window, a sandboxed preload bridge and the `pi --mode 
 
 The bundled runtime's source, resolution order, packaging and maintenance process are documented in [docs/EMBEDDED-PI.md](docs/EMBEDDED-PI.md).
 
-User data lives under the Electron profile directory (`~/Library/Application Support/Safina` on macOS, `%APPDATA%\Safina` on Windows); pi sessions remain in `~/.pi/agent`.
+User data lives under the Electron profile directory (`~/Library/Application Support/safina` on macOS, `%APPDATA%\safina` on Windows). Project sessions and pi configuration remain in `~/.pi/agent`; default-workspace sessions are stored in `Documents/YYYY-MM-DD/`.
 
 ## Contributing
 

@@ -1101,24 +1101,30 @@ export default function App() {
     };
   }, [activeId, nextLocalSeq, refreshStats, loadAttempt, flushBufferedDeltas]);
 
-  const homeDirKey = useMemo(
-    () => (runtimeInfo?.homeDir ? normalizeCwdKey(runtimeInfo.homeDir) : ''),
-    [runtimeInfo?.homeDir],
+  const defaultScopeDirs = useMemo(
+    () => [runtimeInfo?.homeDir, runtimeInfo?.defaultWorkspaceDir]
+      .filter((dir): dir is string => Boolean(dir)),
+    [runtimeInfo?.homeDir, runtimeInfo?.defaultWorkspaceDir],
+  );
+  const defaultScopeKeys = useMemo(
+    () => new Set(defaultScopeDirs.map(normalizeCwdKey)),
+    [defaultScopeDirs],
   );
 
-  // Project entries with session counts (explicitly added folders first, then project sessions; excludes homeDir)
+  // Project entries with session counts (explicitly added folders first, then project sessions;
+  // the default workspace and its legacy home folder are general chats, not projects).
   const workspaces = useMemo<WorkspaceEntry[]>(() => {
     const counts = new Map<string, number>();
     for (const s of sessions) {
       if (!s.cwd) continue;
       const key = normalizeCwdKey(s.cwd);
-      if (homeDirKey && key === homeDirKey) continue;
+      if (defaultScopeKeys.has(key)) continue;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     const map = new Map<string, WorkspaceEntry>();
     for (const cwd of savedFolders) {
       const key = normalizeCwdKey(cwd);
-      if (homeDirKey && key === homeDirKey) continue;
+      if (defaultScopeKeys.has(key)) continue;
       if (!map.has(key)) {
         map.set(key, { key, cwd, label: basename(cwd) || cwd, count: counts.get(key) ?? 0 });
       }
@@ -1126,7 +1132,7 @@ export default function App() {
     for (const s of sessions) {
       if (!s.cwd) continue;
       const key = normalizeCwdKey(s.cwd);
-      if (homeDirKey && key === homeDirKey) continue;
+      if (defaultScopeKeys.has(key)) continue;
       if (!map.has(key)) {
         map.set(key, {
           key,
@@ -1137,7 +1143,7 @@ export default function App() {
       }
     }
     return [...map.values()];
-  }, [sessions, savedFolders, homeDirKey]);
+  }, [sessions, savedFolders, defaultScopeKeys]);
 
   const visibleWorkspaces = useMemo(() => {
     const hidden = new Set(hiddenScopes);
@@ -1366,7 +1372,7 @@ export default function App() {
       if (typeof api.createSession !== 'function') return;
 
       const isProjectChat = Boolean(homeCwd);
-      const cwd = homeCwd || runtimeInfo?.homeDir || '';
+      const cwd = homeCwd || runtimeInfo?.defaultWorkspaceDir || runtimeInfo?.homeDir || '';
 
       const now = Date.now();
       const tempId = `optimistic-${now}-${pendingSeqRef.current}`;
@@ -1457,7 +1463,8 @@ export default function App() {
         setBanner({ level: 'error', text: piFailureText(message, dictRef.current) ?? dictRef.current.errCreateSession(message) });
       }
     },
-    [clearDraft, recoverDraft, homeCwd, homeModel, homeThinking, navigateTo, rememberFolder, runtimeInfo?.homeDir, sendMessageToSession],
+    [clearDraft, recoverDraft, homeCwd, homeModel, homeThinking, navigateTo, rememberFolder,
+      runtimeInfo?.defaultWorkspaceDir, runtimeInfo?.homeDir, sendMessageToSession],
   );
 
   const abortTurn = useCallback(async () => {
@@ -1850,7 +1857,7 @@ export default function App() {
     [sessions, activeId],
   );
   const activeCwd = activeSession?.cwd || homeCwd || null;
-  const projectCwd = activeCwd && normalizeCwdKey(activeCwd) !== homeDirKey ? activeCwd : null;
+  const projectCwd = activeCwd && !defaultScopeKeys.has(normalizeCwdKey(activeCwd)) ? activeCwd : null;
   const newInScope = useCallback(() => {
     if (projectCwd) handleNewChatInProject(projectCwd);
     else goNewChat();
@@ -2219,7 +2226,7 @@ export default function App() {
           sessions={sessions}
           generatedItems={allGeneratedItems}
           workspaces={workspaces}
-          homeDir={runtimeInfo?.homeDir}
+          defaultDirs={defaultScopeDirs}
           hiddenScopes={hiddenScopes}
           page={page}
           onOpenPage={openPage}
@@ -2317,7 +2324,7 @@ export default function App() {
         {page === 'media' || page === 'video' ? null : page === 'board' || page === 'schedule' ? (
           <TaskBoard key={page} view={page} dict={dict}
             projects={visibleWorkspaces.map(project => project.cwd)}
-            cwd={activeCwd || runtimeInfo?.homeDir || ''} onOpenSession={openTaskSession} />
+            cwd={activeCwd || runtimeInfo?.defaultWorkspaceDir || runtimeInfo?.homeDir || ''} onOpenSession={openTaskSession} />
         ) : page === 'packages' ? (
           <PackagesModal
             open

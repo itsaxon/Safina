@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import type { TokenActivity } from '../shared/types';
-import { resolveSessionsRoot } from './session-store';
+import { sessionScanRoots } from './session-store';
 
-type Request = { root: string };
+type Request = { roots: string[] };
 type Usage = { time: number; tokens: number; key?: string };
 type Snapshot = {
   identity: string; size: number; modified: number; changed: number;
@@ -212,34 +212,46 @@ function summarize(files: Snapshot[]) {
   return [...dates].sort(([a], [b]) => a.localeCompare(b)).map(([date, tokens]) => ({ date, tokens }));
 }
 
-async function collect({ root }: Request): Promise<TokenActivity> {
-  const logs: string[] = [];
+async function collect({ roots }: Request): Promise<TokenActivity> {
+  const logs: Array<{ name: string; cache: Map<string, Snapshot> }> = [];
   let partial = false;
-  async function walk(dir: string, depth = 0): Promise<void> {
-    if (depth > 16) { partial = true; return; }
-    try {
-      for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-        const file = path.join(dir, entry.name);
-        if (entry.isDirectory()) await walk(file, depth + 1);
-        else if (entry.isFile() && entry.name.endsWith('.jsonl')) logs.push(file);
+  const rootSet = new Set(roots);
+  for (const cached of caches.keys()) if (!rootSet.has(cached)) caches.delete(cached);
+  for (const root of roots) {
+    const rootLogs: string[] = [];
+    async function walk(dir: string, depth = 0): Promise<void> {
+      if (depth > 16) { partial = true; return; }
+      try {
+        for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+          const file = path.join(dir, entry.name);
+          if (entry.isDirectory()) await walk(file, depth + 1);
+          else if (entry.isFile() && entry.name.endsWith('.jsonl')) rootLogs.push(file);
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') partial = true;
       }
+    }
+    try {
+      if ((await fs.stat(root)).isDirectory()) await walk(root);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') partial = true;
     }
+    const cache = caches.get(root) ?? new Map<string, Snapshot>();
+    caches.set(root, cache);
+    const live = new Set(rootLogs);
+    for (const name of cache.keys()) if (!live.has(name)) cache.delete(name);
+    for (const name of rootLogs) logs.push({ name, cache });
   }
-  try {
-    if ((await fs.stat(root)).isDirectory()) await walk(root);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') partial = true;
-  }
+  const seen = new Set<string>();
+  const unique = logs.filter(({ name }) => {
+    if (seen.has(name)) return false;
+    seen.add(name);
+    return true;
+  });
   const files: Snapshot[] = [];
-  const cache = caches.get(root) ?? new Map<string, Snapshot>();
-  caches.set(root, cache);
-  const live = new Set(logs);
-  for (const name of cache.keys()) if (!live.has(name)) cache.delete(name);
-  const queue = logs.values();
+  const queue = unique.values();
   await Promise.all(Array.from({ length: 3 }, async () => {
-    for (const name of queue) {
+    for (const { name, cache } of queue) {
       try {
         const file = await scan(name, cache);
         files.push(file);
@@ -301,15 +313,16 @@ function startWorker(): Dispatch {
 export async function readTokenActivity(
   options: { sessionsDir?: string } = {},
 ): Promise<TokenActivity> {
-  const root = options.sessionsDir ? path.resolve(options.sessionsDir) : resolveSessionsRoot();
-  const request: Request = { root };
-  const pending = active.get(root);
+  const roots = options.sessionsDir ? [path.resolve(options.sessionsDir)] : await sessionScanRoots();
+  const key = roots.join('\n');
+  const request: Request = { roots };
+  const pending = active.get(key);
   if (pending) return pending;
   // A runtime without worker support can still use the same bounded async reader.
   const result = Promise.resolve().then(() => {
     dispatch ??= startWorker();
     return dispatch(request);
-  }).catch(() => collect(request)).finally(() => active.delete(root));
-  active.set(root, result);
+  }).catch(() => collect(request)).finally(() => active.delete(key));
+  active.set(key, result);
   return result;
 }
