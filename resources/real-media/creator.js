@@ -25,8 +25,6 @@
     if (!labels.set(lang)) labels.apply();
   }
 
-  id('gen-empty').addEventListener('click', () => id('gen-ref-input').click());
-
   id('gen-attach').addEventListener('click', async event => {
     const button = event.currentTarget;
     const src = id('gen-lb-image').currentSrc;
@@ -61,7 +59,6 @@
     }
     if (msg?.type === 'studio:reload') generator.reloadProviders();
     if (msg?.type === 'studio:copy-result') generator.copyResult(msg.ok === true);
-    if (msg?.type === 'studio:reference' && msg.file instanceof File) generator.addReference(msg.file);
     if (msg?.type === 'studio:apply') generator.prefill(msg.detail);
     if (msg?.type === 'studio:unlinked' && Array.isArray(msg.ids)) generator.removeSynced?.(msg.ids);
   });

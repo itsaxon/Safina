@@ -19,8 +19,6 @@ import {
   ArrowUp,
   ClipboardPaste,
   CornerDownLeft,
-  FileCode2,
-  AtSign,
   Send,
   ImagePlus,
   ListPlus,
@@ -31,7 +29,7 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
-import type { PiCommandInfo, SessionQueue, WorkspaceFileEntry } from '@shared/types';
+import type { PiCommandInfo, SessionQueue } from '@shared/types';
 import type { Dict } from '../i18n';
 import type { DraftImage, ModelMenuState, RunningSubmitMode, SendKeyMode } from '../ui-types';
 import { ModelThinkingPicker } from './Pickers';
@@ -46,7 +44,6 @@ function isImageFile(file: File): boolean {
 
 type ActiveTrigger =
   | { kind: 'slash'; start: number; end: number; query: string }
-  | { kind: 'file'; start: number; end: number; query: string }
   | null;
 
 function detectTrigger(value: string, caret: number): ActiveTrigger {
@@ -55,13 +52,6 @@ function detectTrigger(value: string, caret: number): ActiveTrigger {
   const slashMatch = /^\/([^\s]*)$/.exec(before);
   if (slashMatch) {
     return { kind: 'slash', start: 0, end: caret, query: slashMatch[1].toLowerCase() };
-  }
-  // @file mention anywhere after start-of-string or whitespace
-  const atMatch = /(?:^|\s)@([^\s@]*)$/.exec(before);
-  if (atMatch) {
-    const query = atMatch[1];
-    const start = caret - query.length - 1;
-    return { kind: 'file', start, end: caret, query: query.toLowerCase() };
   }
   return null;
 }
@@ -98,14 +88,11 @@ type ComposerProps = {
   thinkingLevels?: string[];
   onSelectThinking?(level: string): void;
   commands?: PiCommandInfo[];
-  workspaceFiles?: WorkspaceFileEntry[];
-  onRequestFiles?(): void;
   onRequestCommands?(): void;
   onStudioCommand?(name: string): void;
   sendKeyMode?: SendKeyMode;
   runningSubmitMode?: RunningSubmitMode;
   variant?: 'standard' | 'home-card';
-  canMentionFiles?: boolean;
   suggestion?: string | null;
   onAcceptSuggestion?(text: string): void;
   onDismissSuggestion?(): void;
@@ -197,12 +184,12 @@ const Composer = memo(
       [],
     );
 
-    // Only track cursor offset when / or @ trigger syntax is actually present — 0ms overhead during normal typing.
+    // Only track cursor offset while a slash command is being typed — 0ms overhead during normal typing.
     const maybeSyncCursor = useCallback((el?: HTMLTextAreaElement | null) => {
       const target = el ?? textareaRef.current;
       if (!target) return;
       const val = target.value;
-      if (val.startsWith('/') || val.includes('@')) {
+      if (val.startsWith('/')) {
         const nextPos = target.selectionStart ?? val.length;
         setCursorPos((prev) => (prev === nextPos ? prev : nextPos));
       } else {
@@ -242,19 +229,18 @@ const Composer = memo(
       };
     }, [resizeInput]);
 
-    // Detect active /slash or @file trigger
+    // Detect active /slash trigger
     const trigger = useMemo(() => {
       if (paletteDismissed || !focused || props.disabled) return null;
-      if (!props.value.startsWith('/') && !props.value.includes('@')) return null;
+      if (!props.value.startsWith('/')) return null;
       return detectTrigger(props.value, cursorPos);
     }, [props.value, cursorPos, paletteDismissed, focused, props.disabled]);
 
     useEffect(() => {
-      if (!trigger) return;
+      if (trigger?.kind !== 'slash') return;
       setPaletteIdx(0);
-      if (trigger.kind === 'slash') props.onRequestCommands?.();
-      if (trigger.kind === 'file') props.onRequestFiles?.();
-    }, [trigger?.kind, props.onRequestCommands, props.onRequestFiles]);
+      props.onRequestCommands?.();
+    }, [trigger?.kind, props.onRequestCommands]);
 
     const studioCommands = useMemo<PiCommandInfo[]>(() => {
       const commands: PiCommandInfo[] = [
@@ -285,27 +271,8 @@ const Composer = memo(
         .slice(0, 10);
     }, [trigger, studioCommands, props.commands]);
 
-    const fileMatches = useMemo(() => {
-      if (trigger?.kind !== 'file') return [];
-      const q = trigger.query;
-      const all = props.workspaceFiles ?? [];
-      if (!q) return all.slice(0, 12);
-      const scored: Array<{ file: WorkspaceFileEntry; score: number }> = [];
-      for (const f of all) {
-        const lowerPath = f.path.toLowerCase();
-        const lowerName = f.name.toLowerCase();
-        if (lowerName.startsWith(q)) scored.push({ file: f, score: 0 });
-        else if (lowerName.includes(q)) scored.push({ file: f, score: 1 });
-        else if (lowerPath.includes(q)) scored.push({ file: f, score: 2 });
-      }
-      scored.sort((a, b) => a.score - b.score || a.file.path.length - b.file.path.length);
-      return scored.slice(0, 12).map((s) => s.file);
-    }, [trigger, props.workspaceFiles]);
-
-    const paletteOpen =
-      (trigger?.kind === 'slash' && slashMatches.length > 0) ||
-      (trigger?.kind === 'file' && fileMatches.length > 0);
-    const paletteLen = trigger?.kind === 'slash' ? slashMatches.length : fileMatches.length;
+    const paletteOpen = trigger?.kind === 'slash' && slashMatches.length > 0;
+    const paletteLen = slashMatches.length;
 
     const paletteRef = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
@@ -331,25 +298,6 @@ const Composer = memo(
       });
     };
 
-    const applyFileMention = (file: WorkspaceFileEntry) => {
-      if (!trigger || trigger.kind !== 'file') return;
-      const before = props.value.slice(0, trigger.start);
-      const after = props.value.slice(trigger.end);
-      const inserted = `@${file.path} `;
-      const next = `${before}${inserted}${after}`;
-      const nextPos = before.length + inserted.length;
-      props.onChange(next);
-      setCursorPos(nextPos);
-      window.requestAnimationFrame(() => {
-        const el = textareaRef.current;
-        if (el) {
-          el.focus();
-          el.setSelectionRange(nextPos, nextPos);
-          if (nextPos === el.value.length) el.scrollTop = el.scrollHeight;
-        }
-      });
-    };
-
     const images = props.images ?? [];
     const previousCount = useRef(images.length);
     useLayoutEffect(() => {
@@ -359,24 +307,6 @@ const Composer = memo(
       }
       previousCount.current = images.length;
     }, [images.length]);
-
-    const mentionFile = () => {
-      const el = textareaRef.current;
-      if (!el) return;
-      const start = el.selectionStart;
-      const prefix = props.value.slice(0, start);
-      const suffix = props.value.slice(el.selectionEnd);
-      const token = prefix && !/\s$/.test(prefix) ? ' @' : '@';
-      const pos = start + token.length;
-      props.onChange(prefix + token + (suffix && !/^\s/.test(suffix) ? ' ' : '') + suffix);
-      setPaletteDismissed(false);
-      setCursorPos(pos);
-      window.requestAnimationFrame(() => {
-        el.focus({ preventScroll: true });
-        el.setSelectionRange(pos, pos);
-        if (pos === el.value.length) el.scrollTop = el.scrollHeight;
-      });
-    };
 
     const activeSuggestion =
       !props.disabled && !props.running && !props.value && !images.length && props.suggestion?.trim()
@@ -462,9 +392,6 @@ const Composer = memo(
           if (trigger?.kind === 'slash') {
             const cmd = slashMatches[safeIdx];
             if (cmd) applySlashCommand(cmd);
-          } else if (trigger?.kind === 'file') {
-            const file = fileMatches[safeIdx];
-            if (file) applyFileMention(file);
           }
           return;
         }
@@ -594,7 +521,9 @@ const Composer = memo(
         />
         {activeSuggestion && (
           <div className="inline-suggestion">
-            <span className="suggestion-text" aria-hidden="true">{activeSuggestion}</span>
+            <span className="suggestion-text" aria-hidden="true">
+              {activeSuggestion}
+            </span>
             <button type="button" className="suggestion-fill"
               title={`${props.dict.suggestionAcceptHint} · ${activeSuggestion}`}
               aria-label={props.dict.suggestionAcceptHint} aria-keyshortcuts="Tab"
@@ -767,14 +696,6 @@ const Composer = memo(
           ) : null}
 
           {props.scopeSlot}
-
-          {props.canMentionFiles && (
-            <button type="button" className="home-mention" disabled={props.disabled}
-              title={props.dict.fileMentionHeader} aria-label={props.dict.fileMentionHeader}
-              onClick={mentionFile}>
-              <AtSign size={16} /><span>{props.dict.fileMentionHeader}</span>
-            </button>
-          )}
           <div className="comp-sp">{props.usageSlot}</div>
 
           {picker}
@@ -844,57 +765,29 @@ const Composer = memo(
         {paletteOpen ? (
           <div className="cmd-palette" ref={paletteRef} role="listbox">
             <div className="cmd-palette-head">
-              {trigger?.kind === 'slash' ? (
-                <>
-                  <Slash size={11.5} />
-                  <span>{props.dict.slashHeader}</span>
-                </>
-              ) : (
-                <>
-                  <FileCode2 size={11.5} />
-                  <span>{props.dict.fileMentionHeader}</span>
-                </>
-              )}
+              <Slash size={11.5} />
+              <span>{props.dict.slashHeader}</span>
               <span className="cmd-palette-hint mono">↑↓ · Tab / Enter</span>
             </div>
             <div className="cmd-palette-list">
-              {trigger?.kind === 'slash'
-                ? slashMatches.map((cmd, idx) => (
-                    <button
-                      key={`${cmd.source}:${cmd.name}`}
-                      type="button"
-                      role="option"
-                      aria-selected={idx === paletteIdx}
-                      className={`cmd-item${idx === paletteIdx ? ' active' : ''}`}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        applySlashCommand(cmd);
-                      }}
-                      onMouseEnter={() => setPaletteIdx(idx)}
-                    >
-                      <span className="cmd-name mono">/{cmd.name}</span>
-                      {cmd.description ? <span className="cmd-desc">{cmd.description}</span> : null}
-                      <span className={`cmd-tag tag-${cmd.source}`}>{cmd.source === 'studio' ? props.dict.appName : cmd.source}</span>
-                    </button>
-                  ))
-                : fileMatches.map((file, idx) => (
-                    <button
-                      key={file.path}
-                      type="button"
-                      role="option"
-                      aria-selected={idx === paletteIdx}
-                      className={`cmd-item${idx === paletteIdx ? ' active' : ''}`}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        applyFileMention(file);
-                      }}
-                      onMouseEnter={() => setPaletteIdx(idx)}
-                    >
-                      <FileCode2 size={13} className="cmd-file-ico" />
-                      <span className="cmd-name mono">{file.name}</span>
-                      {file.dir ? <span className="cmd-desc mono">{file.dir}</span> : null}
-                    </button>
-                  ))}
+              {slashMatches.map((cmd, idx) => (
+                <button
+                  key={`${cmd.source}:${cmd.name}`}
+                  type="button"
+                  role="option"
+                  aria-selected={idx === paletteIdx}
+                  className={`cmd-item${idx === paletteIdx ? ' active' : ''}`}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    applySlashCommand(cmd);
+                  }}
+                  onMouseEnter={() => setPaletteIdx(idx)}
+                >
+                  <span className="cmd-name mono">/{cmd.name}</span>
+                  {cmd.description ? <span className="cmd-desc">{cmd.description}</span> : null}
+                  <span className={`cmd-tag tag-${cmd.source}`}>{cmd.source === 'studio' ? props.dict.appName : cmd.source}</span>
+                </button>
+              ))}
             </div>
           </div>
         ) : null}

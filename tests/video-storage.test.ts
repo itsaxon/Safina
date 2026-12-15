@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { extensions, mediaType, newFile, VideoStorage } from '../src/main/video-storage';
-import type { Library } from '../src/shared/video';
+import { MAX_VIDEO_TAKES, type VideoLibrary, type VideoTake } from '../src/shared/video';
+import { imageFileExtensions, mediaType, newFile, VideoStorage } from '../src/main/video-storage';
 
 async function fixture(t: TestContext) {
   const root = await fs.mkdtemp(path.join(__dirname, 'video-storage-'));
@@ -21,60 +22,107 @@ async function fixture(t: TestContext) {
   return { store, root, source };
 }
 
-test('storage persists independent snapshots in order and rejects malformed library data', async t => {
-  const { store, root, source } = await fixture(t);
-  assert.deepEqual(await store.load(), { projects: [], files: [] });
-  const files = await store.import([await source('山谷.png', 'frame')], 'image');
-  const data: Library = { files, projects: [{
-    id: 'series', title: '山谷', style: '水彩', language: '中文', ratio: '16:9', updated: 10,
-    assets: [{ id: 'forest', name: '树林', kind: 'scene', prompt: '晨雾', image: files[0].id, versions: [files[0].id] }],
-    episodes: [{ id: 'pilot', title: '第一集', script: '一声鸟鸣。', source: '清晨', history: [], shots: [] }],
-  }] };
+function take(overrides: Partial<VideoTake> = {}): VideoTake {
+  return {
+    id: randomUUID(),
+    createdAt: Date.now(),
+    status: 'done',
+    title: '山谷',
+    prompt: '清晨的山谷',
+    provider: 'ark',
+    ratio: '16:9',
+    resolution: '720p',
+    duration: 5,
+    audio: true,
+    elapsedMs: 1234,
+    reference: newFile('第一帧', 'png'),
+    file: newFile('山谷', 'mp4'),
+    ...overrides,
+  };
+}
+
+function videoAt(store: VideoStorage, id: string, bytes = '0123456789') {
+  return fs.mkdir(store.folder, { recursive: true }).then(() => fs.writeFile(store.file(id), bytes));
+}
+
+test('storage persists takes in order and rejects malformed libraries', async t => {
+  const { store, root } = await fixture(t);
+  assert.deepEqual(await store.load(), { takes: [] });
+
+  const data: VideoLibrary = { takes: [take(), take({ provider: 'wan', resolution: '1080P', audio: false })] };
   const first = store.save(data);
-  data.projects[0].title = '山谷的清晨';
+  data.takes[0].title = '山谷的清晨';
   const latest = structuredClone(data);
   const second = store.save(data);
-  data.projects[0].title = '未保存的标题';
+  data.takes[0].title = '未保存的标题';
   assert.deepEqual(await store.load(), latest);
   await Promise.all([first, second, store.flush()]);
   assert.deepEqual(await new VideoStorage(root).load(), latest);
   assert.equal((await fs.readdir(root)).some(name => name.endsWith('.tmp')), false);
 
-  await assert.rejects(async () => store.save({ ...data, files: [{ ...files[0], kind: 'audio' }] }), /数据异常/);
-  await assert.rejects(async () => store.save({ files, projects: [{ ...data.projects[0], episodes: [] }] }), /数据异常/);
+  const valid = latest.takes[0];
+  const invalid: unknown[] = [
+    { takes: 'nope' },
+    { takes: [valid, valid] },
+    { takes: [{ ...valid, provider: 'unknown' }] },
+    { takes: [{ ...valid, ratio: '21:9' }] },
+    { takes: [{ ...valid, resolution: '1080P' }] },
+    { takes: [{ ...valid, duration: 1 }] },
+    { takes: [{ ...valid, duration: 5.5 }] },
+    { takes: [{ ...valid, audio: 'yes' }] },
+    { takes: [{ ...valid, status: 'failed' }] },
+    { takes: [{ ...valid, error: '不应该出现' }] },
+    { takes: [{ ...valid, file: { ...valid.file!, kind: 'image' } }] },
+    { takes: [{ ...valid, file: { ...valid.file!, id: '../escape.mp4' } }] },
+    { takes: [{ ...valid, reference: { ...valid.reference!, kind: 'video' } }] },
+    { takes: [{ ...valid, prompt: '长'.repeat(20_001) }] },
+    { takes: Array.from({ length: MAX_VIDEO_TAKES + 1 }, () => take()) },
+  ];
+  for (const bad of invalid) {
+    await assert.rejects(async () => store.save(bad as VideoLibrary));
+  }
   assert.deepEqual(await store.load(), latest);
-  await fs.writeFile(store.index, JSON.stringify({ projects: [], files: [{ ...files[0], id: '../山谷.png' }] }));
-  await assert.rejects(store.load(), /无效的素材/);
+  await fs.writeFile(store.index, JSON.stringify({ takes: [{ ...valid, id: 'not-a-uuid' }] }));
+  await assert.rejects(store.load(), /视频记录 ID/);
   await fs.writeFile(store.index, '{');
-  await assert.rejects(store.load(), SyntaxError);
+  await assert.rejects(store.load(), /数据异常/);
+
+  const failed = take({ status: 'failed' });
+  delete failed.file;
+  failed.error = '内容审核未通过';
+  await store.save({ takes: [failed, ...latest.takes] });
+  assert.equal((await store.load()).takes[0].error, '内容审核未通过');
 });
 
-test('imports preserve Unicode names and bytes, normalize extensions and roll back failed batches', async t => {
+test('first-frame import copies only supported local images', async t => {
   const { store, source, root } = await fixture(t);
-  const originals = await Promise.all([
-    source('第 1 帧.JPEG', 'still'), source('镜头.WebM', 'movie'), source('对白.MP3', 'audio'),
-  ]);
-  const files = await store.import(originals, 'all');
-  assert.deepEqual(files.map(file => file.kind), ['image', 'video', 'audio']);
-  assert.deepEqual(files.map(file => file.name), originals.map(file => path.basename(file)));
-  assert.deepEqual(files.map(file => mediaType(file.id)), ['image/jpeg', 'video/webm', 'audio/mpeg']);
-  assert.ok(extensions('image').includes('webp') && !extensions('image').includes('mp4'));
-  for (const [i, file] of files.entries()) {
-    const target = await store.existing(file.id, file.kind);
-    assert.equal(path.dirname(target), store.folder);
-    assert.deepEqual(await fs.readFile(target), await fs.readFile(originals[i]));
+  const original = await source('第一帧.JPEG', 'still-bytes');
+  const image = await store.importImage(original);
+  assert.equal(image.kind, 'image');
+  assert.equal(image.name, '第一帧.JPEG');
+  assert.equal(path.extname(image.id), '.jpeg');
+  assert.equal(mediaType(image.id), 'image/jpeg');
+  const target = await store.existing(image.id, 'image');
+  assert.equal(path.dirname(target), store.folder);
+  assert.equal(await fs.readFile(target, 'utf8'), 'still-bytes');
+  assert.ok(imageFileExtensions.includes('webp') && !imageFileExtensions.includes('mp4'));
+  await assert.rejects(store.existing(image.id, 'video'), /不匹配/);
+
+  for (const [name, content] of [['clip.mp4', 'video'], ['notes.txt', 'text'], ['frame.gif', 'gif']]) {
+    await assert.rejects(store.importImage(await source(name, content)), /首帧/);
   }
-  await assert.rejects(store.import(originals, 'image'), /格式不匹配/);
-  await assert.rejects(store.import([originals[0], await source('readme.txt', 'text')], 'all'), /无效的素材/);
   const folder = path.join(root, 'folder.png');
   await fs.mkdir(folder);
-  await assert.rejects(store.import([folder], 'image'), /本地文件/);
-  assert.deepEqual((await fs.readdir(store.folder)).sort(), files.map(file => file.id).sort());
+  await assert.rejects(store.importImage(folder), /本地图片/);
+  await assert.rejects(store.importImage(path.join(root, 'missing.png')));
+  assert.deepEqual((await fs.readdir(store.folder)).sort(), [image.id]);
 });
 
-test('only valid opaque file IDs and the local media origin can read the library', async t => {
+test('only valid opaque file IDs and the local media origin can read media', async t => {
   const { store, source } = await fixture(t);
-  const [video] = await store.import([await source('clip.mp4', '01234')], 'video');
+  const image = await store.importImage(await source('frame.png', 'image'));
+  const video = newFile('clip', 'mp4');
+  await videoAt(store, video.id);
   const base = 'safine-video://library/';
   for (const invalid of [
     '../clip.mp4', '..\\clip.mp4', store.file(video.id), video.id + '/file.mp4',
@@ -82,7 +130,6 @@ test('only valid opaque file IDs and the local media origin can read the library
   ]) {
     assert.throws(() => store.file(invalid), /无效/);
   }
-  await assert.rejects(store.existing(video.id, 'audio'), /不匹配/);
   const dir = newFile('fake.mp4', 'mp4');
   await fs.mkdir(store.file(dir.id));
   await assert.rejects(store.existing(dir.id), /不可用/);
@@ -93,11 +140,15 @@ test('only valid opaque file IDs and the local media origin can read the library
   for (const name of ['..%2Fclip.mp4', dir.id, newFile('missing', 'mp4').id]) {
     assert.equal((await store.response(new Request(base + name))).status, 404);
   }
+  const still = await store.response(new Request(base + image.id));
+  assert.equal(still.status, 200);
+  assert.equal(still.headers.get('content-type'), 'image/png');
 });
 
 test('video requests stream exact ranges, including suffixes, and reject unsatisfiable seeks', async t => {
-  const { store, source } = await fixture(t);
-  const [clip] = await store.import([await source('clip.mp4', '0123456789')], 'video');
+  const { store } = await fixture(t);
+  const clip = newFile('clip', 'mp4');
+  await videoAt(store, clip.id);
   const stream = (range?: string, method = 'GET') => store.response(new Request('safine-video://library/' + clip.id, {
     method, headers: range ? { Range: range } : undefined,
   }));

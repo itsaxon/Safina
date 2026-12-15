@@ -1,17 +1,22 @@
 .side-shortcuts.sidebar-menu {
   width: max-content;
-  min-width: 170px;
+  min-width: 196px;
+  max-width: 280px;
   overflow: visible;
-  padding: 5px;
-  border-radius: 13px;
+  padding: 6px;
+  border-radius: 14px;
   -webkit-app-region: no-drag;
 }
 
 .sidebar-menu.side-shortcuts button {
-  gap: 10px;
-  padding: 0 10px;
-  height: 33px;
-  border-radius: 8px;
+  gap: 11px;
+  padding: 0 11px;
+  height: 36px;
+  border-radius: 9px;
+}
+
+.sidebar-menu hr {
+  margin: 6px 8px;
 }
 
 .sidebar-menu button > span { flex: 1; white-space: nowrap; }
@@ -97,29 +102,17 @@
 }
 .side .side-scroll { scroll-padding-block: 12px; }
 .side .side-show-more { gap: 8px; font-size: 12px; }
-.side-show-more span, .side .proj-cnt {
+.side-show-more span {
   color: var(--text-3);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.side .proj-row:has(.proj-cnt) { padding-inline-end: 10px; }
-.proj-row-wrap:focus-within .proj-cnt { opacity: 0; }
 .side .proj-row.has-active .proj-ico, .side .thread.active .thread-lead-ico {
   color: var(--cta-bg);
 }
 .side .proj-row.has-active[aria-expanded="false"] { background: var(--bg-active); }
 .side .thread.active { font-weight: var(--weight-medium); }
-.thread-when, .thread-origin {
-  flex: none;
-  max-width: 36%;
-  color: var(--text-3);
-  font-size: 12px;
-  font-weight: var(--weight-regular);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
+.thread-when, .thread-origin { display: none; }
 .side .thread:focus-visible { outline: 1px solid var(--cta-bg); outline-offset: -1px; }
 .thread-options {
   position: absolute;
@@ -148,7 +141,6 @@
 .side-shortcuts.sidebar-menu [data-action="delete"] svg { color: var(--err); }
 @media (hover: none), (any-pointer: coarse) {
   .side .proj-add-btn { opacity: 1; }
-  .side .proj-row:has(.proj-cnt) { padding-inline-end: 30px; }
   .side .thread-when { display: none; }
   .side .thread-row:has(.thread-options) .thread { padding-right: 34px; }
   .thread-options { opacity: 1; pointer-events: auto; right: 1px; width: 32px; height: 100%; }

@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { piFallbackCandidates } from '../src/main/pi-rpc';
 import { parseWindowsEnvironmentOutput } from '../src/main/text-credentials';
-import { captionFontFor } from '../src/main/video-export';
 import { modKey } from '../src/renderer/utils';
 
 test('pi fallback paths follow the host platform', () => {
@@ -37,12 +36,6 @@ test('Windows user environment parsing preserves provider keys and expands paths
   assert.equal(parsed.get('QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY'), 'test-qwen');
   assert.equal(parsed.get('PI_BIN'), 'C:\\Users\\me\\.pi\\agent\\bin\\pi.cmd');
   assert.equal(parsed.get('Path'), 'C:\\Windows\\System32');
-});
-
-test('subtitle font matches the platform CJK family', () => {
-  assert.equal(captionFontFor('darwin'), 'PingFang SC');
-  assert.equal(captionFontFor('win32'), 'Microsoft YaHei');
-  assert.equal(captionFontFor('linux'), 'Microsoft YaHei');
 });
 
 test('shortcut labels use Command on macOS and Ctrl elsewhere', () => {

@@ -68,11 +68,17 @@ async function verify() {
 
   try {
     await load();
+    assert.equal(await run("$('.side-back-btn').disabled && $('.side-forward-btn').disabled"), true,
+      'History controls start disabled');
+    assert.ok(await run("$('.side-new-chat')?.offsetHeight > 0 && $('.side-new-chat span')?.textContent === '新建对话'"),
+      'The full-width new chat button sits below the toolbar');
     const recent = ['safine', 'gallery', 'daily-chat'];
     assert.deepEqual(await run('order()'), recent);
     assert.deepEqual(await run("all('.side-nav-row').map(el => el.dataset.page)"),
-      ['board', 'schedule', 'media', 'video', 'more']);
+      ['media', 'more']);
     await until("$('.thread-options')");
+    assert.equal(await run("all('.side .thread .lucide-message-circle').length"), 0,
+      'Chat rows do not repeat a speech-bubble glyph beside every title');
     assert.ok(await run("!!$('.proj-head .proj-heading')?.closest('h2') && !!$('.chat-head .chat-heading')?.closest('h2')"),
       'Section labels should expose heading semantics');
     const rowA11y = await run(`(() => {
@@ -89,8 +95,9 @@ async function verify() {
       'An empty chat section should explain itself without a duplicate New chat button');
     assert.ok(await run("all('.proj-head .icon-btn, .proj-heading svg').every(el => getComputedStyle(el).opacity === '0')"));
     await click('[data-page=more]');
-    await until("document.activeElement.dataset.action === 'packages'");
-    assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"), ['扩展市场', '自定义侧栏']);
+    await until("document.activeElement.dataset.action === 'board'");
+    assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"),
+      ['任务看板', '定时任务', '视频创作', '扩展市场', '自定义边栏']);
     assert.equal(await run("all('.sidebar-menu h3, .sidebar-menu small').length"), 0);
     await snap('sidebar-more');
     await run("press('Escape')");
@@ -99,8 +106,43 @@ async function verify() {
     await until("$('.sidebar-menu')");
     await run("press('End'); document.activeElement.click()");
     await until("$('.side-custom-pop')?.contains(document.activeElement)");
+    const customize = await run(`(() => {
+      const pop = $('.side-custom-pop');
+      const navRows = [...all('.side-custom-pop .sc-list')[0].querySelectorAll('.sc-order-row')];
+      return {
+        lists: all('.side-custom-pop .sc-list').length,
+        labels: all('.side-custom-pop .sc-label').map(el => el.textContent),
+        segs: all('.side-custom-pop .sc-seg').length,
+        toggles: all('.side-custom-pop .sc-toggle-row').length,
+        reset: Boolean($('.side-custom-pop .sc-reset-btn')),
+        nav: navRows.map(row => ({
+          label: row.querySelector('.sc-check-label span').textContent,
+          checked: row.querySelector('input').checked,
+        })),
+        text: pop?.innerText || '',
+      };
+    })()`);
+    assert.equal(customize.lists, 1);
+    assert.deepEqual(customize.labels, ['快捷入口']);
+    assert.equal(customize.segs, 0);
+    assert.equal(customize.toggles, 0);
+    assert.equal(customize.reset, false);
+    assert.deepEqual(customize.nav, [
+      { label: '任务看板', checked: false },
+      { label: '定时任务', checked: false },
+      { label: '图像创作', checked: true },
+      { label: '视频创作', checked: false },
+      { label: '扩展市场', checked: false },
+      { label: '更多', checked: true },
+    ]);
+    assert.ok(!/侧栏分区|置顶|项目|对话|默认显示条数|列表密度|在对话列表中显示生成内容|显示类型图标与状态|显示底栏|恢复默认设置/.test(customize.text),
+      'Customize sidebar should only keep quick nav visibility/order controls');
+    await run("all('.side-custom-pop .sc-list')[0].querySelector('.sc-order-row input').click()");
+    await until("all('.side-custom-pop .sc-list')[0].querySelector('.sc-order-row input').checked === true");
     await run("press('Escape')");
     await until("!$('.side-custom-pop') && document.activeElement.dataset.page === 'more'");
+    await load();
+    assert.deepEqual(await run("all('.side-nav-row').map(el => el.dataset.page)"), ['board', 'media', 'more']);
 
     await hover('.proj-head');
     await until("all('.proj-head .icon-btn, .proj-heading svg').every(el => getComputedStyle(el).opacity === '1')");
@@ -197,9 +239,9 @@ async function verify() {
     await until("!$('.side-search') && !$('.chat-list')");
     await click('.proj-add-btn');
     await until("$('.home-scope').textContent.includes('safine') && !$('.home-scope').textContent.includes('C:/Demo')");
-    await click('.chat-create');
+    await click('.side-new-chat');
     await until("$('.home-scope').textContent.includes('safine') && document.activeElement === $('.home textarea')");
-    await click('.side-new-chat-btn');
+    await click('.chat-create');
     await until("$('.home-scope').textContent.includes('safine') && document.activeElement === $('.home textarea')");
     await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true, cancelable: true }))");
     await until("$('.home-scope').textContent.includes('safine') && document.activeElement === $('.home textarea')");
@@ -207,7 +249,7 @@ async function verify() {
     await until("$('.ui-select-pop [role=option]')");
     await run("all('.ui-select-option')[0].click()");
     await until("$('.home-scope').textContent.includes('本机主目录') && !$('.home-scope').textContent.includes('C:/Demo') && !$('.ui-select-pop')");
-    await click('.side-new-chat-btn');
+    await click('.chat-create');
     await until("$('.home-scope').textContent.includes('本机主目录') && document.activeElement === $('.home textarea')");
     assert.deepEqual(await run('chats()'), created.slice(1));
     await click('.chat-options');
@@ -265,7 +307,12 @@ async function verify() {
     await hover('.thread.active');
     const options = '.thread.active + .thread-options';
     await until("getComputedStyle($('.thread.active + .thread-options')).opacity === '1'");
-    assert.ok(await run("rect('.thread.active .thread-title').width > rect('.thread.active').width * 0.7"));
+    const activeFit = await run(`({
+      title: rect('.thread.active .thread-title').width,
+      row: rect('.thread.active').width,
+      titleText: $('.thread.active .thread-title')?.textContent,
+    })`);
+    assert.ok(activeFit.title > activeFit.row * 0.6 && activeFit.title > 100, JSON.stringify(activeFit));
     await click(options);
     await until("$('.sidebar-menu [data-action=rename]') && $('.thread-options[aria-expanded=true]')");
     await snap('sidebar-menu');
@@ -296,33 +343,58 @@ async function verify() {
     await until("$('.sidebar-menu')");
     await click('[data-action=pin]');
     await until("!$('.is-pinned-row') && threads()[0] === '设计规范与组件库' && $('[data-scope=all]').ariaPressed === 'true'");
+    await click('.side-search-btn');
+    await until("!$('.side-search') && $('.chat-create')");
+    await click('.chat-create');
+    await until("$('.home') && !$('.side-back-btn').disabled && $('.side-forward-btn').disabled");
+    await click('.chat-list .thread');
+    await until("!$('.home') && $('.thread.active')");
+    const visitedTitle = await run("$('.thread.active .thread-title').textContent");
+    await click('.side-back-btn');
+    await until("$('.home') && !$('.side-forward-btn').disabled");
+    await click('.side-forward-btn');
+    await until("!$('.home') && $('.thread.active .thread-title')?.textContent === " + JSON.stringify(visitedTitle));
+    await click('.side-back-btn');
+    await until("$('.home')");
     const macHeader = await run(`(() => {
       const app = $('.app');
       app.classList.add('platform-mac');
       const wrap = $('.side-wrap').getBoundingClientRect();
       const toggle = $('.side-rail-toggle').getBoundingClientRect();
+      const back = $('.side-back-btn').getBoundingClientRect();
+      const forward = $('.side-forward-btn').getBoundingClientRect();
       const search = $('.side-search-btn').getBoundingClientRect();
-      const compose = $('.side-new-chat-btn').getBoundingClientRect();
+      const searchStyle = getComputedStyle($('.side-search-btn'));
       app.classList.add('is-fullscreen');
       const fullscreenLeft = $('.side-rail-toggle').getBoundingClientRect().left;
       const centerY = el => el.top + el.height / 2;
       const result = {
         brand: Boolean($('.side-brand-title, .side-brand-btn')),
         toggleLeft: Math.round(toggle.left),
+        wrapLeft: Math.round(wrap.left),
+        barPad: getComputedStyle($('.side-top-bar')).paddingLeft,
+        scrollX: Math.round(window.scrollX),
         fullscreenLeft: Math.round(fullscreenLeft),
-        sameRow: [search, compose].every(el => Math.abs(centerY(el) - centerY(toggle)) <= 2),
-        searchBeforeCompose: search.left < compose.left,
-        inside: toggle.left >= wrap.left && compose.right <= wrap.right,
+        sameRow: [back, forward, search].every(el => Math.abs(centerY(el) - centerY(toggle)) <= 2),
+        order: toggle.right <= back.left && back.right <= forward.left && forward.right <= search.left,
+        inside: toggle.left >= wrap.left && search.right <= wrap.right,
         top: Math.round(toggle.top),
+        fourButtons: ['.side-rail-toggle', '.side-back-btn', '.side-forward-btn', '.side-search-btn']
+          .every(selector => $(selector) && $(selector).offsetParent)
+          && !$('.side-new-chat-btn') && !$('.rail-customize-btn'),
+        searchFrame: searchStyle.borderTopWidth === '0px' && searchStyle.borderRightWidth === '0px'
+          && searchStyle.backgroundColor === 'rgba(0, 0, 0, 0)',
       };
       app.classList.remove('platform-mac', 'is-fullscreen');
       return result;
     })()`);
     assert.equal(macHeader.brand, false, 'The pure toolbar has no wordmark');
-    assert.equal(macHeader.toggleLeft, 78);
+    assert.equal(macHeader.toggleLeft, 78, JSON.stringify(macHeader));
     assert.equal(macHeader.fullscreenLeft, 20);
-    assert.equal(macHeader.searchBeforeCompose, true);
+    assert.equal(macHeader.order, true, 'The toolbar keeps toggle, back, forward and search in order');
     assert.equal(macHeader.inside, true);
+    assert.equal(macHeader.fourButtons, true, 'The sidebar top has exactly those four buttons');
+    assert.equal(macHeader.searchFrame, true, 'Search has no frame');
     assert.ok(macHeader.sameRow, 'The toolbar buttons share one row');
     assert.ok(macHeader.top <= 34, 'The toolbar sits at the top of the sidebar');
     await click('.side-rail-toggle');

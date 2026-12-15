@@ -233,6 +233,7 @@ async function verify(dark) {
       const coreFace = getComputedStyle(core, '::before');
       const hazeFace = getComputedStyle(haze, '::before');
       const text = getComputedStyle($('.suggestion-text'));
+      const lead = $('.suggestion-lead');
       const divider = getComputedStyle($('.composer'), '::after');
       const motes = all('.suggestion-mote');
       return {
@@ -261,8 +262,11 @@ async function verify(dark) {
         caretColor: getComputedStyle($('.composer textarea')).caretColor,
         textColor: text.color,
         textFill: text.webkitTextFillColor,
+        textWeight: text.fontWeight,
         textBg: text.backgroundImage,
         textClip: text.webkitBackgroundClip || text.backgroundClip,
+        textFilter: text.filter,
+        hasLeadSplit: Boolean(lead),
         dividerContent: divider.content,
         dividerBg: divider.backgroundImage,
         moteCount: motes.length,
@@ -279,25 +283,28 @@ async function verify(dark) {
       && glow.fieldBlend === (dark ? 'screen' : 'normal')
       && glow.beamPointer === 'none' && glow.corePointer === 'none' && glow.hazePointer === 'none' && glow.motePointer === 'none'
       && glow.beamMask.includes('linear-gradient') && glow.stageMask.includes('linear-gradient')
-      && glow.coreFilter.includes('blur(12px)') && glow.hazeFilter.includes('blur(24px)')
+      && glow.coreFilter.includes('blur(10px)') && glow.hazeFilter.includes('blur(14px)')
       && glow.coreClip.startsWith('polygon') && glow.hazeClip.startsWith('polygon')
       && glow.coreBg.includes('linear-gradient') && glow.hazeBg.includes('linear-gradient')
       && glow.cursorContent !== 'none'
       && glow.cursorBg !== 'rgba(0, 0, 0, 0)' && glow.cursorBg !== 'transparent'
       && glow.cursorBgImage === 'none'
       && glow.cursorRadius === '9999px'
-      && glow.cursorWidth === '2px' && glow.cursorHeight === '22px'
-      && glow.cursorShadow.includes('6px') && glow.cursorShadow.includes('18px')
+      && glow.cursorWidth === '2px' && glow.cursorHeight === '20px'
+      && glow.cursorShadow.includes('5px') && glow.cursorShadow.includes('14px')
       && glow.cursorPointer === 'none'
       && glow.caretColor === 'rgba(0, 0, 0, 0)'
       && glow.textColor === 'rgba(0, 0, 0, 0)' && glow.textFill === 'rgba(0, 0, 0, 0)'
+      && glow.textWeight === '400'
       && glow.textBg.includes('linear-gradient') && glow.textClip === 'text'
+      && glow.textFilter.includes('drop-shadow')
+      && !glow.hasLeadSplit
       && glow.dividerContent !== 'none' && glow.dividerBg.includes('linear-gradient')
       && glow.moteCount === 15
       && glow.moteAnimation.includes('suggestion-mote-drift')
       && glow.moteAnimation.includes('suggestion-mote-breathe')
       && glow.moteSizes.every(size => size >= 0.75 && size <= 1.55)
-      && glow.moteOpacity.every(opacity => opacity >= 0.15 && opacity <= 0.55)
+      && glow.moteOpacity.every(opacity => opacity >= 0.15 && opacity <= 0.5)
       && glow.moteRunning.some(state => state === 'running:suggestion-mote-drift')
       && glow.moteRunning.some(state => state === 'running:suggestion-mote-breathe'),
       'The follow-up suggestion should show a luminous cursor, volumetric cone, dust and lit text: ' + JSON.stringify(glow));
@@ -357,7 +364,7 @@ async function verify(dark) {
       subtitle: Boolean($('.home .home-subtitle')),
       actions: document.querySelectorAll('.home .home-action').length,
       logoHidden: $('.home .safine-logo-wrap')?.getAttribute('aria-hidden') ?? null,
-      compose: $('.side-new-chat-btn')?.getAttribute('aria-label'),
+      compose: $('.chat-create')?.getAttribute('aria-label'),
       sendOpacity: getComputedStyle($('.home .send-btn')).opacity,
     }))()`);
     assert.deepEqual(info, {
@@ -381,7 +388,7 @@ async function verify(dark) {
       window.confirm = () => { throw Error('Native confirmation used'); };
       void 0;
     `);
-    await until("all('.thread').length === 4 && $('.side-rail-toggle') && $('.side-new-chat-btn')");
+    await until("all('.thread').length === 4 && $('.side-rail-toggle') && $('.chat-create')");
     await checkHome();
     assert.equal(await run("all('.home canvas, .home-hero-fx').length"), 0);
     assert.equal(await run("getComputedStyle($('.home-avatar-wrap'), '::before').content"), 'none');
@@ -478,7 +485,7 @@ async function verify(dark) {
         if (scope === 'safine') await snap('collapsed');
         await run("$('.side-rail-toggle').click()");
         await until("!$('.app.rail-collapsed')");
-        await run("$('.side-new-chat-btn').click()");
+        await run("$('.chat-create').click()");
         await until("$('.home-scope')?.textContent.includes('" + scope + "')");
         await until("!$('.tb-new') && all('.thread').length === 4 && $('.thread').clientWidth > 0");
       }
@@ -512,7 +519,7 @@ async function verify(dark) {
     await until("$('.side-search input') !== null");
     await run("typeText('不匹配', '.side-search input')");
     await until("all('.thread').length === 0");
-    await run("$('.side-head-tools button').click()");
+    await run("$('.side-search-btn').click()");
     await until("all('.thread').length === 4");
     await run("openChat('检查项目')");
     await until("$('.composer textarea').value === '保留草稿'");
@@ -541,7 +548,7 @@ async function verify(dark) {
     win.setContentSize(1080, 800);
     await until("Math.abs(innerWidth - 1080) < 3 && Math.abs($('.main').clientHeight - 800) < 3");
     await run("$('.tb-acts button').click()");
-    await until("$('.wb-close') && $('.composer').clientWidth < 590");
+    await until("$('.wb') && $('.composer').clientWidth < 590");
     await checkToolbar();
     await run("$('.usage-trigger').click()");
     await until("$('.usage-pop .compact-btn:disabled')");
@@ -553,7 +560,7 @@ async function verify(dark) {
     })()`));
     await run("$('.composer textarea').focus(); $('.composer textarea').dispatchEvent(new FocusEvent('focusin',{bubbles:true}))");
     await until("!$('.usage-pop')");
-    await run("$('.wb-close').click(); fixture.event('meta', {meta:{model:'demo/deepseek-v4.1-flash'}})");
+    await run("$('.tb-acts button').click(); fixture.event('meta', {meta:{model:'demo/deepseek-v4.1-flash'}})");
     await until("!$('.wb')");
     win.setContentSize(1220, 800);
     await until("Math.abs(innerWidth - 1220) < 3 && $('.composer').clientWidth >= 660");
@@ -610,7 +617,7 @@ async function verify(dark) {
     await run("$('.tb-acts button').click()");
     await until("$('.right-rail') !== null");
     await snap('narrow');
-    await run("$('.tb-acts button').click(); $('.side-new-chat-btn').click()");
+    await run("$('.tb-acts button').click(); $('.chat-create').click()");
     await until("$('.home') !== null");
     await checkHome();
     await snap('home-narrow');

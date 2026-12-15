@@ -48,7 +48,7 @@
         <p class="eyebrow">macOS + Windows desktop · local pi CLI</p>
         <h1>Safine</h1>
         <p class="pitch">Your <span class="accent">pi</span> coding agent, with a workbench and a creation studio.</p>
-        <p class="lede">Keep project chats and saved sessions in reach, turn tasks into repeatable runs, and take images and videos from prompt to finished export. Everything runs locally through the <code>pi</code> CLI you already use.</p>
+        <p class="lede">Keep project chats and saved sessions in reach, turn tasks into repeatable runs, and take images and videos from prompt to finished result. Everything runs locally through the <code>pi</code> CLI you already use.</p>
 
         <div class="actions">
           <a class="btn btn-primary" href="https://github.com/itsaxon/Safine/releases/latest" rel="noopener">
@@ -182,13 +182,13 @@
           <div class="shot-stage">
             <img class="shot-img" src="./safine-create.png" alt="Safine image studio showing a generated product photo with prompt and model controls" width="1270" height="830" onerror="this.closest('figure').classList.add('shot-missing'); this.remove();">
           </div>
-          <figcaption><strong>Image studio</strong><span>Generate from prompts and reference images, then keep results in a local gallery.</span></figcaption>
+          <figcaption><strong>Image studio</strong><span>Generate from prompts, then keep results in a local gallery.</span></figcaption>
         </figure>
         <figure class="showcase-card">
           <div class="shot-stage">
-            <img class="shot-img" src="./safine-video.png" alt="Safine video studio timeline with storyboard shots, dialogue and export controls" width="1440" height="940" onerror="this.closest('figure').classList.add('shot-missing'); this.remove();">
+            <img class="shot-img" src="./safine-video.png" alt="Safine video studio with a single-shot prompt, first frame, model controls and generated take" width="1440" height="940" onerror="this.closest('figure').classList.add('shot-missing'); this.remove();">
           </div>
-          <figcaption><strong>Video studio</strong><span>Turn a script into shots, generate takes, trim and mix, then export MP4, subtitles or a Jianying draft.</span></figcaption>
+          <figcaption><strong>Video studio</strong><span>Write a prompt, add a first frame, tune the model's settings and keep every take in a local call history.</span></figcaption>
         </figure>
       </div>
     </section>
@@ -209,7 +209,7 @@
             </svg>
           </span>
           <h3>Image creation and gallery</h3>
-          <p>Start with a prompt, add up to four references, batch variations, favourite results and reuse any image as a reference or chat attachment.</p>
+          <p>Start with a prompt, batch variations, favourite results and attach any image to chat.</p>
         </li>
         <li class="feature">
           <span class="feature-icon">
@@ -218,8 +218,8 @@
               <path d="m10 9 5 3-5 3Z"/>
             </svg>
           </span>
-          <h3>Script to storyboard</h3>
-          <p>Let your selected pi model plan episodes, characters, scenes and shots. Keep assets and versions across episodes and compare takes.</p>
+          <h3>Single-shot video generation</h3>
+          <p>Start with a prompt, optionally add a first frame, choose a provider, aspect ratio, resolution, duration and sound, then follow the progress from the same page.</p>
         </li>
         <li class="feature">
           <span class="feature-icon">
@@ -228,8 +228,8 @@
               <circle cx="18" cy="17" r="2"/>
             </svg>
           </span>
-          <h3>Edit and export locally</h3>
-          <p>Arrange shots, trim in and out points, add voice and music, edit subtitles, then export MP4, SRT, ASS or a Jianying draft with local FFmpeg.</p>
+          <h3>Keep every take</h3>
+          <p>Completed takes and failed attempts stay in a searchable local call history. Open one to tune the prompt, or save a copy of the finished clip.</p>
         </li>
         <li class="feature">
           <span class="feature-icon">
@@ -239,7 +239,7 @@
             </svg>
           </span>
           <h3>Local files, encrypted keys</h3>
-          <p>Image and video projects live in your Safine profile. Provider keys are stored with the operating system's encryption or read from environment variables.</p>
+          <p>Image galleries, video takes and their first frames live in your Safine profile. Provider keys are stored with the operating system's encryption or read from environment variables.</p>
         </li>
         <li class="feature">
           <span class="feature-icon">
@@ -257,8 +257,8 @@
               <path d="M12 8v4l2.5 2.5"/>
             </svg>
           </span>
-          <h3>Separate video providers</h3>
-          <p>Choose Seedance, Wan or MiniMax for video, with separate keys and per-step instructions. Tasks and progress stay visible in the studio queue.</p>
+          <h3>Single-shot video studio</h3>
+          <p>Choose Seedance, Wan or MiniMax, write one prompt, optionally add a first frame, and generate a take without wiring provider-specific code. Finished takes and failed attempts stay in local history.</p>
         </li>
       </ul>
     </section>
@@ -283,13 +283,6 @@
             <div>
               <strong>A working <code>pi</code> command</strong>
               <p>Check that <code>pi --version</code> works in a terminal, or set <code>PI_BIN</code> to the executable path.</p>
-            </div>
-          </li>
-          <li>
-            <span class="req-key">FFmpeg</span>
-            <div>
-              <strong>For local MP4 and subtitle export</strong>
-              <p>Windows builds bundle FFmpeg and FFprobe. On macOS, install FFmpeg with <code>brew install ffmpeg</code> or set <code>FFMPEG_PATH</code> and <code>FFPROBE_PATH</code>.</p>
             </div>
           </li>
           <li>

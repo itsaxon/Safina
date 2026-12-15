@@ -4,7 +4,7 @@ import {
   ArrowUpRight, Bot, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck,
   Code2, Copy, ExternalLink, FileCode2, FileDiff, FileText, Folder, FolderOpen,
   GitBranch, Globe, Images, LayoutGrid, Loader2, Maximize2,
-  Minimize2, PanelRightClose, Plus, Presentation, RefreshCw, Search, Shapes,
+  Minimize2, Plus, Presentation, RefreshCw, Search, Shapes,
   Terminal, WrapText, X,
 } from 'lucide-react';
 import type {
@@ -643,9 +643,6 @@ const RightSidebar = memo(function RightSidebar({
         <button type="button" className="icon-btn wb-expand" aria-expanded={expanded}
           title={toggleLabel} aria-label={toggleLabel} onClick={() => setExpanded((v) => !v)}>
           {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-        </button>
-        <button type="button" className="icon-btn wb-close" title={dict.close} aria-label={dict.close} onClick={onClose}>
-          <PanelRightClose size={16} />
         </button>
       </header>
       {error ? <div className="wb-error" role="alert">

@@ -457,7 +457,6 @@ export function ModelSelect({
                         onClick={() => choose(currentRef, level)}>
                         <span className="ui-select-label">
                           {thinkingLabel(level, dict, current)}
-                          {zh && (level === 'xhigh' || level === 'max') && ` (${level})`}
                         </span>
                         {level === currentEffort && <Check className="ui-select-check" size={15} aria-hidden="true" />}
                       </div>

@@ -1,8 +1,7 @@
 import { DEFAULT_APP_PREFS, DEFAULT_SIDEBAR_CONFIG } from './ui-types';
-import type { AppPrefs, PinnedEntry, SidebarConfig, SidebarNavItemId, SidebarSectionId } from './ui-types';
+import type { AppPrefs, PinnedEntry, SidebarConfig, SidebarNavItemId } from './ui-types';
 import { isRecord } from './utils';
 
-const VALID_SECTIONS: SidebarSectionId[] = ['nav', 'pinned', 'projects', 'sessions'];
 const VALID_NAV_ITEMS = DEFAULT_SIDEBAR_CONFIG.navOrder;
 
 export const WORKSPACES_KEY = 'safine:workspaces';
@@ -19,15 +18,6 @@ export function loadSidebarConfig(): SidebarConfig {
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
       if (isRecord(parsed)) {
-        const rawSecOrder = Array.isArray(parsed.sectionOrder)
-          ? parsed.sectionOrder.filter((s): s is SidebarSectionId =>
-              VALID_SECTIONS.includes(s as SidebarSectionId),
-            )
-          : [];
-        const sectionOrder: SidebarSectionId[] = [
-          ...new Set([...rawSecOrder, ...DEFAULT_SIDEBAR_CONFIG.sectionOrder]),
-        ];
-
         const rawNavOrder = Array.isArray(parsed.navOrder)
           ? parsed.navOrder.filter((s): s is SidebarNavItemId =>
               VALID_NAV_ITEMS.includes(s as SidebarNavItemId),
@@ -37,42 +27,27 @@ export function loadSidebarConfig(): SidebarConfig {
           ...new Set([...rawNavOrder, ...DEFAULT_SIDEBAR_CONFIG.navOrder]),
         ];
 
-        const visSec = isRecord(parsed.visibleSections) ? parsed.visibleSections : {};
         const visNav = isRecord(parsed.visibleNavItems) ? parsed.visibleNavItems : {};
-        const recentsLimit =
-          parsed.recentsLimit === 6 ||
-          parsed.recentsLimit === 10 ||
-          parsed.recentsLimit === 15 ||
-          parsed.recentsLimit === 50
-            ? parsed.recentsLimit
-            : DEFAULT_SIDEBAR_CONFIG.recentsLimit;
 
         return {
-          sectionOrder,
-          visibleSections: {
-            nav:
-              typeof visSec.nav === 'boolean'
-                ? visSec.nav
-                : DEFAULT_SIDEBAR_CONFIG.visibleSections.nav,
-            pinned:
-              typeof visSec.pinned === 'boolean'
-                ? visSec.pinned
-                : DEFAULT_SIDEBAR_CONFIG.visibleSections.pinned,
-            projects:
-              typeof visSec.projects === 'boolean'
-                ? visSec.projects
-                : DEFAULT_SIDEBAR_CONFIG.visibleSections.projects,
-            sessions:
-              typeof visSec.sessions === 'boolean'
-                ? visSec.sessions
-                : DEFAULT_SIDEBAR_CONFIG.visibleSections.sessions,
-          },
           navOrder,
           visibleNavItems: {
-            board: visNav.board !== false,
-            schedule: visNav.schedule !== false,
-            media: visNav.media !== false,
-            video: visNav.video !== false,
+            board:
+              typeof visNav.board === 'boolean'
+                ? visNav.board
+                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.board,
+            schedule:
+              typeof visNav.schedule === 'boolean'
+                ? visNav.schedule
+                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.schedule,
+            media:
+              typeof visNav.media === 'boolean'
+                ? visNav.media
+                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.media,
+            video:
+              typeof visNav.video === 'boolean'
+                ? visNav.video
+                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.video,
             packages:
               typeof visNav.packages === 'boolean'
                 ? visNav.packages
@@ -86,19 +61,6 @@ export function loadSidebarConfig(): SidebarConfig {
             typeof parsed.includeGeneratedInRecents === 'boolean'
               ? parsed.includeGeneratedInRecents
               : DEFAULT_SIDEBAR_CONFIG.includeGeneratedInRecents,
-          recentsLimit,
-          density:
-            parsed.density === 'compact' || parsed.density === 'comfortable'
-              ? parsed.density
-              : DEFAULT_SIDEBAR_CONFIG.density,
-          showItemBadges:
-            typeof parsed.showItemBadges === 'boolean'
-              ? parsed.showItemBadges
-              : DEFAULT_SIDEBAR_CONFIG.showItemBadges,
-          showFooter:
-            typeof parsed.showFooter === 'boolean'
-              ? parsed.showFooter
-              : DEFAULT_SIDEBAR_CONFIG.showFooter,
         };
       }
     }
@@ -107,8 +69,6 @@ export function loadSidebarConfig(): SidebarConfig {
   }
   return {
     ...DEFAULT_SIDEBAR_CONFIG,
-    sectionOrder: [...DEFAULT_SIDEBAR_CONFIG.sectionOrder],
-    visibleSections: { ...DEFAULT_SIDEBAR_CONFIG.visibleSections },
     navOrder: [...DEFAULT_SIDEBAR_CONFIG.navOrder],
     visibleNavItems: { ...DEFAULT_SIDEBAR_CONFIG.visibleNavItems },
   };

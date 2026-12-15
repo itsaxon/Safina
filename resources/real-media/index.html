@@ -53,34 +53,13 @@
 
           <section class="gen-stage">
             <div class="gen-canvas">
-              <button id="gen-empty" type="button" data-i18n-attr="aria-label:genRefAdd">
-                <svg class="blank-print" viewBox="0 0 120 102" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
-                      <stop stop-color="#46c7df"/><stop offset=".45" stop-color="#707aff"/>
-                      <stop offset=".8" stop-color="#cb87f0"/><stop offset="1" stop-color="#ffa57b"/>
-                    </linearGradient>
-                  </defs>
-                  <g stroke="url(#ink)">
-                    <rect x="23" y="21" width="76" height="60" rx="10" transform="rotate(-16 61 51)" fill="url(#ink)" fill-opacity=".20"/>
-                    <rect x="23" y="21" width="76" height="60" rx="10" transform="rotate(-7 61 51)" fill="var(--surface)" fill-opacity=".72"/>
-                    <rect x="23" y="21" width="76" height="60" rx="10" fill="var(--surface)"/>
-                    <circle cx="47" cy="41" r="6" fill="url(#ink)" stroke="none"/>
-                    <path d="M24 66 39 53Q43 49 47 53L65 68M56 60 73 43Q77 39 81 43L98 60V70Q98 80 88 80H34Q24 80 24 70Z" fill="url(#ink)" fill-opacity=".14"/>
-                  </g>
-                </svg>
-                <span data-i18n="genRefAdd"></span>
-              </button>
+              <div id="gen-empty" aria-hidden="true"></div>
               <div id="gen-sheet"></div>
             </div>
 
             <div id="gen-batch" class="batch-strip" hidden data-i18n-attr="aria-label:genBatch"></div>
 
             <div id="gen-actions" class="canvas-actions" hidden>
-              <button type="button" data-canvas-act="ref">
-                <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-                <span data-i18n="genRefUse"></span>
-              </button>
               <button type="button" data-canvas-act="video">
                 <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24"><path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
                 <span data-i18n="genToVideo"></span>
@@ -122,11 +101,6 @@
                 </button>
               </header>
               <textarea id="gen-prompt" rows="8" maxlength="8000" spellcheck="false" data-i18n-attr="placeholder:genPromptPh,aria-label:genPrompt"></textarea>
-              <div id="gen-ref-dock" hidden>
-                <div id="gen-ref-list" data-ref-count="0"></div>
-                <button type="button" id="gen-ref-clear" hidden data-i18n="genRefClear"></button>
-              </div>
-              <input id="gen-ref-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
               <footer class="prompt-links">
                 <button type="button" id="gen-new" class="link-btn" data-i18n-attr="aria-label:resetDraft,title:resetDraft">
                   <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2m-8 0 1 12h8l1-12"/></svg>
@@ -251,7 +225,6 @@
           </dl>
           <div class="actions">
             <button id="gen-lb-again" class="primary"></button>
-            <button id="gen-lb-use-ref" data-i18n="genRefUse"></button>
             <button id="gen-lb-sync"></button>
             <button id="gen-attach" data-i18n="attachChat"></button>
             <button id="gen-lb-download" data-i18n="genDownload"></button>

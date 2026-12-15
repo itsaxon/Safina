@@ -28,6 +28,7 @@ import {
   generateSessionTitle,
 } from './ai-helper';
 import { PiRpc, runPiListModels } from './pi-rpc';
+import { syncQwenTokenPlanModels } from './qwen-token-plan-sync';
 import {
   appendRenameToDiskSession,
   assistantMetadata,
@@ -2097,6 +2098,13 @@ export class SessionManager {
     if (revision !== this.credentialsRevision) throw new Error('Model lookup cancelled');
     this.statsModels = result.models;
     return structuredClone(result);
+  }
+
+  async syncTokenPlanModels(force = true): Promise<boolean> {
+    const defaults = await this.listGlobalModels();
+    const changed = await syncQwenTokenPlanModels(defaults.models, { force });
+    if (changed) await this.clearWarmPool(true);
+    return changed;
   }
 
   private async readGlobalModels(rpc: PiRpc): Promise<PiDefaults> {

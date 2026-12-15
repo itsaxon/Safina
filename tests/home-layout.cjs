@@ -89,7 +89,6 @@ async function verify() {
       const home = rect('.home');
       const composer = rect('.home .composer');
       const controls = ['.comp-bar .home-scope', '.composer textarea', '.home .pill-plus-btn', '.comp-bar .mp-trigger', '.send-btn'];
-      if ($('.home-mention')) controls.push('.home-mention');
       const hidden = controls.filter(selector => {
         const r = rect(selector);
         return r.left < home.left - 1 || r.right > home.right + 1 || r.top < rect('.titlebar').bottom - 1 ||
@@ -116,6 +115,12 @@ async function verify() {
     await until("all('.ui-select-option').some(item => item.textContent.includes('safine'))");
     await run("all('.ui-select-option').find(item => item.textContent.includes('safine')).click()");
     await until("$('.home-scope').textContent.includes('safine') && !$('.ui-select-pop')");
+    assert.ok(await run(`(() => {
+      const scope = $('.home-scope.is-project');
+      if (!scope) return false;
+      const css = getComputedStyle(scope);
+      return css.backgroundColor === 'rgba(0, 0, 0, 0)' && css.borderTopWidth === '0px';
+    })()`), 'The bound project chip should not draw a frame');
     await run("$('.tb-home-acts button').click()");
     await until("$('.home-workspace .wb-project')");
     assert.ok(await run("!$('.home').inert && !$('.home-dismiss-workspace').clientWidth"));
@@ -149,29 +154,15 @@ async function verify() {
       '请先检查',
     ].join('\n');
     await page.insertText(draft);
-    await until("$('.home textarea').value.endsWith('请先检查') && hit('.home-mention')");
-    await run("$('.home-mention').focus(); $('.home-mention').click()");
-    await until("document.activeElement === $('.home textarea') && $('.home textarea').value.endsWith('@')");
-    // Hidden BrowserWindows update activeElement but don't dispatch focusin.
-    await run("if (!document.hasFocus()) $('.home textarea').dispatchEvent(new FocusEvent('focusin', { bubbles: true }))");
-    await until("all('.cmd-palette .cmd-item').length === 12 && !$('.home .send-btn').disabled");
+    await until("$('.home textarea').value.endsWith('请先检查') && !$('.home .send-btn').disabled");
+    assert.equal(await run("$('.home-mention')"), null, 'The composer should not offer project file mentions');
     await until("rect('.attach-item:last-child').right <= rect('.attach-strip').right + 1");
     await snap('home-attachments');
     assert.ok(Math.abs(await checkDock() - gap) <= 2, 'The draft should grow upwards');
     assert.ok(await run("$('.home textarea').scrollHeight > $('.home textarea').clientHeight"));
-    assert.ok(await run(`(() => {
-      const palette = rect('.cmd-palette');
-      return palette.top >= rect('.titlebar').bottom - 1 && palette.bottom <= rect('.home-scope').top + 1 &&
-        palette.left >= 0 && palette.right <= innerWidth + 1 && hit('.cmd-palette-head') && hit('.cmd-item.active');
-    })()`), 'The file picker must fit above the composer');
-    await run("press('ArrowUp')");
-    await until("$('.cmd-item:last-child.active') && hit('.cmd-item:last-child')");
-    await run("press('Tab')");
-    await until("!$('.cmd-palette') && $('.home textarea').value.endsWith('@src/renderer/components/ThemeSettings.tsx ')");
-    await page.insertText('@');
-    await until("$('.cmd-item:first-child.active')");
-    await run("press('Enter')");
-    await until("!$('.cmd-palette') && $('.home textarea').value.endsWith('@src/renderer/components/HomeView.tsx ')");
+    await page.insertText(' @src');
+    await until("$('.home textarea').value.endsWith('@src')");
+    assert.equal(await run("$('.cmd-palette')"), null, 'Typing @ should not open a project file picker');
     assert.equal(await run("all('.attach-item').length"), 8);
     await checkDock();
     assert.deepEqual(errors, []);
@@ -238,6 +229,6 @@ async function verifyNoPi() {
 
 app.on('window-all-closed', () => {});
 app.whenReady().then(verify).then(verifyNoPi).then(() => {
-  console.log('Home layout, project, workbench, file picker and pi readiness passed');
+  console.log('Home layout, project, workbench and pi readiness passed');
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });

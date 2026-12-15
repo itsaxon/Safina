@@ -6,19 +6,25 @@ import type { KeyState } from '../shared/types';
 
 type Cipher = Pick<SafeStorage, 'isAsyncEncryptionAvailable' | 'getSelectedStorageBackend' | 'encryptStringAsync' | 'decryptStringAsync'>;
 
-/** One encrypted file per built-in provider. Only status is returned to the window. */
+/** One encrypted file per configured provider. Only status is returned to the window. */
 export class KeyStore<P extends string> {
   readonly keys = new Map<P, string>();
   private readonly inaccessible = new Set<P>();
   private readonly providers: P[];
+  private readonly variables: Record<P, string>;
+  private readonly root: string;
+  private readonly cipher: Cipher;
   private writes = Promise.resolve();
   private encryptionAvailable = false;
 
   constructor(
-    private readonly root: string,
-    private readonly variables: Record<P, string>,
-    private readonly cipher: Cipher,
+    root: string,
+    variables: Record<P, string>,
+    cipher: Cipher,
   ) {
+    this.root = root;
+    this.variables = { ...variables };
+    this.cipher = cipher;
     this.providers = Object.keys(variables) as P[];
   }
 
@@ -31,26 +37,48 @@ export class KeyStore<P extends string> {
     }
   }
 
+  private async loadProvider(id: P) {
+    try {
+      const bytes = await fs.readFile(path.join(this.root, id + '.enc'));
+      if (!this.encryptionAvailable) {
+        this.inaccessible.add(id);
+        return;
+      }
+      const decrypted = await this.cipher.decryptStringAsync(bytes);
+      this.keys.set(id, decrypted.result);
+      if (decrypted.shouldReEncrypt) {
+        // The OS key rotated or can now offer a stronger backend.
+        await fs.writeFile(path.join(this.root, id + '.enc'),
+          await this.cipher.encryptStringAsync(decrypted.result), { mode: 0o600 }).catch(() => undefined);
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.inaccessible.add(id);
+    }
+  }
+
   async load() {
     this.encryptionAvailable = await this.canEncrypt();
-    for (const id of this.providers) {
-      try {
-        const bytes = await fs.readFile(path.join(this.root, id + '.enc'));
-        if (!this.encryptionAvailable) {
-          this.inaccessible.add(id);
-          continue;
-        }
-        const decrypted = await this.cipher.decryptStringAsync(bytes);
-        this.keys.set(id, decrypted.result);
-        if (decrypted.shouldReEncrypt) {
-          // The OS key rotated or can now offer a stronger backend.
-          await fs.writeFile(path.join(this.root, id + '.enc'),
-            await this.cipher.encryptStringAsync(decrypted.result), { mode: 0o600 }).catch(() => undefined);
-        }
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.inaccessible.add(id);
-      }
+    for (const id of this.providers) await this.loadProvider(id);
+  }
+
+  /** Register a provider discovered at runtime (for example a custom API). */
+  async register(id: P, variable: string) {
+    if (Object.hasOwn(this.variables, id)) {
+      if (this.variables[id] !== variable) throw new Error('Provider already registered');
+      return;
     }
+    this.variables[id] = variable;
+    this.providers.push(id);
+    this.encryptionAvailable = await this.canEncrypt();
+    await this.loadProvider(id);
+  }
+
+  unregister(id: P) {
+    const index = this.providers.indexOf(id);
+    if (index >= 0) this.providers.splice(index, 1);
+    delete this.variables[id];
+    this.keys.delete(id);
+    this.inaccessible.delete(id);
   }
 
   state(): KeyState<P> {

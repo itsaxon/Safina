@@ -29,7 +29,7 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
   const lang = zh ? 'zh' : 'en';
   // A theme or language change must never unload an in-flight generation.
   const initialQuery = useRef('?lang=' + lang + '&theme=' + theme);
-  const pending = useRef<Array<{ type: 'studio:apply'; detail: unknown } | { type: 'studio:reference'; file: File }>>([]);
+  const pending = useRef<Array<{ type: 'studio:apply'; detail: unknown }>>([]);
   const generate = useRef<HTMLIFrameElement>(null);
   const gallery = useRef<HTMLIFrameElement>(null);
   const [panel, setPanel] = useState<Panel>('generate');
@@ -108,15 +108,10 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
         setPanel('generate');
         if (ready) generate.current?.contentWindow?.postMessage({ type: 'studio:apply', detail }, ORIGIN);
         else pending.current.push({ type: 'studio:apply', detail });
-      } else if (visible && fromGallery === isGallery && ['studio:attach', 'studio:reference'].includes(type) && blob instanceof Blob
+      } else if (visible && fromGallery === isGallery && type === 'studio:attach' && blob instanceof Blob
         && /^image\/(jpeg|png|webp)$/.test(blob.type) && blob.size && blob.size <= 15 * 1024 * 1024) {
         const file = new File([blob], 'Safine.' + blob.type.split('/')[1], { type: blob.type });
-        if (type === 'studio:attach') onAttach(file);
-        else if (fromGallery) {
-          setPanel('generate');
-          if (ready) generate.current?.contentWindow?.postMessage({ type: 'studio:reference', file }, ORIGIN);
-          else pending.current.push({ type: 'studio:reference', file });
-        }
+        onAttach(file);
       }
     };
     window.addEventListener('message', receive);

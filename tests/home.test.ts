@@ -3,12 +3,12 @@ import test from 'node:test';
 import { MESSAGES, piFailureText } from '../src/renderer/i18n';
 import { DEFAULT_SIDEBAR_CONFIG } from '../src/renderer/ui-types';
 
-test('default navigation exposes both the workbench and the creation studio', () => {
+test('default navigation exposes only the creation studio and the More menu', () => {
   assert.deepEqual(DEFAULT_SIDEBAR_CONFIG.visibleNavItems, {
-    board: true,
-    schedule: true,
+    board: false,
+    schedule: false,
     media: true,
-    video: true,
+    video: false,
     packages: false,
     more: true,
   });

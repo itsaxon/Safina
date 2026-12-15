@@ -18,7 +18,10 @@ registerMediaScheme();
 
 // Keep provider keys from the real Windows user environment out of this
 // temporary credential-vault test and its piEnvironment assertions.
-if (process.env.OPENAI_API_KEY === undefined) process.env.OPENAI_API_KEY = '';
+for (const key of [
+  'OPENAI_API_KEY', 'ARK_API_KEY', 'DEEPSEEK_API_KEY', 'ANTHROPIC_API_KEY',
+  'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY',
+]) process.env[key] = '';
 
 async function verify() {
   let resets = 0;
@@ -32,7 +35,14 @@ async function verify() {
   ipcMain.handle('pref:update', (_, patch) => store.updatePiConfigFile(patch));
   ipcMain.handle('pref:save', (_, text) => store.writeGlobalInstructions(text));
   const folder = join(profile, 'keys');
-  await registerTextCredentials(folder, async () => { resets++; });
+  const providerCatalog = [
+    { id: 'openai', name: 'OpenAI', envVars: ['OPENAI_API_KEY'], oauth: true, modelCount: 3 },
+    { id: 'deepseek', name: 'DeepSeek', envVars: ['DEEPSEEK_API_KEY'], oauth: false, modelCount: 2 },
+    { id: 'anthropic', name: 'Anthropic', envVars: ['ANTHROPIC_API_KEY'], oauth: true, modelCount: 2 },
+    { id: 'qwen-token-plan-individual-cn', name: 'Qwen Token Plan Individual CN', envVars: ['QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY'], oauth: false, modelCount: 1 },
+    { id: 'amazon-bedrock', name: 'Amazon Bedrock', envVars: [], oauth: false, modelCount: 4 },
+  ];
+  await registerTextCredentials(folder, async () => { resets++; }, { catalog: providerCatalog });
   registerMedia(resolve('resources/real-media'), join(profile, 'images'));
   const window = new BrowserWindow({
     show: false, width: 1320, height: 860, useContentSize: true, frame: false,
@@ -140,6 +150,7 @@ async function verify() {
     await run("setInput('.st-instructions-area', '保留未保存的草稿')");
     await run("$('#st-tab-models').click()");
     await until("$('[name=defaultThinking]')?.value === 'high'");
+    await until("!!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--default')");
     const reads = await run("fixture.state().modelReads");
     await run("$('[name=defaultModel]').click()");
     await until("all('.mp-provider').length === 2 && fixture.state().modelReads > " + reads);
@@ -155,31 +166,56 @@ async function verify() {
     await run("$('.ui-select-option[data-value=low]').click()");
     await until("$('[name=defaultThinking]').value === 'low'");
     // Use the real encrypted IPC in a temporary profile, with no pi process or external API.
-    await until("!!$('#text-key-input:not(:disabled)')");
+    await until("!!$('.mp-configured .mp-card[data-provider=openai]') && !!$('.mp-builtin-grid .mp-card[data-provider=deepseek]')");
+    const listed = await run(`(() => ({
+      builtins: all('.mp-builtin-grid .mp-card').map(card => card.dataset.provider),
+      configured: all('.mp-configured .mp-card').map(card => card.dataset.provider),
+      configuredHeading: $('.mp-pane .mp-section-head .st-group-title')?.textContent,
+      builtinHeading: $('.mp-section-head--builtin .st-group-title')?.textContent,
+      addLabel: $('.mp-add-btn')?.textContent.trim(),
+      searchPlaceholder: $('.mp-search input')?.getAttribute('placeholder'),
+      logos: ['openai', 'deepseek', 'amazon-bedrock', 'anthropic'].map(id =>
+        !!$('.mp-card[data-provider=' + id + '] .mp-brand-logo img, .mp-card[data-provider=' + id + '] .mp-brand-logo.mp-brand-logo--mask')),
+      enabledBadges: all('.mp-configured .mp-badge--enabled').length,
+    }))()`);
+    assert.ok(listed.configured.includes('openai') && !listed.builtins.includes('openai'), JSON.stringify(listed));
+    assert.ok(listed.builtins.includes('deepseek') && listed.builtins.includes('anthropic') &&
+      listed.builtins.includes('amazon-bedrock'), JSON.stringify(listed));
+    assert.equal(listed.configuredHeading, '已配置 (1)');
+    assert.equal(listed.builtinHeading, '内置提供商');
+    assert.equal(listed.addLabel, '添加自定义提供商');
+    assert.equal(listed.searchPlaceholder, '搜索模型提供商...');
+    assert.deepEqual(listed.logos, [true, true, true, true]);
+    assert.equal(listed.enabledBadges, 1);
+    await run("setInput('.mp-search input', 'amazon')");
+    await until("all('.mp-builtin-grid .mp-card').length === 1 && $('.mp-builtin-grid .mp-card')?.dataset.provider === 'amazon-bedrock' && all('.mp-configured .mp-card').length === 0");
+    await run("setInput('.mp-search input', 'deepseek')");
+    await until("all('.mp-builtin-grid .mp-card').length === 1 && $('.mp-builtin-grid .mp-card')?.dataset.provider === 'deepseek'");
+    await run("setInput('.mp-search input', '')");
+    await until("all('.mp-builtin-grid .mp-card').length === 4 && all('.mp-configured .mp-card').length === 1");
     await run("$('.st-scroll').scrollTop=0");
     await snap('settings-text');
     const readCount = await run("fixture.state().modelReads");
-    const previous = process.env.OPENAI_API_KEY;
+    const previous = process.env.DEEPSEEK_API_KEY;
     const token = 'offline-safine-test-key';
-    await run("setInput('#text-key-input','   '); $('.text-key-editor [type=submit]').click()");
+    await run("$('.mp-builtin-grid .mp-card[data-provider=deepseek] .mp-edit-btn').click()");
+    await until("!!$('.model-provider-modal') && !!$('#text-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('DeepSeek')");
+    await until("!!$('.mp-static-value .mp-brand-logo img, .mp-static-value .mp-brand-logo.mp-brand-logo--mask')");
+    await snap('settings-provider-dialog');
+    await run("setInput('#text-key-input','   '); $('.mp-save-btn').click()");
     await until("$('.st-toast')?.getAttribute('role') === 'alert'");
     assert.equal(resets, 0);
-    await run("setInput('#text-key-input','unsaved'); $('[name=textProvider]').click()");
-    await until("!!$('.ui-select-option[data-value=deepseek]')");
-    await run("$('.ui-select-option[data-value=deepseek]').click()");
-    await until("$('[name=textProvider]').value === 'deepseek' && $('#text-key-input').value === ''");
-    await run("$('[name=textProvider]').click()");
-    await until("!!$('.ui-select-option[data-value=openai]')");
-    await run("$('.ui-select-option[data-value=openai]').click()");
-    await until("$('[name=textProvider]').value === 'openai'");
-    await run("setInput('#text-key-input','offline-safine-test-key'); $('.text-key-editor [type=submit]').click()");
-    await until("!!$('.text-key-editor [name=remove]') && fixture.state().modelReads > " + readCount);
+    await run("setInput('#text-key-input','offline-safine-test-key'); $('.mp-save-btn').click()");
+    await until("!$('.model-provider-modal') && fixture.state().modelReads > " + readCount);
+    await until("!!$('.mp-configured .mp-card[data-provider=deepseek] .mp-badge--enabled')?.textContent.includes('已启用')");
     assert.equal(resets, 1);
-    assert.equal(readFileSync(join(folder, 'openai.enc')).includes(token), false);
-    assert.equal(await run("$('#text-key-input').value"), '');
+    assert.equal(await run("pi.textKeys().then(data => data.providers.deepseek)"), 'stored');
+    assert.equal(readFileSync(join(folder, 'deepseek.enc')).includes(token), false);
     assert.equal(await run("pi.textKeys().then(data=>JSON.stringify(data).includes('offline-safine-test-key'))"), false);
-    assert.equal(process.env.OPENAI_API_KEY === previous, true);
-    assert.equal(piEnvironment({}).OPENAI_API_KEY, token);
+    assert.equal(process.env.DEEPSEEK_API_KEY === previous, true);
+    assert.equal(piEnvironment({}).DEEPSEEK_API_KEY, token);
+    await run("$('.mp-configured .mp-card[data-provider=deepseek] .mp-edit-btn').click()");
+    await until("!!$('.model-provider-modal') && !!$('.text-key-editor [name=remove]')");
     await run("$('.text-key-editor [name=remove]').click()");
     await until("!!$('.text-key-editor [name=confirm-remove]')");
     await run("$('.text-key-editor [name=confirm-remove]').focus(); press('Escape')");
@@ -187,20 +223,77 @@ async function verify() {
     assert.equal(resets, 1);
     await run("$('.text-key-editor [name=remove]').click()");
     await until("!!$('.text-key-editor [name=confirm-remove]')");
+    const readCount2 = await run("fixture.state().modelReads");
     await run("$('.text-key-editor [name=confirm-remove]').click()");
-    await until("!!$('#text-key-input:not(:disabled)') && !$('.text-key-editor [name=remove]')");
+    await until("!$('.model-provider-modal') && fixture.state().modelReads > " + readCount2);
+    await until("!$('.mp-configured .mp-card[data-provider=deepseek]') && !!$('.mp-builtin-grid .mp-card[data-provider=deepseek]')");
     assert.equal(resets, 2);
-    assert.equal(existsSync(join(folder, 'openai.enc')), false);
-    assert.equal(piEnvironment({}).OPENAI_API_KEY, undefined);
+    assert.equal(existsSync(join(folder, 'deepseek.enc')), false);
+    assert.equal(piEnvironment({}).DEEPSEEK_API_KEY, undefined);
+
+    // Register a pi-compatible custom provider with an encrypted key and temporary extension.
+    await run("$('.mp-add-btn').click()");
+    await until("!!$('.model-provider-modal') && !!$('#custom-provider-id') && $('.mp-tab[data-tab=custom]')?.getAttribute('aria-selected') === 'true'");
+    await run("$('.mp-tab[data-tab=builtin]').click()");
+    await until("!!$('[name=textProvider]')");
+    await run("$('[name=textProvider]').click()");
+    await until("!!$('.ui-select-option[data-value=deepseek]') && !!$('.ui-select-option[data-value=openai]')");
+    await run("press('Escape')");
+    await until("!$('.ui-select-pop')");
+    await run("$('.mp-tab[data-tab=custom]').click()");
+    await until("!!$('#custom-provider-id') && $('#custom-provider-id').value === 'custom-1'");
+    await run("setInput('#custom-provider-id','local-gateway'); setInput('#custom-provider-name','本地网关'); setInput('#custom-base-url','http://127.0.0.1:8000/v1'); setInput('#custom-provider-key','custom-secret'); setInput('#custom-model-id-0','local-chat'); setInput('#custom-model-name-0','Local Chat')");
+    await snap('settings-custom-dialog');
+    const readCount3 = await run("fixture.state().modelReads");
+    await run("$('.mp-save-btn').click()");
+    await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=local-gateway]') && fixture.state().modelReads > " + readCount3);
+    assert.ok(await run("!!$('.mp-configured .mp-card[data-provider=local-gateway] .mp-brand-logo--fallback') && !!$('.mp-configured .mp-card[data-provider=local-gateway] .mp-badge--enabled')"));
+    const custom = await run("pi.textProviders().then(c => c.providers.find(p => p.id === 'local-gateway'))");
+    assert.equal(custom.kind, 'custom');
+    assert.equal(custom.name, '本地网关');
+    assert.equal(custom.custom.baseUrl, 'http://127.0.0.1:8000/v1');
+    assert.equal(custom.custom.models[0].id, 'local-chat');
+    assert.equal(custom.keyState, 'stored');
+    assert.equal(custom.envVars[0], 'SAFINE_CUSTOM_LOCAL_GATEWAY_API_KEY');
+    assert.equal(piEnvironment({})[custom.envVars[0]], 'custom-secret');
+    assert.equal(resets, 3);
+    assert.ok(existsSync(join(folder, 'local-gateway.enc')));
+    assert.equal(readFileSync(join(folder, 'local-gateway.enc')).includes('custom-secret'), false);
+    const customConfig = readFileSync(join(folder, 'custom-providers.json'), 'utf8');
+    assert.ok(customConfig.includes('local-gateway') && !customConfig.includes('custom-secret'));
+    const extensionFile = join(folder, 'custom-providers.extension.cjs');
+    assert.ok(existsSync(extensionFile));
+    const extensionSource = readFileSync(extensionFile, 'utf8');
+    assert.ok(extensionSource.includes('registerProvider') && extensionSource.includes('SAFINE_CUSTOM_LOCAL_GATEWAY_API_KEY'));
+    assert.equal(extensionSource.includes('custom-secret'), false);
+    await run("$('.mp-configured .mp-card[data-provider=local-gateway] .mp-edit-btn').click()");
+    await until("!!$('.model-provider-modal') && !!$('[name=delete-provider]')");
+    await run("$('[name=delete-provider]').click()");
+    await until("!!$('[name=confirm-delete]')");
+    const readCount4 = await run("fixture.state().modelReads");
+    await run("$('[name=confirm-delete]').click()");
+    await until("!$('.model-provider-modal') && !$('.mp-configured .mp-card[data-provider=local-gateway]') && fixture.state().modelReads > " + readCount4);
+    assert.equal(resets, 4);
+    assert.equal(existsSync(join(folder, 'local-gateway.enc')), false);
+    assert.equal(existsSync(extensionFile), false);
+    assert.deepEqual(JSON.parse(readFileSync(join(folder, 'custom-providers.json'), 'utf8')), []);
+    assert.equal(piEnvironment({})[custom.envVars[0]], undefined);
     await run("$('#st-tab-images').click()");
-    await until("!!$('[name=defaultImageModel]:not(:disabled)') && !!$('#studio-key-input:not(:disabled)')");
+    await until("!!$('[name=defaultImageModel]:not(:disabled)') && !!$('.mp-pane[data-media-kind=image]') && !!$('.mp-builtin-grid .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]')");
+    assert.equal(await run("!!$('.mp-configured .mp-card')"), false);
+    assert.ok(await run("!!$('.mp-card[data-provider=ark] .mp-brand-logo img') && !!$('.mp-card[data-provider=openai] .mp-brand-logo.mp-brand-logo--mask')"));
+    assert.equal(await run("$('.mp-card[data-provider=ark] .mp-badge--muted')?.textContent"), '4 个模型');
+    await run("setInput('.mp-search input', 'openai')");
+    await until("all('.mp-card').length === 1 && $('.mp-card')?.dataset.provider === 'openai'");
+    await run("setInput('.mp-search input', '')");
+    await until("all('.mp-card').length === 2");
     await run("$('[name=defaultImageModel]').click()");
     await until("all('.ui-select-option').length > 2");
     const weights = await run("all('.ui-select-option').map(item => getComputedStyle(item).fontWeight)");
     assert.equal(new Set(weights).size, 1);
     const model = await run("$('.ui-select-option:nth-child(2)').dataset.value");
     await run("$('.ui-select-option:nth-child(2)').click()");
-    await until("$('[name=defaultImageModel]').value === " + JSON.stringify(model));
+    await until("$('[name=defaultImageModel]').value === " + JSON.stringify(model) + " && !!$('.mp-configured .mp-card[data-provider=ark] .mp-badge--default')");
     await run("setInput('#image-limit','35.75')");
     await until("!!$('#image-limit').form.querySelector('button:enabled')");
     await run("$('#image-limit').form.requestSubmit()");
@@ -210,8 +303,26 @@ async function verify() {
     await until("!!$('#budget-note[role=alert]') && !!$('#image-limit').form.querySelector('[type=submit]:disabled')");
     await run("press('Escape')");
     await until("$('#image-limit')?.value === '35.75' && !$('#budget-note')");
+    await run("$('.mp-builtin-grid .mp-card[data-provider=openai] .mp-edit-btn').click()");
+    await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('OpenAI')");
+    await until("!!$('.mp-static-value .mp-brand-logo.mp-brand-logo--mask') && all('.mp-model-note--list .mp-model-item').length === 5");
+    await snap('settings-image-provider-dialog');
+    await run("setInput('#studio-key-input','   '); $('.mp-save-btn').click()");
+    await until("$('.st-toast')?.getAttribute('role') === 'alert'");
+    assert.equal(existsSync(join(profile, 'images', 'openai.enc')), false);
+    await run("setInput('#studio-key-input','offline-image-key'); $('.mp-save-btn').click()");
+    await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--enabled')?.textContent.includes('已启用')");
+    assert.ok(existsSync(join(profile, 'images', 'openai.enc')));
+    assert.equal(readFileSync(join(profile, 'images', 'openai.enc')).includes('offline-image-key'), false);
+    await run("$('.mp-configured .mp-card[data-provider=openai] .mp-edit-btn').click()");
+    await until("!!$('.model-provider-modal') && !!$('.image-key-editor [name=remove]')");
+    await run("$('.image-key-editor [name=remove]').click()");
+    await until("!!$('.image-key-editor [name=confirm-remove]')");
+    await run("$('.image-key-editor [name=confirm-remove]').click()");
+    await until("!$('.model-provider-modal') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]')");
+    assert.equal(existsSync(join(profile, 'images', 'openai.enc')), false);
     await run("$('#st-tab-general').click()");
-    await until("!$('#studio-key-input')");
+    await until("!$('#image-limit')");
     await run("$('#st-tab-images').click()");
     await until("$('#image-limit')?.value === '35.75'");
     assert.equal(await run("$('[name=defaultImageModel]').value"), model);
@@ -303,10 +414,51 @@ async function verify() {
     await until("$('.st-instructions-area')?.value === '保留未保存的草稿' && !$('.st-draft-dot')");
     await run("$('#st-tab-models').click()");
     await until("$('[name=defaultModel]')?.value === 'qwen/beta' && $('[name=defaultThinking]')?.value === 'low'");
+    await run("$('#st-tab-appearance').click()");
+    await until("!!$('.st-choice-card')");
+    await run("all('.st-choice-card')[1].click()");
+    await until("document.documentElement.dataset.theme === 'light'");
+    await run("$('#st-tab-models').click()");
+    await until("$('[name=defaultModel]')?.value === 'qwen/beta'");
+    await run("$('.st-scroll').scrollTop = 0");
+    await checkLayout();
+    await snap('settings-text-light-narrow');
     await run("setInput('.st-search input', 'api密钥')");
     await until("all('.st-nav-item').length === 3 && !!$('[data-setting=key][data-match]')");
     await run("press('Enter')");
-    await until("document.activeElement === $('#text-key-input')");
+    await until("document.activeElement === $('.mp-add-btn')");
+    await run("$('.mp-add-btn').click()");
+    await until("!!$('.model-provider-modal') && !!$('#custom-provider-id')");
+    await snap('settings-provider-dialog-light-narrow');
+    await run("press('Escape')");
+    await until("!$('.model-provider-modal')");
+    await run("setInput('.st-search input', '')");
+    await until("all('.st-nav-item').length === 10");
+    await run("$('#st-tab-images').click()");
+    await until("!!$('.mp-pane[data-media-kind=image]') && !!$('.mp-card[data-provider=ark]') && !!$('.mp-card[data-provider=openai]') && !!$('[name=defaultImageModel]:not(:disabled)')");
+    await run("$('.st-scroll').scrollTop = 0");
+    await checkLayout();
+    await snap('settings-images-light-narrow');
+    await run("$('.mp-card[data-provider=openai] .mp-edit-btn').click()");
+    await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('OpenAI')");
+    await snap('settings-image-dialog-light-narrow');
+    await run("press('Escape')");
+    await until("!$('.model-provider-modal')");
+    await run("$('#st-tab-videos').click()");
+    await until("!!$('.mp-pane[data-media-kind=video]') && !!$('.mp-card[data-provider=ark]') && !!$('.mp-card[data-provider=minimax]') && !!$('[name=defaultVideoModel]')");
+    await checkLayout();
+    await snap('settings-videos-light-narrow');
+    await run("$('.mp-card[data-provider=minimax] .mp-edit-btn').click()");
+    await until("!!$('.model-provider-modal') && !!$('#video-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('MiniMax')");
+    await snap('settings-video-dialog-light-narrow');
+    await run("press('Escape')");
+    await until("!$('.model-provider-modal')");
+    await run("$('#st-tab-appearance').click()");
+    await until("!!$('.st-choice-card')");
+    await run("all('.st-choice-card')[2].click()");
+    await until("document.documentElement.dataset.theme === 'dark'");
+    await run("$('#st-tab-models').click()");
+    await until("$('[name=defaultModel]')?.value === 'qwen/beta'");
     await run("setInput('.st-search input', '刷新本地会话')");
     await until("all('.st-nav-item').length === 1 && !!$('.st-refresh')");
     await checkLayout();
@@ -345,3 +497,4 @@ app.whenReady().then(verify).then(() => {
   console.log('Settings, palettes, restart persistence, and local chat refresh passed');
   app.exit(0);
 }).catch((error) => { console.error(error); app.exit(1); });
+

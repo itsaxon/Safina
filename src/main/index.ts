@@ -40,6 +40,7 @@ import {
 import { getWorkspaceDiff, listWorkspaceFiles, previewWorkspaceFile, resolveWorkspaceFile } from './workspace-tools';
 import { registerTasks, type TaskController } from './tasks';
 import { registerTextCredentials } from './text-credentials';
+import { hasConfiguredQwenTokenPlanKey, qwenTokenPlanExtensionPath } from './qwen-token-plan-sync';
 import { registerMedia, registerMediaScheme } from './media';
 import { registerVideo } from './video';
 import { migrateLegacyProfile } from './profile-migration';
@@ -334,6 +335,9 @@ function registerIpc(): void {
   });
   handleIpc(CH.globalModels, async () => {
     return sessionManager.listGlobalModels();
+  });
+  handleIpc(CH.syncTokenPlanModels, async () => {
+    return sessionManager.syncTokenPlanModels(true);
   });
   handleIpc(CH.setModel, async (_event, id: unknown, model: unknown) => {
     await sessionManager.setModel(requiredString(id, 'session id'), requiredString(model, 'model'));
@@ -749,10 +753,20 @@ if (primary) app
   .whenReady()
   .then(async () => {
     applyDevDockIcon();
-    await registerTextCredentials(path.join(app.getPath('userData'), 'text-models'), () => sessionManager.clearWarmPool(true));
+    await registerTextCredentials(
+      path.join(app.getPath('userData'), 'text-models'),
+      () => sessionManager.clearWarmPool(true),
+      {
+        resolvePiBinary: () => resolvePiBinary(),
+        onSyncTokenPlan: () => sessionManager.syncTokenPlanModels(true),
+      },
+    );
+    if (!qwenTokenPlanExtensionPath() && hasConfiguredQwenTokenPlanKey()) {
+      void sessionManager.syncTokenPlanModels(true).catch(() => undefined);
+    }
     registerIpc();
     media = registerMedia();
-    video = registerVideo(media);
+    video = registerVideo();
     taskController = registerTasks(sessionManager);
     await createWindow();
     app.on('activate', () => {

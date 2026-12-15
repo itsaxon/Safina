@@ -34,7 +34,7 @@ cp .test-build/ui/home-dark.png site/safine-home.png
 cp .test-build/ui/chat.png site/safine-chat.png
 cp .test-build/ui/board.png site/safine-tasks.png
 cp .test-build/ui/generated.png site/safine-create.png
-cp .test-build/ui/video-edit.png site/safine-video.png
+cp .test-build/ui/video-poster.png site/safine-video.png
 ```
 
 If dimensions change, update the `width`/`height` attributes in `index.html` and the

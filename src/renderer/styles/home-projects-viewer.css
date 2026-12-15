@@ -73,11 +73,6 @@
   transition: background 100ms ease, color 100ms ease;
 }
 
-.side.density-compact .proj-row {
-  height: 26px;
-  font-size: 12.3px;
-}
-
 .proj-row:hover {
   background: var(--bg-hover);
 }
@@ -119,17 +114,6 @@
   white-space: nowrap;
 }
 
-.proj-cnt {
-  flex: none;
-  font-size: 10.8px;
-  color: var(--text-4);
-  transition: opacity 100ms ease;
-}
-
-.proj-row-wrap:hover .proj-cnt {
-  opacity: 0;
-}
-
 .proj-add-btn {
   position: absolute;
   right: 4px;
@@ -166,11 +150,6 @@
   height: 28px;
   padding-left: 8px;
   font-size: 12.6px;
-}
-
-.side.density-compact .thread.is-proj-child {
-  height: 25px;
-  font-size: 12.1px;
 }
 
 /* ------------------------------------------- Minimalist Right Sidebar Rail */
@@ -780,7 +759,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   /* Preserve turn progress and the follow-up suggestion dust. */
-  *:not(.suggestion-mote, .work-group .spin, .thinking-dots i), *::before, *::after {
+  *:not(.suggestion-mote, .work-group .spin, .thinking-dots i, .mp-spin), *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

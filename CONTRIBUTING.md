@@ -9,8 +9,8 @@ Safine is a local-first **pi workbench and creation studio** for macOS and Windo
 
 - Workbench: project chats and pi sessions, workspace previews/diffs, model and thinking
   controls, task board and schedules, pi packages.
-- Creation studio: local image generation/gallery and script → assets → storyboard →
-  video export.
+- Creation studio: local image generation/gallery and single-shot video generation with
+  a searchable local take history.
 
 In scope: fixes and improvements to those flows, packaging, accessibility, performance,
 docs and tests. Out of scope: changing pi's own agent behavior (propose that upstream in

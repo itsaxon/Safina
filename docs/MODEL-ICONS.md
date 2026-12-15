@@ -24,3 +24,12 @@
 | --- | --- | --- |
 | 火山方舟（火山引擎） | [火山方舟产品文档页使用的官方品牌标识](https://lf3-static.bytednsdoc.com/obj/eden-cn/shayvw_lmjsvc/ljhwZthlaukjlkulzlp/logo-theme-light.svg) | ark-logo.svg（仅图形部分） |
 | OpenAI | [官网图标](https://openai.com/favicon.svg) | openai-logo.svg |
+
+## 模型设置页的提供商图标
+
+`设置 → 文本模型 / 图像模型 / 视频模型` 的提供商卡片使用随包打包的 SVG，位于 `src/renderer/assets/providers/`。`src/renderer/provider-brand.ts` 按 pi 的提供商 ID 与图像/视频服务 ID 映射到图标文件，未知或自定义提供商回退为通用图标；图标内的 `currentColor` 继承界面前景色，以适配浅色/深色主题。图像与视频服务的 `ark` 复用火山方舟官方标识（`ark.svg`），`wan` 使用 LobeHub Icons 的阿里云百炼（BaiLian）标识。
+
+这些图标下载自以下公开图标集，相关商标归各权利人所有：
+
+- [LobeHub Icons](https://github.com/lobehub/lobe-icons)（MIT）：Anthropic、Ant Ling（Ling）、Azure、Baseten、Amazon Bedrock、Cerebras、Cloudflare、OpenAI Codex、DeepSeek、Fireworks、GitHub Copilot、Google、Google Vertex AI、Groq、Hugging Face、Kimi、Meta、MiniMax、Mistral、Moonshot AI、NVIDIA、OpenAI、OpenCode、OpenRouter、Qwen、Radius（Pi 标识）、Together、TypeSafe、Vercel、xAI、Z.AI、阿里云百炼。
+- [Simple Icons](https://github.com/simple-icons/simple-icons)（CC0）：Xiaomi。

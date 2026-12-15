@@ -227,12 +227,12 @@
 .composer:has(.composer-suggestion-field)::after {
   content: '';
   position: absolute;
-  left: 15px;
+  left: 10px;
   bottom: -1px;
-  width: min(300px, calc(100% - 30px));
+  width: min(260px, calc(100% - 20px));
   height: 1px;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent 0%, var(--suggestion-divider) 12%, var(--suggestion-divider) 34%, transparent 92%);
+  background: linear-gradient(90deg, transparent 0%, var(--suggestion-divider) 16%, var(--suggestion-divider) 36%, transparent 94%);
 }
 
 .comp-input-wrap {
@@ -247,7 +247,8 @@
 
 .inline-suggestion {
   position: absolute;
-  inset: 0 0 auto 2px;
+  inset: 0 0 auto 0;
+  padding-left: 9px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -260,81 +261,87 @@
   isolation: isolate;
 }
 
-/* Luminous cursor: a slim solid white bar with crisp round caps, a tight
-   white halo and a soft violet spill. */
+/* Luminous cursor: a slim solid cool-white bar with crisp round caps, a tight
+   core halo and a soft periwinkle spill biased rightward. */
 .inline-suggestion::before {
   content: '';
   position: absolute;
-  left: -2px;
+  left: 0;
   top: 50%;
   width: 2px;
-  height: 22px;
+  height: 20px;
   border-radius: 9999px;
   transform: translateY(-50%);
   background: var(--suggestion-beam);
   box-shadow:
-    0 0 6px var(--suggestion-cursor-glow),
-    0 0 18px var(--suggestion-cursor-spill);
+    0 0 5px var(--suggestion-cursor-glow),
+    2px 0 14px var(--suggestion-cursor-spill),
+    6px 0 26px var(--suggestion-cursor-ambient);
   pointer-events: none;
 }
 
-/* The light cone begins at the cursor (x=14px inside the stage) and opens
-   slightly toward the right; nested masks feather every edge before clipping. */
+/* The light cone is centered on the cursor (x=15px, y=22px) and opens
+   symmetrically above and below; nested masks feather every edge equally. */
 .suggestion-beam {
   position: absolute;
-  left: 1px;
+  left: 0;
   top: 0;
-  width: min(460px, calc(100% - 26px));
+  width: min(340px, calc(100% - 20px));
   height: 100%;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0px, #fff 9px, #fff 46px, transparent 62px);
-  mask-image: linear-gradient(180deg, transparent 0px, #fff 9px, #fff 46px, transparent 62px);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0px, rgba(255, 255, 255, 0.55) 8px, #fff 15px, #fff 29px, rgba(255, 255, 255, 0.55) 36px, transparent 44px);
+  mask-image: linear-gradient(180deg, transparent 0px, rgba(255, 255, 255, 0.55) 8px, #fff 15px, #fff 29px, rgba(255, 255, 255, 0.55) 36px, transparent 44px);
 }
 
 .suggestion-beam__stage {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0px, #fff 14px, #fff 72%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0px, #fff 14px, #fff 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 3px, rgba(255, 255, 255, 0.5) 10px, #fff 16px, #fff 58%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 3px, rgba(255, 255, 255, 0.5) 10px, #fff 16px, #fff 58%, transparent 100%);
 }
 
-/* Wide indigo haze cone, blurred outward after clipping so the glow stays soft. */
+/* Wide indigo-lavender Tyndall cone opening symmetrically from the cursor. */
 .suggestion-beam__haze {
   position: absolute;
   inset: 0;
-  filter: blur(24px);
+  filter: blur(14px);
   pointer-events: none;
 }
 .suggestion-beam__haze::before {
   content: '';
   position: absolute;
-  left: 14px;
+  left: 15px;
   top: 22px;
   right: 0;
-  height: 40px;
+  height: 32px;
   transform: translateY(-50%);
-  clip-path: polygon(0% 14%, 0% 86%, 100% 100%, 100% 0%);
-  background: linear-gradient(90deg, var(--suggestion-haze-1) 0%, var(--suggestion-haze-2) 45%, transparent 100%);
+  clip-path: polygon(0% 22%, 100% 0%, 100% 100%, 0% 78%);
+  background:
+    radial-gradient(ellipse 36% 120% at 2% 50%, var(--suggestion-haze-hot) 0%, transparent 72%),
+    radial-gradient(ellipse 85% 95% at 18% 50%, var(--suggestion-haze-1) 0%, var(--suggestion-haze-2) 55%, transparent 100%),
+    linear-gradient(90deg, var(--suggestion-haze-1) 0%, var(--suggestion-haze-2) 48%, transparent 100%);
 }
 
-/* Tight cold-white core hugging the cursor before dissolving to lavender. */
+/* Focused periwinkle-white inner core hugging the cursor before dissolving outward. */
 .suggestion-beam__core {
   position: absolute;
   inset: 0;
-  filter: blur(12px);
+  filter: blur(10px);
   pointer-events: none;
 }
 .suggestion-beam__core::before {
   content: '';
   position: absolute;
-  left: 14px;
+  left: 15px;
   top: 22px;
-  width: 108px;
-  height: 28px;
+  width: 140px;
+  height: 22px;
   transform: translateY(-50%);
-  clip-path: polygon(0% 2%, 0% 98%, 100% 100%, 100% 0%);
-  background: linear-gradient(90deg, var(--suggestion-core-1) 0%, var(--suggestion-core-2) 55%, transparent 100%);
+  clip-path: polygon(0% 18%, 100% 0%, 100% 100%, 0% 82%);
+  background:
+    radial-gradient(ellipse 42% 110% at 0% 50%, var(--suggestion-haze-hot) 0%, transparent 74%),
+    linear-gradient(90deg, var(--suggestion-core-1) 0%, var(--suggestion-core-2) 48%, transparent 100%);
 }
 
 .suggestion-dust {
@@ -360,21 +367,21 @@
     suggestion-mote-drift var(--d, 15s) ease-in-out var(--delay, 0s) infinite alternate,
     suggestion-mote-breathe calc(var(--d, 15s) * 0.8) ease-in-out var(--delay, 0s) infinite;
 }
-.suggestion-mote:nth-child(1) { --x: 12%; --y: 9%; --s: 1.3px; --o: 0.55; --d: 13s; --delay: -2s; }
-.suggestion-mote:nth-child(2) { --x: 18%; --y: 37%; --s: 1.4px; --o: 0.52; --d: 16s; --delay: -6s; }
-.suggestion-mote:nth-child(3) { --x: 24%; --y: 10%; --s: 1.2px; --o: 0.45; --d: 14s; --delay: -9s; }
-.suggestion-mote:nth-child(4) { --x: 31%; --y: 38%; --s: 1.5px; --o: 0.5; --d: 18s; --delay: -4s; }
-.suggestion-mote:nth-child(5) { --x: 37%; --y: 18%; --s: 1.1px; --o: 0.32; --d: 12s; --delay: -7s; }
-.suggestion-mote:nth-child(6) { --x: 43%; --y: 8.5%; --s: 1.2px; --o: 0.38; --d: 17s; --delay: -1s; }
-.suggestion-mote:nth-child(7) { --x: 49%; --y: 36%; --s: 1.3px; --o: 0.36; --d: 15s; --delay: -11s; }
-.suggestion-mote:nth-child(8) { --x: 55%; --y: 10%; --s: 1px; --o: 0.3; --d: 19s; --delay: -5s; }
-.suggestion-mote:nth-child(9) { --x: 61%; --y: 39%; --s: 1.2px; --o: 0.28; --d: 14s; --delay: -8s; }
-.suggestion-mote:nth-child(10) { --x: 67%; --y: 12%; --s: 1.1px; --o: 0.24; --d: 16s; --delay: -3s; }
-.suggestion-mote:nth-child(11) { --x: 73%; --y: 35%; --s: 1px; --o: 0.2; --d: 18s; --delay: -12s; }
-.suggestion-mote:nth-child(12) { --x: 27%; --y: 26%; --s: 1px; --o: 0.3; --d: 15s; --delay: -6s; }
-.suggestion-mote:nth-child(13) { --x: 51%; --y: 22%; --s: 1.1px; --o: 0.25; --d: 20s; --delay: -10s; }
-.suggestion-mote:nth-child(14) { --x: 8%; --y: 32%; --s: 1px; --o: 0.36; --d: 17s; --delay: -4s; }
-.suggestion-mote:nth-child(15) { --x: 77%; --y: 22%; --s: 0.9px; --o: 0.15; --d: 21s; --delay: -2s; }
+.suggestion-mote:nth-child(1) { --x: 12%; --y: 21.5%; --s: 1.2px; --o: 0.5; --d: 13s; --delay: -2s; }
+.suggestion-mote:nth-child(2) { --x: 17%; --y: 24.5%; --s: 1.3px; --o: 0.46; --d: 16s; --delay: -6s; }
+.suggestion-mote:nth-child(3) { --x: 22%; --y: 18.5%; --s: 1.1px; --o: 0.42; --d: 14s; --delay: -9s; }
+.suggestion-mote:nth-child(4) { --x: 28%; --y: 27%; --s: 1.5px; --o: 0.5; --d: 18s; --delay: -4s; }
+.suggestion-mote:nth-child(5) { --x: 34%; --y: 15.5%; --s: 1px; --o: 0.36; --d: 12s; --delay: -7s; }
+.suggestion-mote:nth-child(6) { --x: 40%; --y: 29.5%; --s: 1.4px; --o: 0.4; --d: 17s; --delay: -1s; }
+.suggestion-mote:nth-child(7) { --x: 46%; --y: 13%; --s: 1.2px; --o: 0.35; --d: 15s; --delay: -11s; }
+.suggestion-mote:nth-child(8) { --x: 52%; --y: 31.5%; --s: 1.1px; --o: 0.3; --d: 19s; --delay: -5s; }
+.suggestion-mote:nth-child(9) { --x: 58%; --y: 11%; --s: 1px; --o: 0.28; --d: 14s; --delay: -8s; }
+.suggestion-mote:nth-child(10) { --x: 64%; --y: 28%; --s: 1.2px; --o: 0.25; --d: 16s; --delay: -3s; }
+.suggestion-mote:nth-child(11) { --x: 70%; --y: 19%; --s: 0.9px; --o: 0.22; --d: 18s; --delay: -12s; }
+.suggestion-mote:nth-child(12) { --x: 75%; --y: 34%; --s: 1.1px; --o: 0.18; --d: 15s; --delay: -6s; }
+.suggestion-mote:nth-child(13) { --x: 30%; --y: 21%; --s: 0.8px; --o: 0.3; --d: 20s; --delay: -10s; }
+.suggestion-mote:nth-child(14) { --x: 54%; --y: 23%; --s: 1px; --o: 0.26; --d: 17s; --delay: -4s; }
+.suggestion-mote:nth-child(15) { --x: 77%; --y: 25%; --s: 0.8px; --o: 0.15; --d: 21s; --delay: -2s; }
 
 /* Hide as soon as the browser paints composition text, before React's change event. */
 .comp-input-wrap textarea:not(:placeholder-shown) + .inline-suggestion { display: none; }
@@ -382,11 +389,13 @@
   min-width: 0;
   text-overflow: ellipsis;
   overflow: hidden;
+  font-weight: var(--weight-regular);
   color: transparent;
-  background: linear-gradient(90deg, var(--suggestion-ink-1) 0%, var(--suggestion-ink-2) 45%, var(--suggestion-ink-3) 100%);
+  background: linear-gradient(90deg, var(--suggestion-ink-1) 0%, var(--suggestion-ink-2) 32%, var(--suggestion-ink-3) 68%, var(--suggestion-ink-4) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 6px var(--suggestion-text-glow));
 }
 
 @keyframes suggestion-mote-drift {
@@ -418,6 +427,7 @@
     -webkit-text-fill-color: currentColor;
     -webkit-mask-image: none;
     mask-image: none;
+    filter: none;
   }
 }
 
@@ -599,11 +609,6 @@
 .cmd-item:hover {
   background: var(--bg-hover);
   color: var(--text-1);
-}
-
-.cmd-file-ico {
-  flex: none;
-  color: var(--text-3);
 }
 
 .cmd-name {

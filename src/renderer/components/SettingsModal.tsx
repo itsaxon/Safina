@@ -40,7 +40,8 @@ import { Dropdown } from './Dropdown';
 import { ModelSelect } from './ModelSelect';
 import type { WorkspaceEntry } from './Sidebar';
 import { VideoPreferences } from './video/VideoPreferences';
-import { ImagePreferences, TextCredentials } from './ModelSettings';
+import { ImagePreferences } from './ModelSettings';
+import { TextProviderSettings } from './TextProviderSettings';
 import ThemeSettings from './ThemeSettings';
 import { searchSettings } from './SettingsSearch';
 import './SettingsModal.css';
@@ -131,6 +132,7 @@ export default function SettingsModal({
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const [target, setTarget] = useState<string>();
+  const [deepLinkImage, setDeepLinkImage] = useState<'openai' | 'ark'>();
   const [query, setQuery] = useState('');
   const [piConfig, setPiConfig] = useState<PiConfigSnapshot | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
@@ -200,6 +202,12 @@ export default function SettingsModal({
     }
   }, [open, imageProvider, videoSettings, initialTab]);
 
+  // A studio deep link opens the provider dialog once, not on every tab switch.
+  useLayoutEffect(() => {
+    if (!open) { setDeepLinkImage(undefined); return; }
+    if (imageProvider) setDeepLinkImage(imageProvider);
+  }, [open, imageProvider]);
+
   // Loading packages can spawn pi. Defer it until needed and never reset an unsaved draft.
   useEffect(() => {
     if (!open || activeTab !== 'packages' || updatingPkgs) return;
@@ -229,7 +237,7 @@ export default function SettingsModal({
         input?.select();
         return;
       }
-      if (event.key === 'Escape' && !document.querySelector('.modal-tree, .modal-ext-ui, .img-lightbox')) {
+      if (event.key === 'Escape' && !document.querySelector('.modal-tree, .modal-ext-ui, .img-lightbox, .model-provider-modal')) {
         event.preventDefault();
         event.stopPropagation();
         if (query) setQuery('');
@@ -354,7 +362,7 @@ export default function SettingsModal({
         id: 'videos',
         group: isZh ? '模型与扩展' : 'Models & extensions',
         label: isZh ? '视频模型' : 'Video models',
-        keywords: '短剧 视频创作 分镜 视频模型 video seedance wan minimax',
+        keywords: '视频创作 视频生成 首帧 视频模型 video seedance wan minimax',
         icon: Clapperboard,
       },
       {
@@ -756,12 +764,20 @@ export default function SettingsModal({
             {activeTab === 'videos' && <VideoPreferences zh={isZh} toast={showToast} />}
 
             {activeTab === 'images' && (
-              <ImagePreferences zh={isZh} initialProvider={imageProvider} onHistory={onHistory} toast={showToast} />
+              <ImagePreferences zh={isZh} initialProvider={deepLinkImage}
+                onInitialProviderConsumed={() => setDeepLinkImage(undefined)}
+                onHistory={onHistory} toast={showToast} />
             )}
 
             {activeTab === 'models' ? (
               <div className="st-pane">
-                <h2 className="st-title">{isZh ? '文本模型' : 'Text models'}</h2>
+                <TextProviderSettings
+                  zh={isZh}
+                  toast={showToast}
+                  onChange={onCredentialsChanged}
+                  models={globalModels.items}
+                  preferred={selectedDefault?.provider}
+                />
 
                 <div className="st-group-title">{isZh ? '新对话' : 'New chats'}</div>
                 <div className="st-card">
@@ -814,9 +830,6 @@ export default function SettingsModal({
                     />
                   </div>
                 </div>
-
-                <TextCredentials zh={isZh} toast={showToast} onChange={onCredentialsChanged} preferred={selectedDefault?.provider}
-                  providers={globalModels.items.map(model => model.provider)} />
 
                 <div className="st-group-title">{isZh ? '上下文与可靠性' : 'Context & Reliability'}</div>
                 <div className="st-card">
@@ -1133,10 +1146,6 @@ export default function SettingsModal({
                   <div className="st-row">
                     <span className="st-row-title">{isZh ? '打开命令与技能面板' : 'Slash commands & skills palette'}</span>
                     <kbd>/</kbd>
-                  </div>
-                  <div className="st-row">
-                    <span className="st-row-title">{isZh ? '搜索并引用项目文件' : 'Find and mention a project file'}</span>
-                    <kbd>@</kbd>
                   </div>
                   <div className="st-row">
                     <span className="st-row-title">{isZh ? '在已有对话中直接运行终端命令' : 'Run a shell command in an existing chat'}</span>

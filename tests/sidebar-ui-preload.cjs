@@ -25,6 +25,10 @@ localStorage.setItem('safine:theme', 'dark');
 localStorage.setItem('safine:locale', 'zh');
 localStorage.setItem('safine:rail-width', '260');
 localStorage.setItem('safine:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
+if (!sessionStorage.getItem('safine-sidebar-fixture')) {
+  localStorage.removeItem('safine:sidebar-config-v3');
+  sessionStorage.setItem('safine-sidebar-fixture', '1');
+}
 contextBridge.exposeInMainWorld('pi', {
   info: async () => ({ platform: 'win32', homeDir, piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0' }),
   getTranscript: async () => [

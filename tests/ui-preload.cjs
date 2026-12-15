@@ -49,8 +49,14 @@ contextBridge.exposeInMainWorld('pi', {
   mediaSettings: patch => ipcRenderer.invoke('pi:media:settings', patch),
   writeClipboardImage: buffer => ipcRenderer.invoke('pi:clipboard:write-image', buffer),
   textKeys: (provider, key) => ipcRenderer.invoke('pi:text:keys', provider, key),
+  textProviders: () => ipcRenderer.invoke('pi:text:providers'),
+  saveTextProvider: (provider, key) => ipcRenderer.invoke('pi:text:provider-save', provider, key),
+  deleteTextProvider: (id) => ipcRenderer.invoke('pi:text:provider-delete', id),
   mediaKeys: (provider, key) => ipcRenderer.invoke('pi:media:keys', provider, key),
   importMedia: (kind) => ipcRenderer.invoke('pi:media:import', kind),
+  video: {
+    keys: async () => ({ encryptedStorage: true, providers: { ark: 'stored', wan: 'stored', minimax: 'none' } }),
+  },
   info: async () => ({
     platform: 'win32', homeDir, version: process.env.npm_package_version || 'dev',
     piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0',

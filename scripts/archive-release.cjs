@@ -131,14 +131,13 @@ const groups = [
   ]],
   ['生成动画', [['animation-dark', '生成动画（深色）'], ['animation-light', '生成动画（浅色）']]],
   ['视频创作', [
-    ['video-create', '新建项目'], ['video-script', '剧本与分集'], ['video-assets', '场景与版本'],
-    ['video-shots', '分镜与视频'], ['video-edit', '剪辑与配音'], ['video-selection', '选择镜头'],
-    ['video-completed', '整集完成'], ['video-library', '素材库'], ['video-tasks', '任务队列'],
-    ['video-settings', '视频模型设置'],
+    ['video-empty', '新建视频'], ['video-generating', '生成中'], ['video-result', '成片与参数'],
+    ['video-records', '调用记录'], ['video-settings', '生成参数'],
   ]],
   ['深色与窄窗口', [
-    ['generated-dark', '成图（深色）'], ['video-create-dark', '深色首页'], ['video-resume-dark', '恢复视频任务'],
-    ['video-assets-narrow', '资产管理'], ['video-edit-narrow', '成片预览'],
+    ['generated-dark', '成图（深色）'], ['video-empty-dark', '新建视频（深色）'],
+    ['video-result-dark', '成片（深色）'], ['video-records-dark', '调用记录（深色）'],
+    ['video-narrow', '窄窗口'], ['video-narrow-dark', '窄窗口（深色）'],
   ]],
 ];
 const previews = path.join(dest, 'previews');

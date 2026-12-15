@@ -11,8 +11,9 @@ surface is tested, and what to check when upgrading pi.
 | `pi --mode rpc` | Long-lived chats: prompts, steering, queue, abort, model selection, thinking levels, stats, branches, rename, extension UI, HTML export | `src/main/pi-rpc.ts`, `src/main/session-manager.ts` |
 | `pi --print --no-session --no-tools ...` | Chat titles and follow-up suggestions; video script planning/rewriting | `src/main/pi-rpc.ts`, `src/main/ai-helper.ts`, `src/main/video-writer.ts` |
 | `pi --list-models` | Fallback model catalog for the desktop before an RPC session exists | `pi-rpc.ts` → `parseListModelsOutput` in `session-store.ts` |
+| Installed `@earendil-works/pi-ai` package | Built-in text provider catalog (ids, display names, auth env vars, model counts) shown in Settings → Text models | `src/main/pi-provider-catalog.ts` |
 | Session and settings files | Listing saved sessions, reading branches/metadata, root settings and instructions | `src/main/session-store.ts` |
-| `--extension` | Correcting selected model thinking-level descriptors before a session starts | `src/main/pi-thinking.ts` |
+| `--extension` | Correcting selected model thinking-level descriptors before a session starts; registering Safine-local custom API providers at launch | `src/main/pi-thinking.ts`, generated `<userData>/text-models/custom-providers.extension.cjs` |
 | pi package commands | Browse/install/remove/update pi packages and skills | `src/main/packages.ts` |
 
 RPC command types used by the client include `get_state`, `get_available_models`,
@@ -44,6 +45,14 @@ is the source of truth for payload shapes.
 - **Executable discovery.** `PI_BIN` wins; then `PATH`, the macOS login-shell PATH and
   installed-pi fallbacks. On Windows, `.cmd` shims are launched through `cmd.exe` with
   argument validation; on macOS/Linux direct executables and Node scripts are supported.
+- **Text provider catalog and custom providers.** `pi-provider-catalog.ts` dynamically
+  imports `builtinProviders()` and `findEnvKeys()` from the installed pi-ai package. If that
+  module layout or export shape changes, Safine shows a short fallback list together with
+  a catalog warning. Custom providers are persisted only under Safine's profile
+  (`custom-providers.json`) and exposed to pi through a generated extension that calls
+  `pi.registerProvider` with `apiKey: '$ENV'`. Secret values stay in the encrypted store
+  and `piEnvironment`; explicit `--extension` paths still load under `--no-extensions`.
+  Never write to `~/.pi/agent` or a global extension directory.
 
 ## Tests to run when changing or upgrading pi
 
@@ -60,6 +69,12 @@ The most relevant suites are:
 - `tests/pi-contract.test.ts` — `get_state` reduction, `get_available_models` validation
   and field stripping, `startupState` thinking re-application only for patched models.
 - `tests/thinking.test.ts` — thinking-level normalization and model catalogs.
+- `tests/text-provider-config.test.ts` — provider catalog normalization, custom provider
+  validation, env-var naming and generated extension output.
+- `tests/pi-provider-catalog.test.ts` — reads provider metadata from a synthetic installed
+  pi-ai package without depending on a real pi installation.
+- `tests/preferences-ui.cjs` — Settings → Text models provider cards, encrypted keys,
+  custom provider create/edit/delete and reload behavior.
 - `tests/pi-thinking-native.cjs` — runs the packaged extension against a synthetic pi RPC
   provider and checks descriptors using the native extension loader.
 - `tests/video-writer.test.ts` — `pi --print` planning prompts and model forwarding.
@@ -70,5 +85,7 @@ The most relevant suites are:
 2. If the RPC or model catalog changed, update fixtures first, then the client code.
 3. Remove any `pi-thinking.ts` corrections that pi now ships natively and refresh
    [MODEL-THINKING.md](MODEL-THINKING.md).
-4. Check the desktop screens: model picker, extension UI, task board run, and a live
+4. Check Settings → Text models still lists the new pi package's built-in providers and
+   that a custom API provider's models appear after relaunching pi.
+5. Check the desktop screens: model picker, extension UI, task board run, and a live
    streaming chat.

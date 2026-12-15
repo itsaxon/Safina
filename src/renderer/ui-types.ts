@@ -63,43 +63,25 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
 export type SidebarSectionId = 'nav' | 'pinned' | 'projects' | 'sessions';
 export type StudioPage = 'board' | 'schedule' | 'media' | 'video';
 export type SidebarNavItemId = 'packages' | 'more' | StudioPage;
-export type SidebarDensity = 'compact' | 'comfortable';
 export type RecentsFilter = 'all' | 'chats' | 'generated';
 
 export type SidebarConfig = {
-  sectionOrder: SidebarSectionId[];
-  visibleSections: Record<SidebarSectionId, boolean>;
   navOrder: SidebarNavItemId[];
   visibleNavItems: Record<SidebarNavItemId, boolean>;
   includeGeneratedInRecents: boolean;
-  recentsLimit: 6 | 10 | 15 | 50;
-  density: SidebarDensity;
-  showItemBadges: boolean;
-  showFooter: boolean;
 };
 
 export const DEFAULT_SIDEBAR_CONFIG: SidebarConfig = {
-  sectionOrder: ['nav', 'pinned', 'projects', 'sessions'],
-  visibleSections: {
-    nav: true,
-    pinned: true,
-    projects: true,
-    sessions: true,
-  },
   navOrder: ['board', 'schedule', 'media', 'video', 'packages', 'more'],
   visibleNavItems: {
-    board: true,
-    schedule: true,
+    board: false,
+    schedule: false,
     media: true,
-    video: true,
+    video: false,
     packages: false,
     more: true,
   },
   includeGeneratedInRecents: true,
-  recentsLimit: 10,
-  density: 'comfortable',
-  showItemBadges: true,
-  showFooter: true,
 };
 
 export type PinnedEntry =

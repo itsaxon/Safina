@@ -16,7 +16,6 @@ import type {
   SessionTreeResult,
   TranscriptItem,
   WorkspaceDiffResult,
-  WorkspaceFileEntry,
 } from '@shared/types';
 import { useChatDrafts } from './drafts';
 import { getPi } from './api';
@@ -49,7 +48,6 @@ import {
   upsertItem,
 } from './state';
 import { useTheme } from './theme';
-import { DEFAULT_SIDEBAR_CONFIG } from './ui-types';
 import type {
   AppPrefs,
   BannerMessage,
@@ -107,6 +105,16 @@ type BufferedDelta = {
   text: string;
   thinking: string;
 };
+
+type AppLocation = {
+  page: StudioPage | 'packages' | null;
+  sessionId: string | null;
+};
+
+function appLocationKey(location: AppLocation): string {
+  if (location.page) return `page:${location.page}`;
+  return location.sessionId ? `chat:${location.sessionId}` : 'home';
+}
 
 export default function App() {
   const { mode: themeMode, resolved: resolvedTheme, setMode: setThemeMode, palette, appearance, setAppearance } = useTheme();
@@ -213,9 +221,6 @@ export default function App() {
   const [treeBusy, setTreeBusy] = useState(false);
   const [commands, setCommands] = useState<PiCommandInfo[]>([]);
   const commandRequest = useRef(0);
-  const [workspaceFilesByCwd, setWorkspaceFilesByCwd] = useState<
-    Record<string, WorkspaceFileEntry[]>
-  >({});
   const [extUiQueue, setExtUiQueue] = useState<ExtensionUiRequest[]>([]);
   const request = settingsOpen ? undefined : (extUiQueue.find(req => req.sessionId === activeId) ?? extUiQueue[0]);
   const [extStatusBySession, setExtStatusBySession] = useState<
@@ -253,6 +258,74 @@ export default function App() {
     sessionsRef.current = sessions;
   }, [sessions]);
 
+  const navHistory = useRef<{ entries: AppLocation[]; index: number; key: string }>({
+    entries: [],
+    index: -1,
+    key: '',
+  });
+  const [navAvailability, setNavAvailability] = useState({ back: false, forward: false });
+
+  const updateNavAvailability = useCallback(() => {
+    const { entries, index } = navHistory.current;
+    const back = index > 0;
+    const forward = index >= 0 && index < entries.length - 1;
+    setNavAvailability(prev => (prev.back === back && prev.forward === forward ? prev : { back, forward }));
+  }, []);
+
+  useEffect(() => {
+    if (!page && activeId?.startsWith('optimistic-')) return;
+    const location: AppLocation = page ? { page, sessionId: null } : { page: null, sessionId: activeId };
+    const key = appLocationKey(location);
+    const history = navHistory.current;
+    if (history.key === key) return;
+    history.key = key;
+    if (history.index < 0) {
+      history.entries = [location];
+      history.index = 0;
+    } else {
+      history.entries = history.entries.slice(0, history.index + 1);
+      history.entries.push(location);
+      history.index = history.entries.length - 1;
+    }
+    updateNavAvailability();
+  }, [page, activeId, updateNavAvailability]);
+
+  const applyHistoryLocation = useCallback((location: AppLocation) => {
+    setBanner(null);
+    setSearchOpen(false);
+    setSearchQuery('');
+    setActiveContent(null);
+    setDiffOpen(false);
+    if (location.page) {
+      if (location.page === 'video') setVideoLoaded(true);
+      if (location.page === 'media') setMediaLoaded(true);
+      setPage(location.page);
+    } else {
+      setPage(null);
+      navigateTo(location.sessionId);
+    }
+  }, [navigateTo]);
+
+  const moveHistory = useCallback((delta: -1 | 1) => {
+    const history = navHistory.current;
+    let index = history.index + delta;
+    while (index >= 0 && index < history.entries.length) {
+      const location = history.entries[index];
+      if (!location.sessionId || location.page ||
+        sessionsRef.current.some(session => session.id === location.sessionId)) break;
+      index += delta;
+    }
+    if (index < 0 || index >= history.entries.length) return;
+    const location = history.entries[index];
+    history.index = index;
+    history.key = appLocationKey(location);
+    updateNavAvailability();
+    applyHistoryLocation(location);
+  }, [applyHistoryLocation, updateNavAvailability]);
+
+  const goBack = useCallback(() => moveHistory(-1), [moveHistory]);
+  const goForward = useCallback(() => moveHistory(1), [moveHistory]);
+
   useEffect(() => {
     const size =
       prefs.chatFontSize === 'compact'
@@ -276,9 +349,6 @@ export default function App() {
       const next: SidebarConfig = {
         ...prev,
         ...patch,
-        visibleSections: patch.visibleSections
-          ? { ...prev.visibleSections, ...patch.visibleSections }
-          : prev.visibleSections,
         visibleNavItems: patch.visibleNavItems
           ? { ...prev.visibleNavItems, ...patch.visibleNavItems }
           : prev.visibleNavItems,
@@ -286,18 +356,6 @@ export default function App() {
       saveSidebarConfig(next);
       return next;
     });
-  }, []);
-
-  const resetSidebarConfig = useCallback(() => {
-    const fresh: SidebarConfig = {
-      ...DEFAULT_SIDEBAR_CONFIG,
-      sectionOrder: [...DEFAULT_SIDEBAR_CONFIG.sectionOrder],
-      visibleSections: { ...DEFAULT_SIDEBAR_CONFIG.visibleSections },
-      navOrder: [...DEFAULT_SIDEBAR_CONFIG.navOrder],
-      visibleNavItems: { ...DEFAULT_SIDEBAR_CONFIG.visibleNavItems },
-    };
-    setSidebarConfig(fresh);
-    saveSidebarConfig(fresh);
   }, []);
 
   const togglePinEntry = useCallback((entry: PinnedEntry) => {
@@ -1566,18 +1624,6 @@ export default function App() {
     }
   }, []);
 
-  const loadWorkspaceFiles = useCallback(async (cwd?: string | null) => {
-    if (!cwd) return;
-    const api = getPi();
-    if (typeof api.listWorkspaceFiles !== 'function') return;
-    try {
-      const list = await api.listWorkspaceFiles(cwd);
-      setWorkspaceFilesByCwd((prev) => ({ ...prev, [cwd]: Array.isArray(list) ? list : [] }));
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
   const handleOpenTree = useCallback(async () => {
     const sessionId = activeIdRef.current;
     if (!sessionId || sessionId.startsWith('optimistic-')) return;
@@ -1803,7 +1849,6 @@ export default function App() {
     else goNewChat();
   }, [projectCwd, handleNewChatInProject, goNewChat]);
   const activeDiff = activeCwd ? diffByCwd[activeCwd] ?? null : null;
-  const activeWorkspaceFiles = activeCwd ? workspaceFilesByCwd[activeCwd] : undefined;
   const activeExtStatus = useMemo(
     () => (activeId && extStatusBySession[activeId] ? Object.values(extStatusBySession[activeId]) : []),
     [activeId, extStatusBySession],
@@ -1891,10 +1936,6 @@ export default function App() {
       return { ...prev, [sessionId]: [...list, item].slice(-6) };
     });
   }, []);
-
-  const handleRequestFiles = useCallback(() => {
-    if (activeCwd) void loadWorkspaceFiles(activeCwd);
-  }, [activeCwd, loadWorkspaceFiles]);
 
   useEffect(() => {
     commandRequest.current++;
@@ -2192,11 +2233,14 @@ export default function App() {
         onTogglePin={togglePinEntry}
         onMovePinned={movePinnedEntry}
         onUpdateSidebarConfig={updateSidebarConfig}
-        onResetSidebarConfig={resetSidebarConfig}
         onRecentsFilterChange={setRecentsFilter}
         onNewChatScoped={newInScope}
         onNewChatInProject={handleNewChatInProject}
         onToggleRail={toggleRail}
+        canGoBack={navAvailability.back}
+        canGoForward={navAvailability.forward}
+        onBack={goBack}
+        onForward={goForward}
         onToggleSearch={toggleSearch}
         onShowSearch={showSearch}
         onSearchChange={setSearchQuery}
@@ -2254,7 +2298,7 @@ export default function App() {
           />
         )}
         {videoLoaded && <Suspense fallback={null}>
-          <VideoStudio visible={page === 'video'} zh={locale === 'zh'} model={homeModel}
+          <VideoStudio visible={page === 'video'} zh={locale === 'zh'}
             openSettings={() => { setVideoSettings(true); setSettingsInitialTab(undefined); setSettingsOpen(true); }} />
         </Suspense>}
         {page === 'media' || page === 'video' ? null : page === 'board' || page === 'schedule' ? (
@@ -2347,8 +2391,6 @@ export default function App() {
                     thinkingLevels={thinkingLevels}
                     onSelectThinking={handleSelectThinking}
                     commands={commands}
-                    workspaceFiles={activeWorkspaceFiles}
-                    onRequestFiles={handleRequestFiles}
                     onRequestCommands={handleRequestCommands}
                     onStudioCommand={handleStudioCommand}
                     sendKeyMode={prefs.sendKey}
@@ -2389,7 +2431,6 @@ export default function App() {
               thinkingValue={homeThinking}
               thinkingLevels={homeThinkingLevels}
               commands={commands}
-              workspaceFiles={activeWorkspaceFiles}
               prefs={prefs}
               dict={dict}
               locale={locale}
@@ -2404,7 +2445,6 @@ export default function App() {
               onOpenRuntimeSettings={() => openSettings('runtime')}
               onSelectModel={(model, effort) => setHomeChoice({ model, effort })}
               onSelectThinking={setHomeThinking}
-              onRequestFiles={handleRequestFiles}
               onRequestCommands={handleRequestCommands}
               onStudioCommand={handleStudioCommand}
               onSubmit={(text) => void submitFromHome(text)}

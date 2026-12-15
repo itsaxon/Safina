@@ -20,7 +20,7 @@ Safine is a local-first desktop **workbench and creation studio** for the [pi co
 **Creation studio**
 
 - **Images:** generate from a prompt and up to four references, batch variations, compare and zoom results, keep a local gallery with favourites, select and delete several images at once, and attach images to chats.
-- **Videos:** turn a script into episodes, reusable assets, storyboard shots and takes; trim and arrange clips; add voice, music and subtitles; then export MP4, SRT, ASS or a Jianying draft locally.
+- **Videos:** choose Seedance, Wan or MiniMax, write a prompt, optionally add a first frame, and generate one lightweight take at a time. Adjust aspect ratio, resolution, duration and sound, cancel a running local wait, and search the local call history for finished takes or failed attempts. No provider-specific code, storyboard or timeline is required; save a copy of any finished clip.
 - Image and video keys are stored with the operating system's encryption (or read from environment variables). Image jobs support a default model and a per-run spend cap; video providers are configured separately.
 
 | Chat | Task board |
@@ -35,7 +35,6 @@ Safine is a local-first desktop **workbench and creation studio** for the [pi co
 
 - macOS 12+ (Apple Silicon or Intel) or Windows 10/11 x64
 - A configured [pi CLI](https://pi.dev) on `PATH`, or a `PI_BIN` environment variable pointing to it
-- FFmpeg for local video export: Windows builds bundle FFmpeg and FFprobe; on macOS run `brew install ffmpeg` (or set `FFMPEG_PATH` / `FFPROBE_PATH`)
 - Node.js 22.12+ only when building from source
 
 Chat models, credentials and saved sessions use your local pi setup. Image and video providers are separate: image generation uses Ark or an OpenAI-compatible image endpoint, and video generation supports Seedance, Wan and MiniMax. A provider may receive your prompts, references and file contents. App titles and suggested follow-ups are also generated through pi.
@@ -84,4 +83,4 @@ Bug reports, reproductions and focused pull requests are welcome. Read [CONTRIBU
 
 ## License
 
-Safine is MIT licensed. The integrated REAL MEDIA code is distributed under [Apache-2.0](resources/real-media/LICENSE) with its [notice](resources/real-media/NOTICE). Video export launches FFmpeg and FFprobe as separate executables; Windows builds bundle the x64 binaries listed in the [third-party notices](resources/video/NOTICE.txt). Your personal gallery, video projects, credentials and pi sessions are not part of the app package.
+Safine is MIT licensed. The integrated REAL MEDIA code is distributed under [Apache-2.0](resources/real-media/LICENSE) with its [notice](resources/real-media/NOTICE). Windows builds bundle the x64 FFmpeg binaries listed in the [third-party notices](resources/video/NOTICE.txt) for test fixtures. Your personal gallery, video takes, credentials and pi sessions are not part of the app package.

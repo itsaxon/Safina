@@ -52,20 +52,24 @@
   --ok-soft: rgba(52, 211, 153, 0.12);
   --run: #60a5fa;
   --run-soft: rgba(96, 165, 250, 0.13);
-  --suggestion-beam: #ffffff;
+  --suggestion-beam: #f5f7ff;
   --suggestion-blend: screen;
-  --suggestion-cursor-glow: rgba(255, 255, 255, 0.95);
-  --suggestion-cursor-spill: rgba(165, 180, 252, 0.75);
-  --suggestion-core-1: rgba(226, 232, 255, 0.9);
-  --suggestion-core-2: rgba(196, 181, 253, 0.42);
-  --suggestion-haze-1: rgba(129, 140, 248, 0.75);
-  --suggestion-haze-2: rgba(99, 102, 241, 0.38);
-  --suggestion-ink-1: rgba(226, 232, 255, 0.85);
-  --suggestion-ink-2: rgba(165, 175, 220, 0.55);
-  --suggestion-ink-3: rgba(130, 140, 180, 0.18);
-  --suggestion-mote: rgba(255, 255, 255, 0.94);
-  --suggestion-mote-glow: rgba(224, 231, 255, 0.35);
-  --suggestion-divider: rgba(165, 180, 252, 0.35);
+  --suggestion-cursor-glow: rgba(240, 244, 255, 0.92);
+  --suggestion-cursor-spill: rgba(154, 164, 255, 0.62);
+  --suggestion-cursor-ambient: rgba(120, 128, 240, 0.36);
+  --suggestion-haze-hot: rgba(232, 236, 255, 0.42);
+  --suggestion-haze-1: rgba(154, 164, 255, 0.36);
+  --suggestion-haze-2: rgba(112, 118, 238, 0.16);
+  --suggestion-core-1: rgba(224, 230, 255, 0.52);
+  --suggestion-core-2: rgba(154, 164, 255, 0.24);
+  --suggestion-ink-1: rgba(236, 240, 255, 0.94);
+  --suggestion-ink-2: rgba(196, 204, 245, 0.78);
+  --suggestion-ink-3: rgba(152, 160, 212, 0.48);
+  --suggestion-ink-4: rgba(124, 132, 184, 0.22);
+  --suggestion-text-glow: rgba(168, 178, 255, 0.28);
+  --suggestion-mote: rgba(234, 238, 255, 0.95);
+  --suggestion-mote-glow: rgba(180, 190, 255, 0.42);
+  --suggestion-divider: rgba(176, 186, 255, 0.48);
   --warn: #f59e0b;
   --warn-soft: rgba(245, 158, 11, 0.12);
   --err: #f87171;
@@ -115,17 +119,21 @@
   --suggestion-beam: #4f46e5;
   --suggestion-blend: normal;
   --suggestion-cursor-glow: rgba(255, 255, 255, 0.9);
-  --suggestion-cursor-spill: rgba(99, 102, 241, 0.35);
-  --suggestion-core-1: rgba(99, 102, 241, 0.34);
-  --suggestion-core-2: rgba(139, 92, 246, 0.15);
-  --suggestion-haze-1: rgba(99, 102, 241, 0.3);
-  --suggestion-haze-2: rgba(139, 92, 246, 0.16);
-  --suggestion-ink-1: rgba(49, 46, 129, 0.88);
-  --suggestion-ink-2: rgba(79, 70, 229, 0.55);
-  --suggestion-ink-3: rgba(99, 102, 241, 0.2);
-  --suggestion-mote: rgba(79, 70, 229, 0.9);
+  --suggestion-cursor-spill: rgba(99, 102, 241, 0.36);
+  --suggestion-cursor-ambient: rgba(99, 102, 241, 0.16);
+  --suggestion-haze-hot: rgba(99, 102, 241, 0.14);
+  --suggestion-haze-1: rgba(99, 102, 241, 0.15);
+  --suggestion-haze-2: rgba(139, 92, 246, 0.07);
+  --suggestion-core-1: rgba(99, 102, 241, 0.24);
+  --suggestion-core-2: rgba(139, 92, 246, 0.12);
+  --suggestion-ink-1: rgba(49, 46, 129, 0.9);
+  --suggestion-ink-2: rgba(67, 56, 202, 0.74);
+  --suggestion-ink-3: rgba(79, 70, 229, 0.48);
+  --suggestion-ink-4: rgba(99, 102, 241, 0.26);
+  --suggestion-text-glow: rgba(99, 102, 241, 0.14);
+  --suggestion-mote: rgba(79, 70, 229, 0.85);
   --suggestion-mote-glow: rgba(99, 102, 241, 0.22);
-  --suggestion-divider: rgba(99, 102, 241, 0.28);
+  --suggestion-divider: rgba(99, 102, 241, 0.32);
   --warn: #d97706;
   --warn-soft: rgba(217, 119, 6, 0.11);
   --err: #dc2626;
@@ -336,6 +344,7 @@ kbd {
 }
 
 .app.rail-collapsed .side-head-tools,
+.app.rail-collapsed .side-new-chat,
 .app.rail-collapsed .rail-customize-btn,
 .app.rail-collapsed .side-search,
 .app.rail-collapsed .side-scroll > :not(.side-nav-group),

@@ -33,8 +33,8 @@ The combination is the differentiator: a neighboring chat client, standalone ima
 - Chat and task execution require a working `pi` CLI, found on `PATH` or supplied through `PI_BIN`. A chat starts `pi` in the folder chosen for that conversation; saved pi sessions live in the pi agent directory (`~/.pi/agent` by default, overrideable with `PI_CODING_AGENT_DIR`).
 - The user's pi setup supplies chat models and saved sessions. Safine can also store provider keys in Settings and injects them only into the pi processes it launches; it does not rewrite pi's login state.
 - Image generation uses Ark or an OpenAI-compatible image endpoint. Video generation uses Seedance, Wan, or MiniMax, configured separately. Provider keys are stored with OS encryption or supplied through environment variables.
-- Image studio and video studio data lives in the Safine Electron profile (`image-studio/`, `video-studio/`). The image gallery, original files, video projects, and media library are local and are not part of the app package.
-- Local MP4 and subtitle export uses FFmpeg and FFprobe. Windows builds bundle both; macOS requires system binaries or explicit `FFMPEG_PATH` / `FFPROBE_PATH`.
+- Image studio and video studio data lives in the Safine Electron profile (`image-studio/`, `video-studio/`). The image gallery, original files, generated video takes, first frames and call history are local and are not part of the app package.
+- Video generation is single-shot and has no local timeline, storyboard or video export. Provider responses are saved as local MP4 files and can be copied out with the system save dialog.
 - Task schedules run on local time and fire only while Safine is running and the machine is awake. A missed recurring run fires once at the next startup; an interrupted run is marked interrupted. Scheduled runs time out after 30 minutes, with up to three concurrent scheduled runs.
 - Several features depend on network access and user-owned providers. Safine's own AI helpers (chat titles and suggested follow-ups) also go through pi. Cost figures in the UI are estimates; remote jobs may keep running and be billed after Safine stops polling.
 - Building from source needs Node.js 22.12+; that requirement does not apply to using a packaged build.
@@ -52,8 +52,7 @@ The combination is the differentiator: a neighboring chat client, standalone ima
 **Creation studio**
 
 - Image studio: generate from a prompt with up to four references; choose model, aspect ratio, resolution, and count; batch variations; compare and zoom; download originals; save to a searchable local gallery with tags, sorting, and favourites; reuse images as references, new generations, or chat attachments. A default image model and a per-run spend cap are configurable.
-- Video studio: create projects and episodes; plan scripts and shots with the selected pi model; manage reusable characters, scenes, and props; build storyboard shots and takes with text-to-video, first-frame, first/last-frame, and multi-reference modes; arrange and trim clips; add voice, music, and subtitles; export MP4, SRT, ASS, or a Jianying draft. Seedance, Wan, and MiniMax are supported with separate keys and per-step instructions.
-- Video export and some generation flows depend on FFmpeg or remote providers. Jianying drafts target the plaintext format of Jianying Professional 5.9; other versions should use MP4 and subtitles.
+- Video studio: a lightweight single-shot test bench for Seedance, Wan, and MiniMax. Pick a configured model, write a prompt, optionally add a first frame, choose aspect ratio, provider-specific resolution, duration, and sound, then track progress or cancel the local wait. Completed takes and failed attempts are kept in a local searchable call history. No project, episode, storyboard, timeline, or code-request UI.
 
 **Constraints and boundaries**
 
@@ -77,7 +76,7 @@ The combination is the differentiator: a neighboring chat client, standalone ima
 - Product documentation: `README.md`, `docs/SAFINE-ZH.md`, `docs/ARCHITECTURE.md`, `docs/PI-INTEGRATION.md`, `docs/MODEL-THINKING.md`, `CONTRIBUTING.md`, `SECURITY.md`.
 - Real screenshots used on the site: `site/safine-home.png`, `site/safine-chat.png`, `site/safine-tasks.png`, `site/safine-create.png`, `site/safine-video.png`. According to `site/README.md`, these are captured from the UI regression fixtures with synthetic data; they demonstrate capability, not real customer usage.
 - Brand and design assets: `build/icon.png`, `build/icon.ico`, `src/renderer/assets/logo*.png`, `docs/design/assets/`.
-- Verification coverage: unit/integration suites under `tests/` cover pi RPC/session contracts, tasks, workspace safety, profile migration, media and video pipelines; the Electron UI regression suite covers chat, sidebar, workbench, task board, image studio, and video studio.
+- Verification coverage: unit/integration suites under `tests/` cover pi RPC/session contracts, tasks, workspace safety, profile migration, image media and video provider/storage pipelines; the Electron UI regression suite covers chat, sidebar, workbench, task board, image studio, and the single-shot video studio.
 - Design artifacts: `docs/design/` contains internal UI drafts, including an onboarding concept and preview images. These are not evidence of a shipped onboarding flow.
 - Absent evidence, not to be fabricated: user research, testimonials, case studies, press coverage, pricing, benchmarks, install counts, retention data, or real customer screenshots. There is no real-user content or customer logo set in the repository.
 

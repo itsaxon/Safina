@@ -80,16 +80,25 @@ change to those private-to-pi shapes must be covered by the contract tests.
   A missed recurring schedule runs once at startup; an interrupted run stays interrupted.
   Scheduled jobs create ordinary pi chats, do not auto-approve extensions, time out after
   30 minutes and allow up to three concurrent runs.
+- **Text providers** (`src/main/text-credentials.ts`, `text-provider-config.ts`,
+  `pi-provider-catalog.ts`): the Settings → Text models catalog is read from the installed
+  `@earendil-works/pi-ai` package (`builtinProviders()` plus environment-key discovery),
+  with a small fallback list when the package cannot be loaded. Built-in and custom API
+  provider keys are encrypted with `safeStorage` and injected only into pi child process
+  environments. Custom providers live in `<userData>/text-models/custom-providers.json`;
+  Safine generates a small pi extension there at launch so pi registers them without
+  editing `~/.pi/agent` or installing global extensions.
 - **Image studio** (`src/main/media.ts`, `resources/real-media/`): a private Electron
   protocol routes assets and the REAL MEDIA API without a listening socket. Built-in
   credentials come from Electron `safeStorage` or the environment. Imported galleries
   contribute JSON data and supported local images; code and provider settings in the
   chosen folder are never executed or copied. Originals, the gallery and optional provider
   configuration live in the profile's `image-studio` folder.
-- **Video studio** (`src/main/video.ts`, `video-*.ts`): JSON projects and an opaque-ID
-  media library under the profile's `video-studio` folder. Provider adapters poll remote
-  video jobs; local export runs FFmpeg/FFprobe as separate executables with argument arrays
-  (never a shell). Windows builds bundle those binaries; macOS uses system binaries.
+- **Video studio** (`src/main/video.ts`, `video-storage.ts`, `video-providers.ts`): a
+  lightweight single-shot take library under the profile's `video-studio` folder. The
+  renderer owns the take history in `studio.json`; opaque file IDs are served through
+  `safine-video://library/` and provider adapters poll remote video jobs. First-frame images
+  are copied into the local library. There is no storyboard, timeline or local video export.
 
 ## Storage and profile migration
 
@@ -100,6 +109,7 @@ change to those private-to-pi shapes must be covered by the contract tests.
 | Task board | `<userData>/tasks.json` |
 | Image studio | `<userData>/image-studio/` |
 | Video studio | `<userData>/video-studio/` |
+| Text provider settings | `<userData>/text-models/` (`custom-providers.json`, generated `custom-providers.extension.cjs`) |
 | Keys | encrypted `*.enc` files in the relevant profile folder, or environment variables |
 
 `src/main/profile-migration.ts` moves task, image/video studio and encrypted-key entries
@@ -119,9 +129,9 @@ model thinking helpers and protocol schemes use the Safine names only.
 | `src/main/session-manager.ts`, `src/main/session-store.ts` | Session state machine, saved sessions, branches and usage |
 | `src/main/tasks.ts`, `src/shared/tasks.ts`, `src/preload/tasks.ts` | Task scheduler, persistence and IPC |
 | `src/main/media.ts`, `resources/real-media/` | Isolated image creation and gallery, imports and provider adapters |
-| `src/main/video*.ts`, `src/shared/video.ts`, `src/preload/video.ts` | Video projects, providers, library and FFmpeg export |
+| `src/main/video*.ts`, `src/shared/video.ts`, `src/preload/video.ts` | Single-shot video generation, provider adapters, local takes and media protocol |
 | `src/main/workspace-tools.ts` | File discovery, read-only preview and Git changes |
-| `src/main/key-store.ts`, `src/main/text-credentials.ts` | Encrypted credentials and pi environment injection |
+| `src/main/key-store.ts`, `src/main/text-credentials.ts`, `src/main/text-provider-config.ts`, `src/main/pi-provider-catalog.ts` | Encrypted credentials, pi text provider catalog, custom API providers and pi environment injection |
 | `src/main/packages.ts` | pi package catalog and install/remove/update helpers |
 | `src/main/pi-thinking.ts` | pi extension correcting model thinking descriptors |
 | `src/renderer/App.tsx`, `state.ts`, `storage.ts`, `attachments.ts`, `transcript.ts` | UI orchestration, event merging, persisted preferences, attachments, turn grouping |

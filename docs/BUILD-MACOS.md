@@ -14,7 +14,7 @@ targets; see [BUILD.md](BUILD.md).
 - macOS 12 or newer, Apple Silicon (arm64) or Intel (x64)
 - Node.js 22.12 or newer (`node --version`, `npm --version` work)
 - A configured pi CLI to use the app; packaging does not require a login
-- `brew install ffmpeg` for local MP4 and subtitle export and for the video UI tests
+- `brew install ffmpeg` for the video UI test fixtures
 
 ## Install and run
 
@@ -82,7 +82,7 @@ notarization steps there when you are ready to ship signed builds.
   own `LICENSE` and `NOTICE`. Do not move it into the application source.
 - `extraResources` copies the pi extension, icon, Inter font and REAL MEDIA into
   `Safine.app/Contents/Resources/`.
-- macOS does not bundle FFmpeg. Video export resolves `FFMPEG_PATH` / `FFPROBE_PATH`,
+- macOS does not bundle FFmpeg. The video UI test fixtures resolve `FFMPEG_PATH`,
   then `PATH`, then `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`.
 - `dist/preload/index.js` is the only preload entry. It is bundled by
   `vite.preload.config.mts` and runs with Electron's sandbox enabled.
@@ -101,7 +101,7 @@ protocol origin and is not moved automatically; originals and gallery files in
 |---|---|
 | `Could not find the pi CLI` | Run `pi --version`; set `PI_BIN` to the executable if it is not on PATH |
 | Finder launch cannot find pi | Safine reads the login shell PATH once, then checks `~/.pi/agent/bin/pi`, `~/.local/bin/pi`, `/opt/homebrew/bin/pi`, `/usr/local/bin/pi` |
-| Video export or UI tests report missing ffmpeg | `brew install ffmpeg`, or set `FFMPEG_PATH` / `FFPROBE_PATH` |
+| Video UI tests report missing ffmpeg | `brew install ffmpeg`, or set `FFMPEG_PATH` |
 | Image studio page is empty | Keep `resources/real-media` intact and run `npm ci` so `@fontsource-variable/inter` is present |
 | DMG is blocked as damaged | The build is unsigned; right-click → Open, or sign and notarize as above |
 | `Electron failed to install correctly` | Run `node scripts/ensure-electron.cjs`; if that fails, `npm ci` and check `node_modules/electron/path.txt` |

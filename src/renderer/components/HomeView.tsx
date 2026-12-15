@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { Folder, FolderPlus, Laptop, TriangleAlert } from 'lucide-react';
 import { Dropdown } from './Dropdown';
-import type { PiCommandInfo, WorkspaceFileEntry } from '@shared/types';
+import type { PiCommandInfo } from '@shared/types';
 import type { Dict, Locale } from '../i18n';
 import type { AppPrefs, DraftImage, ModelMenuState, RuntimeInfo } from '../ui-types';
 import { basename } from '../utils';
@@ -22,7 +22,6 @@ type HomeViewProps = {
   thinkingValue?: string;
   thinkingLevels: string[];
   commands?: PiCommandInfo[];
-  workspaceFiles?: WorkspaceFileEntry[];
   prefs: AppPrefs;
   dict: Dict;
   locale: Locale;
@@ -38,7 +37,6 @@ type HomeViewProps = {
   onOpenRuntimeSettings(): void;
   onSelectModel(model: string, effort?: string): void;
   onSelectThinking(level: string): void;
-  onRequestFiles?(): void;
   onRequestCommands?(): void;
   onStudioCommand?(name: string): void;
   onSubmit(text: string): void;
@@ -55,7 +53,6 @@ export default function HomeView({
   thinkingValue,
   thinkingLevels,
   commands,
-  workspaceFiles,
   prefs,
   dict,
   locale,
@@ -71,7 +68,6 @@ export default function HomeView({
   onOpenRuntimeSettings,
   onSelectModel,
   onSelectThinking,
-  onRequestFiles,
   onRequestCommands,
   onStudioCommand,
   onSubmit,
@@ -147,7 +143,6 @@ export default function HomeView({
           <Composer
             ref={composerRef}
             variant="home-card"
-            canMentionFiles={Boolean(selectedCwd)}
             scopeSlot={scopePicker}
             value={draft}
             images={images}
@@ -167,10 +162,8 @@ export default function HomeView({
             thinkingLevels={thinkingLevels}
             onSelectThinking={onSelectThinking}
             commands={commands}
-            workspaceFiles={workspaceFiles}
             sendKeyMode={prefs.sendKey}
             runningSubmitMode={prefs.runningSubmit}
-            onRequestFiles={onRequestFiles}
             onRequestCommands={onRequestCommands}
             onStudioCommand={onStudioCommand}
           />

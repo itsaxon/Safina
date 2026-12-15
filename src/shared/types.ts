@@ -383,15 +383,48 @@ export type ExtensionUiResponsePayload = {
 };
 
 export type MediaProvider = 'ark' | 'openai';
-export type TextProvider = 'openai' | 'deepseek' | 'anthropic' | 'google' | 'openrouter' |
-  'qwen-token-plan' | 'qwen-token-plan-cn' | 'qwen-token-plan-individual' | 'qwen-token-plan-individual-cn' |
-  'zai' | 'zai-coding-cn' | 'moonshotai-cn';
+export type TextProvider = string;
 export type KeyState<P extends string> = {
   encryptedStorage: boolean;
   providers: Record<P, 'stored' | 'environment' | 'none' | 'unavailable'>;
 };
 export type MediaKeyState = KeyState<MediaProvider>;
 export type TextKeyState = KeyState<TextProvider>;
+export type CustomProviderApi =
+  | 'openai-completions'
+  | 'openai-responses'
+  | 'anthropic-messages'
+  | 'google-generative-ai';
+export type CustomProviderModel = {
+  id: string;
+  name?: string;
+  reasoning?: boolean;
+  input?: Array<'text' | 'image'>;
+  contextWindow?: number;
+  maxTokens?: number;
+};
+export type CustomProviderInput = {
+  id: string;
+  name: string;
+  baseUrl: string;
+  api: CustomProviderApi;
+  models: CustomProviderModel[];
+};
+export type TextProviderEntry = {
+  id: string;
+  name: string;
+  kind: 'builtin' | 'custom';
+  envVars: string[];
+  oauth: boolean;
+  modelCount: number;
+  keyState: 'stored' | 'environment' | 'none' | 'unavailable';
+  custom?: CustomProviderInput;
+};
+export type TextProviderCatalog = {
+  providers: TextProviderEntry[];
+  encryptedStorage: boolean;
+  error?: string;
+};
 export type MediaSettingsPatch = { defaultProvider: string; defaultModel: string } | { limitCny: number };
 export type MediaSettings = {
   defaultProvider?: string;
@@ -403,6 +436,10 @@ export type MediaSettings = {
 export type PiApi = {
   video: import('./video').VideoApi;
   textKeys(provider?: TextProvider, key?: string | null): Promise<TextKeyState>;
+  textProviders(): Promise<TextProviderCatalog>;
+  syncTokenPlanModels(): Promise<boolean>;
+  saveTextProvider(provider: CustomProviderInput, key?: string | null): Promise<TextProviderCatalog>;
+  deleteTextProvider(id: string): Promise<TextProviderCatalog>;
   mediaSettings(patch?: MediaSettingsPatch): Promise<MediaSettings>;
   mediaKeys(provider?: MediaProvider, key?: string | null): Promise<MediaKeyState>;
   tasks: import('./tasks').TasksApi;
@@ -535,7 +572,7 @@ export type PiApi = {
   /** Run a direct shell command via pi RPC `bash`. */
   runBash(sessionId: string, command: string): Promise<{ output: string; exitCode: number; cancelled?: boolean }>;
 
-  /** List workspace files for @file mention autocomplete. */
+  /** List workspace files for the workbench file search. */
   listWorkspaceFiles(cwd: string): Promise<WorkspaceFileEntry[]>;
 
   /** Inspect git status & unified diff for a workspace. */
@@ -616,6 +653,10 @@ export const CH = {
   previewWorkspaceFile: 'pi:workspace:preview',
   openTerminal: 'pi:workspace:terminal',
   textKeys: 'pi:text:keys',
+  textProviders: 'pi:text:providers',
+  syncTokenPlanModels: 'pi:text:sync-token-plan',
+  textProviderSave: 'pi:text:provider-save',
+  textProviderDelete: 'pi:text:provider-delete',
   mediaSettings: 'pi:media:settings',
   mediaKeys: 'pi:media:keys',
   importMedia: 'pi:media:import',

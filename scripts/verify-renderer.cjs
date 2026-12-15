@@ -150,21 +150,21 @@ async function verify() {
     await click('#st-tab-appearance');
     await until('theme picker', `Boolean(document.querySelector('.st-preset-trigger'))`);
     await click('.st-close');
-    await click('.side-new-chat-btn');
+    await click('.chat-create');
     await openNav('board');
     await until('task board', `document.querySelectorAll('.task-board .task-column').length === 5 &&
       !document.querySelector('.task-tabs') &&
       document.querySelector('.task-board .task-new:not(:disabled)')?.clientWidth > 0 &&
       !document.querySelector('.task-board [role=alert], .task-card')`);
     console.log('  OK  Task board with five empty columns');
-    await click('.side-new-chat-btn');
+    await click('.chat-create');
     await openNav('schedule');
     await until('schedule view', `document.querySelector('.task-board[data-view=schedule]') &&
       !document.querySelector('.task-tabs, .task-column') &&
       document.querySelector('.task-empty .task-button:not(:disabled)')?.clientWidth > 0 &&
       !document.querySelector('.task-board [role=alert]')`);
     console.log('  OK  Scheduled tasks and empty state');
-    await click('.side-new-chat-btn');
+    await click('.chat-create');
     await click('.side-nav-row[data-page=media]');
     await studio('generate', `document.querySelector('#gen-prompt')?.clientHeight > 0 &&
       document.querySelector('#gen-submit')?.clientWidth > 0 &&
@@ -197,7 +197,7 @@ async function verify() {
     await click('[data-step=edit]');
     await until('edit workspace', `document.querySelector('[data-drama=cut]')?.clientWidth > 0`);
     console.log('  OK  Packaged video studio, project storage, shots and timeline');
-    await click('.side-new-chat-btn');
+    await click('.chat-create');
     await until('return home', `Boolean(document.querySelector('.comp-bar .home-scope'))`);
     assert.deepEqual(errors, []);
   } finally {

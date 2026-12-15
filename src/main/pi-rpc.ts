@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { PiEvent } from '../shared/types';
-import { piEnvironment } from './text-credentials';
+import { customProviderExtensionPath, piEnvironment } from './text-credentials';
+import { qwenTokenPlanExtensionPath } from './qwen-token-plan-sync';
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
 const STDERR_LIMIT = 32_768;
@@ -346,7 +347,12 @@ export function getPiVersion(binaryPath = resolvePiBinary()): Promise<string | u
 }
 
 export async function runPiListModels(binaryPath = resolvePiBinary()): Promise<string> {
-  const { stdout } = await runPiCommand(binaryPath, ['--list-models'], os.homedir(), 15_000, piEnvironment());
+  const args = ['--list-models'];
+  const customExtension = customProviderExtensionPath();
+  if (customExtension) args.push('--extension', customExtension);
+  const tokenPlanExtension = qwenTokenPlanExtensionPath();
+  if (tokenPlanExtension) args.push('--extension', tokenPlanExtension);
+  const { stdout } = await runPiCommand(binaryPath, args, os.homedir(), 15_000, piEnvironment());
   return stdout;
 }
 
@@ -414,6 +420,11 @@ export function runPiPrintPrompt(options: PiPrintOptions): Promise<string> {
     '--thinking',
     'off',
   ];
+
+  const customExtension = customProviderExtensionPath();
+  if (customExtension) args.push('--extension', customExtension);
+  const tokenPlanExtension = qwenTokenPlanExtensionPath();
+  if (tokenPlanExtension) args.push('--extension', tokenPlanExtension);
 
   const rawModel = options.model?.trim();
   const rawProvider = options.provider?.trim();
@@ -547,6 +558,10 @@ export class PiRpc {
       ? path.join(process.resourcesPath, 'pi-thinking.cjs')
       : path.join(__dirname, 'pi-thinking.js');
     const args = ['--mode', 'rpc', '--extension', extension];
+    const customExtension = customProviderExtensionPath();
+    if (customExtension) args.push('--extension', customExtension);
+    const tokenPlanExtension = qwenTokenPlanExtensionPath();
+    if (tokenPlanExtension) args.push('--extension', tokenPlanExtension);
     if (this.options.sessionFile) {
       args.push('--session', this.options.sessionFile);
     } else if (this.options.noSession) {

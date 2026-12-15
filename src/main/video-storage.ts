@@ -2,17 +2,20 @@ import { randomUUID } from 'node:crypto';
 import { createReadStream, promises as fs } from 'node:fs';
 import { Readable } from 'node:stream';
 import path from 'node:path';
-import type { Library, VideoFile } from '../shared/video';
+import {
+  MAX_VIDEO_TAKES, resolutions, videoModels,
+  type Ratio, type VideoFile, type VideoLibrary, type VideoProvider, type VideoTake,
+} from '../shared/video';
 
 const mime: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
   mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
-  mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg: 'audio/ogg',
 };
-export function extensions(kind: VideoFile['kind'] | 'all') {
-  return Object.keys(mime).filter(ext => kind === 'all' || mime[ext].startsWith(kind + '/'));
-}
+const imageExtensions = Object.keys(mime).filter(ext => mime[ext].startsWith('image/'));
+const ratios = new Set<Ratio>(['16:9', '9:16', '1:1']);
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const extension = (file: string) => path.extname(file).slice(1).toLowerCase();
+
 export function mediaType(id: string) {
   if (typeof id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.[a-z0-9]+$/i.test(id)) {
     throw Error('无效的素材');
@@ -21,21 +24,102 @@ export function mediaType(id: string) {
   if (!Object.hasOwn(mime, ext)) throw Error('无效的素材');
   return mime[ext];
 }
+
 export function newFile(name: string, ext: string): VideoFile {
-  const id = randomUUID() + '.' + ext;
-  return { id, name, created: Date.now(), kind: mediaType(id).split('/')[0] as VideoFile['kind'] };
+  const normalized = ext.toLowerCase();
+  if (!Object.hasOwn(mime, normalized)) throw Error('不支持的素材格式');
+  const kind = mime[normalized].split('/')[0] as VideoFile['kind'];
+  return { id: randomUUID() + '.' + normalized, name, created: Date.now(), kind };
 }
 
-function readLibrary(json: string): Library {
-  const data: Library = JSON.parse(json);
-  if (!Array.isArray(data?.projects) || !Array.isArray(data.files) ||
-    data.files.some(f => typeof f.name !== 'string' || !mediaType(f.id).startsWith(f.kind + '/')) ||
-    data.projects.some(p => !p.id || typeof p.title !== 'string' || !Array.isArray(p.assets) ||
-      !Array.isArray(p.episodes) || !p.episodes.length || p.episodes.some(e =>
-        !e.id || typeof e.script !== 'string' || !Array.isArray(e.shots) || !Array.isArray(e.history)))) {
-    throw Error('视频项目数据异常');
+export const imageFileExtensions = imageExtensions;
+
+function record(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function text(value: unknown, label: string, max: number, required = true) {
+  if (typeof value !== 'string' || value.length > max || [...value].length > max || (required && !value.trim())) {
+    throw Error(label + '无效');
   }
-  return data;
+  return value;
+}
+
+function media(value: unknown, kind: VideoFile['kind']): VideoFile {
+  if (!record(value) || typeof value.id !== 'string' || typeof value.name !== 'string' ||
+    typeof value.created !== 'number' || !Number.isFinite(value.created) || value.created < 0 ||
+    value.kind !== kind || keyLength(value.name) > 255) {
+    throw Error('视频记录中的素材无效');
+  }
+  if (!mediaType(value.id).startsWith(kind + '/')) throw Error('视频记录中的素材格式不匹配');
+  return value as unknown as VideoFile;
+}
+const keyLength = (value: string) => [...value].length;
+
+function take(value: unknown, providers: Set<string>): VideoTake {
+  if (!record(value)) throw Error('视频记录无效');
+  if (typeof value.id !== 'string' || !uuid.test(value.id)) throw Error('视频记录 ID 无效');
+  const provider = value.provider;
+  if (typeof provider !== 'string' || !providers.has(provider)) throw Error('视频供应商无效');
+  if (typeof value.ratio !== 'string' || !ratios.has(value.ratio as Ratio)) throw Error('视频画幅无效');
+  const resolution = text(value.resolution, '分辨率', 16);
+  if (!resolutions[provider as VideoProvider].includes(resolution)) throw Error('视频分辨率无效');
+  if (!Number.isInteger(value.duration) || (value.duration as number) < 2 || (value.duration as number) > 30) {
+    throw Error('视频时长无效');
+  }
+  if (typeof value.audio !== 'boolean' || typeof value.createdAt !== 'number' ||
+    !Number.isFinite(value.createdAt) || value.createdAt < 0 ||
+    typeof value.elapsedMs !== 'number' || !Number.isFinite(value.elapsedMs) || value.elapsedMs < 0) {
+    throw Error('视频记录无效');
+  }
+  if (value.status !== 'done' && value.status !== 'failed') throw Error('视频状态无效');
+  const title = text(value.title, '标题', 160);
+  const prompt = text(value.prompt, '提示词', 20000);
+  const reference = value.reference === undefined ? undefined : media(value.reference, 'image');
+  if (value.taskId !== undefined) text(value.taskId, '任务 ID', 256);
+  let file: VideoFile | undefined;
+  let error: string | undefined;
+  if (value.status === 'done') {
+    if (value.error !== undefined) throw Error('视频记录无效');
+    file = media(value.file, 'video');
+  } else {
+    if (value.file !== undefined) throw Error('视频记录无效');
+    error = text(value.error, '失败信息', 1000);
+  }
+  return {
+    id: value.id,
+    createdAt: value.createdAt as number,
+    status: value.status,
+    title,
+    prompt,
+    provider: provider as VideoProvider,
+    ratio: value.ratio as Ratio,
+    resolution,
+    duration: value.duration as number,
+    audio: value.audio,
+    elapsedMs: value.elapsedMs,
+    ...(reference ? { reference } : {}),
+    ...(file ? { file } : {}),
+    ...(value.taskId !== undefined ? { taskId: value.taskId as string } : {}),
+    ...(error ? { error } : {}),
+  };
+}
+
+function readLibrary(json: string): VideoLibrary {
+  let data: unknown;
+  try { data = JSON.parse(json); } catch { throw Error('视频记录数据异常'); }
+  if (!record(data) || !Array.isArray(data.takes) || data.takes.length > MAX_VIDEO_TAKES) {
+    throw Error('视频记录数据异常');
+  }
+  const providers = new Set(Object.keys(videoModels));
+  const ids = new Set<string>();
+  const takes = data.takes.map(item => {
+    const value = take(item, providers);
+    if (ids.has(value.id)) throw Error('视频记录 ID 重复');
+    ids.add(value.id);
+    return value;
+  });
+  return { takes };
 }
 
 export class VideoStorage {
@@ -44,18 +128,18 @@ export class VideoStorage {
   private writes = Promise.resolve();
   constructor(root: string) {
     this.folder = path.join(root, 'library');
-    this.index = path.join(root, 'projects.json');
+    this.index = path.join(root, 'studio.json');
   }
   async ready() { await fs.mkdir(this.folder, { recursive: true }); }
-  async load(): Promise<Library> {
+  async load(): Promise<VideoLibrary> {
     await this.writes;
     try { return readLibrary(await fs.readFile(this.index, 'utf8')); }
     catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { projects: [], files: [] };
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { takes: [] };
       throw error;
     }
   }
-  save(data: Library) {
+  save(data: VideoLibrary) {
     const json = JSON.stringify(data);
     readLibrary(json);
     const job = this.writes.then(async () => {
@@ -80,22 +164,20 @@ export class VideoStorage {
     if (!(await fs.lstat(file)).isFile()) throw Error('素材不可用');
     return file;
   }
-  async import(files: string[], kind: VideoFile['kind'] | 'all') {
+  async importImage(source: string) {
     await this.ready();
-    const result: VideoFile[] = [];
+    if (typeof source !== 'string' || !path.isAbsolute(source)) throw Error('请选择本地图片');
+    const ext = extension(source);
+    if (!imageExtensions.includes(ext)) throw Error('首帧仅支持 PNG、JPEG 或 WebP');
+    if (!(await fs.stat(source)).isFile()) throw Error('请选择本地图片');
+    const item = newFile(path.basename(source), ext);
     try {
-      for (const file of files) {
-        const item = newFile(path.basename(file), extension(file));
-        if (kind !== 'all' && kind !== item.kind) throw Error('素材格式不匹配');
-        if (!(await fs.stat(file)).isFile()) throw Error('请选择本地文件');
-        await fs.copyFile(file, this.file(item.id), fs.constants.COPYFILE_EXCL);
-        result.push(item);
-      }
-      return result;
+      await fs.copyFile(source, this.file(item.id), fs.constants.COPYFILE_EXCL);
     } catch (error) {
-      await Promise.allSettled(result.map(f => fs.unlink(this.file(f.id))));
-      throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      throw Error('首帧导入失败，请重试');
     }
+    return item;
   }
   // Media elements request individual ranges when seeking. Never buffer whole clips.
   async response(req: Request): Promise<Response> {

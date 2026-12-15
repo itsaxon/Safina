@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode, DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent } from 'react';
+import type { ReactNode, MouseEvent as ReactMouseEvent } from 'react';
 import {
   CalendarClock,
   Columns3,
@@ -8,20 +8,19 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  ChevronLeft,
+  ChevronRight,
   FileText,
   Globe,
-  GripVertical,
-  LayoutGrid,
-  MessageSquare,
+  Ellipsis,
   Package,
   PanelLeft,
   Presentation,
-  RotateCcw,
+  Plus,
   Search,
   Settings,
   Shapes,
   SlidersHorizontal,
-  SquarePen,
   X,
 } from 'lucide-react';
 import type { GeneratedContentItem, GeneratedContentKind, SessionMeta } from '@shared/types';
@@ -43,6 +42,7 @@ import { basename, formatElapsed, formatSessionTime, modKey, normalizeCwdKey } f
 const fold = (text: string) => text.normalize('NFKC').toLowerCase().replaceAll('\\', '/');
 const resultSelector = '.thread, .proj-row:not([aria-expanded]), .side-show-more';
 type Scope = Exclude<SidebarSectionId, 'nav'> | 'all';
+const SECTION_ORDER: SidebarSectionId[] = ['nav', 'pinned', 'projects', 'sessions'];
 
 export type WorkspaceEntry = {
   key: string;
@@ -120,11 +120,14 @@ type SidebarProps = {
   onTogglePin(entry: PinnedEntry): void;
   onMovePinned(index: number, delta: -1 | 1): void;
   onUpdateSidebarConfig(patch: Partial<SidebarConfig>): void;
-  onResetSidebarConfig(): void;
   onRecentsFilterChange(filter: RecentsFilter): void;
   onNewChatScoped(): void;
   onNewChatInProject(cwd: string): void;
   onToggleRail(): void;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  onBack(): void;
+  onForward(): void;
   onToggleSearch(): void;
   onShowSearch(): void;
   onSearchChange(query: string): void;
@@ -160,11 +163,14 @@ const Sidebar = memo(function Sidebar({
   onTogglePin,
   onMovePinned,
   onUpdateSidebarConfig,
-  onResetSidebarConfig,
   onRecentsFilterChange,
   onNewChatScoped,
   onNewChatInProject,
   onToggleRail,
+  canGoBack,
+  canGoForward,
+  onBack,
+  onForward,
   onToggleSearch,
   onShowSearch,
   onSearchChange,
@@ -181,7 +187,6 @@ const Sidebar = memo(function Sidebar({
   useEffect(() => { if (!visible) setCustomizeOpen(false); }, [visible]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
-  const [dragSectionId, setDragSectionId] = useState<SidebarSectionId | null>(null);
 
   const [scope, setScope] = useState<Scope>('all');
   const scrollRef = useRef<HTMLElement>(null);
@@ -191,7 +196,7 @@ const Sidebar = memo(function Sidebar({
 
   const query = searchQuery.trim();
   const scopeAvailable = (id: Scope) => id === 'all' ||
-    (sidebarConfig.visibleSections[id] && (id !== 'pinned' || pinnedEntries.length > 0));
+    (id !== 'pinned' || pinnedEntries.length > 0);
   const searchScope = query && scopeAvailable(scope) ? scope : 'all';
   const zh = dict === MESSAGES.zh;
   const searchTerms = useMemo(() => query ? [...new Set(fold(query).split(/\s+/))] : [], [query]);
@@ -362,7 +367,7 @@ const Sidebar = memo(function Sidebar({
       }
       const ts = s.lastActiveAt ?? s.createdAt;
       if (ts > g.latestTs) g.latestTs = ts;
-      if (pinnedKeySet.has(`session:${s.id}`) && sidebarConfig.visibleSections.pinned) continue;
+      if (pinnedKeySet.has(`session:${s.id}`)) continue;
       g.items.push({
         kind: 'session',
         key: `session:${s.id}`,
@@ -384,7 +389,7 @@ const Sidebar = memo(function Sidebar({
         const cwd = sessionMap.get(g.sessionId)?.cwd || g.cwd;
         if (!isProjectCwd(cwd)) continue;
         if (!matchesQuery(g.title, cwd)) continue;
-        if (pinnedKeySet.has(`generated:${g.id}`) && sidebarConfig.visibleSections.pinned) continue;
+        if (pinnedKeySet.has(`generated:${g.id}`)) continue;
         const key = normalizeCwdKey(cwd);
         let group = groups.get(key);
         if (!group) {
@@ -423,7 +428,6 @@ const Sidebar = memo(function Sidebar({
     homeDirKey,
     hiddenSet,
     pinnedKeySet,
-    sidebarConfig.visibleSections.pinned,
     sidebarConfig.includeGeneratedInRecents,
     searchQuery,
   ]);
@@ -438,8 +442,8 @@ const Sidebar = memo(function Sidebar({
 
     if (includeSessions) {
       for (const s of sessions) {
-        if (isProjectCwd(s.cwd) && sidebarConfig.visibleSections.projects) continue;
-        if (pinnedKeySet.has(`session:${s.id}`) && sidebarConfig.visibleSections.pinned) continue;
+        if (isProjectCwd(s.cwd)) continue;
+        if (pinnedKeySet.has(`session:${s.id}`)) continue;
         if (!matchesQuery(s.name, s.cwd, s)) continue;
         list.push({
           kind: 'session',
@@ -455,10 +459,9 @@ const Sidebar = memo(function Sidebar({
 
     if (includeGenerated) {
       for (const g of generatedItems) {
-        if (pinnedKeySet.has(`generated:${g.id}`) && sidebarConfig.visibleSections.pinned) continue;
+        if (pinnedKeySet.has(`generated:${g.id}`)) continue;
         const cwd = sessionMap.get(g.sessionId)?.cwd || g.cwd;
-        if (isProjectCwd(cwd) && sidebarConfig.visibleSections.projects
-          && sidebarConfig.includeGeneratedInRecents) continue;
+        if (isProjectCwd(cwd) && sidebarConfig.includeGeneratedInRecents) continue;
         if (!matchesQuery(g.title, cwd)) continue;
         list.push({
           kind: 'generated',
@@ -480,8 +483,6 @@ const Sidebar = memo(function Sidebar({
     homeDirKey,
     recentsFilter,
     sidebarConfig.includeGeneratedInRecents,
-    sidebarConfig.visibleSections.pinned,
-    sidebarConfig.visibleSections.projects,
     pinnedKeySet,
     hiddenSet,
     searchQuery,
@@ -505,28 +506,6 @@ const Sidebar = memo(function Sidebar({
     if (trimmed) onRenameSession(targetId, trimmed);
   };
 
-  const moveSection = (id: SidebarSectionId, delta: -1 | 1) => {
-    const order = [...sidebarConfig.sectionOrder];
-    const idx = order.indexOf(id);
-    const target = idx + delta;
-    if (idx < 0 || target < 0 || target >= order.length) return;
-    const [item] = order.splice(idx, 1);
-    order.splice(target, 0, item);
-    onUpdateSidebarConfig({ sectionOrder: order });
-  };
-
-  const dropSectionOn = (targetId: SidebarSectionId) => {
-    if (!dragSectionId || dragSectionId === targetId) return;
-    const order = [...sidebarConfig.sectionOrder];
-    const from = order.indexOf(dragSectionId);
-    const to = order.indexOf(targetId);
-    if (from < 0 || to < 0) return;
-    const [moved] = order.splice(from, 1);
-    order.splice(to, 0, moved);
-    onUpdateSidebarConfig({ sectionOrder: order });
-    setDragSectionId(null);
-  };
-
   const moveNavItem = (id: SidebarNavItemId, delta: -1 | 1) => {
     const order = [...sidebarConfig.navOrder];
     const idx = order.indexOf(id);
@@ -537,10 +516,8 @@ const Sidebar = memo(function Sidebar({
     onUpdateSidebarConfig({ navOrder: order });
   };
 
-  const sectionLabel = (id: SidebarSectionId): string => {
+  const sectionLabel = (id: Exclude<SidebarSectionId, 'nav'>): string => {
     switch (id) {
-      case 'nav':
-        return dict.sidebarNavItemsLabel;
       case 'pinned':
         return dict.sectionPinned;
       case 'projects':
@@ -570,7 +547,7 @@ const Sidebar = memo(function Sidebar({
       case 'more':
         return {
           label: dict.navMore,
-          icon: <LayoutGrid size={16} />,
+          icon: <Ellipsis size={16} />,
           active: moreExpanded,
           onClick: () => setMoreExpanded(value => !value),
         };
@@ -584,7 +561,7 @@ const Sidebar = memo(function Sidebar({
   ) => {
     const isPinned = pinnedKeySet.has(entry.key);
     const context = !movement && isProjectCwd(entry.cwd) ? basename(entry.cwd) : '';
-    const stamp = sidebarConfig.showItemBadges && !query
+    const stamp = !query
       ? formatSessionTime(entry.timestamp, dict)
       : '';
     const meta = context || stamp;
@@ -681,13 +658,9 @@ const Sidebar = memo(function Sidebar({
                 : session.name
           }
         >
-          {isPinned ? (
+          {isPinned && hasGenerated && primaryArtifactKind ? (
             <span className="thread-lead-ico" aria-hidden="true">
-              {hasGenerated && primaryArtifactKind ? (
-                <ContentKindIcon kind={primaryArtifactKind} size={13} />
-              ) : (
-                <MessageSquare size={13} />
-              )}
+              <ContentKindIcon kind={primaryArtifactKind} size={13} />
             </span>
           ) : null}
           {isRun ? <span className="thread-run-dot" aria-hidden="true" /> : null}
@@ -698,7 +671,7 @@ const Sidebar = memo(function Sidebar({
             <ElapsedTimer startedAt={startedAt} />
           ) : isErr ? (
             <span className="thread-meta err">{dict.statusError}</span>
-          ) : sidebarConfig.showItemBadges && !isPinned && hasGenerated && primaryArtifactKind ? (
+          ) : !isPinned && hasGenerated && primaryArtifactKind ? (
             <span className="thread-kind-badge" aria-hidden="true">
               <ContentKindIcon kind={primaryArtifactKind} size={12.5} />
             </span>
@@ -737,7 +710,7 @@ const Sidebar = memo(function Sidebar({
           </span>
         ) : null}
         <span className="thread-title">{highlight(art.title)}</span>
-        {sidebarConfig.showItemBadges && !isPinned ? (
+        {!isPinned ? (
           <span className="thread-kind-badge" title={kindLabel} aria-hidden="true">
             <ContentKindIcon kind={art.kind} size={12.5} />
           </span>
@@ -747,10 +720,9 @@ const Sidebar = memo(function Sidebar({
   };
 
   const counts = {
-    pinned: sidebarConfig.visibleSections.pinned ? resolvedPinned.length : 0,
-    projects: sidebarConfig.visibleSections.projects
-      ? projectGroups.reduce((sum, group) => sum + Math.max(group.items.length, 1), 0) : 0,
-    sessions: sidebarConfig.visibleSections.sessions ? standaloneFeed.length : 0,
+    pinned: resolvedPinned.length,
+    projects: projectGroups.reduce((sum, group) => sum + Math.max(group.items.length, 1), 0),
+    sessions: standaloneFeed.length,
   };
   const total = counts.pinned + counts.projects + counts.sessions;
   const resultCount = searchScope === 'all' ? total : counts[searchScope];
@@ -760,7 +732,7 @@ const Sidebar = memo(function Sidebar({
 
   return (
     <div className="side-wrap" style={{ width }}>
-      <aside className={`side density-${sidebarConfig.density}`} aria-label={dict.sidebarLabel}>
+      <aside className="side density-comfortable" aria-label={dict.sidebarLabel}>
         <div className="side-top-bar">
           <button
             type="button"
@@ -772,16 +744,33 @@ const Sidebar = memo(function Sidebar({
             <PanelLeft size={17} />
           </button>
           <div className="side-head-tools" ref={customizeRef}>
-            {!sidebarConfig.showFooter ? (
-              <button className="icon-btn sm" type="button" onClick={onOpenSettings}
-                title={dict.settings} aria-label={dict.settings}><Settings size={16} /></button>
-            ) : null}
-            {!sidebarConfig.visibleSections.nav || !sidebarConfig.visibleNavItems.more ? (
-              <button ref={customizeButton} className="icon-btn sm rail-customize-btn" type="button" onClick={() => setCustomizeOpen((v) => !v)}
+            {!sidebarConfig.visibleNavItems.more ? (
+              <button ref={customizeButton} className="icon-btn sm rail-customize-btn" type="button"
+                onClick={() => setCustomizeOpen((v) => !v)}
                 title={dict.customizeSidebar} aria-label={dict.customizeSidebar}>
                 <SlidersHorizontal size={16} />
               </button>
             ) : null}
+            <button
+              type="button"
+              className="icon-btn sm side-back-btn"
+              disabled={!canGoBack}
+              onClick={onBack}
+              title={dict.back}
+              aria-label={dict.back}
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn sm side-forward-btn"
+              disabled={!canGoForward}
+              onClick={onForward}
+              title={dict.forward}
+              aria-label={dict.forward}
+            >
+              <ChevronRight size={17} />
+            </button>
             <button
               type="button"
               className={`icon-btn sm side-search-btn${searchOpen ? ' active' : ''}`}
@@ -792,74 +781,10 @@ const Sidebar = memo(function Sidebar({
             >
               <Search size={17} />
             </button>
-            <button
-              type="button"
-              className="icon-btn sm side-new-chat-btn"
-              onClick={() => {
-                setCustomizeOpen(false);
-                newScopedChat();
-              }}
-              title={`${dict.newSession} (${modKey('N')})`}
-              aria-label={dict.newSession}
-            >
-              <SquarePen size={17} />
-            </button>
 
             {customizeOpen ? (
               <div className="side-custom-pop" role="dialog" aria-label={dict.customizeSidebar}>
                 <div className="side-custom-body is-scroll">
-                  <div className="sc-label">{dict.sidebarSectionsLabel}</div>
-                  <div className="sc-list">
-                    {sidebarConfig.sectionOrder.map((secId, idx) => (
-                      <div
-                        key={secId}
-                        className={`sc-order-row${dragSectionId === secId ? ' is-dragging' : ''}`}
-                        draggable
-                        onDragStart={() => setDragSectionId(secId)}
-                        onDragOver={(e: ReactDragEvent) => e.preventDefault()}
-                        onDrop={() => dropSectionOn(secId)}
-                        onDragEnd={() => setDragSectionId(null)}
-                      >
-                        <GripVertical size={12} className="sc-grip" />
-                        <label className="sc-check-label">
-                          <input
-                            type="checkbox"
-                            checked={sidebarConfig.visibleSections[secId]}
-                            onChange={(e) =>
-                              onUpdateSidebarConfig({
-                                visibleSections: {
-                                  ...sidebarConfig.visibleSections,
-                                  [secId]: e.target.checked,
-                                },
-                              })
-                            }
-                          />
-                          <span>{sectionLabel(secId)}</span>
-                        </label>
-                        <div className="sc-arrows">
-                          <button
-                            type="button"
-                            className="icon-btn xs"
-                            disabled={idx === 0}
-                            onClick={() => moveSection(secId, -1)}
-                            aria-label={dict.moveUp}
-                          >
-                            <ArrowUp size={11} />
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn xs"
-                            disabled={idx === sidebarConfig.sectionOrder.length - 1}
-                            onClick={() => moveSection(secId, 1)}
-                            aria-label={dict.moveDown}
-                          >
-                            <ArrowDown size={11} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
                   <div className="sc-label">{dict.sidebarNavItemsLabel}</div>
                   <div className="sc-list">
                     {sidebarConfig.navOrder.map((navId, idx) => {
@@ -905,81 +830,6 @@ const Sidebar = memo(function Sidebar({
                       );
                     })}
                   </div>
-
-                  <div className="sc-label">{dict.sidebarRecentsLimitLabel}</div>
-                  <div className="sc-seg">
-                    {([6, 10, 15, 50] as const).map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        className={`sc-seg-btn${sidebarConfig.recentsLimit === n ? ' active' : ''}`}
-                        onClick={() => onUpdateSidebarConfig({ recentsLimit: n })}
-                      >
-                        {n === 50 ? dict.filterAll : n}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="sc-label">{dict.sidebarDensityLabel}</div>
-                  <div className="sc-seg">
-                    <button
-                      type="button"
-                      className={`sc-seg-btn${sidebarConfig.density === 'compact' ? ' active' : ''}`}
-                      onClick={() => onUpdateSidebarConfig({ density: 'compact' })}
-                    >
-                      {dict.densityCompact}
-                    </button>
-                    <button
-                      type="button"
-                      className={`sc-seg-btn${sidebarConfig.density === 'comfortable' ? ' active' : ''}`}
-                      onClick={() => onUpdateSidebarConfig({ density: 'comfortable' })}
-                    >
-                      {dict.densityComfortable}
-                    </button>
-                  </div>
-
-                  <label className="sc-toggle-row">
-                    <span>{dict.includeGeneratedLabel}</span>
-                    <input
-                      type="checkbox"
-                      className="switch-input sm"
-                      checked={sidebarConfig.includeGeneratedInRecents}
-                      onChange={(e) =>
-                        onUpdateSidebarConfig({ includeGeneratedInRecents: e.target.checked })
-                      }
-                    />
-                  </label>
-
-                  <label className="sc-toggle-row">
-                    <span>{dict.sidebarShowBadgesLabel}</span>
-                    <input
-                      type="checkbox"
-                      className="switch-input sm"
-                      checked={sidebarConfig.showItemBadges}
-                      onChange={(e) =>
-                        onUpdateSidebarConfig({ showItemBadges: e.target.checked })
-                      }
-                    />
-                  </label>
-
-                  <label className="sc-toggle-row">
-                    <span>{dict.sidebarShowFooterLabel}</span>
-                    <input
-                      type="checkbox"
-                      className="switch-input sm"
-                      checked={sidebarConfig.showFooter}
-                      onChange={(e) => onUpdateSidebarConfig({ showFooter: e.target.checked })}
-                    />
-                  </label>
-
-                  <button
-                    type="button"
-                    className="sc-reset-btn"
-                    onClick={onResetSidebarConfig}
-                  >
-                    <RotateCcw size={11.5} />
-                    <span>{dict.sidebarResetDefault}</span>
-                  </button>
                 </div>
               </div>
             ) : null}
@@ -1042,6 +892,16 @@ const Sidebar = memo(function Sidebar({
           </div>
         ) : null}
 
+        <button
+          type="button"
+          className="side-new-chat"
+          onClick={() => { setCustomizeOpen(false); newScopedChat(); }}
+          title={`${dict.newChatButton} (${modKey('N')})`}
+        >
+          <Plus size={17} />
+          <span>{dict.newChatButton}</span>
+        </button>
+
         {/* Keep section actions available even when a list is empty. */}
         <nav className="side-scroll" aria-label={dict.sidebarNavLabel} ref={scrollRef}
           onKeyDown={event => {
@@ -1058,8 +918,8 @@ const Sidebar = memo(function Sidebar({
               (results[next] || searchInputRef.current)?.focus();
             }
           }}>
-          {sidebarConfig.sectionOrder.map((secId) => {
-            if (!sidebarConfig.visibleSections[secId] || (query && secId === 'nav') ||
+          {SECTION_ORDER.map((secId) => {
+            if ((query && secId === 'nav') ||
                 (searchScope !== 'all' && secId !== searchScope)) return null;
 
             if (secId === 'nav') {
@@ -1129,7 +989,7 @@ const Sidebar = memo(function Sidebar({
 
             return (
               <SidebarChats key="sessions" dict={dict} items={standaloneFeed}
-                visible={visible} query={query} limit={sidebarConfig.recentsLimit}
+                visible={visible} query={query} limit={10}
                 current={activeContentId ? 'generated:' + activeContentId : activeId ? 'session:' + activeId : null}
                 showGenerated={sidebarConfig.includeGeneratedInRecents}
                 onToggleGenerated={() => {
@@ -1146,40 +1006,38 @@ const Sidebar = memo(function Sidebar({
           ) : null}
         </nav>
 
-        {moreExpanded && (
-          <SidebarMenu anchor={moreButton} label={dict.navMore} placement="right"
-            onClose={() => setMoreExpanded(false)}
-            items={[
-              ...(['board', 'schedule', 'media', 'video'] as const)
-                .filter(id => !sidebarConfig.visibleNavItems[id])
-                .map(id => {
-                  const { icon, label, onClick } = navItemMeta(id);
-                  return { id, icon, label, onSelect: onClick };
-                }),
-              ...(!sidebarConfig.visibleNavItems.packages
-                ? [{ id: 'packages', icon: <Package size={16} />, label: dict.packages, onSelect: onOpenPackages }]
-                : []),
-              { id: 'customize', divider: true, icon: <SlidersHorizontal size={16} />,
-                label: dict.customizeSidebar,
-                onSelect: () => setCustomizeOpen(true) },
-            ]}
-          />
-        )}
+        {moreExpanded && (() => {
+          const hidden = sidebarConfig.navOrder
+            .filter(id => id !== 'more' && !sidebarConfig.visibleNavItems[id])
+            .map(id => {
+              const { icon, label, onClick } = navItemMeta(id);
+              return { id, icon, label, onSelect: onClick };
+            });
+          return (
+            <SidebarMenu anchor={moreButton} label={dict.navMore} placement="right"
+              onClose={() => setMoreExpanded(false)}
+              items={[
+                ...hidden,
+                { id: 'customize', divider: hidden.length > 0, icon: <SlidersHorizontal size={16} />,
+                  label: dict.customizeSidebar,
+                  onSelect: () => setCustomizeOpen(true) },
+              ]}
+            />
+          );
+        })()}
         {/* Minimal Footer: Settings Only on Far Left */}
-        {sidebarConfig.showFooter ? (
-          <div className="side-foot">
-            <button
-              type="button"
-              className="side-foot-settings"
-              onClick={onOpenSettings}
-              title={dict.settings}
-              aria-label={dict.settings}
-            >
-              <Settings size={16} />
-              <span>{dict.settings}</span>
-            </button>
-          </div>
-        ) : null}
+        <div className="side-foot">
+          <button
+            type="button"
+            className="side-foot-settings"
+            onClick={onOpenSettings}
+            title={dict.settings}
+            aria-label={dict.settings}
+          >
+            <Settings size={16} />
+            <span>{dict.settings}</span>
+          </button>
+        </div>
       </aside>
       <div
         className="side-resizer"

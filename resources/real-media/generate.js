@@ -21,9 +21,6 @@
   // Mirrors server LIMITS.maxConcurrentJobs; the status bar shows n/6.
   const MAX_ACTIVE_JOBS = 6;
   const MAX_PROMPT = 8000;
-  const MAX_REF_IMAGES = 4;
-  const MAX_REF_BYTES = 8 * 1024 * 1024;
-  const MAX_REF_EDGE = 2048;
   // Contact-sheet cells can reach ~220 CSS px and are viewed at dpr 2, so a
   // 360px thumb was being upscaled. 1280px covers the cell at any dpr.
   const THUMB_MAX_EDGE = 1280;
@@ -73,6 +70,7 @@
     filmEmpty: 'gen-film-empty',
     batch: 'gen-batch',
     actions: 'gen-actions',
+    meta: 'gen-meta',
     barModel: 'gen-bar-model',
     barRatio: 'gen-bar-ratio',
     barSize: 'gen-bar-size',
@@ -91,10 +89,6 @@
     prompt: 'gen-prompt',
     promptCount: 'gen-prompt-count',
     optimize: 'gen-optimize',
-    refDock: 'gen-ref-dock',
-    refList: 'gen-ref-list',
-    refClear: 'gen-ref-clear',
-    refInput: 'gen-ref-input',
     negativeCard: 'gen-negative-card',
     negativeWrap: 'gen-negative-wrap',
     negative: 'gen-negative',
@@ -122,7 +116,6 @@
     lbDownload: 'gen-lb-download',
     lbCopy: 'gen-lb-copy',
     lbFill: 'gen-lb-fill',
-    lbUseRef: 'gen-lb-use-ref',
     lbAgain: 'gen-lb-again',
     lbPrev: 'gen-lb-prev',
     lbNext: 'gen-lb-next',
@@ -438,11 +431,9 @@
     const thumbUrls = new Map();
     const prefs = readPrefs();
     let historyReady;
-    let refEpoch = 0;
     let mounted = true;
     let failureSeq = 0;
     let jobSeq = 0;
-    let refSeq = 0;
     let promptWarnAt = 0;
     const canvasCells = new Map();
     const thumbUpgrades = new Set();
@@ -463,8 +454,6 @@
       zoom: 1,
       zoomKey: null,
       jobs: [],
-      refImages: [],
-      refPending: 0,
       batchId: null,
       results: [],
       failures: [],
@@ -568,7 +557,6 @@
         || !model
         || !state.width
         || !state.height
-        || !!state.refPending
         || atCapacity();
       els.submit.setAttribute('aria-busy', String(activeCount() > 0));
       els.submit.dataset.atCapacity = String(atCapacity());
@@ -624,182 +612,10 @@
     }
 
     function onPromptPaste(event) {
-      const items = event.clipboardData && event.clipboardData.items
-        ? Array.from(event.clipboardData.items)
-        : [];
-      const imageFiles = items
-        .filter((item) => item && item.kind === 'file' && String(item.type || '').startsWith('image/'))
-        .map((item) => item.getAsFile())
-        .filter(Boolean);
-      if (imageFiles.length) {
-        event.preventDefault();
-        void addReferenceFiles(imageFiles);
-        return;
-      }
       const data = event.clipboardData ? event.clipboardData.getData('text') : '';
       if (data && inputLengthAfter(data, event) > MAX_PROMPT) {
         event.preventDefault();
         warnPromptLimit();
-      }
-    }
-
-    function readBlobAsDataUrl(blob) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('read failed'));
-        reader.readAsDataURL(blob);
-      });
-    }
-
-    async function encodeReferenceBlob(blob) {
-      if (!blob || !blob.size) return null;
-      const mime = String(blob.type || '').toLowerCase();
-      const nativeOk = (mime === 'image/png' || mime === 'image/jpeg' || mime === 'image/webp')
-        && blob.size <= MAX_REF_BYTES;
-      if (nativeOk) {
-        const dataUrl = await readBlobAsDataUrl(blob);
-        if (dataUrl.startsWith('data:image/')) return dataUrl;
-      }
-      if (!('createImageBitmap' in window)) {
-        const dataUrl = await readBlobAsDataUrl(blob);
-        return dataUrl.startsWith('data:image/') ? dataUrl : null;
-      }
-      const bitmap = await createImageBitmap(blob);
-      try {
-        const scale = Math.min(1, MAX_REF_EDGE / Math.max(bitmap.width, bitmap.height));
-        const width = Math.max(1, Math.round(bitmap.width * scale));
-        const height = Math.max(1, Math.round(bitmap.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return null;
-        if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(bitmap, 0, 0, width, height);
-        return canvas.toDataURL('image/jpeg', 0.92);
-      } finally {
-        if (bitmap.close) bitmap.close();
-      }
-    }
-
-    function renderRefStrip() {
-      const items = state.refImages;
-      if (els.refClear) els.refClear.hidden = !items.length;
-      if (els.refDock) els.refDock.hidden = !items.length;
-      if (!els.refList) return;
-      els.refList.dataset.refCount = String(items.length);
-      els.refList.textContent = '';
-      if (!items.length) return;
-      items.forEach((item, index) => {
-        const box = document.createElement('div');
-        box.className = 'gen-refthumb';
-        const img = document.createElement('img');
-        img.src = item.dataUrl;
-        img.alt = item.name || `${tx('genRefImage')} ${index + 1}`;
-        img.draggable = false;
-        const tag = document.createElement('span');
-        tag.className = 'gen-refthumb__tag mono';
-        tag.textContent = `R${index + 1}`;
-        const rm = document.createElement('button');
-        rm.type = 'button';
-        rm.className = 'gen-refthumb__rm';
-        rm.dataset.refRemove = String(item.id);
-        rm.setAttribute('aria-label', tx('genRefRemove'));
-        rm.textContent = '×';
-        box.append(img, tag, rm);
-        els.refList.appendChild(box);
-      });
-      if (items.length < MAX_REF_IMAGES) {
-        const addBtn = document.createElement('button');
-        addBtn.type = 'button';
-        addBtn.className = 'gen-refslot gen-refslot--more';
-        addBtn.dataset.refAddMore = '1';
-        addBtn.setAttribute('aria-label', tx('genRefAdd'));
-        const plus = document.createElement('span');
-        plus.className = 'gen-refslot__plus mono';
-        plus.textContent = '+';
-        const count = document.createElement('span');
-        count.className = 'gen-refslot__lbl mono';
-        count.textContent = `${items.length}/${MAX_REF_IMAGES}`;
-        addBtn.append(plus, count);
-        els.refList.appendChild(addBtn);
-      }
-    }
-
-    async function addReferenceFiles(fileList) {
-      const files = Array.from(fileList || []).filter((file) => file && String(file.type || '').startsWith('image/'));
-      if (!files.length) return;
-      const epoch = refEpoch;
-      state.refPending++;
-      updateSubmit();
-      let hitLimit = false;
-      for (const file of files) {
-        if (state.refImages.length >= MAX_REF_IMAGES) {
-          hitLimit = true;
-          break;
-        }
-        try {
-          const dataUrl = await encodeReferenceBlob(file);
-          if (!mounted || epoch !== refEpoch) break;
-          if (!dataUrl) continue;
-          if (state.refImages.length >= MAX_REF_IMAGES) {
-            hitLimit = true;
-            break;
-          }
-          state.refImages.push({
-            id: ++refSeq,
-            dataUrl,
-            name: String(file.name || ''),
-          });
-        } catch (_) {
-          toast(errText('BAD_REQUEST'), true);
-        }
-      }
-      if (!mounted) return;
-      state.refPending--;
-      updateSubmit();
-      if (hitLimit) toast(tx('genRefMax'), true);
-      renderRefStrip();
-    }
-
-    async function useItemAsReference(item) {
-      if (!item) return;
-      if (state.refImages.length >= MAX_REF_IMAGES) {
-        toast(tx('genRefMax'), true);
-        return;
-      }
-      const src = String(item.url || item.thumbSrc || '');
-      if (!src) return;
-      const epoch = refEpoch;
-      state.refPending++;
-      updateSubmit();
-      try {
-        let res = await fetch(src, { cache: 'no-store' });
-        if (!res.ok && item.thumbSrc && src !== item.thumbSrc) {
-          res = await fetch(item.thumbSrc, { cache: 'no-store' });
-        }
-        if (!res.ok) throw new Error('fetch failed');
-        const blob = await res.blob();
-        const dataUrl = await encodeReferenceBlob(blob);
-        if (!mounted || epoch !== refEpoch) return;
-        if (!dataUrl) throw new Error('encode failed');
-        if (state.refImages.length >= MAX_REF_IMAGES) {
-          toast(tx('genRefMax'), true);
-          return;
-        }
-        state.refImages.push({
-          id: ++refSeq,
-          dataUrl,
-          name: String(item.modelLabel || 'ref'),
-        });
-        renderRefStrip();
-        closeLightbox();
-      } catch (_) {
-        toast(errText('PROVIDER_ERROR'), true);
-      } finally {
-        state.refPending--;
-        if (mounted) updateSubmit();
       }
     }
 
@@ -1052,6 +868,7 @@
     }
 
     function updateMetaBar() {
+      if (els.meta) els.meta.hidden = filmItems().length === 0;
       const item = !state.jobs.length && !state.failures.length ? selectedItem() : null;
       if (item) {
         setText(els.barModel, item.modelLabel || modelText(currentModel()) || '—');
@@ -1950,7 +1767,6 @@
           image.hidden = true;
           image.parentElement.dataset.unavailable = tx('genUnavailable');
           els.lbDownload.disabled = true;
-          els.lbUseRef.disabled = true;
         };
         image.src = item.url || thumb;
         image.alt = String(itemPrompt(item) || tx('genImageAlt')).slice(0, 180);
@@ -1967,10 +1783,7 @@
       if (els.lbDelete) {
         els.lbDelete.disabled = !item;
       }
-      if (els.lbUseRef) {
-        els.lbUseRef.disabled = !(item && (item.url || item.thumbSrc));
-      }
-      setText(els.lbAgain, tx(needsReferenceReview(item) ? 'genRefReview' : 'genAgain'));
+      setText(els.lbAgain, tx('genAgain'));
       updateLightboxSync(item);
     }
 
@@ -2129,7 +1942,6 @@
         return;
       }
       renderSheet();
-      renderRefStrip();
     }
 
     function addFailure(source, err) {
@@ -2148,7 +1960,6 @@
       state.failures = state.failures.slice(0, MAX_FAILURES);
       toast(errText(code), true);
       renderSheet();
-      renderRefStrip();
     }
 
     function failJob(job, err) {
@@ -2162,7 +1973,6 @@
           selectStoredBatch();
         }
         renderSheet();
-        renderRefStrip();
         toast(I18N.lang === 'zh' ? '已取消生成。' : 'Generation canceled.');
         return;
       }
@@ -2281,22 +2091,11 @@
       };
       if (payload.negative) clean.negative = payload.negative;
       if (payload.quality) clean.quality = String(payload.quality);
-      if (Array.isArray(payload.images) && payload.images.length) {
-        const refs = payload.images
-          .filter((item) => typeof item === 'string' && item.startsWith('data:image/'))
-          .slice(0, MAX_REF_IMAGES);
-        if (refs.length) clean.images = refs;
-      }
       return clean;
     }
 
     async function launch(payload, ratio, tier, retry) {
       if (!mounted || !payload) return;
-      if (payload.hadReferences && !payload.images?.length) {
-        prefill({ ...payload, model: payload.modelId });
-        toast(tx('genRefMissing'), true);
-        return;
-      }
       const provider = state.providers.find((p) => p.id === payload.providerId);
       if (provider && !provider.keyPresent) {
         parent.postMessage({ type: 'studio:settings', provider: provider.id }, '*');
@@ -2372,18 +2171,11 @@
       if (Array.isArray(model.qualities) && model.qualities.length && state.quality) {
         payload.quality = state.quality;
       }
-      if (state.refImages.length) {
-        payload.images = state.refImages.map((item) => item.dataUrl);
-      }
       return payload;
     }
 
     function submit() {
       if (!mounted || state.providersLoading) return;
-      if (state.refPending) {
-        toast(tx('genRefProcessing'));
-        return;
-      }
       if (!els.prompt) return;
       if (!els.prompt.value.trim()) {
         els.prompt.focus();
@@ -2405,20 +2197,13 @@
       void launch(payload, state.ratio, state.tier);
     }
 
-    function needsReferenceReview(item) {
-      return !item.payload?.images?.length && item.hadReferences !== false;
-    }
-
     function againFromItem(item) {
       const payload = payloadFromItem(item);
       if (!payload) return;
       payload.count = 1;
-      if (needsReferenceReview(item) || promptTooLong(payload.prompt)) {
+      if (promptTooLong(payload.prompt)) {
         closeLightbox();
         fillItem({ ...item, count: 1 });
-        if (needsReferenceReview(item)) {
-          toast(tx(item.hadReferences ? 'genRefMissing' : 'genRefUnknown'), true);
-        }
         return;
       }
       if (atCapacity()) {
@@ -2490,7 +2275,6 @@
       state.batchId = saved.batchId || crypto.randomUUID();
       persistJobs();
       renderSheet();
-      renderRefStrip();
       startTick();
       state.jobs.forEach((job) => {
         job.timer = setTimeout(() => pollJob(job), 0);
@@ -2825,9 +2609,6 @@
       if (els.negative) els.negative.value = '';
       state.prefill = null;
       if (!state.jobs.length) replaceBatch(null);
-      refEpoch++;
-      state.refImages = [];
-      renderRefStrip();
       closeLightbox();
       setAdvanced(false);
       renderSheet();
@@ -2913,9 +2694,6 @@
         const item = selectedItem();
         if (!item) return;
         switch (btn.dataset.canvasAct) {
-          case 'ref':
-            void useItemAsReference(item);
-            break;
           case 'variant':
             againFromItem(item);
             break;
@@ -2980,58 +2758,6 @@
       on(document, 'scroll', closeCtxMenu, true);
       on(window, 'resize', closeCtxMenu);
       on(document, 'keydown', event => { if (event.key === 'Escape') closeCtxMenu(); });
-      on(els.refInput, 'change', () => {
-        if (els.refInput && els.refInput.files && els.refInput.files.length) {
-          void addReferenceFiles(els.refInput.files);
-        }
-        if (els.refInput) els.refInput.value = '';
-      });
-      on(els.refClear, 'click', () => {
-        if (!state.refImages.length) return;
-        refEpoch++;
-        state.refImages = [];
-        renderRefStrip();
-      });
-      on(els.refList, 'click', (event) => {
-        const rm = event.target.closest && event.target.closest('[data-ref-remove]');
-        if (rm) {
-          const id = Number(rm.dataset.refRemove);
-          state.refImages = state.refImages.filter((item) => item.id !== id);
-          renderRefStrip();
-          return;
-        }
-        const addMore = event.target.closest && event.target.closest('[data-ref-add-more]');
-        if (addMore) {
-          if (state.refImages.length >= MAX_REF_IMAGES) {
-            toast(tx('genRefMax'), true);
-            return;
-          }
-          if (els.refInput) els.refInput.click();
-        }
-      });
-      const content = $('.content', root);
-      function dragOver(active) {
-        for (const el of [content, els.composer]) {
-          if (active) el.dataset.dragOver = 'true';
-          else delete el.dataset.dragOver;
-        }
-      }
-      on(content, 'dragover', event => {
-        if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return;
-        event.preventDefault();
-        dragOver(true);
-      });
-      on(content, 'dragleave', event => {
-        if (!(event.relatedTarget instanceof Node) || !content.contains(event.relatedTarget)) dragOver(false);
-      });
-      on(content, 'drop', event => {
-        dragOver(false);
-        const files = Array.from(event.dataTransfer?.files || []);
-        if (!files.length) return;
-        event.preventDefault();
-        const images = files.filter(file => String(file.type || '').startsWith('image/'));
-        if (images.length) void addReferenceFiles(images);
-      });
       on(els.advancedToggle, 'click', (event) => {
         if (els.advancedToggle && els.advancedToggle.tagName === 'DETAILS') return;
         event.preventDefault();
@@ -3160,7 +2886,6 @@
         closeLightbox();
         fillItem(item);
       });
-      on(els.lbUseRef, 'click', () => void useItemAsReference(lightboxCurrent()));
       on(els.lbAgain, 'click', () => againFromItem(lightboxCurrent()));
       on(els.lbSync, 'click', () => void syncItem(lightboxCurrent()));
       on(els.lbDelete, 'click', (event) => {
@@ -3241,7 +2966,6 @@
       on(document, 'realmedia:lang', () => {
         if (!mounted) return;
         syncModel();
-        renderRefStrip();
         renderSheet();
         if (state.lightboxOpen) renderLightbox();
       });
@@ -3252,7 +2976,6 @@
       if (!root) root = document.querySelector('[data-view="generate"]');
       els.prompt.maxLength = MAX_PROMPT;
       bind();
-      renderRefStrip();
       renderSheet();
       updatePromptCount();
       updateCount();
@@ -3285,7 +3008,6 @@
 
     return {
       init,
-      addReferenceFiles,
       loadProviders,
       prefill(detail) {
         prefill(detail);
@@ -3329,7 +3051,6 @@
     mount,
     unmount,
     prefill,
-    addReference(file) { return controller?.addReferenceFiles([file]); },
     reloadProviders() { return controller?.loadProviders({ reload: true }); },
     copyResult(ok) { return controller?.copyResult(ok); },
     removeSynced(ids) { return controller?.removeSynced(ids); },

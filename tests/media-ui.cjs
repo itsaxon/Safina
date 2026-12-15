@@ -98,13 +98,13 @@ async function verify() {
     fs.writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
   await win.loadFile(resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
-  await run("window.$ = s => document.querySelector(s); void 0");
+  await run("window.$ = s => document.querySelector(s); window.setInput = (selector, value) => { const input = $(selector); input.focus(); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); }; void 0");
   await until("!!$('.side-nav-row[data-page=media]')");
   const openImages = async () => {
     await run("$('.side-foot-settings').click()");
     await until("!!$('#st-tab-images')");
     await run("$('#st-tab-images').click()");
-    await until("!!$('#studio-key-input:not(:disabled)')");
+    await until("!!$('[name=defaultImageModel]:not(:disabled)') && !!$('.mp-pane[data-media-kind=image]') && !!$('.mp-card[data-provider=ark]') && !!$('.mp-card[data-provider=openai]')");
   };
   const closeSettings = async () => {
     await run("$('.st-close').click()");
@@ -169,9 +169,10 @@ async function verify() {
     }
     assert.deepEqual(ui, { sideBySide: true, fillsWorkspace: true, noOverflow: true, alignedColumn: true, prompt: true, submit: true });
   };
-  const emptyStage = `!!document.querySelector('.gen-canvas:not(.has-content) button#gen-empty')?.offsetHeight
+  const emptyStage = `!!document.querySelector('.gen-canvas:not(.has-content) #gen-empty')?.offsetHeight
     && !document.querySelector('#gen-sheet .gen-cell')`;
   await waitStudio(emptyStage + " && !!document.querySelector('[data-gen-model]') && !document.querySelector('#gen-film-empty').hidden");
+  assert.equal(await create("document.querySelector('#gen-meta').hidden"), true);
   const filmColumn = `(() => {
     const film = document.querySelector('#gen-film');
     const center = document.querySelector('.gen-center');
@@ -185,6 +186,23 @@ async function verify() {
   assert.deepEqual(await create(filmColumn), { visible: true, empty: true });
   await create("window.emptyCenterWidth = document.querySelector('.gen-center').getBoundingClientRect().width");
   await checkLayout();
+  assert.ok(await create(`(() => {
+    const top = selector => document.querySelector(selector).getBoundingClientRect().top;
+    const canvas = document.querySelector('#gen-empty').getBoundingClientRect().top;
+    return !document.querySelector('.center-bar').offsetHeight
+      && Math.abs(canvas - top('#gen-film')) <= 1
+      && Math.abs(canvas - top('#gen-composer')) <= 1;
+  })()`), 'empty canvas aligns to the top of the side columns');
+  assert.ok(await create(`(() => {
+    const head = document.querySelector('.prompt-head');
+    const field = document.querySelector('#gen-prompt');
+    const headRect = head.getBoundingClientRect();
+    const fieldRect = field.getBoundingClientRect();
+    const fieldStyle = getComputedStyle(field);
+    const textLeft = fieldRect.left + parseFloat(fieldStyle.borderLeftWidth) + parseFloat(fieldStyle.paddingLeft);
+    return Math.abs(textLeft - headRect.left) <= 1
+      && parseFloat(getComputedStyle(head).borderBottomWidth) > 0;
+  })()`), 'prompt text aligns with the prompt heading under a divider');
   assert.equal(await create("document.documentElement.dataset.theme"), 'dark');
   assert.equal(await create("document.querySelector('link[rel=stylesheet]').getAttribute('href')"), 'creator.css');
   assert.equal(await create("fetch('/styles.css').then(r => r.status)"), 404);
@@ -204,24 +222,8 @@ async function verify() {
   await waitStudio("!document.querySelector('#gen-negative-hint').hidden && document.querySelector('#gen-negative-wrap').hidden");
   await click('#gen-negative-card summary');
   await snap('studio');
-  await create(`document.querySelector('#gen-ref-input').addEventListener('click', event => {
-    event.preventDefault();
-    window.refPickerRequested = true;
-  }, { once: true })`);
-  await click('#gen-empty');
-  assert.ok(await create("window.refPickerRequested"));
-  const ref = collage.resize({ width: 32 }).toPNG().toString('base64');
-  await create(`(() => {
-    const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(new File([Uint8Array.from(atob('${ref}'), c => c.charCodeAt(0))], 'sample.png', { type: 'image/png' }));
-    const target = document.querySelector('#gen-empty');
-    for (const type of ['dragover', 'drop']) {
-      target.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
-    }
-  })()`);
-  await waitStudio("document.querySelector('#gen-ref-list').dataset.refCount === '1'");
-  await click('#gen-ref-clear');
-  await waitStudio("document.querySelector('#gen-ref-list').dataset.refCount === '0'");
+  assert.equal(await create("document.querySelector('#gen-empty').tagName"), 'DIV');
+  assert.equal(await create("!!document.querySelector('#gen-empty svg, #gen-empty span, #gen-ref-input, #gen-ref-dock, #gen-ref-list, #gen-ref-clear, #gen-actions [data-canvas-act=ref], #gen-lb-use-ref')"), false);
   await setPrompt('一座海边灯塔');
   await until("document.querySelector('#gen-model-logo')?.naturalWidth > 0 && !document.querySelector('#gen-model-logo').hidden && getComputedStyle(document.querySelector('#gen-model-icon')).display === 'none'", '#generate');
   assert.equal(await create("document.querySelector('#gen-model-logo').getAttribute('src')"), 'ark-logo.svg');
@@ -244,10 +246,11 @@ async function verify() {
   assert.notEqual(await create("getComputedStyle(document.querySelector('[data-gen-model][aria-selected=true]'),'::after').content"), 'none');
   await snap('image-models');
   await create("document.querySelector('[data-gen-provider=openai]').click(); document.querySelector('#gen-submit').click()");
-  await until("!!$('#studio-key-input:not(:disabled)')");
-  assert.equal(await run("$('[name=imageProvider]').textContent"), 'OpenAI');
+  await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('OpenAI')");
   await until("document.querySelector('#gen-model-logo').getAttribute('src') === 'openai-logo.svg' && document.querySelector('#gen-model-logo').naturalWidth > 0 && !document.querySelector('#gen-model-logo').hidden", '#generate');
   assert.equal(requests.length, 0);
+  await run("$('.model-provider-modal .mp-modal-head button').click()");
+  await until("!$('.model-provider-modal')");
   await closeSettings();
   await create("document.querySelector('[data-gen-provider=ark]').click(); document.querySelector('#gen-new').click()");
   await until("document.querySelector('#gen-model-logo').getAttribute('src') === 'ark-logo.svg'", '#generate');
@@ -294,10 +297,11 @@ async function verify() {
   // The creation frame can only request a jump to host Settings. It never receives secrets.
   await setPrompt('一座海边灯塔');
   await click('#gen-submit:enabled');
-  await until("!!$('#studio-key-input:not(:disabled)')");
-  assert.equal(await run("$('[name=imageProvider]').textContent"), '火山方舟');
-  await run("$('#studio-key-input').value = 'safine-synthetic-key'; $('.image-key-editor button[type=submit]').click()");
-  await until("!!$('.image-key-editor [name=remove]:not(:disabled)')");
+  await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('火山方舟')");
+  assert.equal(await run("$('.mp-model-note--list .mp-model-item')?.textContent.includes('Seedream')"), true);
+  await snap('image-settings-dialog');
+  await run("setInput('#studio-key-input', 'safine-synthetic-key'); $('.image-key-editor button[type=submit]').click()");
+  await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=ark] .mp-badge--enabled')");
   await snap('image-settings');
   await closeSettings();
   assert.ok(await create("document.querySelector('#gen-prompt').value.includes('灯塔')"));
@@ -398,8 +402,9 @@ async function verify() {
   };
   await checkPortrait();
   assert.deepEqual(await create("[...document.querySelectorAll('#gen-actions [data-canvas-act]')].map(b => b.dataset.canvasAct)"),
-    ['ref', 'video', 'inpaint', 'upscale', 'variant', 'download', 'full']);
+    ['video', 'inpaint', 'upscale', 'variant', 'download', 'full']);
   assert.ok(await create(`document.querySelector('#gen-view-tools').hidden === false
+    && document.querySelector('#gen-meta').hidden === false
     && document.querySelector('#gen-zoom-level').textContent === '100%'
     && document.querySelector('#gen-bar-model').textContent.length > 0
     && document.querySelector('#gen-bar-ratio').textContent === '9:16'
@@ -474,11 +479,12 @@ async function verify() {
   assert.ok(await create("document.querySelector('#gen-confirm-title').textContent.includes('删除')"));
   await create("document.querySelector('#gen-confirm-cancel').click(); document.querySelector('#gen-lb-close').click()");
   await openImages();
-  await until("!!$('.image-key-editor [name=remove]')");
+  await run("$('.mp-configured .mp-card[data-provider=ark] .mp-edit-btn').click()");
+  await until("!!$('.model-provider-modal') && !!$('.image-key-editor [name=remove]')");
   await run("$('.image-key-editor [name=remove]').click()");
   await until("!!$('.image-key-editor [name=confirm-remove]')");
   await run("$('.image-key-editor [name=confirm-remove]').click()");
-  await until("!!$('#studio-key-input:not(:disabled)')");
+  await until("!$('.model-provider-modal') && !$('.mp-configured .mp-card[data-provider=ark]') && !!$('.mp-card[data-provider=ark]')");
   await closeSettings();
   assert.equal(fs.existsSync(join(profile, 'library', 'ark.enc')), false);
   await until("fetch('/api/providers').then(r => r.json()).then(d => !d.providers.some(p => p.keyPresent))", '#generate');
@@ -516,11 +522,9 @@ async function verify() {
   await sub('#', "document.querySelector('#v-favorite').click(); document.querySelector('#v-zoom-in').click()");
   await until("document.querySelector('#v-reset').textContent.includes('125%')", '#');
   const viewer = page.mainFrame.frames.find(f => !f.url.endsWith('#generate'));
+  assert.equal(await viewer.executeJavaScript("!!document.querySelector('#v-reference')"), false);
   await viewer.executeJavaScript("document.querySelector('#v-gen').click()");
   await until("document.querySelector('#gen-prompt').value.includes('海边灯塔')", '#generate');
-  await run("$('.media-selector button:last-child').click()");
-  await viewer.executeJavaScript("document.querySelector('#v-reference').click()");
-  await until("document.querySelector('#gen-ref-list').dataset.refCount === '1'", '#generate');
   await run("$('.media-selector button:last-child').click()");
   await viewer.executeJavaScript("document.querySelector('#v-attach').click()");
   await until("!!$('.home .attach-item')");
@@ -552,7 +556,8 @@ async function verify() {
   await run("$('[name=confirmClearHistory]').click()");
   await until("!document.querySelector('[data-cell-key]')", '#generate');
   await waitStudio("!document.querySelector('#gen-film-empty').hidden && !document.querySelector('#gen-film .film-thumb')");
-  assert.ok(await create(`document.querySelector('#gen-film').offsetHeight > 0
+  assert.ok(await create(`document.querySelector('#gen-meta').hidden
+    && document.querySelector('#gen-film').offsetHeight > 0
     && document.querySelector('#gen-film-empty').offsetHeight > 0
     && Math.abs(document.querySelector('.gen-center').getBoundingClientRect().width - window.emptyCenterWidth) <= 1`));
   await until("!!$('[name=restoreHistory]:not(:disabled)')");
@@ -568,7 +573,6 @@ async function verify() {
   await run("[...document.querySelectorAll('.ui-select-option')].find(item => item.dataset.value.includes('openai')).click()");
   await until("document.querySelector('[data-gen-model][aria-selected=true]').dataset.genModel === " + JSON.stringify(JSON.parse(otherModel)[1]), '#generate');
   assert.equal(await create("document.querySelector('#gen-prompt').value"), '一座海边灯塔');
-  assert.equal(await create("document.querySelector('#gen-ref-list').dataset.refCount"), '1');
   // A budget update refreshes provider data but keeps the user's per-draft model.
   await closeSettings();
   await create("document.querySelector('[data-gen-provider=ark]').click()");

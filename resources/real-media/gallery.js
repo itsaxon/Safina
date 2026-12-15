@@ -40,7 +40,7 @@
     details: ['图片详情', 'Image details'], zoomIn: ['放大', 'Zoom in'], zoomOut: ['缩小', 'Zoom out'], fit: ['适应窗口', 'Fit to window'],
     shotPrev: ['组内上一张', 'Previous in set'], shotNext: ['组内下一张', 'Next in set'],
     prompt: ['提示词', 'Prompt'], negative: ['反向提示词', 'Negative prompt'],
-    reuse: ['复用提示词', 'Reuse prompt'], reference: ['用作参考图', 'Use as reference'], attach: ['添加到对话', 'Attach to chat'],
+    reuse: ['复用提示词', 'Reuse prompt'], attach: ['添加到对话', 'Attach to chat'],
     source: ['原始参考图', 'Original reference'], missing: ['图片无法加载', 'Image unavailable'],
     thumbOnly: ['原图不可用，仅显示缩略图', 'Original unavailable. Showing thumbnail.'],
     badImage: ['无法读取图片，请检查原图。', 'Cannot read the original image.'],
@@ -806,7 +806,7 @@
     } catch { toast(t('badImage')); }
     finally { button.disabled = false; }
   }
-  for (const action of ['reference', 'attach', 'download']) {
+  for (const action of ['attach', 'download']) {
     $('#v-' + action).onclick = event => useImage(event.currentTarget, action);
   }
   addEventListener('keydown', event => {

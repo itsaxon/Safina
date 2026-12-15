@@ -220,7 +220,6 @@ export function SidebarProjects<T extends { id: string }>({
                           {move.draggable && <GripVertical size={14} />}
                         </span>
                         <span className="proj-name">{workspace.label}</span>
-                        {isCollapsed && items.length > 0 && <span className="proj-cnt">{items.length}</span>}
                       </button>
                       <button type="button" className="proj-add-btn" title={dict.newChatInProject} aria-label={dict.newChatInProject}
                         onClick={() => { open(); onNew(cwd); }}>

@@ -53,7 +53,7 @@ async function verify(dark) {
     await run("$('.tb-acts button').click()");
     await until("$('.wb-action[data-tool=folder]') !== null");
     assert.equal(await run("$('.wb-action[data-tool=terminal]')"), null);
-    await run("$('.wb-close').click(); $('.thread').click()");
+    await run("$('.tb-acts button').click(); $('.thread').click()");
     await until("$('.msg-assistant .md') !== null");
     await run("$('.tb-acts button').click()");
     await until("$('.wb-branch')?.textContent.includes('feature/demo') && $('.wb-row[title=report]') !== null");
@@ -102,7 +102,7 @@ async function verify(dark) {
     await until("$('.wb-row[title=report]') !== null");
     await run("$('.wb-row[title=report]').click()");
     await until("$('.wb .content-drawer')?.innerText.includes('项目摘要')");
-    await run("$('.wb-close').click()");
+    await run("$('.tb-acts button').click()");
     await until("!$('.right-rail')");
     await run("$('.tb-acts button').click()");
     await until("$('.wb-action[data-tool=changes]') !== null");

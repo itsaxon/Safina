@@ -142,12 +142,12 @@
 .home .home-scope[aria-expanded='true']:not(:focus-visible) { box-shadow: none; }
 .home .home-scope.is-project {
   color: var(--text-1);
-  background: var(--run-soft);
+  background: transparent;
 }
 .home .home-scope.is-project > svg:first-child { color: var(--run); }
 .home .home-scope.is-project:hover:not(:disabled),
 .home .home-scope.is-project[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--run) 17%, transparent);
+  background: var(--bg-hover);
 }
 .home .home-scope .ui-select-label { flex: 0 1 auto; }
 .home .composer-home-card {
@@ -166,21 +166,6 @@
   caret-color: var(--run);
 }
 .composer-home-card .comp-bar { margin-top: 10px; gap: 6px; }
-.home-mention {
-  display: inline-flex;
-  align-items: center;
-  height: 31px;
-  gap: 7px;
-  font-size: 12.5px;
-  font-weight: var(--weight-medium);
-  border-radius: 8px;
-  padding: 0 7px;
-  flex: none;
-  color: var(--text-2);
-}
-.home-mention svg { color: var(--text-3); }
-.home-mention:hover { color: var(--text-1); background: var(--bg-hover); }
-.home-mention:hover svg { color: var(--run); }
 .composer-home-card .send-btn {
   width: 34px;
   height: 34px;
@@ -201,13 +186,11 @@
     height: auto;
     aspect-ratio: 1;
   }
-  .home-mention span { display: none; }
   .home .home-scope { max-width: 132px; }
   .composer-home-card .comp-bar { gap: 3px; }
 }
 @container composer (max-width: 360px) {
   .composer-home-card .comp-bar { gap: 1px; }
-  .home-mention { padding: 0 5px; }
   .home .home-scope { max-width: 112px; }
 }
 @media (max-height: 550px) {
