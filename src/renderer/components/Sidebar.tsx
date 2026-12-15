@@ -898,7 +898,7 @@ const Sidebar = memo(function Sidebar({
           onClick={() => { setCustomizeOpen(false); newScopedChat(); }}
           title={`${dict.newChatButton} (${modKey('N')})`}
         >
-          <Plus size={17} />
+          <Plus size={16} />
           <span>{dict.newChatButton}</span>
         </button>
 

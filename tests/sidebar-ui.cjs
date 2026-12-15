@@ -76,6 +76,24 @@ async function verify() {
     assert.deepEqual(await run('order()'), recent);
     assert.deepEqual(await run("all('.side-nav-row').map(el => el.dataset.page)"),
       ['media', 'more']);
+    const align = await run(`(() => {
+      const box = el => el.getBoundingClientRect();
+      const center = r => r.top + r.height / 2;
+      const newRow = box($('.side-new-chat'));
+      const newIcon = box($('.side-new-chat svg'));
+      const newLabel = box($('.side-new-chat span'));
+      const row = box($('.side-nav-row[data-page="media"]'));
+      const icon = box($('.side-nav-row[data-page="media"] svg'));
+      const label = box($('.side-nav-row[data-page="media"] .side-nav-label'));
+      return {
+        text: Math.abs(newLabel.left - label.left),
+        iconLeft: Math.abs(newIcon.left - icon.left),
+        iconWidth: Math.abs(newIcon.width - icon.width),
+        iconCenterY: Math.abs((center(newIcon) - center(newRow)) - (center(icon) - center(row))),
+      };
+    })()`);
+    assert.ok(Object.values(align).every(delta => delta <= 1),
+      'New chat and nav rows share the same icon and text alignment: ' + JSON.stringify(align));
     await until("$('.thread-options')");
     assert.equal(await run("all('.side .thread .lucide-message-circle').length"), 0,
       'Chat rows do not repeat a speech-bubble glyph beside every title');
