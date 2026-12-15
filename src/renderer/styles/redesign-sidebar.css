@@ -98,6 +98,16 @@
   margin-left: 0;
 }
 
+/* Windows keeps back/forward beside the rail toggle; search stays at the right. */
+.app:not(.platform-mac):not(.rail-collapsed) .side-head-tools { display: contents; }
+.app:not(.platform-mac):not(.rail-collapsed) .side-back-btn { order: 1; }
+.app:not(.platform-mac):not(.rail-collapsed) .side-forward-btn { order: 2; }
+.app:not(.platform-mac):not(.rail-collapsed) .rail-customize-btn { order: 3; margin-left: auto; }
+.app:not(.platform-mac):not(.rail-collapsed) .side-search-btn { order: 4; margin-left: auto; }
+.app:not(.platform-mac):not(.rail-collapsed) .side-head-tools:has(.rail-customize-btn) .side-search-btn {
+  margin-left: 0;
+}
+
 .side-wrap {
   container-type: inline-size;
 }

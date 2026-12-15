@@ -397,22 +397,26 @@ async function verify() {
         toolsDisplay: getComputedStyle($('.side-head-tools')).display,
         toggleLeft: Math.round(toggle.left),
         toggleGap: Math.round(back.left - toggle.right),
+        forwardGap: Math.round(forward.left - back.right),
+        searchGap: Math.round(search.left - forward.right),
         order: toggle.right <= back.left && back.right <= forward.left && forward.right <= search.left,
         searchInset: Math.round(wrap.right - search.right),
       };
     })()`);
     assert.ok(winHeader.height === 68 && winHeader.paddingLeft === '20px'
-      && winHeader.toolsDisplay === 'flex' && winHeader.toggleLeft === 20
-      && winHeader.toggleGap > 50 && winHeader.order
+      && winHeader.toolsDisplay === 'contents' && winHeader.toggleLeft === 20
+      && winHeader.toggleGap === 8 && winHeader.forwardGap === 8
+      && winHeader.searchGap > 50 && winHeader.order
       && Math.abs(winHeader.searchInset - 15) <= 1,
-      'Windows keeps its existing sidebar toolbar layout: ' + JSON.stringify(winHeader));
-    const macHeader = await run(`(() => {
+      'Windows puts back/forward beside the sidebar toggle and keeps search at the right: '
+        + JSON.stringify(winHeader));
+    const macHeader = await run(`(async () => {
       const app = $('.app');
-      app.classList.add('platform-mac');
       const wrapEl = $('.side-wrap');
       const barEl = $('.side-top-bar');
       const savedWidth = wrapEl.style.width;
       const savedTransition = wrapEl.style.transition;
+      const settle = () => new Promise(resolve => setTimeout(resolve, 40));
       const read = () => {
         const wrap = wrapEl.getBoundingClientRect();
         const toggle = $('.side-rail-toggle').getBoundingClientRect();
@@ -444,18 +448,24 @@ async function verify() {
             && searchStyle.backgroundColor === 'rgba(0, 0, 0, 0)',
         };
       };
+      app.classList.add('platform-mac');
+      await settle();
       const narrow = read();
       wrapEl.style.transition = 'none';
       wrapEl.style.width = '360px';
+      await settle();
       const wide = read();
       wrapEl.style.width = '212px';
+      await settle();
       const tightest = read();
       wrapEl.style.width = savedWidth;
       void wrapEl.getBoundingClientRect();
       wrapEl.style.transition = savedTransition;
       app.classList.add('is-fullscreen');
+      await settle();
       const fullscreenLeft = $('.side-rail-toggle').getBoundingClientRect().left;
       app.classList.remove('platform-mac', 'is-fullscreen');
+      await settle();
       return { narrow, wide, tightest, fullscreenLeft: Math.round(fullscreenLeft) };
     })()`);
     assert.equal(macHeader.narrow.brand, false, 'The pure toolbar has no wordmark');
