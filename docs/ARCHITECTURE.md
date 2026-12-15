@@ -2,9 +2,10 @@
 
 Safina is a macOS and Windows desktop workbench and local creation studio for the
 [pi coding agent](https://github.com/earendil-works/pi). It is built with Electron 45,
-React 19, TypeScript 7 and Vite 8. It runs the local `pi` CLI in the folder chosen for
-each chat; pi remains responsible for provider access and credentials. A remote provider
-can receive prompts, attachments and file contents.
+React 19, TypeScript 7 and Vite 8. It runs pi in the folder chosen for each chat,
+preferring a locally installed `pi` CLI and otherwise using the official
+standalone runtime bundled with Safina; pi remains responsible for provider access and
+credentials. A remote provider can receive prompts, attachments and file contents.
 
 ## Processes and trust boundaries
 
@@ -58,6 +59,9 @@ ephemeral print mode, session/settings files under the pi agent directory, and a
 `--extension` that corrects a few model thinking-level descriptors at session start. Any
 change to those private-to-pi shapes must be covered by the contract tests.
 
+The bundled runtime, its resolution order and its update process are documented in
+[EMBEDDED-PI.md](EMBEDDED-PI.md).
+
 ## RPC commands
 
 | Purpose | Commands |
@@ -105,6 +109,8 @@ change to those private-to-pi shapes must be covered by the contract tests.
 | Data | Location |
 |---|---|
 | pi sessions, settings and instructions | pi agent directory (`PI_CODING_AGENT_DIR`, default `~/.pi/agent`) |
+| Bundled pi runtime | app resources `pi-runtime/`; development cache `.pi-cache/runtime/<platform>-<arch>/pi/` |
+| Provider catalog snapshot | `resources/pi-runtime/provider-catalog.json`, copied into the bundled runtime |
 | Safina profile (task board, Chromium state) | Electron `userData` (`Safina` directory) |
 | Task board | `<userData>/tasks.json` |
 | Image studio | `<userData>/image-studio/` |
@@ -118,6 +124,7 @@ change to those private-to-pi shapes must be covered by the contract tests.
 |---|---|
 | `src/main/index.ts` | Electron windows, lifecycle, validated IPC handlers |
 | `src/main/pi-rpc.ts`, `src/main/session-utils.ts` | pi process launch, RPC traffic, parsing helpers |
+| `src/main/pi-runtime.ts` | Locates the bundled official pi runtime and provider catalog snapshot |
 | `src/main/session-manager.ts`, `src/main/session-store.ts` | Session state machine, saved sessions, branches and usage |
 | `src/main/tasks.ts`, `src/shared/tasks.ts`, `src/preload/tasks.ts` | Task scheduler, persistence and IPC |
 | `src/main/media.ts`, `resources/real-media/` | Isolated image creation and gallery, imports and provider adapters |
@@ -135,13 +142,17 @@ change to those private-to-pi shapes must be covered by the contract tests.
 
 - `PI_BIN` overrides CLI discovery. Otherwise Safina checks `PATH`, then the login
   shell PATH on macOS, then the platform fallback (`~/.pi/agent/bin/pi` on macOS,
-  `~/.pi/agent/bin/pi.cmd` on Windows).
+  `~/.pi/agent/bin/pi.cmd` on Windows), then the bundled official runtime. The bundled
+  runtime lives in `Resources/pi-runtime/` in a packaged app; development builds use
+  `.pi-cache/runtime/<platform>-<arch>/pi/` after `npm run pi:prepare`.
 - `PI_CODING_AGENT_DIR` overrides the default pi directory and
   `PI_CODING_AGENT_SESSION_DIR` overrides the saved sessions directory.
 - `npm run dev` sets `SAFINA_DEV=1` for Electron and loads the Vite renderer at
   `http://localhost:5273`. Packaged builds load `dist/renderer/index.html`.
 - `npm run build` creates the renderer, compiles main/preload with TypeScript and bundles
-  the preload entry. `npm run dist` / `dist:win` / `dist:mac` / `dist:mac:both` pass
+  the preload entry. `npm run dist` / `dist:win` / `dist:mac` / `dist:mac:both` first run
+  `scripts/prepare-pi-runtime.mjs` to download, checksum and stage the official standalone
+  runtime for each target architecture, then package it as an extra resource. They pass
   `--publish never`; only `.github/workflows/release.yml` publishes assets.
 - The default send key is `Enter`; `Shift+Enter` inserts a newline. Settings can switch
   sending to `⌘Enter` / `Ctrl+Enter` and configure the running-turn action.

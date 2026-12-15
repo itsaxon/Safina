@@ -23,15 +23,15 @@ Success is a complete local workflow: a user can carry project context from a ch
 
 ## Positioning
 
-The local-first desktop app that combines a `pi` workbench with an image and video creation studio. Safina runs the user's own `pi` CLI for chat, tasks, and text planning while reusing the local pi sessions, models, and credentials. Projects, prompts, media, and outputs stay in the user's Safina profile, and media generation goes through the user's own image and video provider accounts.
+The local-first desktop app that combines a `pi` workbench with an image and video creation studio. Safina runs pi for chat, tasks, and text planning — using the user's own `pi` CLI when available and its bundled official pi standalone runtime otherwise — while reusing the local pi sessions, models, and credentials. Projects, prompts, media, and outputs stay in the user's Safina profile, and media generation goes through the user's own image and video provider accounts.
 
 The combination is the differentiator: a neighboring chat client, standalone image/video generator, or IDE would have to add the other half of the workflow and the same local integration. Safina is explicitly not a hosted service, an account-based team product, or a replacement code editor/IDE.
 
 ## Operating Context
 
 - The product ships as a desktop application for macOS 12+ (Apple Silicon and Intel) and Windows 10/11 x64. The marketing site is a separate static site in `site/`.
-- Chat and task execution require a working `pi` CLI, found on `PATH` or supplied through `PI_BIN`. A chat starts `pi` in the folder chosen for that conversation; saved pi sessions live in the pi agent directory (`~/.pi/agent` by default, overrideable with `PI_CODING_AGENT_DIR`).
-- The user's pi setup supplies chat models and saved sessions. Safina can also store provider keys in Settings and injects them only into the pi processes it launches; it does not rewrite pi's login state.
+- Chat and task execution require a working pi runtime. Safina prefers a local `pi` CLI found on `PATH` or supplied through `PI_BIN`, and falls back to the official pi standalone runtime bundled with the app. A chat starts pi in the folder chosen for that conversation; saved sessions live in the pi agent directory (`~/.pi/agent` by default, overrideable with `PI_CODING_AGENT_DIR`).
+- The pi agent supplies chat models and saved sessions from the shared pi agent directory. Safina can also store provider keys in Settings and injects them only into the pi processes it launches; it does not rewrite pi's login state.
 - Image generation uses Ark or an OpenAI-compatible image endpoint. Video generation uses Seedance, Wan, or MiniMax, configured separately. Provider keys are stored with OS encryption or supplied through environment variables.
 - Image studio and video studio data lives in the Safina Electron profile (`image-studio/`, `video-studio/`). The image gallery, original files, generated video takes, first frames and call history are local and are not part of the app package.
 - Video generation is single-shot and has no local timeline, storyboard or video export. Provider responses are saved as local MP4 files and can be copied out with the system save dialog.
@@ -81,7 +81,7 @@ The combination is the differentiator: a neighboring chat client, standalone ima
 
 ## Product Principles
 
-1. **Local-first ownership.** Keep the agent in the user's pi setup, projects and media in the local Safina profile, and keys under OS encryption or the environment. Do not introduce a hosted account or backend without an explicit product decision.
+1. **Local-first ownership.** Keep the agent in the pi agent directory and its official runtime, projects and media in the local Safina profile, and keys under OS encryption or the environment. Do not introduce a hosted account or backend without an explicit product decision.
 2. **pi remains the agent layer.** Reuse pi's sessions, models, thinking levels, and credentials through supported integration points. Do not fork or silently change pi's behavior; improvements there belong upstream.
 3. **Two paths, one product.** Workbench work and creation studio work are continuous: project context, prompts, references, assets, and outputs should move between chats, tasks, image studio, and video studio without requiring a separate tool.
 4. **The user decides and pays.** Make provider choice, spend caps, external data sharing, and local file changes explicit. Keep the user's tools and accounts interoperable rather than trapping work in Safina.

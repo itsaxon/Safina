@@ -59,7 +59,9 @@ contextBridge.exposeInMainWorld('pi', {
   },
   info: async () => ({
     platform: 'win32', homeDir, version: process.env.npm_package_version || 'dev',
-    piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0',
+    ...(settingsFixture
+      ? { piPath: 'C:/Program Files/Safina/resources/pi-runtime/pi.exe', piVersion: '1.10.0', piSource: 'bundled' }
+      : { piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0', piSource: 'local' }),
   }),
   getWorkspaceDiff: async (cwd) => ({
     cwd, isGitRepo: true, branch: 'main', totalAdditions: 0, totalDeletions: 0, files: [],

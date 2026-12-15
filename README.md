@@ -1,6 +1,6 @@
 # Safina
 
-Safina is a local-first desktop **workbench and creation studio** for the [pi coding agent](https://pi.dev), for macOS and Windows. It runs the `pi` CLI you already use for chats, tasks and planning, and adds image and video production on top of your own providers.
+Safina is a local-first desktop **workbench and creation studio** for the [pi coding agent](https://pi.dev), for macOS and Windows. It runs pi through its RPC mode — preferring a local `pi` CLI when present and otherwise using the official standalone runtime bundled with Safina — and adds image and video production on top of your own providers.
 
 [中文使用说明](docs/SAFINA-ZH.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Releases](https://github.com/itsaxon/Safina/releases/latest)
 
@@ -34,10 +34,10 @@ Safina is a local-first desktop **workbench and creation studio** for the [pi co
 ## Requirements
 
 - macOS 12+ (Apple Silicon or Intel) or Windows 10/11 x64
-- A configured [pi CLI](https://pi.dev) on `PATH`, or a `PI_BIN` environment variable pointing to it
+- No separate pi installation is required: Safina bundles the official pi standalone runtime. A local `pi` CLI on `PATH` is used first when present; `PI_BIN` overrides discovery.
 - Node.js 22.12+ only when building from source
 
-Chat models, credentials and saved sessions use your local pi setup. Image and video providers are separate: image generation uses Ark or an OpenAI-compatible image endpoint, and video generation supports Seedance, Wan and MiniMax. A provider may receive your prompts, references and file contents. App titles and suggested follow-ups are also generated through pi.
+Chat models, credentials and saved sessions live in the pi agent directory (`~/.pi/agent`), shared by the bundled and local runtimes. Without a local pi, add model API keys in Settings → Text models; subscription sign-in through `pi auth login` requires a local pi CLI. Image and video providers are separate: image generation uses Ark or an OpenAI-compatible image endpoint, and video generation supports Seedance, Wan and MiniMax. A provider may receive your prompts, references and file contents. App titles and suggested follow-ups are also generated through pi.
 
 ## Install
 
@@ -55,6 +55,7 @@ Requires Node.js 22.12 or newer. The lockfile is `package-lock.json`; use npm.
 
 ```bash
 npm ci
+npm run pi:prepare # only when this machine has no local pi; packaging does this automatically
 npm run dev        # Vite renderer plus Electron with hot reload
 ```
 
@@ -75,6 +76,8 @@ See [Building on Windows](docs/BUILD.md) and [Building on macOS](docs/BUILD-MACO
 
 Electron owns the desktop window, a sandboxed preload bridge and the `pi --mode rpc` processes used by active chats. The sandboxed process structure, typed IPC contract, local studio protocols, profile storage and pi integration points are described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The pi-facing surface is covered by [docs/PI-INTEGRATION.md](docs/PI-INTEGRATION.md).
 
+The bundled runtime's source, resolution order, packaging and maintenance process are documented in [docs/EMBEDDED-PI.md](docs/EMBEDDED-PI.md).
+
 User data lives under the Electron profile directory (`~/Library/Application Support/Safina` on macOS, `%APPDATA%\Safina` on Windows); pi sessions remain in `~/.pi/agent`.
 
 ## Contributing
@@ -83,4 +86,4 @@ Bug reports, reproductions and focused pull requests are welcome. Read [CONTRIBU
 
 ## License
 
-Safina is MIT licensed. The integrated REAL MEDIA code is distributed under [Apache-2.0](resources/real-media/LICENSE) with its [notice](resources/real-media/NOTICE). Windows builds bundle the x64 FFmpeg binaries listed in the [third-party notices](resources/video/NOTICE.txt) for test fixtures. Your personal gallery, video takes, credentials and pi sessions are not part of the app package.
+Safina is MIT licensed. The integrated REAL MEDIA code is distributed under [Apache-2.0](resources/real-media/LICENSE) with its [notice](resources/real-media/NOTICE). The bundled pi runtime is distributed under the MIT License; its license, Bun's linked-library notices and the provider catalog are inside the app's `pi-runtime` resources. Windows builds bundle the x64 FFmpeg binaries listed in the [third-party notices](resources/video/NOTICE.txt) for test fixtures. Your personal gallery, video takes, credentials and pi sessions are not part of the app package.

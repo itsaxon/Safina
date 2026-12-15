@@ -1,4 +1,4 @@
-import type { ImageAttachment, PiModelInfo, SessionStats } from '@shared/types';
+import type { ImageAttachment, PiModelInfo, PiRuntimeSource, SessionStats } from '@shared/types';
 
 export type ModelMenuState = {
   status: 'idle' | 'loading' | 'ready' | 'error' | 'unavailable';
@@ -27,6 +27,7 @@ export type RuntimeInfo = {
   version: string;
   piVersion?: string;
   piPath?: string;
+  piSource?: PiRuntimeSource;
   platform: string;
   homeDir?: string;
   fullscreen?: boolean;

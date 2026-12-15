@@ -203,8 +203,8 @@ async function verifyNoPi() {
         actions: document.querySelectorAll('.home-action').length,
       };
     })()`);
-    assert.equal(notice.title, '未检测到 pi');
-    assert.ok(notice.body.includes('本地 pi CLI') && notice.body.includes('本地运行时'));
+    assert.equal(notice.title, 'pi 运行时不可用');
+    assert.ok(notice.body.includes('内置') && notice.body.includes('PI_BIN'));
     assert.equal(notice.action, '打开设置');
     assert.equal(notice.actions, 0);
     await wait(160);

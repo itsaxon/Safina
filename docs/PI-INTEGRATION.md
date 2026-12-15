@@ -1,8 +1,10 @@
 # pi integration contract
 
-Safina does not implement a coding agent. It drives the local `pi` CLI and reads the
+Safina does not implement a coding agent. It drives pi — a local `pi` CLI when one is
+found, otherwise the official standalone runtime bundled with Safina — and reads the
 files under the pi agent directory. This page lists what Safina depends on, how each
-surface is tested, and what to check when upgrading pi.
+surface is tested, and what to check when upgrading pi. The bundled runtime's design and
+maintenance steps live in [EMBEDDED-PI.md](EMBEDDED-PI.md).
 
 ## Surfaces
 
@@ -12,6 +14,8 @@ surface is tested, and what to check when upgrading pi.
 | `pi --print --no-session --no-tools ...` | Chat titles and follow-up suggestions; video script planning/rewriting | `src/main/pi-rpc.ts`, `src/main/ai-helper.ts`, `src/main/video-writer.ts` |
 | `pi --list-models` | Fallback model catalog for the desktop before an RPC session exists | `pi-rpc.ts` → `parseListModelsOutput` in `session-store.ts` |
 | Installed `@earendil-works/pi-ai` package | Built-in text provider catalog (ids, display names, auth env vars, model counts) shown in Settings → Text models | `src/main/pi-provider-catalog.ts` |
+| Bundled official pi standalone runtime | Fallback pi executable when no local pi is found; also supplies the model/provider catalog snapshot for that pinned release | `build/pi-runtime.json`, `scripts/prepare-pi-runtime.mjs`, `src/main/pi-runtime.ts`, `resources/pi-runtime/` |
+| Provider catalog snapshot | Built-in provider metadata when the local pi package cannot be imported (for example with only the bundled runtime) | `resources/pi-runtime/provider-catalog.json`, `scripts/update-pi-provider-catalog.mjs` |
 | Session and settings files | Listing saved sessions, reading branches/metadata, root settings and instructions | `src/main/session-store.ts` |
 | `--extension` | Correcting selected model thinking-level descriptors before a session starts; registering Safina-local custom API providers at launch | `src/main/pi-thinking.ts`, generated `<userData>/text-models/custom-providers.extension.cjs` |
 | pi package commands | Browse/install/remove/update pi packages and skills | `src/main/packages.ts` |
@@ -43,12 +47,18 @@ is the source of truth for payload shapes.
   `agent_settled`. Unknown events are ignored, but renamed fields can drop content
   silently. Add or update a fixture test when pi changes an event.
 - **Executable discovery.** `PI_BIN` wins; then `PATH`, the macOS login-shell PATH and
-  installed-pi fallbacks. On Windows, `.cmd` shims are launched through `cmd.exe` with
-  argument validation; on macOS/Linux direct executables and Node scripts are supported.
+  installed-pi fallbacks; finally the official standalone runtime bundled under
+  `Resources/pi-runtime/` (or `.pi-cache/runtime/<platform>-<arch>/pi/` in development).
+  On Windows, `.cmd` shims are launched through `cmd.exe` with argument validation; on
+  macOS/Linux direct executables and Node scripts are supported. A configured `PI_BIN`
+  that is invalid, or a local pi that cannot start, is reported instead of silently
+  falling through to the bundled runtime.
 - **Text provider catalog and custom providers.** `pi-provider-catalog.ts` dynamically
   imports `builtinProviders()` and `findEnvKeys()` from the installed pi-ai package. If that
-  module layout or export shape changes, Safina shows a short fallback list together with
-  a catalog warning. Custom providers are persisted only under Safina's profile
+  module layout or export shape changes, it falls back to the generated snapshot from the
+  pinned bundled runtime; if neither is available, Safina shows a short fallback list
+  together with a catalog warning. The snapshot must be regenerated whenever the bundled
+  pi version changes. Custom providers are persisted only under Safina's profile
   (`custom-providers.json`) and exposed to pi through a generated extension that calls
   `pi.registerProvider` with `apiKey: '$ENV'`. Secret values stay in the encrypted store
   and `piEnvironment`; explicit `--extension` paths still load under `--no-extensions`.
@@ -73,19 +83,27 @@ The most relevant suites are:
   validation, env-var naming and generated extension output.
 - `tests/pi-provider-catalog.test.ts` — reads provider metadata from a synthetic installed
   pi-ai package without depending on a real pi installation.
+- `tests/pi-runtime.test.ts` — bundled runtime resolution precedence, provider catalog
+  snapshot loading and the checked-in catalog/manifest version match.
 - `tests/preferences-ui.cjs` — Settings → Text models provider cards, encrypted keys,
-  custom provider create/edit/delete and reload behavior.
+  custom provider create/edit/delete and reload behavior; also checks the runtime source
+  row in Settings → Local runtime.
 - `tests/pi-thinking-native.cjs` — runs the packaged extension against a synthetic pi RPC
   provider and checks descriptors using the native extension loader.
 - `tests/video-writer.test.ts` — `pi --print` planning prompts and model forwarding.
 
 ## Upgrade checklist
 
-1. Install the new pi CLI locally and run `pi --version`, then the test suites above.
-2. If the RPC or model catalog changed, update fixtures first, then the client code.
-3. Remove any `pi-thinking.ts` corrections that pi now ships natively and refresh
+1. Update `build/pi-runtime.json` to the new release and its asset SHA-256 hashes, then
+   run `npm run pi:prepare` and `npm run pi:catalog` (details in
+   [EMBEDDED-PI.md](EMBEDDED-PI.md)).
+2. Install the new pi CLI locally and run `pi --version`, then the test suites above.
+3. If the RPC or model catalog changed, update fixtures first, then the client code.
+4. Remove any `pi-thinking.ts` corrections that pi now ships natively and refresh
    [MODEL-THINKING.md](MODEL-THINKING.md).
-4. Check Settings → Text models still lists the new pi package's built-in providers and
-   that a custom API provider's models appear after relaunching pi.
-5. Check the desktop screens: model picker, extension UI, task board run, and a live
-   streaming chat.
+5. Check Settings → Text models with both a local pi and a machine without one: the
+   provider list should come from the local pi-ai package first and the bundled snapshot
+   otherwise. Custom API providers should appear after relaunching pi.
+6. Check the desktop screens: model picker, extension UI, task board run, and a live
+   streaming chat. Repeat at least the model lookup with the local pi hidden to exercise
+   the bundled runtime.

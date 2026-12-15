@@ -60,6 +60,10 @@ test('known pi and provider failures become actionable localized copy', () => {
     MESSAGES.zh.errPiMissing,
   );
   assert.equal(
+    piFailureText('Could not find a pi runtime. Reinstall Safina to restore the bundled pi runtime, or set PI_BIN.', MESSAGES.zh),
+    MESSAGES.zh.errPiMissing,
+  );
+  assert.equal(
     piFailureText('Provider rejected the request: invalid API key', MESSAGES.zh),
     MESSAGES.zh.errPiAuth,
   );

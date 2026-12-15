@@ -1164,6 +1164,18 @@ export default function SettingsModal({
                 <h2 className="st-title">{dict.runtime}</h2>
 
                 <div className="st-card">
+                  <div data-setting="pi-source" className="st-row">
+                    <span className="st-row-title">{dict.piSource}</span>
+                    <span className="st-row-val">
+                      {runtimeInfo?.piSource === 'bundled'
+                        ? dict.piSourceBundled
+                        : runtimeInfo?.piSource === 'pi-bin'
+                          ? dict.piSourcePiBin
+                          : runtimeInfo?.piSource === 'local' || runtimeInfo?.piPath
+                            ? dict.piSourceLocal
+                            : dict.notDetected}
+                    </span>
+                  </div>
                   <div data-setting="pi-version" className="st-row">
                     <span className="st-row-title">{dict.piVersion}</span>
                     <span className={runtimeInfo?.piVersion ? 'v-ok mono' : 'st-row-val mono'}>

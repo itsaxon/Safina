@@ -17,9 +17,11 @@ Builds are unsigned by default. Windows may show a SmartScreen warning.
 - Windows 10 or 11, x64.
 - **Node.js 22.12 or newer** (CI uses Node 22.19). `node --version` and `npm --version`
   should work.
-- A configured [pi CLI](https://pi.dev) to use the app. Verify `pi --version` in a new
-  terminal or set `PI_BIN` to the executable path. Packaging does not need pi.
-- Internet access for dependencies, the Electron binary and packaging tools.
+- No separate [pi CLI](https://pi.dev) is needed for the packaged app: the build downloads,
+  verifies and bundles the official pi standalone runtime. `npm run dev` and `npm start`
+  use a local pi when present; otherwise run `npm run pi:prepare` first.
+- Internet access for dependencies, the Electron binary, packaging tools and the pinned
+  pi runtime release assets (runtime downloads use `SAFINA_PI_RUNTIME_BASE_URL` when set).
 
 ## Install dependencies and run checks
 
@@ -60,17 +62,21 @@ pipeline and is no longer a direct dependency.
 npm run dist:win
 ```
 
-The build runs in three stages:
+The build runs in four stages:
 
 1. `npm run build`: Vite bundles the renderer into `dist/renderer/` (with the production
    Content-Security-Policy injected), `tsc` compiles main/preload/shared into `dist/`, and
    `vite build --config vite.preload.config.mts` emits the single-file sandboxed preload
    at `dist/preload/index.js`.
-2. `electron-builder --win --publish never`: packages NSIS and portable targets for x64
+2. `node scripts/prepare-pi-runtime.mjs --platform win32 --arch x64 --require-catalog`:
+   downloads the official standalone runtime and its SHA-256 manifest entry, extracts it
+   under `.pi-cache/runtime/win32-x64/pi/`, and copies the pi/bun licenses, notice and
+   provider catalog next to the executable. The download directory is git-ignored.
+3. `electron-builder --win --publish never`: packages NSIS and portable targets for x64
    using the `build` block in `package.json`. The `build/after-pack.cjs` hook embeds the
    icon and version in `Safina.exe` when `rcedit-x64.exe` is available in the
    electron-builder cache.
-3. `--publish never` keeps builds local. Only the Release workflow uploads assets, so a
+4. `--publish never` keeps builds local. Only the Release workflow uploads assets, so a
    local or tag build cannot fail for a missing GitHub token or publish twice.
 
 The desktop build copies the application code and licensed resources under
@@ -78,6 +84,13 @@ The desktop build copies the application code and licensed resources under
 does not need an external Node process, a web server or the original project folder. Do
 not add a local image library, API keys, provider overrides or output caches to the
 packaged resource list.
+
+The pinned official pi runtime is copied to `resources/pi-runtime/` inside the installed
+app (the target is `Resources/pi-runtime/` in the packaging output). Keep it outside the
+asar archive; pi cannot execute from inside `app.asar`. The build scripts use
+`--require-catalog`, so packaging fails instead of silently shipping a provider catalog
+for a different pi version. The design and update steps are in
+[EMBEDDED-PI.md](EMBEDDED-PI.md).
 
 For version 0.4.0 the output directory includes:
 
@@ -147,5 +160,7 @@ builds unsigned executables.
 | Missing Electron or esbuild binary | Run `node node_modules/electron/install.js`; esbuild is no longer required directly |
 | `EPERM` / `EBUSY` while packaging | Close any running copy of the unpacked build before retrying |
 | electron-builder download timeout | Retry the build after checking the network connection |
+| pi runtime download or checksum fails | Check access to the pinned GitHub release, set `SAFINA_PI_RUNTIME_BASE_URL` to a mirror, or run `npm run pi:prepare -- --force` |
+| `provider-catalog.json is for pi ...` | Run `npm run pi:catalog` after changing the runtime version, then rerun the build |
 | Blank window | Check for `dist/renderer/index.html` and run `npm run test:ui` |
 | UI video tests fail finding ffmpeg | Ensure `ffmpeg` is on `PATH` (the optional Windows FFmpeg package normally provides it) |

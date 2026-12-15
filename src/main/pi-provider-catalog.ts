@@ -7,6 +7,7 @@ import {
   selectProviderKeyEnv,
   type PiBuiltinProviderInfo,
 } from './text-provider-config';
+import { findBundledPiCatalog, type BundledPiSearch } from './pi-runtime';
 
 const PI_AI_MODULE = ['@earendil-works', 'pi-ai', 'dist', 'providers', 'all.js'];
 
@@ -99,13 +100,7 @@ export function resolvePiAiModulePath(binaryPath?: string): string | undefined {
   return candidates.find(isFile);
 }
 
-/**
- * Ask the installed pi package for its built-in provider list, auth env vars
- * and model counts instead of maintaining a hard-coded copy in Safina.
- */
-export async function loadPiBuiltinProviders(binaryPath?: string): Promise<PiBuiltinProviderInfo[]> {
-  const modulePath = resolvePiAiModulePath(binaryPath);
-  if (!modulePath) throw new Error('Could not locate the installed pi provider catalog');
+async function loadProviderCatalogFromPackage(modulePath: string): Promise<PiBuiltinProviderInfo[]> {
   const imported = await import(pathToFileURL(modulePath).href) as {
     builtinProviders?: () => unknown[];
   };
@@ -156,6 +151,55 @@ export async function loadPiBuiltinProviders(binaryPath?: string): Promise<PiBui
   const normalized = normalizeBuiltinProviders(providers);
   if (normalized.length === 0) throw new Error('pi provider catalog is empty');
   return normalized;
+}
+
+export function parseBundledProviderCatalog(raw: unknown): PiBuiltinProviderInfo[] {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return [];
+  const catalog = raw as { providers?: unknown };
+  if (!Array.isArray(catalog.providers)) return [];
+  return normalizeBuiltinProviders(catalog.providers);
+}
+
+/**
+ * Read the provider snapshot generated from the bundled official pi runtime.
+ * The snapshot carries ids, display names, credential env vars and model counts
+ * without shipping pi-ai's npm dependency tree.
+ */
+export function loadBundledProviderCatalog(options: BundledPiSearch = {}): PiBuiltinProviderInfo[] {
+  const catalogPath = findBundledPiCatalog(options);
+  if (!catalogPath) return [];
+  const raw: unknown = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+  const normalized = parseBundledProviderCatalog(raw);
+  if (normalized.length === 0) throw new Error('Bundled pi provider catalog is empty');
+  return normalized;
+}
+
+/**
+ * Ask the installed pi package for its built-in provider list, auth env vars
+ * and model counts. When the installed package cannot be read (for example
+ * with the standalone bundled runtime), use the snapshot for the pinned
+ * runtime instead of maintaining a hard-coded list in Safina.
+ */
+export async function loadPiBuiltinProviders(binaryPath?: string): Promise<PiBuiltinProviderInfo[]> {
+  const modulePath = resolvePiAiModulePath(binaryPath);
+  let localError: unknown;
+  if (modulePath) {
+    try {
+      const loaded = await loadProviderCatalogFromPackage(modulePath);
+      if (loaded.length > 0) return loaded;
+    } catch (error) {
+      localError = error;
+    }
+  }
+  try {
+    const bundled = loadBundledProviderCatalog();
+    if (bundled.length > 0) return bundled;
+  } catch (error) {
+    if (localError === undefined) localError = error;
+  }
+  if (localError instanceof Error) throw localError;
+  if (localError !== undefined) throw new Error(String(localError));
+  throw new Error('Could not locate the installed pi provider catalog');
 }
 
 export { selectProviderKeyEnv };

@@ -1,6 +1,6 @@
 {
   "name": "safina",
-  "version": "0.4.12",
+  "version": "0.5.0",
   "private": true,
   "description": "Safina — desktop workbench and local creation studio for the pi coding agent",
   "author": "itsaxon",
@@ -25,11 +25,13 @@
     "build:main": "tsc -p tsconfig.main.json",
     "build:preload": "vite build --config vite.preload.config.mts",
     "start": "node scripts/brand-dev-electron.cjs && npm run build && electron .",
-    "pack": "npm run build && electron-builder --dir --publish never",
-    "dist": "npm run build && electron-builder --publish never",
-    "dist:win": "npm run build && electron-builder --win --publish never",
-    "dist:mac": "npm run build && electron-builder --mac --publish never",
-    "dist:mac:both": "npm run build && electron-builder --mac --arm64 --x64 --publish never",
+    "pack": "npm run build && node scripts/prepare-pi-runtime.mjs --require-catalog && electron-builder --dir --publish never",
+    "dist": "npm run build && node scripts/prepare-pi-runtime.mjs --require-catalog && electron-builder --publish never",
+    "dist:win": "npm run build && node scripts/prepare-pi-runtime.mjs --platform win32 --arch x64 --require-catalog && electron-builder --win --publish never",
+    "dist:mac": "npm run build && node scripts/prepare-pi-runtime.mjs --platform darwin --require-catalog && electron-builder --mac --publish never",
+    "dist:mac:both": "npm run build && node scripts/prepare-pi-runtime.mjs --platform darwin --arch arm64 --arch x64 --require-catalog && electron-builder --mac --arm64 --x64 --publish never",
+    "pi:prepare": "node scripts/prepare-pi-runtime.mjs",
+    "pi:catalog": "node scripts/update-pi-provider-catalog.mjs",
     "lint": "oxlint src tests scripts",
     "verify:release-version": "node scripts/verify-release-version.mjs",
     "verify:release-artifacts": "node scripts/verify-release-artifacts.mjs",
@@ -93,6 +95,10 @@
       "signAndEditExecutable": false,
       "extraResources": [
         {
+          "from": ".pi-cache/runtime/win32-${arch}/pi",
+          "to": "pi-runtime"
+        },
+        {
           "from": "node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe",
           "to": "video/ffmpeg.exe"
         },
@@ -114,7 +120,13 @@
         }
       ],
       "icon": "build/icon-mac.png",
-      "identity": null
+      "identity": null,
+      "extraResources": [
+        {
+          "from": ".pi-cache/runtime/darwin-${arch}/pi",
+          "to": "pi-runtime"
+        }
+      ]
     },
     "dmg": {
       "artifactName": "Safina-${version}-${arch}.${ext}"

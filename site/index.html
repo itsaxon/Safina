@@ -45,10 +45,10 @@
   <main id="main">
     <section class="hero wrap">
       <div class="hero-copy">
-        <p class="eyebrow">macOS + Windows desktop · local pi CLI</p>
+        <p class="eyebrow">macOS + Windows desktop · built-in pi runtime</p>
         <h1>Safina</h1>
         <p class="pitch">Your <span class="accent">pi</span> coding agent, with a workbench and a creation studio.</p>
-        <p class="lede">Keep project chats and saved sessions in reach, turn tasks into repeatable runs, and take images and videos from prompt to finished result. Everything runs locally through the <code>pi</code> CLI you already use.</p>
+        <p class="lede">Keep project chats and saved sessions in reach, turn tasks into repeatable runs, and take images and videos from prompt to finished result. Everything runs locally through the <code>pi</code> agent, with its official runtime included.</p>
 
         <div class="actions">
           <a class="btn btn-primary" href="https://github.com/itsaxon/Safina/releases/latest" rel="noopener">
@@ -66,7 +66,7 @@
             Build from source
           </a>
         </div>
-        <p class="meta">Windows 10/11 x64 · macOS 12+ Apple Silicon / Intel · MIT · requires pi</p>
+        <p class="meta">Windows 10/11 x64 · macOS 12+ Apple Silicon / Intel · MIT · includes pi runtime</p>
       </div>
 
       <figure class="shot">
@@ -93,8 +93,8 @@
               <path d="M12.5 16H19"/>
             </svg>
           </span>
-          <h3>Your local pi CLI</h3>
-          <p>Safina starts the <code>pi</code> CLI in each chat's folder. Sessions, models and credentials stay in the pi setup you already have.</p>
+          <h3>Built-in pi runtime</h3>
+          <p>Safina starts pi in each chat's folder. The official standalone runtime is included, so a separate install is optional; a local <code>pi</code> CLI is used first when you have one. Sessions, models and credentials stay in <code>~/.pi/agent</code>.</p>
         </li>
 
         <li class="feature">
@@ -268,7 +268,7 @@
         <div class="req-copy">
           <p class="eyebrow">Requirements</p>
           <h2 id="requirements-title">What you need to get started</h2>
-          <p class="req-lede">Install pi and configure a model provider before your first chat. Images and videos use separately configured providers.</p>
+          <p class="req-lede">Configure a model provider before your first chat. Safina includes the pi runtime; images and videos use separately configured providers.</p>
         </div>
         <ul class="req-list">
           <li>
@@ -279,10 +279,10 @@
             </div>
           </li>
           <li>
-            <span class="req-key">CLI</span>
+            <span class="req-key">Runtime</span>
             <div>
-              <strong>A working <code>pi</code> command</strong>
-              <p>Check that <code>pi --version</code> works in a terminal, or set <code>PI_BIN</code> to the executable path.</p>
+              <strong>Included with Safina</strong>
+              <p>Safina ships the official standalone pi runtime. If you already use pi, your local CLI is preferred; <code>PI_BIN</code> overrides discovery.</p>
             </div>
           </li>
           <li>

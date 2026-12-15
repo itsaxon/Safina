@@ -16,6 +16,9 @@ export type PiEvent = {
   [key: string]: unknown;
 };
 
+/** Where the pi runtime used for this instance came from. */
+export type PiRuntimeSource = 'pi-bin' | 'local' | 'bundled';
+
 /* ------------------------------------------------------------------ *
  * Sessions
  * ------------------------------------------------------------------ */
@@ -453,6 +456,7 @@ export type PiApi = {
     version: string;
     piVersion?: string;
     piPath?: string;
+    piSource?: PiRuntimeSource;
     platform: string;
     homeDir?: string;
     fullscreen?: boolean;

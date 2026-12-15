@@ -66,8 +66,8 @@ export const MESSAGES = {
     thisComputer: '本机主目录',
     selectProject: '选择项目',
     workingLocationLabel: (label: string) => `工作位置：${label}`,
-    piMissingTitle: '未检测到 pi',
-    piMissingBody: '聊天和任务需要本地 pi CLI。请安装 pi，或在 设置 → 本地运行时 中配置 PI_BIN，然后重新启动 Safina。',
+    piMissingTitle: 'pi 运行时不可用',
+    piMissingBody: 'Safina 内置的 pi 运行时不可用。请重新安装 Safina；也可以在 设置 → 本地运行时 中配置 PI_BIN。',
     openSettings: '打开设置',
     projectContextLabel: (name: string) => `项目：${name}`,
     updatedAtLabel: (time: string) => `更新于 ${time}`,
@@ -313,6 +313,10 @@ export const MESSAGES = {
     runtime: '本地运行时',
     piVersion: 'pi 版本',
     piBinary: 'pi 可执行文件',
+    piSource: 'pi 来源',
+    piSourceBundled: '内置（随 Safina 提供）',
+    piSourceLocal: '本机安装',
+    piSourcePiBin: 'PI_BIN 指定',
     appVersion: 'Safina 版本',
     notDetected: '未检测到',
     shortcuts: '快捷键',
@@ -343,7 +347,7 @@ export const MESSAGES = {
     errAbort: (e: string) => `停止回复失败：${e}`,
     errTranscript: (e: string) => `无法加载对话记录：${e}`,
     errPrompt: (e: string) => `发送失败：${e}`,
-    errPiMissing: '未检测到可用的 pi CLI。请先安装 pi，或在 设置 → 本地运行时 中配置 PI_BIN，然后重新启动 Safina。',
+    errPiMissing: 'Safina 无法启动 pi。请重新安装 Safina，或在 设置 → 本地运行时 中配置 PI_BIN。',
     errPiAuth: '模型供应商拒绝了这次请求。请检查 设置 → 文本模型 中的密钥和权限。',
     errPiNetwork: '无法连接到模型供应商。请检查网络连接后重试。',
   },
@@ -391,8 +395,8 @@ export const MESSAGES = {
     thisComputer: 'Home folder',
     selectProject: 'Select project',
     workingLocationLabel: (label: string) => `Working location: ${label}`,
-    piMissingTitle: 'pi not detected',
-    piMissingBody: 'Chats and tasks need the local pi CLI. Install pi or set PI_BIN in Settings → Local runtime, then restart Safina.',
+    piMissingTitle: 'pi runtime unavailable',
+    piMissingBody: 'Safina’s bundled pi runtime is unavailable. Reinstall Safina, or set PI_BIN in Settings → Local runtime.',
     openSettings: 'Open settings',
     projectContextLabel: (name: string) => `Project: ${name}`,
     updatedAtLabel: (time: string) => `Updated ${time}`,
@@ -632,6 +636,10 @@ export const MESSAGES = {
     runtime: 'Local runtime',
     piVersion: 'pi version',
     piBinary: 'pi executable',
+    piSource: 'pi source',
+    piSourceBundled: 'Bundled with Safina',
+    piSourceLocal: 'Local installation',
+    piSourcePiBin: 'Set by PI_BIN',
     appVersion: 'Safina version',
     notDetected: 'Not detected',
     shortcuts: 'Shortcuts',
@@ -660,7 +668,7 @@ export const MESSAGES = {
     errAbort: (e: string) => `Could not stop the turn: ${e}`,
     errTranscript: (e: string) => `Could not load transcript: ${e}`,
     errPrompt: (e: string) => `Prompt failed: ${e}`,
-    errPiMissing: 'Safina could not find a working pi CLI. Install pi or set PI_BIN in Settings → Local runtime, then restart Safina.',
+    errPiMissing: 'Safina could not start pi. Reinstall Safina, or set PI_BIN in Settings → Local runtime.',
     errPiAuth: 'The model provider rejected the request. Check keys and permissions in Settings → Text models.',
     errPiNetwork: 'Could not reach the model provider. Check your connection and try again.',
   },
@@ -747,7 +755,7 @@ export function thinkingDescription(level: string | undefined, dict: Dict, model
 
 /** Friendly recovery copy for the pi/provider failures users can act on. */
 export function piFailureText(message: string, dict: Dict): string | undefined {
-  if (/Could not find the pi CLI|PI_BIN (?:command was not found|does not point)|Failed to start pi/i.test(message)) {
+  if (/Could not find (?:the pi CLI|a pi runtime)|PI_BIN (?:command was not found|does not point)|Failed to start pi/i.test(message)) {
     return dict.errPiMissing;
   }
   if (/\b(?:401|403)\b|invalid api key|incorrect api key|unauthorized|authentication (?:failed|error)|invalid_api_key/i.test(message)) {

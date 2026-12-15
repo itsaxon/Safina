@@ -30,7 +30,7 @@ import {
   removePackage,
   updatePackages,
 } from './packages';
-import { findOnPath, getPiVersion, resolvePiBinary } from './pi-rpc';
+import { findOnPath, getPiVersion, resolvePiBinary, resolvePiRuntime } from './pi-rpc';
 import { SessionManager } from './session-manager';
 import {
   readPiConfigSnapshot,
@@ -207,13 +207,15 @@ function runtimeInfo(): Promise<RuntimeInfo> {
   runtimeInfoPromise ??= (async () => {
     const homeDir = os.homedir();
     try {
-      const piPath = resolvePiBinary();
+      const runtime = resolvePiRuntime();
+      const piPath = runtime.binaryPath;
       const piVersion = await getPiVersion(piPath);
       return {
         version: app.getVersion(),
         platform: process.platform,
         homeDir,
         piPath,
+        piSource: runtime.source,
         ...(piVersion ? { piVersion } : {}),
       };
     } catch (error) {

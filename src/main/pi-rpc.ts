@@ -2,9 +2,10 @@ import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_pro
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PiEvent } from '../shared/types';
+import type { PiEvent, PiRuntimeSource } from '../shared/types';
 import { customProviderExtensionPath, piEnvironment } from './text-credentials';
 import { qwenTokenPlanExtensionPath } from './qwen-token-plan-sync';
+import { findBundledPiRuntime, type BundledPiSearch } from './pi-runtime';
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
 const STDERR_LIMIT = 32_768;
@@ -23,6 +24,16 @@ export type PiRpcOptions = {
   onEvent?: (event: PiEvent) => void;
   onDiagnostic?: (message: string) => void;
   onExit?: (error: Error) => void;
+};
+
+export type PiRuntime = {
+  binaryPath: string;
+  source: PiRuntimeSource;
+};
+
+export type ResolvePiRuntimeOptions = BundledPiSearch & {
+  /** Test hook; production uses PATH, the login shell and standard install paths. */
+  findLocal?: () => string | undefined;
 };
 
 type PendingRequest = {
@@ -129,14 +140,7 @@ export function piFallbackCandidates(platform: NodeJS.Platform, home: string): s
   ];
 }
 
-/**
- * Resolve pi in the documented order: PI_BIN, PATH, then the platform's
- * standard user install location.
- */
-export function resolvePiBinary(): string {
-  const configured = nonEmptyString(process.env.PI_BIN);
-  if (configured) return resolveExplicitBinary(configured);
-
+function resolveLocalPiBinary(): string | undefined {
   const fromPath = findOnPath('pi');
   if (fromPath) return fromPath;
 
@@ -150,8 +154,33 @@ export function resolvePiBinary(): string {
   for (const candidate of piFallbackCandidates(process.platform, home)) {
     if (isExecutableFile(candidate)) return candidate;
   }
+  return undefined;
+}
 
-  throw new Error('Could not find the pi CLI. Set PI_BIN or install pi on PATH.');
+/**
+ * Resolve pi in this order: PI_BIN, a locally installed pi (PATH, login-shell
+ * PATH, then the platform's standard install locations), and finally the
+ * official runtime bundled with Safina.
+ */
+export function resolvePiRuntime(options: ResolvePiRuntimeOptions = {}): PiRuntime {
+  const configured = nonEmptyString(process.env.PI_BIN);
+  if (configured) {
+    return { binaryPath: resolveExplicitBinary(configured), source: 'pi-bin' };
+  }
+
+  const local = options.findLocal ? options.findLocal() : resolveLocalPiBinary();
+  if (local) return { binaryPath: local, source: 'local' };
+
+  const bundled = findBundledPiRuntime(options);
+  if (bundled) return { binaryPath: bundled.binaryPath, source: 'bundled' };
+
+  throw new Error(
+    'Could not find a pi runtime. Reinstall Safina to restore the bundled pi runtime, or set PI_BIN.',
+  );
+}
+
+export function resolvePiBinary(): string {
+  return resolvePiRuntime().binaryPath;
 }
 
 let userPathLoaded = false;

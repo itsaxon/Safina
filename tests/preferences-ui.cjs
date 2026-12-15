@@ -124,6 +124,17 @@ async function verify() {
     const original = await run("colored('.home .send-btn', 'backgroundColor')");
     await settings();
     await checkLayout();
+    await run("$('#st-tab-runtime').click()");
+    await until("!!$('[data-setting=pi-source]')");
+    const runtime = await run(`(() => ({
+      source: $('[data-setting=pi-source] .st-row-val')?.textContent,
+      version: $('[data-setting=pi-version] .st-row-val, [data-setting=pi-version] .v-ok')?.textContent.trim(),
+      binary: $('[data-setting=binary] .st-row-val')?.textContent,
+    }))()`);
+    assert.equal(runtime.source, '内置（随 Safina 提供）');
+    assert.equal(runtime.version, '1.10.0');
+    assert.ok(runtime.binary.endsWith('pi-runtime/pi.exe'), JSON.stringify(runtime));
+    await snap('settings-runtime');
     await run("$('#st-tab-general').click()");
     await until("!!$('[name=editor]')");
     assert.equal(await run("!!$('.st-window select, .st-window datalist')"), false);
@@ -497,4 +508,3 @@ app.whenReady().then(verify).then(() => {
   console.log('Settings, palettes, restart persistence, and local chat refresh passed');
   app.exit(0);
 }).catch((error) => { console.error(error); app.exit(1); });
-

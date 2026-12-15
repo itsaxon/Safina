@@ -4,7 +4,7 @@
 
 ## 项目是什么
 
-Safina 是 macOS 与 Windows 桌面客户端，包装本地 `pi` coding agent。技术栈：Electron 33 + React 18 + TypeScript + Vite，无远程后端。
+Safina 是 macOS 与 Windows 桌面客户端，包装 pi coding agent；优先使用本机 `pi`，找不到时使用随包的官方独立 pi 运行时。技术栈：Electron 45 + React 19 + TypeScript + Vite，无远程后端。
 
 - `pi --mode rpc` 长驻进程负责模型访问；Safina 不直接对接模型 API（图像/视频供应商除外）。
 - 渲染进程通过 preload 的 `window.pi` 走 IPC，不启用 `nodeIntegration`。
@@ -14,8 +14,10 @@ Safina 是 macOS 与 Windows 桌面客户端，包装本地 `pi` coding agent。
 
 ```powershell
 npm run dev         # Vite 5273 + Electron，渲染层热更新；改主进程需重启
+npm run pi:prepare  # 下载并校验官方独立 pi 运行时（本机没有 pi 时的开发/打包准备）
+npm run pi:catalog  # 从固定版本的 pi 运行时重新生成供应商目录快照
 npm run typecheck   # 主进程 + 渲染进程类型检查
-npm test            # 119 项单元/回归测试（tsc 到 .test-build 后 node --test）
+npm test            # 单元/回归测试（tsc 到 .test-build 后 node --test）
 npm run test:ui     # 11 组 Electron 界面测试
 npm run dist        # 按当前平台打包（Windows 生成 Setup/Portable，macOS 生成 dmg）
 npm run dist:win    # 显式打 Windows 包
@@ -23,7 +25,7 @@ npm run dist:mac    # 显式打 macOS dmg
 .\scripts\verify-build.ps1   # 仅 Windows：校验产物并启动免安装版
 ```
 
-Node 20+（当前机器 26）。`npm test` 里所有图像生成都必须走本地模拟服务。
+Node 22.12+（当前机器 26）。`npm test` 里所有图像生成都必须走本地模拟服务。
 macOS 不随包附带 FFmpeg；界面测试的视频夹具使用 `FFMPEG_PATH`、`PATH` 或 Homebrew 路径。
 
 ## 不可违反的约定
@@ -71,11 +73,12 @@ macOS 不随包附带 FFmpeg；界面测试的视频夹具使用 `FFMPEG_PATH`�
 | 路径 | 职责 |
 |---|---|
 | `src/main/index.ts` | 窗口、生命周期、IPC 注册 |
-| `src/main/pi-rpc.ts` | 查找 pi、启动子进程、按请求 ID 收发 JSON |
+| `src/main/pi-rpc.ts` | 解析运行时（`PI_BIN` → 本机 pi → 内置 pi）、启动子进程、按请求 ID 收发 JSON |
+| `src/main/pi-runtime.ts`、`build/pi-runtime.json`、`scripts/prepare-pi-runtime.mjs`、`resources/pi-runtime/` | 内置官方独立 pi 运行时的定位、固定版本与校验、准备脚本和供应商目录快照 |
 | `src/main/session-manager.ts` | 会话、队列、事件转写、分支 |
 | `src/main/session-store.ts` | 读取 pi 设置、历史会话、用量 |
 | `src/main/pi-thinking.ts` | 模型思考档位修正（仅本进程） |
-| `src/main/text-credentials.ts`、`src/main/text-provider-config.ts`、`src/main/pi-provider-catalog.ts` | 文本模型提供商目录（读取本机 pi-ai）、加密密钥注入、自定义 API 提供商与生成的临时 pi 扩展 |
+| `src/main/text-credentials.ts`、`src/main/text-provider-config.ts`、`src/main/pi-provider-catalog.ts` | 文本模型提供商目录（优先读取本机 pi-ai，否则读取内置快照）、加密密钥注入、自定义 API 提供商与生成的临时 pi 扩展 |
 | `src/main/tasks.ts`、`src/shared/tasks.ts` | 定时任务调度与持久化 |
 | `src/main/workspace-tools.ts` | 文件发现、只读预览、Git 变更 |
 | `src/main/media.ts`、`resources/real-media/` | 图像创作页面、图库、供应商适配（Apache-2.0 第三方代码） |
@@ -87,10 +90,10 @@ macOS 不随包附带 FFmpeg；界面测试的视频夹具使用 `FFMPEG_PATH`�
 
 ## 当前状态与坑
 
-- 版本 `0.3.36`，工作区除两份未跟踪说明外干净，`main` 领先 `origin/main` 39 个提交（未推送）。0.3.36 为 macOS 源码适配：登录 shell PATH 查找、跨平台 FFmpeg、macOS 快捷键标签与 dmg 打包；Windows 行为保持不变。0.3.27/0.3.28 的哑光首页重构已作废（用户要求回到 0.3.26），不要再引用 `本地 ·` 胶囊、三点「更多」图标、28px 大圆角居中输入框等方案。0.3.15 内容为图像模块回退 0.3.7 + 保留自动入库；此前作废的 0.3.15（对话流去过程摘要）已丢弃，不要引用。图像 OpenAI 环境变量自 0.3.17 起为 `OPENAI_API_KEY`（与文本模型一致）。
+- 版本 `0.5.0`。0.5.0 集成官方独立 pi 运行时（RPC 集成不变，本机 pi 优先、内置兜底），设计、构建、测试和升级步骤见 `docs/EMBEDDED-PI.md`。0.3.36 为 macOS 源码适配：登录 shell PATH 查找、跨平台 FFmpeg、macOS 快捷键标签与 dmg 打包；Windows 行为保持不变。0.3.27/0.3.28 的哑光首页重构已作废（用户要求回到 0.3.26），不要再引用 `本地 ·` 胶囊、三点「更多」图标、28px 大圆角居中输入框等方案。0.3.15 内容为图像模块回退 0.3.7 + 保留自动入库；此前作废的 0.3.15（对话流去过程摘要）已丢弃，不要引用。图像 OpenAI 环境变量自 0.3.17 起为 `OPENAI_API_KEY`（与文本模型一致）。
 - 0.3.9 的 Token 活动热力图与捏泡泡已在 0.3.13 移除；0.4.3 起的首页 Token 热力图是极简重做版：仅读取本机 pi 日志，默认显示截至今天的最近 53 周，格子组成完整长方形且最后一格是今天；只有月份标签和悬停/方向键读数，不恢复来源切换、年份/日周月切换或捏泡泡。0.4.4 起热力图的格子、间距、圆角和原点按设备像素向下/四舍五入取整并重算（resize/DPR 变化时更新），不同缩放比例下保持整像素对齐；宽度放不下时整体居中并允许比 760px 略窄。
 - 视频创作自 0.4.5 起改为单镜头取景台：没有项目、分镜、时间线或本地导出；旧的 `video-studio/projects.json` 与素材保留但不读取。真实付费图像/视频接口未验证，均为模拟。
-- 文本模型设置的提供商目录来自本机 pi 的 `@earendil-works/pi-ai`（`builtinProviders()` 与 `findEnvKeys()`），找不到时回退 12 个基础提供商并显示提示；自定义提供商配置与生成的扩展位于 `<userData>/text-models`，不写 `~/.pi/agent`。
+- 文本模型设置的提供商目录优先读取本机 pi 的 `@earendil-works/pi-ai`（`builtinProviders()` 与 `findEnvKeys()`），找不到时读取内置运行时对应的 `resources/pi-runtime/provider-catalog.json` 快照，再退回 12 个基础提供商并显示提示；自定义提供商配置与生成的扩展位于 `<userData>/text-models`，不写 `~/.pi/agent`。
 - 图像模型与视频模型设置页与文本模型共用提供商卡片与编辑弹窗（`src/renderer/components/MediaProviderSettings.tsx`、`ModelSettings.css` 的 `.mp-*` 样式）；图像服务为 `ark`、`openai`，视频服务为 `ark`、`wan`、`minimax`，品牌图标同样位于 `src/renderer/assets/providers/`。
 - 侧栏搜索不覆盖对话正文。
 - 图像模块客户端（creator/generate/gallery/index.html/picker/i18n/MediaStudio.tsx）在 0.3.15 整体恢复为 0.3.7；服务端自动入库链路（desktop.cjs、server/gallery.mjs、jobs.mjs、output-store.mjs、api.mjs）与 gallery-archive 测试保留 0.3.14 版本。改图像样式看 `resources/real-media/creator.css`，不是 MediaStudio.css。

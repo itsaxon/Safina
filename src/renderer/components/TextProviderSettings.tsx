@@ -604,8 +604,8 @@ function BuiltinProviderForm({
             <div className="mp-hint">
               {provider?.oauth
                 ? (zh
-                  ? `此提供商由 pi 通过 OAuth 或环境凭据管理，可在终端运行 pi auth login ${provider.id}。`
-                  : `This provider is managed by pi OAuth or ambient credentials. Run pi auth login ${provider.id} in a terminal.`)
+                  ? `此提供商由 pi 通过 OAuth 或环境凭据管理。订阅登录需在终端运行 pi auth login ${provider.id}；仅使用内置 pi 时，请改用支持 API 密钥的提供商。`
+                  : `This provider is managed by pi OAuth or ambient credentials. Subscription sign-in requires pi auth login ${provider.id} in a terminal; with only the bundled pi, use an API-key provider instead.`)
                 : (zh ? '此提供商使用 pi 环境凭据，请在系统环境中配置。' : 'This provider uses ambient pi credentials configured in the environment.')}
             </div>
           )}

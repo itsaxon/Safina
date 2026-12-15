@@ -1,0 +1,394 @@
+{
+  "piVersion": "1.10.0",
+  "providers": [
+    {
+      "id": "amazon-bedrock",
+      "name": "Amazon Bedrock",
+      "envVars": [],
+      "oauth": false,
+      "modelCount": 211
+    },
+    {
+      "id": "ant-ling",
+      "name": "Ant Ling",
+      "envVars": [
+        "ANT_LING_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 5
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "envVars": [
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_OAUTH_TOKEN",
+        "ANTHROPIC_API_KEY"
+      ],
+      "oauth": true,
+      "modelCount": 16
+    },
+    {
+      "id": "azure",
+      "name": "Azure",
+      "envVars": [
+        "AZURE_OPENAI_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 43
+    },
+    {
+      "id": "baseten",
+      "name": "Baseten",
+      "envVars": [
+        "BASETEN_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 14
+    },
+    {
+      "id": "cerebras",
+      "name": "Cerebras",
+      "envVars": [
+        "CEREBRAS_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 2
+    },
+    {
+      "id": "cloudflare-ai-gateway",
+      "name": "Cloudflare AI Gateway",
+      "envVars": [
+        "CLOUDFLARE_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 56
+    },
+    {
+      "id": "cloudflare-workers-ai",
+      "name": "Cloudflare Workers AI",
+      "envVars": [
+        "CLOUDFLARE_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 13
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "envVars": [
+        "DEEPSEEK_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 2
+    },
+    {
+      "id": "fireworks",
+      "name": "Fireworks",
+      "envVars": [
+        "FIREWORKS_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 62
+    },
+    {
+      "id": "github-copilot",
+      "name": "GitHub Copilot",
+      "envVars": [
+        "COPILOT_GITHUB_TOKEN"
+      ],
+      "oauth": true,
+      "modelCount": 28
+    },
+    {
+      "id": "google",
+      "name": "Google",
+      "envVars": [
+        "GEMINI_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 24
+    },
+    {
+      "id": "google-vertex",
+      "name": "Google Vertex AI",
+      "envVars": [
+        "GOOGLE_CLOUD_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 14
+    },
+    {
+      "id": "groq",
+      "name": "Groq",
+      "envVars": [
+        "GROQ_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 4
+    },
+    {
+      "id": "huggingface",
+      "name": "Hugging Face",
+      "envVars": [
+        "HF_TOKEN"
+      ],
+      "oauth": false,
+      "modelCount": 88
+    },
+    {
+      "id": "kimi-coding",
+      "name": "Kimi For Coding",
+      "envVars": [
+        "KIMI_API_KEY"
+      ],
+      "oauth": true,
+      "modelCount": 6
+    },
+    {
+      "id": "meta",
+      "name": "Meta",
+      "envVars": [
+        "META_API_KEY"
+      ],
+      "oauth": true,
+      "modelCount": 8
+    },
+    {
+      "id": "minimax",
+      "name": "MiniMax",
+      "envVars": [
+        "MINIMAX_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 5
+    },
+    {
+      "id": "minimax-cn",
+      "name": "MiniMax CN",
+      "envVars": [
+        "MINIMAX_CN_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 5
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral",
+      "envVars": [
+        "MISTRAL_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 22
+    },
+    {
+      "id": "moonshotai",
+      "name": "Moonshot AI",
+      "envVars": [
+        "MOONSHOT_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 6
+    },
+    {
+      "id": "moonshotai-cn",
+      "name": "Moonshot AI CN",
+      "envVars": [
+        "MOONSHOT_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 6
+    },
+    {
+      "id": "nvidia",
+      "name": "NVIDIA",
+      "envVars": [
+        "NVIDIA_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 13
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "envVars": [
+        "OPENAI_API_KEY"
+      ],
+      "oauth": true,
+      "modelCount": 42
+    },
+    {
+      "id": "openai-codex",
+      "name": "OpenAI Codex",
+      "envVars": [],
+      "oauth": true,
+      "modelCount": 11
+    },
+    {
+      "id": "opencode-go",
+      "name": "OpenCode Go",
+      "envVars": [
+        "OPENCODE_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 31
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode Zen",
+      "envVars": [
+        "OPENCODE_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 86
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "envVars": [
+        "OPENROUTER_API_KEY"
+      ],
+      "oauth": true,
+      "modelCount": 412
+    },
+    {
+      "id": "qwen-token-plan-individual",
+      "name": "Qwen Token Plan Individual",
+      "envVars": [
+        "QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY",
+        "QWEN_TOKEN_PLAN_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 13
+    },
+    {
+      "id": "qwen-token-plan-individual-cn",
+      "name": "Qwen Token Plan Individual CN",
+      "envVars": [
+        "QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY",
+        "QWEN_TOKEN_PLAN_CN_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 13
+    },
+    {
+      "id": "qwen-token-plan",
+      "name": "Qwen Token Plan Team",
+      "envVars": [
+        "QWEN_TOKEN_PLAN_TEAM_API_KEY",
+        "QWEN_TOKEN_PLAN_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 19
+    },
+    {
+      "id": "qwen-token-plan-cn",
+      "name": "Qwen Token Plan Team CN",
+      "envVars": [
+        "QWEN_TOKEN_PLAN_TEAM_CN_API_KEY",
+        "QWEN_TOKEN_PLAN_CN_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 19
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "envVars": [
+        "RADIUS_API_KEY"
+      ],
+      "oauth": true,
+      "modelCount": 36
+    },
+    {
+      "id": "together",
+      "name": "Together",
+      "envVars": [
+        "TOGETHER_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 24
+    },
+    {
+      "id": "typesafe",
+      "name": "TypeSafe",
+      "envVars": [
+        "TYPESAFE_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 0
+    },
+    {
+      "id": "vercel-ai-gateway",
+      "name": "Vercel AI Gateway",
+      "envVars": [
+        "AI_GATEWAY_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 303
+    },
+    {
+      "id": "xai",
+      "name": "xAI",
+      "envVars": [
+        "XAI_API_KEY"
+      ],
+      "oauth": true,
+      "modelCount": 4
+    },
+    {
+      "id": "xiaomi",
+      "name": "Xiaomi",
+      "envVars": [
+        "XIAOMI_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 3
+    },
+    {
+      "id": "xiaomi-token-plan-ams",
+      "name": "Xiaomi Token Plan AMS",
+      "envVars": [
+        "XIAOMI_TOKEN_PLAN_AMS_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 3
+    },
+    {
+      "id": "xiaomi-token-plan-cn",
+      "name": "Xiaomi Token Plan CN",
+      "envVars": [
+        "XIAOMI_TOKEN_PLAN_CN_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 3
+    },
+    {
+      "id": "xiaomi-token-plan-sgp",
+      "name": "Xiaomi Token Plan SGP",
+      "envVars": [
+        "XIAOMI_TOKEN_PLAN_SGP_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 3
+    },
+    {
+      "id": "zai",
+      "name": "Z.AI",
+      "envVars": [
+        "ZAI_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 8
+    },
+    {
+      "id": "zai-coding-cn",
+      "name": "Z.AI Coding CN",
+      "envVars": [
+        "ZAI_CODING_CN_API_KEY"
+      ],
+      "oauth": false,
+      "modelCount": 3
+    }
+  ]
+}
