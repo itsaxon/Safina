@@ -77,11 +77,7 @@
 .app:not(.rail-collapsed) .side-head-tools { display: contents; }
 .app:not(.rail-collapsed) .side-back-btn { order: 1; }
 .app:not(.rail-collapsed) .side-forward-btn { order: 2; }
-.app:not(.rail-collapsed) .rail-customize-btn { order: 3; margin-left: auto; }
 .app:not(.rail-collapsed) .side-search-btn { order: 4; margin-left: auto; }
-.app:not(.rail-collapsed) .side-head-tools:has(.rail-customize-btn) .side-search-btn {
-  margin-left: 0;
-}
 
 .side-wrap {
   container-type: inline-size;
@@ -96,8 +92,7 @@
 
 .side-top-bar button,
 .side-top-bar input,
-.side-top-bar .ws-menu,
-.side-top-bar .side-custom-pop {
+.side-top-bar .ws-menu {
   -webkit-app-region: no-drag;
 }
 
@@ -146,111 +141,165 @@
   background: var(--accent-cta);
 }
 
-/* Sidebar Customization & Filter Popover */
+/* Sidebar shortcut organizer (portal; anchored beside the More row). */
 .side-custom-pop {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 8px;
-  right: 8px;
-  z-index: 80;
-  border: 1px solid var(--border-med);
-  border-radius: 12px;
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-pop);
-  overflow: hidden;
-  animation: ghost-suggest-in 120ms ease both;
-}
-
-.side-custom-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  padding: 5px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-side);
-}
-
-.side-custom-tab {
-  height: 26px;
-  border-radius: 7px;
-  font-size: 11.8px;
-  font-weight: var(--weight-medium);
-  color: var(--text-3);
-  transition: background 110ms ease, color 110ms ease;
-}
-
-.side-custom-tab:hover {
-  color: var(--text-1);
-}
-
-.side-custom-tab.active {
-  background: var(--bg-elev);
-  color: var(--text-1);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-
-.side-custom-body {
+  position: fixed;
+  z-index: 120;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 10px;
+  width: 224px;
+  max-height: calc(100vh - 16px);
+  border: 1px solid var(--border-med);
+  border-radius: 16px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-1);
+  overflow: hidden;
+  animation: ghost-suggest-in 120ms ease both;
+  -webkit-app-region: no-drag;
 }
 
-.side-custom-body.is-scroll {
-  max-height: 390px;
+.sc-scroll {
+  min-height: 0;
   overflow-y: auto;
+  padding: 14px 10px 8px;
+}
+
+.sc-section {
+  display: flex;
+  flex-direction: column;
 }
 
 .sc-label {
+  padding: 0 10px 8px;
   font-size: 11px;
   font-weight: var(--weight-medium);
   color: var(--text-3);
-  margin-top: 2px;
+  letter-spacing: 0.01em;
 }
 
 .sc-list {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-height: 4px;
 }
 
-.sc-order-row {
+.sc-divider {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 12px 8px;
+  padding: 0;
+}
+
+.sc-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 5px;
-  border-radius: 7px;
-  border: 1px solid transparent;
-  background: var(--bg-side);
-  font-size: 12px;
+  gap: 10px;
+  height: 38px;
+  padding: 0 6px 0 10px;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 13px;
+  color: var(--text-1);
+  transition: background 100ms ease, opacity 100ms ease;
+}
+
+.sc-row:hover {
+  background: var(--bg-hover);
+}
+
+.sc-row.is-dragging {
+  opacity: 0.5;
+}
+
+.sc-row-ico {
+  display: inline-flex;
+  flex: none;
   color: var(--text-2);
 }
 
-.sc-check-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.sc-row-label {
   flex: 1;
   min-width: 0;
-  cursor: pointer;
-}
-
-.sc-check-label input {
-  accent-color: var(--accent-cta);
-  margin: 0;
-}
-
-.sc-check-label span {
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--weight-regular);
+}
+
+.sc-pin,
+.sc-grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--text-3);
+  transition: background 100ms ease, color 100ms ease;
+}
+
+.sc-pin[aria-pressed='true'] {
+  color: var(--text-1);
+}
+
+.sc-pin:hover,
+.sc-grip:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.sc-grip {
+  cursor: grab;
+  -webkit-app-region: no-drag;
+}
+
+.sc-grip:active {
+  cursor: grabbing;
+}
+
+.sc-drop-line {
+  height: 2px;
+  margin: 1px 6px;
+  border-radius: 2px;
+  background: var(--cta-bg);
+}
+
+.sc-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.sc-hint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.sc-arrows {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
+.sc-done {
   flex: none;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-elev-2);
+  color: var(--text-1);
+  font-size: 13px;
+  font-weight: var(--weight-medium);
+  transition: background 100ms ease;
+}
+
+.sc-done:hover {
+  background: var(--bg-active);
 }
 
 .icon-btn.xs {

@@ -1,33 +1,34 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, MouseEvent as ReactMouseEvent } from 'react';
 import {
-  CalendarClock,
-  Columns3,
-  Clapperboard,
-  ArrowDown,
-  ArrowUp,
   Check,
   ChevronLeft,
   ChevronRight,
   FileText,
   Globe,
   Ellipsis,
-  Package,
   PanelLeft,
   Presentation,
   Plus,
   Search,
   Settings,
   Shapes,
-  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import type { GeneratedContentItem, GeneratedContentKind, SessionMeta } from '@shared/types';
 import { MESSAGES, type Dict } from '../i18n';
 import { ImageStudioIcon } from './ImageStudioIcon';
+import {
+  BoardNavIcon,
+  MarketNavIcon,
+  ScheduleNavIcon,
+  SlidersNavIcon,
+  VideoNavIcon,
+} from './SidebarNavIcons';
 import { SidebarThread } from './SidebarThread';
 import { SidebarChats } from './SidebarChats';
 import { SidebarMenu } from './SidebarMenu';
+import { SidebarCustomize } from './SidebarCustomize';
 import { SidebarProjects, type ProjectMovement } from './SidebarProjects';
 import type {
   PinnedEntry,
@@ -180,7 +181,6 @@ const Sidebar = memo(function Sidebar({
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [moreExpanded, setMoreExpanded] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
-  const customizeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => setMoreExpanded(false), [visible, page, searchOpen]);
   useEffect(() => { if (!visible) setCustomizeOpen(false); }, [visible]);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -190,7 +190,7 @@ const Sidebar = memo(function Sidebar({
   const scrollRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
-  const customizeRef = useRef<HTMLDivElement | null>(null);
+  const closeCustomize = useCallback(() => setCustomizeOpen(false), []);
 
   const query = searchQuery.trim();
   const scopeAvailable = (id: Scope) => id === 'all' ||
@@ -237,34 +237,6 @@ const Sidebar = memo(function Sidebar({
       });
     }
   }, [editingId]);
-
-  useEffect(() => {
-    if (!customizeOpen) return;
-    customizeRef.current?.querySelector<HTMLInputElement>('.side-custom-pop input')?.focus({ preventScroll: true });
-    const onDown = (event: MouseEvent) => {
-      if (
-        customizeRef.current &&
-        event.target instanceof Node &&
-        !customizeRef.current.contains(event.target)
-      ) {
-        setCustomizeOpen(false);
-      }
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        setCustomizeOpen(false);
-        (moreButton.current || customizeButton.current)?.focus({ preventScroll: true });
-      }
-    };
-    document.addEventListener('mousedown', onDown, true);
-    document.addEventListener('keydown', onKey, true);
-    return () => {
-      document.removeEventListener('mousedown', onDown, true);
-      document.removeEventListener('keydown', onKey, true);
-    };
-  }, [customizeOpen]);
 
   const sessionMap = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
   const generatedMap = useMemo(
@@ -504,16 +476,6 @@ const Sidebar = memo(function Sidebar({
     if (trimmed) onRenameSession(targetId, trimmed);
   };
 
-  const moveNavItem = (id: SidebarNavItemId, delta: -1 | 1) => {
-    const order = [...sidebarConfig.navOrder];
-    const idx = order.indexOf(id);
-    const target = idx + delta;
-    if (idx < 0 || target < 0 || target >= order.length) return;
-    const [item] = order.splice(idx, 1);
-    order.splice(target, 0, item);
-    onUpdateSidebarConfig({ navOrder: order });
-  };
-
   const sectionLabel = (id: Exclude<SidebarSectionId, 'nav'>): string => {
     switch (id) {
       case 'pinned':
@@ -528,17 +490,17 @@ const Sidebar = memo(function Sidebar({
   const navItemMeta = (id: SidebarNavItemId) => {
     switch (id) {
       case 'board':
-        return { label: dict.taskBoard, icon: <Columns3 size={16} />, active: page === id, onClick: () => onOpenPage(id) };
+        return { label: dict.taskBoard, icon: <BoardNavIcon />, active: page === id, onClick: () => onOpenPage(id) };
       case 'schedule':
-        return { label: dict.schedules, icon: <CalendarClock size={16} />, active: page === id, onClick: () => onOpenPage(id) };
+        return { label: dict.schedules, icon: <ScheduleNavIcon />, active: page === id, onClick: () => onOpenPage(id) };
       case 'video':
-        return { label: dict.videoStudio, icon: <Clapperboard size={16} />, active: page === id, onClick: () => onOpenPage(id) };
+        return { label: dict.videoStudio, icon: <VideoNavIcon />, active: page === id, onClick: () => onOpenPage(id) };
       case 'media':
         return { label: dict.mediaStudio, icon: <ImageStudioIcon size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'packages':
         return {
           label: dict.packages,
-          icon: <Package size={16} />,
+          icon: <MarketNavIcon />,
           active: page === id,
           onClick: onOpenPackages,
         };
@@ -547,10 +509,20 @@ const Sidebar = memo(function Sidebar({
           label: dict.navMore,
           icon: <Ellipsis size={16} />,
           active: moreExpanded,
-          onClick: () => setMoreExpanded(value => !value),
+          onClick: () => {
+            setCustomizeOpen(false);
+            setMoreExpanded(value => !value);
+          },
         };
     }
   };
+
+  const customizeItems = sidebarConfig.navOrder
+    .filter((id) => id !== 'more')
+    .map((id) => {
+      const { label, icon } = navItemMeta(id);
+      return { id, label, icon };
+    });
 
   const renderFeedRow = (
     entry: FeedEntry,
@@ -739,14 +711,7 @@ const Sidebar = memo(function Sidebar({
           >
             <PanelLeft size={17} />
           </button>
-          <div className="side-head-tools" ref={customizeRef}>
-            {!sidebarConfig.visibleNavItems.more ? (
-              <button ref={customizeButton} className="icon-btn sm rail-customize-btn" type="button"
-                onClick={() => setCustomizeOpen((v) => !v)}
-                title={dict.customizeSidebar} aria-label={dict.customizeSidebar}>
-                <SlidersHorizontal size={16} />
-              </button>
-            ) : null}
+          <div className="side-head-tools">
             <button
               type="button"
               className="icon-btn sm side-back-btn"
@@ -778,57 +743,6 @@ const Sidebar = memo(function Sidebar({
               <Search size={17} />
             </button>
 
-            {customizeOpen ? (
-              <div className="side-custom-pop" role="dialog" aria-label={dict.customizeSidebar}>
-                <div className="side-custom-body is-scroll">
-                  <div className="sc-label">{dict.sidebarNavItemsLabel}</div>
-                  <div className="sc-list">
-                    {sidebarConfig.navOrder.map((navId, idx) => {
-                      const meta = navItemMeta(navId);
-                      return (
-                        <div key={navId} className="sc-order-row">
-                          <label className="sc-check-label">
-                            <input
-                              type="checkbox"
-                              checked={sidebarConfig.visibleNavItems[navId]}
-                              onChange={(e) =>
-                                onUpdateSidebarConfig({
-                                  visibleNavItems: {
-                                    ...sidebarConfig.visibleNavItems,
-                                    [navId]: e.target.checked,
-                                  },
-                                })
-                              }
-                            />
-                            <span>{meta.label}</span>
-                          </label>
-                          <div className="sc-arrows">
-                            <button
-                              type="button"
-                              className="icon-btn xs"
-                              disabled={idx === 0}
-                              onClick={() => moveNavItem(navId, -1)}
-                              aria-label={dict.moveUp}
-                            >
-                              <ArrowUp size={11} />
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-btn xs"
-                              disabled={idx === sidebarConfig.navOrder.length - 1}
-                              onClick={() => moveNavItem(navId, 1)}
-                              aria-label={dict.moveDown}
-                            >
-                              <ArrowDown size={11} />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            ) : null}
           </div>
         </div>
 
@@ -1014,7 +928,7 @@ const Sidebar = memo(function Sidebar({
               onClose={() => setMoreExpanded(false)}
               items={[
                 ...hidden,
-                { id: 'customize', divider: hidden.length > 0, icon: <SlidersHorizontal size={16} />,
+                { id: 'customize', divider: hidden.length > 0, icon: <SlidersNavIcon />,
                   label: dict.customizeSidebar,
                   onSelect: () => setCustomizeOpen(true) },
               ]}
@@ -1034,6 +948,26 @@ const Sidebar = memo(function Sidebar({
             <span>{dict.settings}</span>
           </button>
         </div>
+        {customizeOpen ? (
+          <SidebarCustomize
+            anchor={moreButton}
+            navOrder={sidebarConfig.navOrder}
+            visibleNavItems={sidebarConfig.visibleNavItems}
+            items={customizeItems}
+            labels={{
+              title: dict.customizeSidebar,
+              pinned: dict.sidebarPinnedLabel,
+              hidden: dict.sidebarHiddenLabel,
+              dragHint: dict.sidebarDragHint,
+              done: dict.sidebarDone,
+              pin: dict.sidebarPin,
+              unpin: dict.sidebarUnpin,
+              dragItem: dict.sidebarDragItem,
+            }}
+            onChange={onUpdateSidebarConfig}
+            onClose={closeCustomize}
+          />
+        ) : null}
       </aside>
       <div
         className="side-resizer"

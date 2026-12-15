@@ -123,9 +123,53 @@ async function verify() {
       'An empty chat section should explain itself without a duplicate New chat button');
     assert.ok(await run("all('.proj-head .icon-btn, .proj-heading svg').every(el => getComputedStyle(el).opacity === '0')"));
     await click('[data-page=more]');
-    await until("document.activeElement.dataset.action === 'board'");
+    await until("document.activeElement.dataset.action === 'video'");
     assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"),
-      ['任务看板', '定时任务', '视频创作', '扩展市场', '自定义边栏']);
+      ['视频创作', '定时任务', '任务看板', '扩展市场', '自定义边栏']);
+    const menuIcons = await run(`(() => {
+      const read = action => {
+        const svg = $('.sidebar-menu [data-action="' + action + '"] svg');
+        return {
+          base: ['width', 'height', 'viewBox', 'fill', 'stroke', 'stroke-width']
+            .map(name => svg.getAttribute(name)).join('|'),
+          shapes: [...svg.children].map(el => el.tagName.toLowerCase() + ':' +
+            [...el.attributes].map(a => a.name + '=' + a.value).sort().join(',')),
+        };
+      };
+      return {
+        video: read('video'), schedule: read('schedule'), board: read('board'),
+        packages: read('packages'), customize: read('customize'),
+      };
+    })()`);
+    const iconBase = '16|16|0 0 24 24|none|currentColor|1.5';
+    assert.deepEqual(menuIcons, {
+      video: { base: iconBase, shapes: [
+        'rect:height=14,rx=2.5,width=18,x=3,y=5',
+        'path:d=M10.2 9.2 15 12l-4.8 2.8V9.2Z',
+      ] },
+      schedule: { base: iconBase, shapes: [
+        'circle:cx=12,cy=12,r=8.5',
+        'path:d=M12 7.5v4.5l3 1.8',
+      ] },
+      board: { base: iconBase, shapes: [
+        'rect:height=16,rx=1.5,width=6,x=4.5,y=4',
+        'rect:height=10.5,rx=1.5,width=6,x=13.5,y=9.5',
+      ] },
+      packages: { base: iconBase, shapes: [
+        'rect:height=6,rx=1.5,width=6,x=4,y=4',
+        'rect:height=6,rx=1.5,width=6,x=4,y=14',
+        'rect:height=6,rx=1.5,width=6,x=14,y=14',
+        'rect:height=5.5,rx=1.2,transform=rotate(45 17 7),width=5.5,x=14.25,y=4.25',
+      ] },
+      customize: { base: iconBase, shapes: [
+        'path:d=M4 8.5h3',
+        'circle:cx=9,cy=8.5,r=2',
+        'path:d=M11 8.5h9',
+        'path:d=M4 15.5h9',
+        'circle:cx=15,cy=15.5,r=2',
+        'path:d=M17 15.5h3',
+      ] },
+    });
     assert.equal(await run("all('.sidebar-menu h3, .sidebar-menu small').length"), 0);
     await snap('sidebar-more');
     await run("press('Escape')");
@@ -136,41 +180,77 @@ async function verify() {
     await until("$('.side-custom-pop')?.contains(document.activeElement)");
     const customize = await run(`(() => {
       const pop = $('.side-custom-pop');
-      const navRows = [...all('.side-custom-pop .sc-list')[0].querySelectorAll('.sc-order-row')];
+      const section = name => $('.sc-section[data-section="' + name + '"]');
+      const read = name => [...section(name).querySelectorAll('.sc-row')].map(row => ({
+        label: row.querySelector('.sc-row-label').textContent,
+        pressed: row.querySelector('.sc-pin')?.getAttribute('aria-pressed'),
+      }));
       return {
         lists: all('.side-custom-pop .sc-list').length,
         labels: all('.side-custom-pop .sc-label').map(el => el.textContent),
-        segs: all('.side-custom-pop .sc-seg').length,
-        toggles: all('.side-custom-pop .sc-toggle-row').length,
-        reset: Boolean($('.side-custom-pop .sc-reset-btn')),
-        nav: navRows.map(row => ({
-          label: row.querySelector('.sc-check-label span').textContent,
-          checked: row.querySelector('input').checked,
-        })),
+        sections: all('.side-custom-pop .sc-section').map(el => el.dataset.section),
+        pinned: read('pinned'),
+        hidden: read('hidden'),
+        pins: all('.side-custom-pop .sc-pin').length,
+        grips: all('.side-custom-pop .sc-grip').length,
+        checkboxes: all('.side-custom-pop input[type=checkbox]').length,
+        more: Boolean($('.sc-row[data-nav="more"]')),
+        rowBackgrounds: [...new Set(all('.side-custom-pop .sc-row').map(el => getComputedStyle(el).backgroundColor))],
+        done: $('.side-custom-pop .sc-done')?.textContent,
+        hint: $('.side-custom-pop .sc-hint')?.textContent,
         text: pop?.innerText || '',
       };
     })()`);
-    assert.equal(customize.lists, 1);
-    assert.deepEqual(customize.labels, ['快捷入口']);
-    assert.equal(customize.segs, 0);
-    assert.equal(customize.toggles, 0);
-    assert.equal(customize.reset, false);
-    assert.deepEqual(customize.nav, [
-      { label: '任务看板', checked: false },
-      { label: '定时任务', checked: false },
-      { label: '图像创作', checked: true },
-      { label: '视频创作', checked: false },
-      { label: '扩展市场', checked: false },
-      { label: '更多', checked: true },
+    assert.equal(customize.lists, 2);
+    assert.deepEqual(customize.sections, ['pinned', 'hidden']);
+    assert.deepEqual(customize.labels, ['常驻侧边栏', '收起至「更多」']);
+    assert.deepEqual(customize.pinned, [{ label: '图像创作', pressed: 'true' }]);
+    assert.deepEqual(customize.hidden, [
+      { label: '视频创作', pressed: 'false' },
+      { label: '定时任务', pressed: 'false' },
+      { label: '任务看板', pressed: 'false' },
+      { label: '扩展市场', pressed: 'false' },
     ]);
-    assert.ok(!/侧栏分区|置顶|项目|对话|默认显示条数|列表密度|在对话列表中显示生成内容|显示类型图标与状态|显示底栏|恢复默认设置/.test(customize.text),
+    assert.equal(customize.pins, 5);
+    assert.equal(customize.grips, 5);
+    assert.equal(customize.checkboxes, 0);
+    assert.equal(customize.more, false);
+    assert.deepEqual(customize.rowBackgrounds, ['rgba(0, 0, 0, 0)']);
+    assert.equal(customize.done, '完成');
+    assert.equal(customize.hint, '拖拽调整顺序');
+    assert.ok(!/快捷入口|侧栏分区|置顶|项目|对话|默认显示条数|列表密度|在对话列表中显示生成内容|显示类型图标与状态|显示底栏|恢复默认设置/.test(customize.text),
       'Customize sidebar should only keep quick nav visibility/order controls');
-    await run("all('.side-custom-pop .sc-list')[0].querySelector('.sc-order-row input').click()");
-    await until("all('.side-custom-pop .sc-list')[0].querySelector('.sc-order-row input').checked === true");
+    const placement = await run(`(() => {
+      const side = $('.side').getBoundingClientRect();
+      const pop = $('.side-custom-pop').getBoundingClientRect();
+      return { left: pop.left, sideRight: side.right, top: pop.top, viewport: innerHeight };
+    })()`);
+    assert.ok(placement.left >= placement.sideRight - 4 && placement.top >= 0 && placement.top < placement.viewport,
+      'The shortcut organizer opens beside the rail inside the viewport: ' + JSON.stringify(placement));
+    await snap('sidebar-customize');
+
+    // Unpinning and pinning use the same persisted order.
+    await run("$('.sc-section[data-section=pinned] .sc-row[data-nav=media] .sc-pin').click()");
+    await until("all('.sc-section[data-section=pinned] .sc-row').length === 0 && all('.sc-section[data-section=hidden] .sc-row').map(row => row.dataset.nav).join(',') === 'video,schedule,board,packages,media'");
+    await run("$('.sc-section[data-section=hidden] .sc-row[data-nav=media] .sc-pin').click()");
+    await until("all('.sc-section[data-section=pinned] .sc-row').map(row => row.dataset.nav).join(',') === 'media' && all('.sc-section[data-section=hidden] .sc-row').map(row => row.dataset.nav).join(',') === 'video,schedule,board,packages'");
+
+    // Dragging a hidden shortcut into the pinned section pins it too.
+    await run(`(() => {
+      const grip = $('.sc-section[data-section="hidden"] .sc-row[data-nav="video"] .sc-grip');
+      const dataTransfer = new DataTransfer();
+      grip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer }));
+      const list = $('.sc-section[data-section="pinned"] .sc-list');
+      const bounds = list.getBoundingClientRect();
+      const clientY = bounds.bottom - 1;
+      list.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer, clientY }));
+      list.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer, clientY }));
+    })()`);
+    await until("all('.sc-section[data-section=pinned] .sc-row').map(row => row.dataset.nav).join(',') === 'media,video' && all('.sc-section[data-section=hidden] .sc-row').map(row => row.dataset.nav).join(',') === 'schedule,board,packages'");
     await run("press('Escape')");
     await until("!$('.side-custom-pop') && document.activeElement.dataset.page === 'more'");
     await load();
-    assert.deepEqual(await run("all('.side-nav-row').map(el => el.dataset.page)"), ['board', 'media', 'more']);
+    assert.deepEqual(await run("all('.side-nav-row').map(el => el.dataset.page)"), ['media', 'video', 'more']);
 
     await hover('.proj-head');
     await until("all('.proj-head .icon-btn, .proj-heading svg').every(el => getComputedStyle(el).opacity === '1')");

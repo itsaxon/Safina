@@ -718,7 +718,6 @@
 .side.density-comfortable :is(.side-nav-row:not(.sub), .thread, .proj-row) { height: 34px; }
 .side-nav-ico { width: 16px; justify-content: center; }
 .side-scroll { gap: 18px; }
-.side-top-bar:has(.side-custom-pop) { z-index: 25; }
 
 /* Keep the context indicator accessible even beside queued message actions.
    The full breakdown is always available in the popover. */

@@ -72,7 +72,7 @@ export type SidebarConfig = {
 };
 
 export const DEFAULT_SIDEBAR_CONFIG: SidebarConfig = {
-  navOrder: ['board', 'schedule', 'media', 'video', 'packages', 'more'],
+  navOrder: ['media', 'video', 'schedule', 'board', 'packages', 'more'],
   visibleNavItems: {
     board: false,
     schedule: false,

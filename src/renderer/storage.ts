@@ -3,6 +3,14 @@ import type { AppPrefs, PinnedEntry, SidebarConfig, SidebarNavItemId } from './u
 import { isRecord } from './utils';
 
 const VALID_NAV_ITEMS = DEFAULT_SIDEBAR_CONFIG.navOrder;
+const LEGACY_DEFAULT_NAV_ORDER: SidebarNavItemId[] = [
+  'board',
+  'schedule',
+  'media',
+  'video',
+  'packages',
+  'more',
+];
 
 export const WORKSPACES_KEY = 'safina:workspaces';
 export const HIDDEN_SCOPES_KEY = 'safina:hidden-workspaces';
@@ -23,39 +31,50 @@ export function loadSidebarConfig(): SidebarConfig {
               VALID_NAV_ITEMS.includes(s as SidebarNavItemId),
             )
           : [];
-        const navOrder: SidebarNavItemId[] = [
+        const visNav = isRecord(parsed.visibleNavItems) ? parsed.visibleNavItems : {};
+        const visibleFlag = (id: SidebarNavItemId): boolean =>
+          typeof visNav[id] === 'boolean'
+            ? (visNav[id] as boolean)
+            : DEFAULT_SIDEBAR_CONFIG.visibleNavItems[id];
+        const savedVisible: Record<SidebarNavItemId, boolean> = {
+          board: visibleFlag('board'),
+          schedule: visibleFlag('schedule'),
+          media: visibleFlag('media'),
+          video: visibleFlag('video'),
+          packages: visibleFlag('packages'),
+          more: visibleFlag('more'),
+        };
+        const legacyDefault =
+          rawNavOrder.length === LEGACY_DEFAULT_NAV_ORDER.length &&
+          rawNavOrder.every((id, index) => id === LEGACY_DEFAULT_NAV_ORDER[index]) &&
+          savedVisible.board === false &&
+          savedVisible.schedule === false &&
+          savedVisible.media === true &&
+          savedVisible.video === false &&
+          savedVisible.packages === false &&
+          savedVisible.more === true;
+        if (legacyDefault) {
+          return {
+            ...DEFAULT_SIDEBAR_CONFIG,
+            navOrder: [...DEFAULT_SIDEBAR_CONFIG.navOrder],
+            visibleNavItems: { ...DEFAULT_SIDEBAR_CONFIG.visibleNavItems },
+          };
+        }
+        const ordered = [
           ...new Set([...rawNavOrder, ...DEFAULT_SIDEBAR_CONFIG.navOrder]),
         ];
-
-        const visNav = isRecord(parsed.visibleNavItems) ? parsed.visibleNavItems : {};
+        // More is a fixed entry at the end of the rail; hidden shortcuts belong
+        // in its menu instead of being individually configurable.
+        const navOrder: SidebarNavItemId[] = [
+          ...ordered.filter((id) => id !== 'more'),
+          'more',
+        ];
 
         return {
           navOrder,
           visibleNavItems: {
-            board:
-              typeof visNav.board === 'boolean'
-                ? visNav.board
-                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.board,
-            schedule:
-              typeof visNav.schedule === 'boolean'
-                ? visNav.schedule
-                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.schedule,
-            media:
-              typeof visNav.media === 'boolean'
-                ? visNav.media
-                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.media,
-            video:
-              typeof visNav.video === 'boolean'
-                ? visNav.video
-                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.video,
-            packages:
-              typeof visNav.packages === 'boolean'
-                ? visNav.packages
-                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.packages,
-            more:
-              typeof visNav.more === 'boolean'
-                ? visNav.more
-                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.more,
+            ...savedVisible,
+            more: true,
           },
           includeGeneratedInRecents:
             typeof parsed.includeGeneratedInRecents === 'boolean'
