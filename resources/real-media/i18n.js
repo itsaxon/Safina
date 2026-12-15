@@ -134,6 +134,7 @@
     genToVideo: ['To video', '動画にする', '转视频'],
     genOptimize: ['AI Optimize', 'AI 最適化', 'AI 优化'],
     genHistory: ['History', '履歴', '历史记录'],
+    genHistoryEmpty: ['No images yet', 'まだ画像がありません', '还没有图片'],
     genBatch: ['Generated batch', '生成結果', '本次生成'],
     genModelTitle: ['Model', 'モデル', '生成模型'],
     genSettings: ['Generation settings', '生成設定', '生成设置'],

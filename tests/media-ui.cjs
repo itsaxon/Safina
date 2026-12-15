@@ -171,7 +171,19 @@ async function verify() {
   };
   const emptyStage = `!!document.querySelector('.gen-canvas:not(.has-content) button#gen-empty')?.offsetHeight
     && !document.querySelector('#gen-sheet .gen-cell')`;
-  await waitStudio(emptyStage + " && !!document.querySelector('[data-gen-model]')");
+  await waitStudio(emptyStage + " && !!document.querySelector('[data-gen-model]') && !document.querySelector('#gen-film-empty').hidden");
+  const filmColumn = `(() => {
+    const film = document.querySelector('#gen-film');
+    const center = document.querySelector('.gen-center');
+    return {
+      visible: !film.hidden && film.offsetHeight > 0 && film.getBoundingClientRect().right < center.getBoundingClientRect().left,
+      empty: !document.querySelector('#gen-film-empty').hidden
+        && document.querySelector('#gen-film-empty').textContent.trim().length > 0
+        && document.querySelectorAll('#gen-film .film-thumb').length === 0,
+    };
+  })()`;
+  assert.deepEqual(await create(filmColumn), { visible: true, empty: true });
+  await create("window.emptyCenterWidth = document.querySelector('.gen-center').getBoundingClientRect().width");
   await checkLayout();
   assert.equal(await create("document.documentElement.dataset.theme"), 'dark');
   assert.equal(await create("document.querySelector('link[rel=stylesheet]').getAttribute('href')"), 'creator.css');
@@ -314,6 +326,9 @@ async function verify() {
   requests[1].finish(collage.crop({ x: 0, y: 627, width: 627, height: 627 }).toPNG());
   requests[2].finish(collage.crop({ x: 627, y: 0, width: 627, height: 627 }).toPNG());
   await waitStudio("document.querySelectorAll('#gen-film .film-thumb').length === 3");
+  assert.ok(await create(`document.querySelector('#gen-film-empty').hidden
+    && document.querySelector('#gen-film').offsetHeight > 0
+    && Math.abs(document.querySelector('.gen-center').getBoundingClientRect().width - window.emptyCenterWidth) <= 1`));
   const batchAlts = [];
   for (let i = 0; i < 3; i++) {
     await create(`document.querySelectorAll('#gen-film .film-thumb')[${i}].click()`);
@@ -529,6 +544,10 @@ async function verify() {
   assert.equal(await create("document.querySelectorAll('[data-cell-key]').length"), 1);
   await run("$('[name=confirmClearHistory]').click()");
   await until("!document.querySelector('[data-cell-key]')", '#generate');
+  await waitStudio("!document.querySelector('#gen-film-empty').hidden && !document.querySelector('#gen-film .film-thumb')");
+  assert.ok(await create(`document.querySelector('#gen-film').offsetHeight > 0
+    && document.querySelector('#gen-film-empty').offsetHeight > 0
+    && Math.abs(document.querySelector('.gen-center').getBoundingClientRect().width - window.emptyCenterWidth) <= 1`));
   await until("!!$('[name=restoreHistory]:not(:disabled)')");
   await run("$('[name=restoreHistory]').click()");
   await waitStudio(singleResult);

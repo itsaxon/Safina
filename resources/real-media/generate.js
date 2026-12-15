@@ -68,6 +68,7 @@
     countSeg: 'gen-count-seg',
     film: 'gen-film',
     filmList: 'gen-film-list',
+    filmEmpty: 'gen-film-empty',
     batch: 'gen-batch',
     actions: 'gen-actions',
     barModel: 'gen-bar-model',
@@ -1521,7 +1522,7 @@
       const list = els.filmList;
       if (!list) return;
       const items = filmItems();
-      if (els.film) els.film.hidden = !items.length;
+      if (els.filmEmpty) els.filmEmpty.hidden = items.length > 0;
       const current = selectedItem();
       const hadFocus = list.contains(document.activeElement);
       list.textContent = '';

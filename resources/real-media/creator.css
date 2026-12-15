@@ -54,9 +54,6 @@ header h2 { margin-right:auto; }
   gap:14px;
   background:var(--page);
 }
-.content:not(:has(> .film:not([hidden]))) {
-  grid-template-columns:minmax(0,1fr) clamp(340px,40%,820px);
-}
 
 /* History panel. */
 .film {
@@ -70,6 +67,7 @@ header h2 { margin-right:auto; }
   scrollbar-width:none;
 }
 .film::-webkit-scrollbar { display:none; }
+.film-empty { margin:0; padding:18px 4px; text-align:center; color:var(--muted); font-size:12px; line-height:1.6; }
 #gen-film-list { display:flex; flex-direction:column; gap:12px; }
 .film-thumb {
   position:relative;
@@ -623,7 +621,6 @@ dd { overflow-wrap:anywhere; text-align:right; }
 }
 @media (max-width:1060px) {
   .content { grid-template-columns:clamp(96px,8%,120px) minmax(0,1fr) clamp(320px,40%,400px); gap:10px; padding:10px 12px 12px 10px; }
-  .content:not(:has(> .film:not([hidden]))) { grid-template-columns:minmax(0,1fr) clamp(320px,40%,400px); }
   .bench-card { padding:12px 13px; }
   .bench-scroll { padding:10px; gap:8px; }
   .setting-row { gap:10px; }
@@ -632,7 +629,7 @@ dd { overflow-wrap:anywhere; text-align:right; }
 }
 @media (max-width:900px) {
   #gen-film { display:none !important; }
-  .content, .content:not(:has(> .film:not([hidden]))) { grid-template-columns:minmax(0,1fr) clamp(280px,46%,340px); gap:10px; }
+  .content { grid-template-columns:minmax(0,1fr) clamp(280px,46%,340px); gap:10px; }
 }
 @media (max-width:760px) {
   .center-bar { display:none; }
@@ -652,7 +649,7 @@ dd { overflow-wrap:anywhere; text-align:right; }
 }
 @media (max-width:640px) {
   .workspace { overflow:auto; }
-  .content, .content:not(:has(> .film:not([hidden]))) {
+  .content {
     display:flex;
     flex-direction:column;
     height:auto;
