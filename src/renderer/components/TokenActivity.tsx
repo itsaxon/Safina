@@ -3,13 +3,13 @@ import {
   type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent,
 } from 'react';
 import type { TokenActivity as Activity } from '@shared/types';
-import { activityCalendar, activityLevels, localDay } from '@shared/activity-calendar';
+import { ACTIVITY_WEEKS, activityLevels, activityWindow, localDay } from '@shared/activity-calendar';
 import type { Locale } from '../i18n';
 import { getPi } from '../api';
 import { formatTokens } from '../utils';
 import './TokenActivity.css';
 
-type Calendar = ReturnType<typeof activityCalendar>;
+type Calendar = ReturnType<typeof activityWindow>;
 const empty: Activity = { days: [] };
 const dateLocales: Record<Locale, string> = { zh: 'zh-CN', en: 'en-US' };
 
@@ -62,46 +62,36 @@ function useActivity() {
 
 // Keep the calendar out of the pointer-move render path.
 const Series = memo(function Series({
-  days, levels, start, weeks,
-}: { days: Calendar['days']; levels: number[]; start: number; weeks: number }) {
+  days, levels,
+}: { days: Calendar['days']; levels: number[] }) {
   return <>
-    {Array.from({ length: weeks * 7 }, (_, slot) => {
-      const index = slot - start;
-      const day = days[index];
-      if (!day) return <span key={slot} className="token-heat-cell is-pad" aria-hidden="true" />;
-      return <span key={day.date} className="token-heat-cell" data-date={day.date}
-        data-tokens={day.tokens} data-level={levels[index]} aria-hidden="true" />;
-    })}
+    {days.map((day, index) => (
+      <span key={day.date} className="token-heat-cell" data-date={day.date}
+        data-tokens={day.tokens} data-level={levels[index]} aria-hidden="true" />
+    ))}
   </>;
 });
 
 function TokenActivity({ locale }: { locale: Locale }) {
   const { data, today, state } = useActivity();
-  const year = Number(today.slice(0, 4));
-  const calendar = useMemo(() => activityCalendar(data.days, year, today), [data, year, today]);
+  const calendar = useMemo(() => activityWindow(data.days, today), [data, today]);
   const levels = useMemo(() => activityLevels(calendar.days), [calendar.days]);
-  const { days, weeks, start, currentDay, months } = calendar;
-  const last = currentDay < 0 ? days.length - 1 : currentDay;
+  const { days, weeks, months } = calendar;
+  const last = days.length - 1;
   const [selected, setSelected] = useState<number | null>(null);
   const active = selected != null && selected <= last ? selected : null;
   const day = active != null ? days[active] : null;
   const chart = useRef<HTMLDivElement>(null);
   const readoutId = useId();
-  const monthLabels = useMemo(
-    () => Array.from({ length: 12 }, (_, month) =>
-      new Intl.DateTimeFormat(dateLocales[locale], { month: 'short' })
-        .format(new Date(year, month, 1))),
-    [locale, year],
-  );
 
   // Mark the existing cell without rebuilding every column on pointer moves.
   useLayoutEffect(() => {
     if (active === null) return;
-    const point = chart.current?.children[active + start] as HTMLElement | undefined;
+    const point = chart.current?.children[active] as HTMLElement | undefined;
     if (!point) return;
     point.setAttribute('data-active', 'true');
     return () => { point.removeAttribute('data-active'); };
-  }, [active, start, days]);
+  }, [active, days]);
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const host = chart.current;
@@ -110,9 +100,9 @@ function TokenActivity({ locale }: { locale: Locale }) {
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
     const gap = parseFloat(getComputedStyle(host).columnGap) || 0;
-    const column = Math.floor((x + gap / 2) * weeks.length / (rect.width + gap));
+    const column = Math.floor((x + gap / 2) * weeks / (rect.width + gap));
     const row = Math.floor((y + gap / 2) * 7 / (rect.height + gap));
-    const next = column * 7 + row - start;
+    const next = column * 7 + row;
     setSelected(next >= 0 && next <= last ? next : null);
   }
 
@@ -133,8 +123,8 @@ function TokenActivity({ locale }: { locale: Locale }) {
   }
 
   const label = locale === 'zh'
-    ? `Token 活动，${year} 年。使用方向键查看每日用量。`
-    : `Token activity for ${year}. Use arrow keys to inspect daily usage.`;
+    ? `Token 活动，最近 ${ACTIVITY_WEEKS} 周。使用方向键查看每日用量。`
+    : `Token activity for the last ${ACTIVITY_WEEKS} weeks. Use arrow keys to inspect daily usage.`;
   return (
     <section className="token-activity" data-state={state}
       aria-label={locale === 'zh' ? 'Token 活动' : 'Token activity'}>
@@ -145,7 +135,7 @@ function TokenActivity({ locale }: { locale: Locale }) {
         tabIndex={0}
         aria-label={label}
         aria-describedby={day ? readoutId : undefined}
-        style={{ '--weeks': weeks.length } as CSSProperties}
+        style={{ '--weeks': weeks } as CSSProperties}
         onPointerMove={onPointerMove}
         onPointerLeave={() => setSelected(null)}
         onKeyDown={onKeyDown}
@@ -154,7 +144,7 @@ function TokenActivity({ locale }: { locale: Locale }) {
         }}
         onBlur={() => setSelected(null)}
       >
-        <Series days={days} levels={levels} start={start} weeks={weeks.length} />
+        <Series days={days} levels={levels} />
       </div>
       {day ? (
         <div id={readoutId} className="token-readout" role="status" aria-live="polite">
@@ -164,10 +154,11 @@ function TokenActivity({ locale }: { locale: Locale }) {
         </div>
       ) : null}
       <div className="token-months" aria-hidden="true">
-        {months.map((week, month) => (
-          <span key={month} className="token-month"
-            style={{ left: `${week / weeks.length * 100}%` }}>
-            {monthLabels[month]}
+        {months.map(month => (
+          <span key={`${month.year}-${month.month}`} className="token-month"
+            style={month.week >= weeks - 2 ? { right: 0 } : { left: `${month.week / weeks * 100}%` }}>
+            {new Intl.DateTimeFormat(dateLocales[locale], { month: 'short' })
+              .format(new Date(month.year, month.month - 1, 1))}
           </span>
         ))}
       </div>

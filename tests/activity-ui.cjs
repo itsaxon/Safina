@@ -39,6 +39,12 @@ const formatTokens = count => {
   if (count >= 1_000) return `${(count / 1_000).toFixed(count >= 100_000 ? 0 : 1)}k`;
   return String(Math.round(count));
 };
+const WINDOW_WEEKS = 53;
+const windowDate = (today, index) => {
+  const [year, month, day] = today.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day) +
+    (index - (WINDOW_WEEKS * 7 - 1)) * 86400000).toISOString().slice(0, 10);
+};
 const labelFor = date => {
   const [year, month, day] = date.split('-').map(Number);
   return new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric' })
@@ -128,8 +134,15 @@ async function verify({ dark, width, height, suffix, screen }) {
     const days = await run("pi.tokenActivity().then(result => result.days)");
     const today = localKey(new Date());
     const todayDay = days.find(day => day.date === today) ?? { date: today, tokens: 0 };
-    const year = Number(today.slice(0, 4));
-    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const startDay = windowDate(today, 0);
+    const expectedMonths = [];
+    for (let index = 0; index < WINDOW_WEEKS * 7; index++) {
+      const date = windowDate(today, index);
+      if (!date.endsWith('-01')) continue;
+      const [monthYear, month] = date.split('-').map(Number);
+      expectedMonths.push(new Intl.DateTimeFormat('zh-CN', { month: 'short' })
+        .format(new Date(monthYear, month - 1, 1)));
+    }
     const dayCell = date => `.token-heat-cell[data-date="${date}"]`;
     await until(`document.documentElement.dataset.theme === '${dark ? 'dark' : 'light'}' &&
       $('.token-activity[data-state=ready]') && $('${dayCell(today)}') &&
@@ -148,7 +161,7 @@ async function verify({ dark, width, height, suffix, screen }) {
       };
     })()`);
     assert.equal(copy.text, copy.months, 'The token display must not add explanatory copy');
-    assert.equal(copy.months, '1月2月3月4月5月6月7月8月9月10月11月12月');
+    assert.equal(copy.months, expectedMonths.join(''));
     assert.deepEqual(copy.children, ['token-heat', 'token-months']);
     assert.equal(copy.controls, 0);
     assert.equal(copy.readout, false);
@@ -156,21 +169,34 @@ async function verify({ dark, width, height, suffix, screen }) {
 
     const cells = await run(`(() => {
       const list = all('.token-heat-cell[data-date]');
+      const allCells = all('.token-heat-cell');
       const expected = new Map(${JSON.stringify(days)}.map(day => [day.date, String(day.tokens)]));
+      const rect = $('.token-heat').getBoundingClientRect();
+      const first = list[0].getBoundingClientRect();
+      const last = list[list.length - 1].getBoundingClientRect();
       return {
         dates: list.length,
         padding: all('.token-heat-cell.is-pad').length,
         mismatches: list.filter(cell => cell.dataset.tokens !== (expected.get(cell.dataset.date) ?? '0')).length,
-        future: list.filter(cell => cell.dataset.date > '${today}').every(cell => cell.dataset.tokens === '0'),
+        future: list.filter(cell => cell.dataset.date > '${today}').length,
+        first: list[0].dataset.date,
+        last: list[list.length - 1].dataset.date,
+        filled: allCells.every(cell => getComputedStyle(cell).backgroundColor !== 'rgba(0, 0, 0, 0)'),
+        corners: Math.abs(first.left - rect.left) <= 1 && Math.abs(first.top - rect.top) <= 1 &&
+          Math.abs(last.right - rect.right) <= 1 && Math.abs(last.bottom - rect.bottom) <= 1,
         today: $( ${JSON.stringify(dayCell(today))} )?.dataset.tokens,
         levels: [...new Set(list.map(cell => cell.dataset.level))].sort(),
       };
     })()`);
-    assert.equal(cells.dates, leap ? 366 : 365);
+    assert.equal(cells.dates, WINDOW_WEEKS * 7);
+    assert.equal(cells.padding, 0);
     assert.equal(cells.mismatches, 0);
-    assert.ok(cells.future);
+    assert.equal(cells.future, 0);
+    assert.equal(cells.first, startDay);
+    assert.equal(cells.last, today);
+    assert.ok(cells.filled && cells.corners, JSON.stringify(cells));
     assert.equal(cells.today, String(todayDay.tokens));
-    assert.ok(cells.padding > 0 && cells.levels.includes('0') && cells.levels.includes('5'));
+    assert.ok(cells.levels.includes('0') && cells.levels.includes('5'));
     assert.ok(cells.levels.filter(level => level !== '0').length >= 4);
 
     const palette = await run(`(() => {
@@ -231,23 +257,21 @@ async function verify({ dark, width, height, suffix, screen }) {
     await run("$('.token-heat').focus()");
     await until("document.activeElement === $('.token-heat')");
     key('Home');
-    const firstDay = `${year}-01-01`;
+    const firstDay = startDay;
     const firstTokens = days.find(day => day.date === firstDay)?.tokens ?? 0;
     await until(`$('.token-readout strong')?.textContent === ${JSON.stringify(formatTokens(firstTokens))} &&
       $('${dayCell(firstDay)}[data-active]')`);
     key('End');
     await until(`$('${dayCell(today)}[data-active]')`);
-    const now = new Date();
-    const lastIndex = Math.floor(
-      (Date.UTC(year, now.getMonth(), now.getDate()) - Date.UTC(year, 0, 1)) / 86400000);
+    const lastIndex = WINDOW_WEEKS * 7 - 1;
     const weekIndex = Math.max(0, lastIndex - 7);
-    const weekDay = new Date(Date.UTC(year, 0, 1 + weekIndex)).toISOString().slice(0, 10);
+    const weekDay = windowDate(today, weekIndex);
     const weekTokens = days.find(day => day.date === weekDay)?.tokens ?? 0;
     key('Left');
     await until(`$('${dayCell(weekDay)}[data-active]') &&
       $('.token-readout strong')?.textContent === ${JSON.stringify(formatTokens(weekTokens))}`);
     const prevIndex = Math.max(0, weekIndex - 1);
-    const prevDay = new Date(Date.UTC(year, 0, 1 + prevIndex)).toISOString().slice(0, 10);
+    const prevDay = windowDate(today, prevIndex);
     key('Up');
     await until(`$('${dayCell(prevDay)}[data-active]')`);
     key('Escape');

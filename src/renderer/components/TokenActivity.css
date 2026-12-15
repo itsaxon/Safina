@@ -51,7 +51,6 @@
   background: var(--heat-idle);
   pointer-events: none;
 }
-.token-heat-cell.is-pad { background: transparent; }
 .token-heat-cell[data-level='1'] { background: color-mix(in srgb, #65ce91 25%, var(--bg-main)); }
 .token-heat-cell[data-level='2'] { background: color-mix(in srgb, #56c683 46%, var(--bg-main)); }
 .token-heat-cell[data-level='3'] { background: color-mix(in srgb, #48bf79 72%, var(--bg-main)); }
