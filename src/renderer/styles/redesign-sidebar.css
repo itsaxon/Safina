@@ -68,8 +68,45 @@
   user-select: none;
 }
 
+/* On macOS the toolbar shares the window-controls row, inset like the
+   reference chrome. Back/forward sit tight beside the sidebar toggle; search
+   stays at the far right. */
+.app.platform-mac:not(.rail-collapsed) .side-top-bar {
+  height: var(--header-h);
+  gap: 1px;
+  padding: 2px 14px 0 20px;
+}
+
 .app.platform-mac:not(.is-fullscreen):not(.rail-collapsed) .side-top-bar {
-  padding-left: 78px;
+  padding-left: 91px;
+}
+
+.app.platform-mac:not(.rail-collapsed) .side-rail-toggle {
+  width: 30px;
+  height: 30px;
+}
+
+.app.platform-mac:not(.rail-collapsed) .side-head-tools {
+  display: contents;
+}
+
+.app.platform-mac:not(.rail-collapsed) .side-back-btn { order: 1; }
+.app.platform-mac:not(.rail-collapsed) .side-forward-btn { order: 2; }
+.app.platform-mac:not(.rail-collapsed) .rail-customize-btn { order: 3; margin-left: auto; }
+.app.platform-mac:not(.rail-collapsed) .side-search-btn { order: 4; margin-left: auto; }
+.app.platform-mac:not(.rail-collapsed) .side-head-tools:has(.rail-customize-btn) .side-search-btn {
+  margin-left: 0;
+}
+
+.side-wrap {
+  container-type: inline-size;
+}
+
+@container (max-width: 229px) {
+  .app.platform-mac:not(.is-fullscreen):not(.rail-collapsed) .side-top-bar {
+    padding-left: 80px;
+    padding-right: 8px;
+  }
 }
 
 .side-top-bar button,
@@ -256,7 +293,7 @@
   gap: 9px;
   width: calc(100% - 16px);
   height: 34px;
-  margin: 8px 8px 4px;
+  margin: 8px 8px 0;
   padding: 0 8px;
   border: 1px solid var(--border-med);
   border-radius: 10px;
@@ -273,6 +310,8 @@
   border-color: var(--border-strong);
 }
 
+.app.platform-mac .side-new-chat { margin-top: 9px; }
+
 .side-new-chat svg {
   flex: none;
   color: var(--text-2);
@@ -282,13 +321,13 @@
 
 .side-scroll {
   gap: 14px;
-  padding: 6px 8px 26px;
+  padding: 4px 8px 26px;
 }
 
 .side-nav-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .side-nav-row {

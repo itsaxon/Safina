@@ -667,7 +667,9 @@ async function createWindow(): Promise<BrowserWindow> {
     backgroundColor: '#161619',
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     ...(isMac
-      ? {}
+      ? {
+          trafficLightPosition: { x: 16, y: 16 },
+        }
       : {
           titleBarOverlay: {
             color: '#00000000',

@@ -94,6 +94,16 @@ async function verify() {
     })()`);
     assert.ok(Object.values(align).every(delta => delta <= 1),
       'New chat and nav rows share the same icon and text alignment: ' + JSON.stringify(align));
+    const rowRhythm = await run(`(() => {
+      const center = el => {
+        const rect = el.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      };
+      const centers = [$('.side-new-chat'), ...all('.side-nav-group .side-nav-row')].map(center);
+      return centers.slice(1).map((value, index) => value - centers[index]);
+    })()`);
+    assert.ok(rowRhythm.length >= 2 && rowRhythm.every(gap => Math.abs(gap - rowRhythm[0]) <= 1),
+      'New chat and navigation rows must share the same vertical rhythm: ' + JSON.stringify(rowRhythm));
     await until("$('.thread-options')");
     assert.equal(await run("all('.side .thread .lucide-message-circle').length"), 0,
       'Chat rows do not repeat a speech-bubble glyph beside every title');
@@ -374,47 +384,105 @@ async function verify() {
     await until("!$('.home') && $('.thread.active .thread-title')?.textContent === " + JSON.stringify(visitedTitle));
     await click('.side-back-btn');
     await until("$('.home')");
-    const macHeader = await run(`(() => {
-      const app = $('.app');
-      app.classList.add('platform-mac');
+    const winHeader = await run(`(() => {
+      const bar = $('.side-top-bar');
       const wrap = $('.side-wrap').getBoundingClientRect();
       const toggle = $('.side-rail-toggle').getBoundingClientRect();
       const back = $('.side-back-btn').getBoundingClientRect();
       const forward = $('.side-forward-btn').getBoundingClientRect();
       const search = $('.side-search-btn').getBoundingClientRect();
-      const searchStyle = getComputedStyle($('.side-search-btn'));
+      return {
+        height: Math.round(bar.getBoundingClientRect().height),
+        paddingLeft: getComputedStyle(bar).paddingLeft,
+        toolsDisplay: getComputedStyle($('.side-head-tools')).display,
+        toggleLeft: Math.round(toggle.left),
+        toggleGap: Math.round(back.left - toggle.right),
+        order: toggle.right <= back.left && back.right <= forward.left && forward.right <= search.left,
+        searchInset: Math.round(wrap.right - search.right),
+      };
+    })()`);
+    assert.ok(winHeader.height === 68 && winHeader.paddingLeft === '20px'
+      && winHeader.toolsDisplay === 'flex' && winHeader.toggleLeft === 20
+      && winHeader.toggleGap > 50 && winHeader.order
+      && Math.abs(winHeader.searchInset - 15) <= 1,
+      'Windows keeps its existing sidebar toolbar layout: ' + JSON.stringify(winHeader));
+    const macHeader = await run(`(() => {
+      const app = $('.app');
+      app.classList.add('platform-mac');
+      const wrapEl = $('.side-wrap');
+      const barEl = $('.side-top-bar');
+      const savedWidth = wrapEl.style.width;
+      const savedTransition = wrapEl.style.transition;
+      const read = () => {
+        const wrap = wrapEl.getBoundingClientRect();
+        const toggle = $('.side-rail-toggle').getBoundingClientRect();
+        const back = $('.side-back-btn').getBoundingClientRect();
+        const forward = $('.side-forward-btn').getBoundingClientRect();
+        const search = $('.side-search-btn').getBoundingClientRect();
+        const searchStyle = getComputedStyle($('.side-search-btn'));
+        const centerY = el => el.top + el.height / 2;
+        return {
+          brand: Boolean($('.side-brand-title, .side-brand-btn')),
+          barHeight: Math.round(barEl.getBoundingClientRect().height),
+          barPad: getComputedStyle(barEl).paddingLeft,
+          barPadTop: getComputedStyle(barEl).paddingTop,
+          barPadBottom: getComputedStyle(barEl).paddingBottom,
+          toolsDisplay: getComputedStyle($('.side-head-tools')).display,
+          toggleLeft: Math.round(toggle.left),
+          toggleCenterY: Math.round(toggle.top + toggle.height / 2),
+          leftGap: Math.round(back.left - toggle.right),
+          forwardGap: Math.round(forward.left - back.right),
+          searchGap: Math.round(search.left - forward.right),
+          sameRow: [back, forward, search].every(el => Math.abs(centerY(el) - centerY(toggle)) <= 2),
+          order: toggle.right <= back.left && back.right <= forward.left && forward.right <= search.left,
+          inside: toggle.left >= wrap.left && search.right <= wrap.right,
+          top: Math.round(toggle.top),
+          fourButtons: ['.side-rail-toggle', '.side-back-btn', '.side-forward-btn', '.side-search-btn']
+            .every(selector => $(selector) && $(selector).offsetParent)
+            && !$('.side-new-chat-btn') && !$('.rail-customize-btn'),
+          searchFrame: searchStyle.borderTopWidth === '0px' && searchStyle.borderRightWidth === '0px'
+            && searchStyle.backgroundColor === 'rgba(0, 0, 0, 0)',
+        };
+      };
+      const narrow = read();
+      wrapEl.style.transition = 'none';
+      wrapEl.style.width = '360px';
+      const wide = read();
+      wrapEl.style.width = '212px';
+      const tightest = read();
+      wrapEl.style.width = savedWidth;
+      void wrapEl.getBoundingClientRect();
+      wrapEl.style.transition = savedTransition;
       app.classList.add('is-fullscreen');
       const fullscreenLeft = $('.side-rail-toggle').getBoundingClientRect().left;
-      const centerY = el => el.top + el.height / 2;
-      const result = {
-        brand: Boolean($('.side-brand-title, .side-brand-btn')),
-        toggleLeft: Math.round(toggle.left),
-        wrapLeft: Math.round(wrap.left),
-        barPad: getComputedStyle($('.side-top-bar')).paddingLeft,
-        scrollX: Math.round(window.scrollX),
-        fullscreenLeft: Math.round(fullscreenLeft),
-        sameRow: [back, forward, search].every(el => Math.abs(centerY(el) - centerY(toggle)) <= 2),
-        order: toggle.right <= back.left && back.right <= forward.left && forward.right <= search.left,
-        inside: toggle.left >= wrap.left && search.right <= wrap.right,
-        top: Math.round(toggle.top),
-        fourButtons: ['.side-rail-toggle', '.side-back-btn', '.side-forward-btn', '.side-search-btn']
-          .every(selector => $(selector) && $(selector).offsetParent)
-          && !$('.side-new-chat-btn') && !$('.rail-customize-btn'),
-        searchFrame: searchStyle.borderTopWidth === '0px' && searchStyle.borderRightWidth === '0px'
-          && searchStyle.backgroundColor === 'rgba(0, 0, 0, 0)',
-      };
       app.classList.remove('platform-mac', 'is-fullscreen');
-      return result;
+      return { narrow, wide, tightest, fullscreenLeft: Math.round(fullscreenLeft) };
     })()`);
-    assert.equal(macHeader.brand, false, 'The pure toolbar has no wordmark');
-    assert.equal(macHeader.toggleLeft, 78, JSON.stringify(macHeader));
+    assert.equal(macHeader.narrow.brand, false, 'The pure toolbar has no wordmark');
+    assert.equal(macHeader.narrow.barHeight, 44, JSON.stringify(macHeader));
+    assert.equal(macHeader.narrow.barPad, '91px');
+    assert.equal(macHeader.narrow.barPadTop, '2px');
+    assert.equal(macHeader.narrow.barPadBottom, '0px');
+    assert.equal(macHeader.narrow.toggleCenterY, 23);
+    assert.equal(macHeader.narrow.toolsDisplay, 'contents');
+    assert.equal(macHeader.narrow.toggleLeft, 91, JSON.stringify(macHeader));
     assert.equal(macHeader.fullscreenLeft, 20);
-    assert.equal(macHeader.order, true, 'The toolbar keeps toggle, back, forward and search in order');
-    assert.equal(macHeader.inside, true);
-    assert.equal(macHeader.fourButtons, true, 'The sidebar top has exactly those four buttons');
-    assert.equal(macHeader.searchFrame, true, 'Search has no frame');
-    assert.ok(macHeader.sameRow, 'The toolbar buttons share one row');
-    assert.ok(macHeader.top <= 34, 'The toolbar sits at the top of the sidebar');
+    assert.equal(macHeader.narrow.order, true, 'The toolbar keeps toggle, back, forward and search in order');
+    assert.equal(macHeader.narrow.inside, true);
+    assert.equal(macHeader.narrow.fourButtons, true, 'The sidebar top has exactly those four buttons');
+    assert.equal(macHeader.narrow.searchFrame, true, 'Search has no frame');
+    assert.ok(macHeader.narrow.sameRow, 'The toolbar buttons share one row');
+    assert.ok(macHeader.narrow.top <= 34, 'The toolbar sits at the top of the sidebar');
+    assert.equal(macHeader.narrow.leftGap, 1, 'Toggle and back sit together: ' + JSON.stringify(macHeader));
+    assert.equal(macHeader.narrow.forwardGap, 1, 'Back and forward sit together: ' + JSON.stringify(macHeader));
+    assert.equal(macHeader.wide.leftGap, macHeader.narrow.leftGap);
+    assert.ok(macHeader.wide.searchGap > 50,
+      'Search stays at the far right of the macOS toolbar: ' + JSON.stringify(macHeader));
+    assert.equal(macHeader.tightest.inside, true, 'The toolbar still fits at the minimum rail width');
+    assert.equal(macHeader.tightest.order, true);
+    assert.equal(macHeader.tightest.fourButtons, true);
+    assert.ok(macHeader.tightest.leftGap >= 0 && macHeader.tightest.forwardGap >= 0,
+      'The minimum rail width does not overlap the navigation buttons');
     await click('.side-rail-toggle');
     await until("$('.app.rail-collapsed')");
     await wait(250);
