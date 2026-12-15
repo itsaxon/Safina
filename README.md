@@ -75,7 +75,7 @@ See [Building on Windows](docs/BUILD.md) and [Building on macOS](docs/BUILD-MACO
 
 Electron owns the desktop window, a sandboxed preload bridge and the `pi --mode rpc` processes used by active chats. The sandboxed process structure, typed IPC contract, local studio protocols, profile storage and pi integration points are described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The pi-facing surface is covered by [docs/PI-INTEGRATION.md](docs/PI-INTEGRATION.md).
 
-User data lives under the Electron profile directory (`~/Library/Application Support/Safina` on macOS, `%APPDATA%\Safina` on Windows); pi sessions remain in `~/.pi/agent`. On first launch after upgrading from earlier Safine builds, tasks, studio projects and encrypted keys are migrated from the legacy profile without overwriting existing Safina data. Browser-side state tied to the old names — the image gallery's history index and local UI preferences such as theme or sidebar layout — starts fresh; original images, gallery files, workspace folders and pi sessions remain intact.
+User data lives under the Electron profile directory (`~/Library/Application Support/Safina` on macOS, `%APPDATA%\Safina` on Windows); pi sessions remain in `~/.pi/agent`.
 
 ## Contributing
 

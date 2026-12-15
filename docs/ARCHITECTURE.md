@@ -100,7 +100,7 @@ change to those private-to-pi shapes must be covered by the contract tests.
   `safina-video://library/` and provider adapters poll remote video jobs. First-frame images
   are copied into the local library. There is no storyboard, timeline or local video export.
 
-## Storage and profile migration
+## Storage
 
 | Data | Location |
 |---|---|
@@ -112,19 +112,11 @@ change to those private-to-pi shapes must be covered by the contract tests.
 | Text provider settings | `<userData>/text-models/` (`custom-providers.json`, generated `custom-providers.extension.cjs`) |
 | Keys | encrypted `*.enc` files in the relevant profile folder, or environment variables |
 
-`src/main/profile-migration.ts` moves task, image/video studio and encrypted-key entries
-from a legacy Safine profile into the current `userData` location before any subsystem reads
-them. Electron may create runtime folders such as Crashpad before the main script runs,
-so migration checks for Safina data entries rather than directory emptiness. Existing
-Safina data or an already-initialized profile wins; nothing is overwritten. Encrypted
-model thinking helpers and protocol schemes use the Safina names only.
-
 ## Source map
 
 | Path | Responsibility |
 |---|---|
 | `src/main/index.ts` | Electron windows, lifecycle, validated IPC handlers |
-| `src/main/profile-migration.ts` | One-time legacy profile directory move |
 | `src/main/pi-rpc.ts`, `src/main/session-utils.ts` | pi process launch, RPC traffic, parsing helpers |
 | `src/main/session-manager.ts`, `src/main/session-store.ts` | Session state machine, saved sessions, branches and usage |
 | `src/main/tasks.ts`, `src/shared/tasks.ts`, `src/preload/tasks.ts` | Task scheduler, persistence and IPC |
@@ -162,7 +154,7 @@ model thinking helpers and protocol schemes use the Safina names only.
   metadata check, oxlint, typecheck and unit/integration tests on Ubuntu; the built-renderer
   Electron UI regression suite runs on macOS with FFmpeg available for video fixtures.
 - `npm test` covers RPC/session contracts, pi model thinking, video/image pipelines,
-  workspace safety, tasks, storage and profile migration. `npm run test:ui` runs the
+  workspace safety, tasks and storage. `npm run test:ui` runs the
   sandboxed preload smoke test plus the UI suites (`preload-smoke.cjs`, `ui.cjs`,
   `home-layout.cjs`, `activity-ui.cjs`, `sidebar-ui.cjs`, `thinking-ui.cjs`,
   `preferences-ui.cjs`, `models-ui.cjs`, `workbench.cjs`, `tasks-ui.cjs`,

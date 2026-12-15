@@ -43,7 +43,6 @@ import { registerTextCredentials } from './text-credentials';
 import { hasConfiguredQwenTokenPlanKey, qwenTokenPlanExtensionPath } from './qwen-token-plan-sync';
 import { registerMedia, registerMediaScheme } from './media';
 import { registerVideo } from './video';
-import { migrateLegacyProfile } from './profile-migration';
 import { readTokenActivity } from './token-activity';
 
 registerMediaScheme();
@@ -52,10 +51,6 @@ let taskController: TaskController | undefined;
 let media: ReturnType<typeof registerMedia> | undefined;
 
 const isDev = process.env.SAFINA_DEV === '1';
-
-// The product rename changes Electron's profile directory. Move an existing
-// profile before any subsystem reads credentials, tasks, or studio projects.
-migrateLegacyProfile({ appDataDir: app.getPath('appData'), userDataDir: app.getPath('userData') });
 
 type RuntimeInfo = Awaited<ReturnType<PiApi['info']>>;
 

@@ -87,13 +87,8 @@ notarization steps there when you are ready to ship signed builds.
 - `dist/preload/index.js` is the only preload entry. It is bundled by
   `vite.preload.config.mts` and runs with Electron's sandbox enabled.
 
-User data lives under `~/Library/Application Support/Safina`. On first launch after
-upgrading from earlier Safine builds, Safina moves tasks, studio projects and encrypted keys
-from the legacy profile into the new location without overwriting existing Safina data
-before any studio data is opened. Chromium runtime folders Electron creates at startup
-do not block the migration. The image gallery's IndexedDB history index is tied to its
-protocol origin and is not moved automatically; originals and gallery files in
-`image-studio/` remain intact. pi sessions stay in `~/.pi/agent` unless overridden.
+User data lives under `~/Library/Application Support/Safina`; pi sessions stay in
+`~/.pi/agent` unless overridden.
 
 ## Troubleshooting
 

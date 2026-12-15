@@ -60,12 +60,11 @@ The combination is the differentiator: a neighboring chat client, standalone ima
 - `pi` remains responsible for agent behavior. Safina integrates through pi's RPC and session files, and changes to pi's own behavior belong upstream. In-app code editing/IDE replacement is out of scope.
 - Supported platforms are macOS 12+ (Apple Silicon/Intel) and Windows 10/11 x64. Builds are currently unsigned; automatic updates are not enabled. The project is MIT-licensed; integrated REAL MEDIA code is Apache-2.0 with its notice retained.
 - The renderer is sandboxed; IPC handlers validate the sender; image/video frames use private protocols and sandboxed frames without the preload bridge; file previews and imports enforce workspace containment. Keys are not written to renderer storage, and status responses expose only stored/unavailable/none.
-- Upgrading from earlier `Safine` builds performs a one-time migration of tasks, studio projects, and encrypted keys without overwriting existing Safina data. The image gallery's browser-side history index is tied to the old origin and starts fresh; original files remain on disk.
 - Current gaps/open decisions: no formal accessibility standard, no quantified success metrics or analytics targets, and no commitment yet for code signing, notarization, or automatic updates.
 
 ## Brand Commitments
 
-- Product name: **Safina**. The earlier name **Safine** appears only for migration compatibility; new user-facing work should use Safina.
+- Product name: **Safina**.
 - Both English and Simplified Chinese are required product languages, including the interfaces and their manuals.
 - Existing brand assets are the app icon (`build/icon.png`, `build/icon.ico`) and the logo/wordmark/mark images under `src/renderer/assets/`.
 - Existing public copy (README, `docs/SAFINA-ZH.md`, `site/index.html`) is practical and explicit about requirements, providers, and limitations. No locked tagline or formal tone-of-voice guide has been confirmed.
@@ -76,7 +75,7 @@ The combination is the differentiator: a neighboring chat client, standalone ima
 - Product documentation: `README.md`, `docs/SAFINA-ZH.md`, `docs/ARCHITECTURE.md`, `docs/PI-INTEGRATION.md`, `docs/MODEL-THINKING.md`, `CONTRIBUTING.md`, `SECURITY.md`.
 - Real screenshots used on the site: `site/safina-home.png`, `site/safina-chat.png`, `site/safina-tasks.png`, `site/safina-create.png`, `site/safina-video.png`. According to `site/README.md`, these are captured from the UI regression fixtures with synthetic data; they demonstrate capability, not real customer usage.
 - Brand and design assets: `build/icon.png`, `build/icon.ico`, `src/renderer/assets/logo*.png`, `docs/design/assets/`.
-- Verification coverage: unit/integration suites under `tests/` cover pi RPC/session contracts, tasks, workspace safety, profile migration, image media and video provider/storage pipelines; the Electron UI regression suite covers chat, sidebar, workbench, task board, image studio, and the single-shot video studio.
+- Verification coverage: unit/integration suites under `tests/` cover pi RPC/session contracts, tasks, workspace safety, image media and video provider/storage pipelines; the Electron UI regression suite covers chat, sidebar, workbench, task board, image studio, and the single-shot video studio.
 - Design artifacts: `docs/design/` contains internal UI drafts, including an onboarding concept and preview images. These are not evidence of a shipped onboarding flow.
 - Absent evidence, not to be fabricated: user research, testimonials, case studies, press coverage, pricing, benchmarks, install counts, retention data, or real customer screenshots. There is no real-user content or customer logo set in the repository.
 

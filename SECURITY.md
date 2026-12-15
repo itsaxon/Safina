@@ -46,7 +46,6 @@ unsigned binaries after download.
   responses expose only stored/unavailable/none. Linux's `basic_text` backend is rejected.
 - File previews resolve real paths (including junctions/symlinks) against the workspace
   root and enforce 512 KiB text / 8 MiB image limits.
-- Local profile migration refuses to overwrite a non-empty current profile.
 - Dependencies are updated through Dependabot and CI runs lint, typecheck, unit tests and
   the Electron UI suite. Electron's install script is allowlisted.
 
