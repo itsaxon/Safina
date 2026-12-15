@@ -3,7 +3,6 @@ import type { ReactNode, MouseEvent as ReactMouseEvent } from 'react';
 import {
   CalendarClock,
   Columns3,
-  Images,
   Clapperboard,
   ArrowDown,
   ArrowUp,
@@ -25,6 +24,7 @@ import {
 } from 'lucide-react';
 import type { GeneratedContentItem, GeneratedContentKind, SessionMeta } from '@shared/types';
 import { MESSAGES, type Dict } from '../i18n';
+import { ImageStudioIcon } from './ImageStudioIcon';
 import { SidebarThread } from './SidebarThread';
 import { SidebarChats } from './SidebarChats';
 import { SidebarMenu } from './SidebarMenu';
@@ -536,7 +536,7 @@ const Sidebar = memo(function Sidebar({
       case 'video':
         return { label: dict.videoStudio, icon: <Clapperboard size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'media':
-        return { label: dict.mediaStudio, icon: <Images size={16} />, active: page === id, onClick: () => onOpenPage(id) };
+        return { label: dict.mediaStudio, icon: <ImageStudioIcon size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'packages':
         return {
           label: dict.packages,

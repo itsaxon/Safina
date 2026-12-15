@@ -9,7 +9,6 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
-  Images,
   Clapperboard,
   Keyboard,
   Loader2,
@@ -30,6 +29,7 @@ import type {
 import { getPi } from '../api';
 import type { Dict, Locale } from '../i18n';
 import SafineLogo from './SafineLogo';
+import { ImageStudioIcon } from './ImageStudioIcon';
 import { thinkingDescription, thinkingLabel } from '../i18n';
 import { modKey } from '../utils';
 import type { Appearance, ThemeMode } from '../theme';
@@ -356,7 +356,7 @@ export default function SettingsModal({
         group: isZh ? '模型与扩展' : 'Models & extensions',
         label: isZh ? '图像模型' : 'Image models',
         keywords: 'images api keys budget history providers 图像创作 图片模型 密钥 费用 预算 历史 火山方舟 OpenAI',
-        icon: Images,
+        icon: ImageStudioIcon,
       },
       {
         id: 'videos',

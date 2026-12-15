@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react';
 import {
   ArrowUpRight, Bot, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck,
   Code2, Copy, ExternalLink, FileCode2, FileDiff, FileText, Folder, FolderOpen,
-  GitBranch, Globe, Images, LayoutGrid, Loader2, Maximize2,
+  GitBranch, Globe, LayoutGrid, Loader2, Maximize2,
   Minimize2, Plus, Presentation, RefreshCw, Search, Shapes,
   Terminal, WrapText, X,
 } from 'lucide-react';
@@ -17,6 +17,7 @@ import type { PinnedEntry } from '../ui-types';
 import { basename, extractInputPath, isRecord, summarizeInput } from '../utils';
 import ContentViewerDrawer from './ContentViewerDrawer';
 import DiffDrawer from './DiffDrawer';
+import { ImageStudioIcon } from './ImageStudioIcon';
 import './RightSidebar.css';
 
 type RightSidebarProps = {
@@ -594,7 +595,7 @@ const RightSidebar = memo(function RightSidebar({
           </button>
         )}
         <button type="button" className="wb-action" data-tool="media" onClick={onOpenMedia}>
-          <Images size={17} />{dict.mediaStudio}
+          <ImageStudioIcon size={17} />{dict.mediaStudio}
         </button>
         {session ? <button type="button" className="wb-action" data-tool="tree" onClick={onOpenTree}>
           <GitBranch size={17} />{dict.branchTreeTitle}
