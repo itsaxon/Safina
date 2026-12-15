@@ -247,7 +247,23 @@ async function verify() {
   })()`));
   await click('#gen-negative-card summary');
   await waitStudio("!document.querySelector('#gen-negative-hint').hidden && document.querySelector('#gen-negative-wrap').hidden");
+  assert.deepEqual(await create(`(() => {
+    const summary = getComputedStyle(document.querySelector('#gen-negative-card summary'));
+    const card = getComputedStyle(document.querySelector('#gen-negative-card'));
+    return [summary.borderTopWidth, summary.boxShadow, summary.outlineStyle, card.borderTopWidth];
+  })()`), ['0px', 'none', 'none', '1px'],
+  'The open negative prompt card keeps a single disclosure frame');
   await click('#gen-negative-card summary');
+  await click('#gen-advanced-toggle summary');
+  await waitStudio("document.querySelector('#gen-advanced-toggle').open");
+  assert.deepEqual(await create(`(() => {
+    const summary = getComputedStyle(document.querySelector('#gen-advanced-toggle summary'));
+    const card = getComputedStyle(document.querySelector('#gen-advanced-toggle'));
+    return [summary.borderTopWidth, summary.boxShadow, summary.outlineStyle, card.borderTopWidth];
+  })()`), ['0px', 'none', 'none', '1px'],
+  'The open advanced settings card keeps a single disclosure frame');
+  await click('#gen-advanced-toggle summary');
+  await waitStudio("!document.querySelector('#gen-advanced-toggle').open");
   await snap('studio');
   assert.equal(await create("document.querySelector('#gen-empty').tagName"), 'DIV');
   assert.equal(await create("!!document.querySelector('#gen-empty svg, #gen-empty span, #gen-ref-input, #gen-ref-dock, #gen-ref-list, #gen-ref-clear, #gen-actions [data-canvas-act=ref], #gen-lb-use-ref')"), false);
@@ -256,6 +272,8 @@ async function verify() {
   assert.equal(await create("document.querySelector('#gen-model-logo').getAttribute('src')"), 'ark-logo.svg');
   await click('#gen-model-chip summary');
   await until("document.querySelector('#gen-model-menu').clientHeight > 0", '#generate');
+  assert.notEqual(await create("getComputedStyle(document.querySelector('#gen-model-chip summary')).boxShadow"), 'none',
+    'Picker dropdowns keep their open-state ring');
   assert.ok(await create("document.querySelector('#gen-model-menu').offsetWidth < 330"));
   await until("document.querySelectorAll('#gen-model-menu .gen-model__logo').length === 2 && [...document.querySelectorAll('#gen-model-menu .gen-model__logo')].every(img => img.naturalWidth > 0)", '#generate');
   assert.deepEqual(await create("[...document.querySelectorAll('#gen-model-menu .gen-model__logo')].map(img => img.getAttribute('src'))"),

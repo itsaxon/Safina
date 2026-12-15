@@ -18,7 +18,10 @@
   --picker-hover: color-mix(in srgb, var(--ink) 7%, var(--picker-bg));
 }
 summary::-webkit-details-marker { display: none; }
-details > summary {
+/* Dropdown triggers only: the image bench's disclosure cards keep their own
+   card frame instead of receiving a second summary border and open ring. */
+details.picker > summary,
+details.select > summary {
   list-style: none;
   gap: 7px;
   min-width: 0;
@@ -34,9 +37,14 @@ details > summary {
   white-space: nowrap;
   user-select: none;
 }
-details > summary svg { color: var(--muted); }
-details > summary:hover { background: var(--picker-hover); }
-details[open] > summary, details > summary:focus-visible {
+details.picker > summary svg,
+details.select > summary svg { color: var(--muted); }
+details.picker > summary:hover,
+details.select > summary:hover { background: var(--picker-hover); }
+details.picker[open] > summary,
+details.picker > summary:focus-visible,
+details.select[open] > summary,
+details.select > summary:focus-visible {
   outline: none;
   border-color: var(--picker-accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--picker-accent) 15%, transparent);
@@ -87,7 +95,9 @@ summary[aria-expanded=true] :is(svg[width="13"], [data-icon="down"]) { transform
   background: var(--picker-hover);
 }
 @media (prefers-reduced-motion: no-preference) {
-  details > summary, summary :is(svg[width="13"], [data-icon="down"]) {
+  details.picker > summary,
+  details.select > summary,
+  summary :is(svg[width="13"], [data-icon="down"]) {
     transition: transform 140ms, border-color 120ms, background-color 120ms;
   }
 }
