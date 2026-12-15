@@ -125,6 +125,19 @@ async function verify() {
   await until("$('.app.rail-collapsed') && !$('.side-wrap') && $('.media-header .tb-left-chrome .tb-new-chat')");
   assert.equal(await run("document.querySelectorAll('.media-header .tb-left-chrome .icon-btn').length"), 2);
   assert.equal(await run("getComputedStyle($('.media-header')).paddingLeft"), '20px');
+  const mediaChromeCenters = await run(`(() => {
+    const centerY = selector => {
+      const rect = document.querySelector(selector).getBoundingClientRect();
+      return Math.round(rect.top + rect.height / 2);
+    };
+    return [
+      '.media-header .tb-left-chrome .side-rail-toggle',
+      '.media-header .tb-left-chrome .tb-new-chat',
+      '.media-header .media-selector button',
+    ].map(centerY);
+  })()`);
+  assert.deepEqual(mediaChromeCenters, [22, 22, 22],
+    'Media header controls share the homepage titlebar line with the window controls');
   const macMediaInset = await run(`(() => {
     const app = $('.app');
     app.classList.add('platform-mac');

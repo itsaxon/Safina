@@ -1,12 +1,15 @@
 .media-studio:not([hidden]) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 /* The media page owns the top chrome: tabs sit where the page titlebar was. */
 .media-header {
+  --media-chrome-h: 68px;
   display: flex;
   align-items: center;
   gap: 8px;
   flex: none;
-  height: 68px;
-  padding: 8px 18px 0;
+  height: var(--media-chrome-h);
+  /* Match the titlebar: controls share its 44px band so they line up with the
+     macOS traffic lights instead of sinking to the middle of the taller frame. */
+  padding: 0 18px calc(var(--media-chrome-h) - var(--header-h));
   -webkit-app-region: drag;
   user-select: none;
 }
@@ -56,6 +59,6 @@
 @keyframes studio-loading { to { transform: rotate(360deg); } }
 .media-spinner { animation: studio-loading .9s infinite linear; }
 @container main (max-width: 650px) {
-  .media-header { height: 54px; padding: 6px 10px 0; }
+  .media-header { --media-chrome-h: 54px; padding-left: 10px; padding-right: 10px; }
   .media-selector button { padding: 0 9px; }
 }
