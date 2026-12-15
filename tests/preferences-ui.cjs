@@ -124,6 +124,14 @@ async function verify() {
     const original = await run("colored('.home .send-btn', 'backgroundColor')");
     await settings();
     await checkLayout();
+    // Opening Settings from the sidebar must preserve the last active tab. A
+    // click event leaking into the initial-tab prop would reset it to General.
+    await run("$('.st-close').click()");
+    await until("!$('.modal-settings') && !$('.main').inert && !$('.side-wrap').inert");
+    await run("$('.side-foot-settings').click()");
+    await until("!!$('.modal-settings')");
+    await wait(200);
+    assert.equal(await run("$('.st-nav-item.active')?.id"), 'st-tab-appearance');
     await run("$('#st-tab-runtime').click()");
     await until("!!$('[data-setting=pi-source]')");
     const runtime = await run(`(() => ({

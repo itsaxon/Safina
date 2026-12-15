@@ -1588,7 +1588,9 @@ export default function App() {
     setSearchOpen(true);
   }, []);
   const openSettings = useCallback((tab?: SettingsTab) => {
-    setSettingsInitialTab(tab);
+    // Guard against click events being passed directly as the handler: the
+    // modal must never receive a SyntheticEvent as its initial tab.
+    setSettingsInitialTab(typeof tab === 'string' ? tab : undefined);
     setSettingsOpen(true);
   }, []);
   const closeSettings = useCallback(() => {
@@ -2250,7 +2252,7 @@ export default function App() {
           onShowSearch={showSearch}
           onSearchChange={setSearchQuery}
           onOpenPackages={openPackages}
-          onOpenSettings={openSettings}
+          onOpenSettings={() => openSettings()}
         />
       ) : null}
 
