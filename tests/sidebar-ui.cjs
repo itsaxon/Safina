@@ -85,12 +85,12 @@ async function verify() {
     assert.ok(rowA11y.option?.endsWith('更多操作') && rowA11y.option.length > 4, JSON.stringify(rowA11y));
     assert.ok(rowA11y.row && !rowA11y.row.includes('23:'), JSON.stringify(rowA11y));
     assert.ok(await run("$('.chat-create') && !chats().length"), 'New chat remains available with an empty history');
-    assert.ok(await run("$('.chat-list .side-empty')?.textContent.includes('暂无对话') && !!$('.chat-list .side-empty-btn')"),
-      'An empty chat section should explain itself and offer New chat');
+    assert.ok(await run("$('.chat-list .side-empty')?.textContent.includes('暂无对话') && !$('.chat-list .side-empty-btn')"),
+      'An empty chat section should explain itself without a duplicate New chat button');
     assert.ok(await run("all('.proj-head .icon-btn, .proj-heading svg').every(el => getComputedStyle(el).opacity === '0')"));
     await click('[data-page=more]');
-    await until("document.activeElement.dataset.action === 'gallery'");
-    assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"), ['我的图库', '扩展市场', '自定义侧栏']);
+    await until("document.activeElement.dataset.action === 'packages'");
+    assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"), ['扩展市场', '自定义侧栏']);
     assert.equal(await run("all('.sidebar-menu h3, .sidebar-menu small').length"), 0);
     await snap('sidebar-more');
     await run("press('Escape')");

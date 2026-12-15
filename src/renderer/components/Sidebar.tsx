@@ -16,7 +16,6 @@ import {
   Package,
   PanelLeft,
   Presentation,
-  Image,
   RotateCcw,
   Search,
   Settings,
@@ -114,7 +113,6 @@ type SidebarProps = {
   recentsFilter: RecentsFilter;
   dict: Dict;
   onResizeStart(event: ReactMouseEvent<HTMLDivElement>): void;
-  onGallery(): void;
   onSelectSession(id: string): void;
   onOpenGenerated(item: GeneratedContentItem): void;
   onRenameSession(id: string, name: string): void;
@@ -155,7 +153,6 @@ const Sidebar = memo(function Sidebar({
   recentsFilter,
   dict,
   onResizeStart,
-  onGallery,
   onSelectSession,
   onOpenGenerated,
   onRenameSession,
@@ -1159,7 +1156,6 @@ const Sidebar = memo(function Sidebar({
                   const { icon, label, onClick } = navItemMeta(id);
                   return { id, icon, label, onSelect: onClick };
                 }),
-              { id: 'gallery', icon: <Image size={16} />, label: dict.gallery, onSelect: onGallery },
               ...(!sidebarConfig.visibleNavItems.packages
                 ? [{ id: 'packages', icon: <Package size={16} />, label: dict.packages, onSelect: onOpenPackages }]
                 : []),

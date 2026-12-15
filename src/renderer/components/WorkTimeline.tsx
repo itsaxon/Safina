@@ -3,7 +3,6 @@ import {
   AlertCircle,
   Check,
   ChevronRight,
-  Clock,
   Copy,
   FileCode2,
   FilePlus2,
@@ -387,9 +386,7 @@ const WorkTimeline = memo(function WorkTimeline({ steps, dict, onInspect, durati
         aria-expanded={expanded}
         title={label}
       >
-        {done ? (
-          <Clock size={13} className="work-ico-muted" />
-        ) : isRunning ? (
+        {done ? null : isRunning ? (
           <Loader2 size={13} className="spin work-ico-live" />
         ) : only ? (
           <Lightbulb size={13} className="work-ico-muted" />

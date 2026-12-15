@@ -81,12 +81,7 @@ export function SidebarChats({
       {!folded && (
         <div className="sec-list chat-list">
           {sorted.length === 0 ? (
-            <div className="side-empty side-empty-action">
-              <span>{dict.noSessions}</span>
-              <button type="button" className="side-empty-btn" onClick={createChat}>
-                {dict.newSession}
-              </button>
-            </div>
+            <div className="side-empty">{dict.noSessions}</div>
           ) : (
             <SidebarRows key={query || limit} items={sorted} dict={dict}
               limit={searching ? 30 : limit} auto={!searching && limit === 50}

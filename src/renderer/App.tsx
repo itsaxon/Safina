@@ -1524,7 +1524,6 @@ export default function App() {
     setRailOpen(true);
     setSearchOpen(true);
   }, []);
-  const openGallery = useCallback(() => openPage('media', 'gallery'), [openPage]);
   const openSettings = useCallback((tab?: SettingsTab) => {
     setSettingsInitialTab(tab);
     setSettingsOpen(true);
@@ -2186,7 +2185,6 @@ export default function App() {
         recentsFilter={recentsFilter}
         dict={dict}
         onResizeStart={onResizeStart}
-        onGallery={openGallery}
         onSelectSession={handleSelectSession}
         onOpenGenerated={handleOpenGenerated}
         onRenameSession={handleRenameSession}

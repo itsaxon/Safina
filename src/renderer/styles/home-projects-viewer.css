@@ -779,8 +779,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Preserve turn progress and the follow-up suggestion glow. */
-  *:not(.suggestion-aura, .work-group .spin, .thinking-dots i), *::before, *::after {
+  /* Preserve turn progress and the follow-up suggestion dust. */
+  *:not(.suggestion-mote, .work-group .spin, .thinking-dots i), *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

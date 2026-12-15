@@ -211,6 +211,30 @@
   border-radius: var(--radius-xl);
 }
 
+/* Cinematic suggestion lighting: a volumetric cone behind the ghost text,
+   clipped inside the rounded composer with masks so no edge ever shows a cut. */
+.composer-suggestion-field {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  mix-blend-mode: var(--suggestion-blend, screen);
+}
+
+/* Project a faint highlight onto the composer's bottom hairline under the beam. */
+.composer:has(.composer-suggestion-field)::after {
+  content: '';
+  position: absolute;
+  left: 15px;
+  bottom: -1px;
+  width: min(300px, calc(100% - 30px));
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, var(--suggestion-divider) 12%, var(--suggestion-divider) 34%, transparent 92%);
+}
+
 .comp-input-wrap {
   position: relative;
   min-width: 0;
@@ -236,8 +260,8 @@
   isolation: isolate;
 }
 
-/* The recommendation reads as a luminous phrase: the typing beam sits at the
-   start of the line and a low violet bloom trails behind the suggested text. */
+/* Luminous cursor: a slim solid white bar with crisp round caps, a tight
+   white halo and a soft violet spill. */
 .inline-suggestion::before {
   content: '';
   position: absolute;
@@ -245,33 +269,112 @@
   top: 50%;
   width: 2px;
   height: 22px;
-  border-radius: 1px;
+  border-radius: 9999px;
   transform: translateY(-50%);
-  background: linear-gradient(to bottom, transparent 0%, var(--suggestion-beam) 22%, var(--suggestion-beam) 78%, transparent 100%);
-  box-shadow: 0 0 10px 1.5px var(--suggestion-aura-core);
+  background: var(--suggestion-beam);
+  box-shadow:
+    0 0 6px var(--suggestion-cursor-glow),
+    0 0 18px var(--suggestion-cursor-spill);
   pointer-events: none;
 }
 
-.suggestion-aura {
+/* The light cone begins at the cursor (x=14px inside the stage) and opens
+   slightly toward the right; nested masks feather every edge before clipping. */
+.suggestion-beam {
   position: absolute;
-  left: -18px;
-  top: 50%;
-  width: min(74%, 440px);
-  height: 46px;
-  z-index: -1;
-  border-radius: 50%;
+  left: 1px;
+  top: 0;
+  width: min(460px, calc(100% - 26px));
+  height: 100%;
   pointer-events: none;
-  transform: translateY(-50%);
-  background:
-    radial-gradient(circle at 60% 22%, var(--suggestion-speck) 0 1px, transparent 2.2px),
-    radial-gradient(circle at 72% 74%, var(--suggestion-speck) 0 1px, transparent 2px),
-    radial-gradient(circle at 84% 34%, var(--suggestion-speck) 0 0.9px, transparent 2px),
-    radial-gradient(ellipse 34% 50% at 27% 50%, var(--suggestion-aura-core) 0%, transparent 90%),
-    radial-gradient(ellipse 58% 50% at 34% 50%, var(--suggestion-aura-mid) 0%, transparent 100%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 78%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 78%, transparent 100%);
-  animation: suggestion-aura-in 640ms ease-out both, suggestion-aura-breathe 6.4s ease-in-out 640ms infinite;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0px, #fff 9px, #fff 46px, transparent 62px);
+  mask-image: linear-gradient(180deg, transparent 0px, #fff 9px, #fff 46px, transparent 62px);
 }
+
+.suggestion-beam__stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0px, #fff 14px, #fff 72%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0px, #fff 14px, #fff 72%, transparent 100%);
+}
+
+/* Wide indigo haze cone, blurred outward after clipping so the glow stays soft. */
+.suggestion-beam__haze {
+  position: absolute;
+  inset: 0;
+  filter: blur(24px);
+  pointer-events: none;
+}
+.suggestion-beam__haze::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 22px;
+  right: 0;
+  height: 40px;
+  transform: translateY(-50%);
+  clip-path: polygon(0% 14%, 0% 86%, 100% 100%, 100% 0%);
+  background: linear-gradient(90deg, var(--suggestion-haze-1) 0%, var(--suggestion-haze-2) 45%, transparent 100%);
+}
+
+/* Tight cold-white core hugging the cursor before dissolving to lavender. */
+.suggestion-beam__core {
+  position: absolute;
+  inset: 0;
+  filter: blur(12px);
+  pointer-events: none;
+}
+.suggestion-beam__core::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 22px;
+  width: 108px;
+  height: 28px;
+  transform: translateY(-50%);
+  clip-path: polygon(0% 2%, 0% 98%, 100% 100%, 100% 0%);
+  background: linear-gradient(90deg, var(--suggestion-core-1) 0%, var(--suggestion-core-2) 55%, transparent 100%);
+}
+
+.suggestion-dust {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Tyndall micro dust: sub-pixel to 1.5px specks, barely glowing, fading with
+   distance from the cursor and moving only a few pixels over many seconds. */
+.suggestion-mote {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: var(--suggestion-mote);
+  box-shadow: 0 0 2px 0 var(--suggestion-mote-glow);
+  opacity: var(--o, 0.3);
+  pointer-events: none;
+  animation:
+    suggestion-mote-drift var(--d, 15s) ease-in-out var(--delay, 0s) infinite alternate,
+    suggestion-mote-breathe calc(var(--d, 15s) * 0.8) ease-in-out var(--delay, 0s) infinite;
+}
+.suggestion-mote:nth-child(1) { --x: 12%; --y: 9%; --s: 1.3px; --o: 0.55; --d: 13s; --delay: -2s; }
+.suggestion-mote:nth-child(2) { --x: 18%; --y: 37%; --s: 1.4px; --o: 0.52; --d: 16s; --delay: -6s; }
+.suggestion-mote:nth-child(3) { --x: 24%; --y: 10%; --s: 1.2px; --o: 0.45; --d: 14s; --delay: -9s; }
+.suggestion-mote:nth-child(4) { --x: 31%; --y: 38%; --s: 1.5px; --o: 0.5; --d: 18s; --delay: -4s; }
+.suggestion-mote:nth-child(5) { --x: 37%; --y: 18%; --s: 1.1px; --o: 0.32; --d: 12s; --delay: -7s; }
+.suggestion-mote:nth-child(6) { --x: 43%; --y: 8.5%; --s: 1.2px; --o: 0.38; --d: 17s; --delay: -1s; }
+.suggestion-mote:nth-child(7) { --x: 49%; --y: 36%; --s: 1.3px; --o: 0.36; --d: 15s; --delay: -11s; }
+.suggestion-mote:nth-child(8) { --x: 55%; --y: 10%; --s: 1px; --o: 0.3; --d: 19s; --delay: -5s; }
+.suggestion-mote:nth-child(9) { --x: 61%; --y: 39%; --s: 1.2px; --o: 0.28; --d: 14s; --delay: -8s; }
+.suggestion-mote:nth-child(10) { --x: 67%; --y: 12%; --s: 1.1px; --o: 0.24; --d: 16s; --delay: -3s; }
+.suggestion-mote:nth-child(11) { --x: 73%; --y: 35%; --s: 1px; --o: 0.2; --d: 18s; --delay: -12s; }
+.suggestion-mote:nth-child(12) { --x: 27%; --y: 26%; --s: 1px; --o: 0.3; --d: 15s; --delay: -6s; }
+.suggestion-mote:nth-child(13) { --x: 51%; --y: 22%; --s: 1.1px; --o: 0.25; --d: 20s; --delay: -10s; }
+.suggestion-mote:nth-child(14) { --x: 8%; --y: 32%; --s: 1px; --o: 0.36; --d: 17s; --delay: -4s; }
+.suggestion-mote:nth-child(15) { --x: 77%; --y: 22%; --s: 0.9px; --o: 0.15; --d: 21s; --delay: -2s; }
 
 /* Hide as soon as the browser paints composition text, before React's change event. */
 .comp-input-wrap textarea:not(:placeholder-shown) + .inline-suggestion { display: none; }
@@ -279,40 +382,40 @@
   min-width: 0;
   text-overflow: ellipsis;
   overflow: hidden;
-  color: var(--suggestion-ink);
-  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 52%, rgba(0, 0, 0, 0.62) 82%, rgba(0, 0, 0, 0.34) 100%);
-  mask-image: linear-gradient(90deg, #000 0%, #000 52%, rgba(0, 0, 0, 0.62) 82%, rgba(0, 0, 0, 0.34) 100%);
+  color: transparent;
+  background: linear-gradient(90deg, var(--suggestion-ink-1) 0%, var(--suggestion-ink-2) 45%, var(--suggestion-ink-3) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
-@keyframes suggestion-aura-in {
-  from {
-    opacity: 0;
-    transform: translateY(-50%) scaleX(0.88);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(-50%) scaleX(1);
-  }
+@keyframes suggestion-mote-drift {
+  from { translate: 0 0; }
+  to { translate: 3px -2px; }
 }
 
-@keyframes suggestion-aura-breathe {
-  0%, 100% { opacity: 0.86; }
-  50% { opacity: 1; }
+@keyframes suggestion-mote-breathe {
+  0%, 100% { opacity: calc(var(--o, 0.3) * 0.7); }
+  50% { opacity: var(--o, 0.3); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .suggestion-aura {
-    animation-duration: 1600ms, 9s;
-    animation-delay: 0s, 1600ms;
+  .suggestion-mote {
+    animation-duration: calc(var(--d, 15s) * 2.5), calc(var(--d, 15s) * 2);
   }
 }
 
 @media (forced-colors: active) {
   :root .composer .comp-input-wrap:has(.inline-suggestion) textarea { caret-color: auto; }
   .inline-suggestion::before,
-  .suggestion-aura { display: none; }
+  .composer-suggestion-field,
+  .composer:has(.composer-suggestion-field)::after { display: none; }
   .suggestion-text {
     color: CanvasText;
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    -webkit-text-fill-color: currentColor;
     -webkit-mask-image: none;
     mask-image: none;
   }

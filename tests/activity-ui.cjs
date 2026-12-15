@@ -107,6 +107,8 @@ async function verify({ dark, width, height, suffix, screen }) {
         unreachable, overflow,
         centered: Math.abs((activity.left + activity.right - home.left - home.right) / 2),
         matchDock: Math.abs(activity.left - dock.left) + Math.abs(activity.right - dock.right),
+        gridCentered: Math.abs((chart.left + chart.right - activity.left - activity.right) / 2),
+        gridInside: chart.left >= activity.left - 1 && chart.right <= activity.right + 1,
         stacked: avatar.bottom <= activity.top && activity.bottom <= dock.top,
         inside: activity.left >= home.left - 1 && activity.right <= home.right + 1 &&
           activity.top >= box('.titlebar').bottom - 1 && activity.bottom <= dock.top + 1,
@@ -121,6 +123,7 @@ async function verify({ dark, width, height, suffix, screen }) {
     assert.deepEqual(layout.unreachable, [], JSON.stringify(layout));
     assert.deepEqual(layout.overflow, [], JSON.stringify(layout));
     assert.ok(layout.centered <= 2 && layout.matchDock <= 2, JSON.stringify(layout));
+    assert.ok(layout.gridCentered <= 1.5 && layout.gridInside, JSON.stringify(layout));
     assert.ok(layout.stacked && layout.inside && layout.overviewInside && layout.visible && layout.monthsBelow,
       JSON.stringify(layout));
     assert.ok(layout.square <= 0.08 && layout.gap >= 10 && layout.gap <= 70, JSON.stringify(layout));
@@ -147,6 +150,14 @@ async function verify({ dark, width, height, suffix, screen }) {
     await until(`document.documentElement.dataset.theme === '${dark ? 'dark' : 'light'}' &&
       $('.token-activity[data-state=ready]') && $('${dayCell(today)}') &&
       $('.home .mp-trigger')?.value && $('.home textarea')`);
+    await until(`(() => {
+      const cell = $('.token-heat-cell')?.getBoundingClientRect();
+      const dpr = devicePixelRatio || 1;
+      if (!cell) return false;
+      const off = value => Math.abs(value * dpr - Math.round(value * dpr));
+      return off(cell.width) < 0.02 && off(cell.height) < 0.02 &&
+        off(cell.left) < 0.02 && off(cell.top) < 0.02;
+    })()`);
 
     // Only the month labels may be visible in the token display.
     const copy = await run(`(() => {
@@ -174,6 +185,8 @@ async function verify({ dark, width, height, suffix, screen }) {
       const rect = $('.token-heat').getBoundingClientRect();
       const first = list[0].getBoundingClientRect();
       const last = list[list.length - 1].getBoundingClientRect();
+      const boxes = list.map(cell => cell.getBoundingClientRect());
+      const dpr = devicePixelRatio || 1;
       return {
         dates: list.length,
         padding: all('.token-heat-cell.is-pad').length,
@@ -184,6 +197,11 @@ async function verify({ dark, width, height, suffix, screen }) {
         filled: allCells.every(cell => getComputedStyle(cell).backgroundColor !== 'rgba(0, 0, 0, 0)'),
         corners: Math.abs(first.left - rect.left) <= 1 && Math.abs(first.top - rect.top) <= 1 &&
           Math.abs(last.right - rect.right) <= 1 && Math.abs(last.bottom - rect.bottom) <= 1,
+        dpr,
+        sameSize: boxes.every(box => Math.abs(box.width - first.width) < 0.01 &&
+          Math.abs(box.height - first.height) < 0.01),
+        snapped: [first.left, first.top, first.width, first.height]
+          .every(value => Math.abs(value * dpr - Math.round(value * dpr)) < 0.02),
         today: $( ${JSON.stringify(dayCell(today))} )?.dataset.tokens,
         levels: [...new Set(list.map(cell => cell.dataset.level))].sort(),
       };
@@ -194,7 +212,7 @@ async function verify({ dark, width, height, suffix, screen }) {
     assert.equal(cells.future, 0);
     assert.equal(cells.first, startDay);
     assert.equal(cells.last, today);
-    assert.ok(cells.filled && cells.corners, JSON.stringify(cells));
+    assert.ok(cells.filled && cells.corners && cells.sameSize && cells.snapped, JSON.stringify(cells));
     assert.equal(cells.today, String(todayDay.tokens));
     assert.ok(cells.levels.includes('0') && cells.levels.includes('5'));
     assert.ok(cells.levels.filter(level => level !== '0').length >= 4);

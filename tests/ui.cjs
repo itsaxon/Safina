@@ -217,35 +217,101 @@ async function verify(dark) {
     })()`), 'The hint should share the empty input line without capturing text clicks');
     const glow = await run(`(() => {
       const suggestion = $('.inline-suggestion');
-      const aura = $('.suggestion-aura');
-      if (!suggestion || !aura) return null;
-      const auraStyle = getComputedStyle(aura);
-      const beam = getComputedStyle(suggestion, '::before');
+      const field = $('.composer-suggestion-field');
+      const beam = $('.suggestion-beam');
+      const stage = $('.suggestion-beam__stage');
+      const core = $('.suggestion-beam__core');
+      const haze = $('.suggestion-beam__haze');
+      const dust = $('.suggestion-dust');
+      if (!suggestion || !field || !beam || !stage || !core || !haze || !dust) return null;
+      const fieldStyle = getComputedStyle(field);
+      const beamStyle = getComputedStyle(beam);
+      const stageStyle = getComputedStyle(stage);
+      const coreStyle = getComputedStyle(core);
+      const hazeStyle = getComputedStyle(haze);
+      const cursor = getComputedStyle(suggestion, '::before');
+      const coreFace = getComputedStyle(core, '::before');
+      const hazeFace = getComputedStyle(haze, '::before');
+      const text = getComputedStyle($('.suggestion-text'));
+      const divider = getComputedStyle($('.composer'), '::after');
+      const motes = all('.suggestion-mote');
       return {
-        ariaHidden: aura.getAttribute('aria-hidden'),
-        pointerEvents: auraStyle.pointerEvents,
-        backgroundImage: auraStyle.backgroundImage,
-        animationName: auraStyle.animationName,
-        beamContent: beam.content,
-        beamBackgroundImage: beam.backgroundImage,
+        ariaHidden: field.getAttribute('aria-hidden'),
+        fieldPointer: fieldStyle.pointerEvents,
+        fieldBlend: fieldStyle.mixBlendMode,
+        beamMask: beamStyle.maskImage || beamStyle.webkitMaskImage,
+        stageMask: stageStyle.maskImage || stageStyle.webkitMaskImage,
+        beamPointer: beamStyle.pointerEvents,
+        coreFilter: coreStyle.filter,
+        coreClip: coreFace.clipPath,
+        coreBg: coreFace.backgroundImage,
+        corePointer: coreStyle.pointerEvents,
+        hazeFilter: hazeStyle.filter,
+        hazeClip: hazeFace.clipPath,
+        hazeBg: hazeFace.backgroundImage,
+        hazePointer: hazeStyle.pointerEvents,
+        cursorContent: cursor.content,
+        cursorBg: cursor.backgroundColor,
+        cursorBgImage: cursor.backgroundImage,
+        cursorShadow: cursor.boxShadow,
+        cursorRadius: cursor.borderRadius,
+        cursorWidth: cursor.width,
+        cursorHeight: cursor.height,
+        cursorPointer: cursor.pointerEvents,
         caretColor: getComputedStyle($('.composer textarea')).caretColor,
+        textColor: text.color,
+        textFill: text.webkitTextFillColor,
+        textBg: text.backgroundImage,
+        textClip: text.webkitBackgroundClip || text.backgroundClip,
+        dividerContent: divider.content,
+        dividerBg: divider.backgroundImage,
+        moteCount: motes.length,
+        moteAnimation: motes[0] ? getComputedStyle(motes[0]).animationName : '',
+        motePointer: motes[0] ? getComputedStyle(motes[0]).pointerEvents : '',
+        moteSizes: motes.map(el => parseFloat(getComputedStyle(el).width)),
+        moteOpacity: motes.map(el => parseFloat(getComputedStyle(el).getPropertyValue('--o'))),
+        moteRunning: motes[0] ? motes[0].getAnimations().map(a => a.playState + ':' + a.animationName) : [],
       };
     })()`);
     assert.ok(glow
       && glow.ariaHidden === 'true'
-      && glow.pointerEvents === 'none'
-      && glow.backgroundImage.includes('radial-gradient')
-      && glow.animationName.includes('suggestion-aura-in')
-      && glow.beamContent !== 'none' && glow.beamBackgroundImage.includes('linear-gradient')
-      && glow.caretColor === 'rgba(0, 0, 0, 0)',
-      'The follow-up suggestion should show its glow and beam: ' + JSON.stringify(glow));
+      && glow.fieldPointer === 'none'
+      && glow.fieldBlend === (dark ? 'screen' : 'normal')
+      && glow.beamPointer === 'none' && glow.corePointer === 'none' && glow.hazePointer === 'none' && glow.motePointer === 'none'
+      && glow.beamMask.includes('linear-gradient') && glow.stageMask.includes('linear-gradient')
+      && glow.coreFilter.includes('blur(12px)') && glow.hazeFilter.includes('blur(24px)')
+      && glow.coreClip.startsWith('polygon') && glow.hazeClip.startsWith('polygon')
+      && glow.coreBg.includes('linear-gradient') && glow.hazeBg.includes('linear-gradient')
+      && glow.cursorContent !== 'none'
+      && glow.cursorBg !== 'rgba(0, 0, 0, 0)' && glow.cursorBg !== 'transparent'
+      && glow.cursorBgImage === 'none'
+      && glow.cursorRadius === '9999px'
+      && glow.cursorWidth === '2px' && glow.cursorHeight === '22px'
+      && glow.cursorShadow.includes('6px') && glow.cursorShadow.includes('18px')
+      && glow.cursorPointer === 'none'
+      && glow.caretColor === 'rgba(0, 0, 0, 0)'
+      && glow.textColor === 'rgba(0, 0, 0, 0)' && glow.textFill === 'rgba(0, 0, 0, 0)'
+      && glow.textBg.includes('linear-gradient') && glow.textClip === 'text'
+      && glow.dividerContent !== 'none' && glow.dividerBg.includes('linear-gradient')
+      && glow.moteCount === 15
+      && glow.moteAnimation.includes('suggestion-mote-drift')
+      && glow.moteAnimation.includes('suggestion-mote-breathe')
+      && glow.moteSizes.every(size => size >= 0.75 && size <= 1.55)
+      && glow.moteOpacity.every(opacity => opacity >= 0.15 && opacity <= 0.55)
+      && glow.moteRunning.some(state => state === 'running:suggestion-mote-drift')
+      && glow.moteRunning.some(state => state === 'running:suggestion-mote-breathe'),
+      'The follow-up suggestion should show a luminous cursor, volumetric cone, dust and lit text: ' + JSON.stringify(glow));
+    const moteMotion = "(() => { const el = all('.suggestion-mote')[1]; const c = getComputedStyle(el); return c.opacity + '|' + c.translate; })()";
+    const moteBefore = await run(moteMotion);
+    await sleep(800);
+    assert.notEqual(await run(moteMotion), moteBefore, 'Suggestion dust motes should drift and breathe');
     assert.equal(await run("$('.composer').offsetHeight"), height);
     await sleep(700);
     await snap(dark ? 'suggestion-dark' : 'suggestion');
     await run("$('.composer textarea').focus(); press('Tab', { isComposing: true }); press('Enter')");
     assert.equal(await run("$('.composer textarea').value"), '');
     await run("press('Escape')");
-    await until("!$('.inline-suggestion') && !!$('.composer textarea').placeholder");
+    await until("!$('.inline-suggestion') && !$('.composer-suggestion-field') && !!$('.composer textarea').placeholder");
     assert.notEqual(await run("getComputedStyle($('.composer textarea')).caretColor"), 'rgba(0, 0, 0, 0)');
     await show(suggestion.repeat(5));
     await until("$('.suggestion-text')?.scrollWidth > $('.suggestion-text')?.clientWidth");
@@ -381,6 +447,7 @@ async function verify(dark) {
     if (!dark) await checkReadingLayout();
     await checkTurnNavigation();
     assert.deepEqual(errors, []);
+    await sleep(240);
     await run("$('.thread-options').click()");
     await until("$('.sidebar-menu [data-action=delete]')");
     await run("$('.sidebar-menu [data-action=delete]').click()");

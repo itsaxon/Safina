@@ -594,7 +594,6 @@ const Composer = memo(
         />
         {activeSuggestion && (
           <div className="inline-suggestion">
-            <span className="suggestion-aura" aria-hidden="true" />
             <span className="suggestion-text" aria-hidden="true">{activeSuggestion}</span>
             <button type="button" className="suggestion-fill"
               title={`${props.dict.suggestionAcceptHint} · ${activeSuggestion}`}
@@ -644,6 +643,19 @@ const Composer = memo(
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
+        {activeSuggestion && (
+          <div className="composer-suggestion-field" aria-hidden="true">
+            <div className="suggestion-beam">
+              <div className="suggestion-beam__stage">
+                <span className="suggestion-beam__haze" />
+                <span className="suggestion-beam__core" />
+                <span className="suggestion-dust">
+                  {Array.from({ length: 15 }, (_, index) => <i key={index} className="suggestion-mote" />)}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
         {images.length > 0 ? (
           <div
             ref={attachStripRef}

@@ -1,9 +1,13 @@
 import {
   memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent,
+  type RefObject,
 } from 'react';
 import type { TokenActivity as Activity } from '@shared/types';
 import { ACTIVITY_WEEKS, activityLevels, activityWindow, localDay } from '@shared/activity-calendar';
+import {
+  TOKEN_HEAT_MAX_WIDTH, placeTokenHeat, type TokenHeatPlacement,
+} from '@shared/token-heat-layout';
 import type { Locale } from '../i18n';
 import { getPi } from '../api';
 import { formatTokens } from '../utils';
@@ -60,6 +64,56 @@ function useActivity() {
   };
 }
 
+const initialPlacement = (): TokenHeatPlacement => placeTokenHeat(
+  { left: 0, top: 0, width: TOKEN_HEAT_MAX_WIDTH },
+  typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1,
+);
+
+function samePlacement(a: TokenHeatPlacement, b: TokenHeatPlacement): boolean {
+  return a.layout.cell === b.layout.cell &&
+    a.layout.gap === b.layout.gap &&
+    a.layout.radius === b.layout.radius &&
+    a.layout.width === b.layout.width &&
+    a.layout.dpr === b.layout.dpr &&
+    Math.abs(a.marginLeftCss - b.marginLeftCss) < 0.001 &&
+    Math.abs(a.translateYCss - b.translateYCss) < 0.001 &&
+    Math.abs(a.centerCss - b.centerCss) < 0.001;
+}
+
+function useHeatPlacement(ref: RefObject<HTMLElement | null>): TokenHeatPlacement {
+  const [placement, setPlacement] = useState<TokenHeatPlacement>(initialPlacement);
+  useLayoutEffect(() => {
+    const host = ref.current;
+    if (!host) return;
+    let disposed = false;
+    let media: MediaQueryList | undefined;
+    const measure = () => {
+      if (disposed) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = host.getBoundingClientRect();
+      const next = placeTokenHeat({ left: rect.left, top: rect.top, width: rect.width }, dpr);
+      setPlacement(previous => samePlacement(previous, next) ? previous : next);
+      if (media) media.onchange = null;
+      media = window.matchMedia(`(resolution: ${dpr}dppx)`);
+      media.onchange = () => measure();
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    if (host.parentElement) observer.observe(host.parentElement);
+    const home = host.closest('.home');
+    if (home && home !== host && home !== host.parentElement) observer.observe(home);
+    window.addEventListener('resize', measure);
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      if (media) media.onchange = null;
+    };
+  }, [ref]);
+  return placement;
+}
+
 // Keep the calendar out of the pointer-move render path.
 const Series = memo(function Series({
   days, levels,
@@ -74,9 +128,13 @@ const Series = memo(function Series({
 
 function TokenActivity({ locale }: { locale: Locale }) {
   const { data, today, state } = useActivity();
+  const section = useRef<HTMLElement>(null);
+  const placement = useHeatPlacement(section);
+  const { layout, marginLeftCss, translateYCss, centerCss } = placement;
   const calendar = useMemo(() => activityWindow(data.days, today), [data, today]);
   const levels = useMemo(() => activityLevels(calendar.days), [calendar.days]);
-  const { days, weeks, months } = calendar;
+  const { days, months } = calendar;
+  const weeks = layout.weeks;
   const last = days.length - 1;
   const [selected, setSelected] = useState<number | null>(null);
   const active = selected != null && selected <= last ? selected : null;
@@ -126,8 +184,18 @@ function TokenActivity({ locale }: { locale: Locale }) {
     ? `Token 活动，最近 ${ACTIVITY_WEEKS} 周。使用方向键查看每日用量。`
     : `Token activity for the last ${ACTIVITY_WEEKS} weeks. Use arrow keys to inspect daily usage.`;
   return (
-    <section className="token-activity" data-state={state}
-      aria-label={locale === 'zh' ? 'Token 活动' : 'Token activity'}>
+    <section className="token-activity" ref={section} data-state={state}
+      aria-label={locale === 'zh' ? 'Token 活动' : 'Token activity'}
+      style={{
+        '--weeks': weeks,
+        '--heat-cell': `${layout.cellCss}px`,
+        '--heat-gap': `${layout.gapCss}px`,
+        '--heat-radius': `${layout.radiusCss}px`,
+        '--heat-width': `${layout.widthCss}px`,
+        '--heat-left': `${marginLeftCss}px`,
+        '--heat-y': `${translateYCss}px`,
+        '--heat-center': `${centerCss}px`,
+      } as CSSProperties}>
       <div
         ref={chart}
         className="token-heat"
@@ -135,7 +203,6 @@ function TokenActivity({ locale }: { locale: Locale }) {
         tabIndex={0}
         aria-label={label}
         aria-describedby={day ? readoutId : undefined}
-        style={{ '--weeks': weeks } as CSSProperties}
         onPointerMove={onPointerMove}
         onPointerLeave={() => setSelected(null)}
         onKeyDown={onKeyDown}
@@ -156,7 +223,9 @@ function TokenActivity({ locale }: { locale: Locale }) {
       <div className="token-months" aria-hidden="true">
         {months.map(month => (
           <span key={`${month.year}-${month.month}`} className="token-month"
-            style={month.week >= weeks - 2 ? { right: 0 } : { left: `${month.week / weeks * 100}%` }}>
+            style={month.week >= weeks - 2
+              ? { right: 0 }
+              : { left: `${month.week * (layout.cell + layout.gap) / layout.width * 100}%` }}>
             {new Intl.DateTimeFormat(dateLocales[locale], { month: 'short' })
               .format(new Date(month.year, month.month - 1, 1))}
           </span>
