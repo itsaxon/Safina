@@ -14,6 +14,7 @@
  *   GET  /api/session/spend
  *   POST /api/session/spend         {limitCny}
  *   POST /api/gallery/sync           {jobId,index,thumbs:{md,sm}}
+ *   POST /api/gallery/delete         {ids:[workId,...]}
  *   GET  /api/gallery/synced
  *
  * All errors use {error:{code,message}}.
@@ -36,7 +37,7 @@ import {
   saveProviderConfigPayload, testProvider,
 } from './providers.mjs';
 import {
-  GALLERY_SYNC_BODY_BYTES, getSyncedWorks, syncGalleryWork,
+  GALLERY_SYNC_BODY_BYTES, deleteGalleryWorks, getSyncedWorks, syncGalleryWork,
 } from './gallery.mjs';
 import {
   ApiError, imageDownloadDisposition, json, parseDataUrl, readJsonBody, sendError, sniffImageMime,
@@ -265,6 +266,12 @@ async function route(req, res, path, ip) {
     requireMethod(req, ['POST']);
     const body = await readJsonBody(req, GALLERY_SYNC_BODY_BYTES);
     json(res, 200, await syncGalleryWork(body, getJobSyncMeta));
+    return;
+  }
+  if (path === '/api/gallery/delete') {
+    requireMethod(req, ['POST']);
+    const body = await readJsonBody(req, LIMITS.bodyBytes);
+    json(res, 200, await deleteGalleryWorks(body));
     return;
   }
   if (path === '/api/gallery/synced') {

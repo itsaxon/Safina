@@ -54,20 +54,22 @@
   display: block;
 }
 
-/* Window controls get their own row, with the sidebar actions on the right.
-   The wordmark sits below it, aligned with the navigation, so the macOS
-   traffic lights never push the app name out of place. */
+/* Pure sidebar toolbar: panel toggle on the left, search and new chat on the right. */
 .side-top-bar {
   position: relative;
-  display: grid;
+  display: flex;
   flex: none;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: var(--header-h) 44px;
-  grid-template-areas:
-    "actions"
-    "brand";
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 68px;
+  padding: 8px 14px 0 20px;
   -webkit-app-region: drag;
   user-select: none;
+}
+
+.app.platform-mac:not(.is-fullscreen):not(.rail-collapsed) .side-top-bar {
+  padding-left: 78px;
 }
 
 .side-top-bar button,
@@ -77,64 +79,18 @@
   -webkit-app-region: no-drag;
 }
 
-.side-brand-btn {
-  grid-area: brand;
-  justify-self: start;
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px;
-  margin-left: 16px;
-  min-width: 0;
-  max-width: calc(100% - 16px);
-  border-radius: 8px;
-  transition: background 110ms ease;
-}
-
-.side-brand-btn:hover,
-.side-brand-btn.is-open {
-  background: var(--bg-hover);
-}
-
-/* Wordmark instead of mark + label: a quiet serif logotype, like a book
-   colophon. Keeps the top bar to three elements. */
-.side-brand-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: "Playfair Display Variable", "Playfair Display", "Times New Roman", Times, serif;
-  font-size: 23px;
-  font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: 0.005em;
-  color: var(--text-1);
-}
-
-.app.rail-collapsed .side-brand-btn::before {
-  content: "S";
-  font-family: "Playfair Display Variable", "Playfair Display", "Times New Roman", Times, serif;
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--text-1);
-}
-
+.side-rail-toggle,
 .side-head-tools .icon-btn.sm {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
 }
 
 .side-head-tools {
-  grid-area: actions;
   position: static;
-  display: flex;
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  justify-content: flex-end;
-  justify-self: stretch;
-  align-self: stretch;
-  gap: 4px;
-  padding: 0 10px;
+  gap: 8px;
 }
 
 .side-head-tools .icon-btn {
@@ -440,7 +396,6 @@
 .side-shortcuts :is(button:hover,button:focus-visible) { background: var(--bg-hover); }
 .side-shortcuts svg { color: var(--text-2); flex: none; }
 .tb-page-title { font-size: 13px; font-weight: var(--weight-medium); color: var(--text-2); }
-.tb-left-chrome { flex: none; }
 
 .side-sec {
   display: flex;
@@ -610,12 +565,6 @@
 }
 
 /* --------------------------------------- Titlebar Home & History Chrome */
-
-.tb-left-chrome {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
 
 .tb-home-acts {
   display: inline-flex;

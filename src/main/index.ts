@@ -43,6 +43,7 @@ import { registerTextCredentials } from './text-credentials';
 import { registerMedia, registerMediaScheme } from './media';
 import { registerVideo } from './video';
 import { migrateLegacyProfile } from './profile-migration';
+import { readTokenActivity } from './token-activity';
 
 registerMediaScheme();
 let video: ReturnType<typeof registerVideo> | undefined;
@@ -287,6 +288,7 @@ function registerIpc(): void {
     }
   });
   handleIpc(CH.listSessions, async () => sessionManager.listSessions(false));
+  handleIpc(CH.tokenActivity, async () => readTokenActivity());
   handleIpc(CH.refreshSessions, async () => sessionManager.listSessions(true));
   handleIpc(CH.closeSession, async (_event, id: unknown) => {
     await sessionManager.closeSession(requiredString(id, 'session id'));

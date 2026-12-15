@@ -134,35 +134,37 @@ async function verify() {
     await send('Runtime.enable');
     await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
     await until('Safine home', `document.title.startsWith('Safine') &&
-      document.querySelector('.side-brand-logo')?.naturalWidth > 0 &&
+      document.querySelector('.side-rail-toggle')?.clientWidth > 0 &&
       document.querySelector('.home .composer textarea:not(:disabled)')?.clientWidth > 0 &&
       document.querySelector('.home-dock .mp-trigger') && document.querySelector('.home-scope') &&
+      document.querySelector('.home-center > .home-overview .token-activity .token-heat-cell') &&
+      typeof window.pi?.tokenActivity === 'function' &&
       typeof window.pi?.tasks?.list === 'function'`);
     assert.equal(await evaluate('window.pi.tasks.list().then(items => items.length)'), 0,
       'Expected a new, empty smoke profile');
-    assert.ok(await evaluate(`document.querySelector('.home-center > .home-avatar-wrap:only-child')
-      && !('tokenActivity' in window.pi)`), 'Expected the portrait alone and no activity reader');
-    console.log('  OK  Home, sidebar logo, composer, model picker and task IPC');
+    assert.ok(await evaluate(`document.querySelector('.home-center > .home-overview > .home-avatar-wrap')
+      && typeof window.pi.tokenActivity === 'function'`), 'Expected the portrait and pi token activity');
+    console.log('  OK  Home, portrait, token activity, sidebar toolbar, composer, model picker and task IPC');
     await click('.side-foot-settings');
     await until('full-width settings', `document.querySelector('.modal-settings')?.clientWidth >= window.innerWidth - 2`);
     await click('#st-tab-appearance');
     await until('theme picker', `Boolean(document.querySelector('.st-preset-trigger'))`);
     await click('.st-close');
-    await click('.side-brand-btn');
+    await click('.side-new-chat-btn');
     await openNav('board');
     await until('task board', `document.querySelectorAll('.task-board .task-column').length === 5 &&
       !document.querySelector('.task-tabs') &&
       document.querySelector('.task-board .task-new:not(:disabled)')?.clientWidth > 0 &&
       !document.querySelector('.task-board [role=alert], .task-card')`);
     console.log('  OK  Task board with five empty columns');
-    await click('.side-brand-btn');
+    await click('.side-new-chat-btn');
     await openNav('schedule');
     await until('schedule view', `document.querySelector('.task-board[data-view=schedule]') &&
       !document.querySelector('.task-tabs, .task-column') &&
       document.querySelector('.task-empty .task-button:not(:disabled)')?.clientWidth > 0 &&
       !document.querySelector('.task-board [role=alert]')`);
     console.log('  OK  Scheduled tasks and empty state');
-    await click('.side-brand-btn');
+    await click('.side-new-chat-btn');
     await click('.side-nav-row[data-page=media]');
     await studio('generate', `document.querySelector('#gen-prompt')?.clientHeight > 0 &&
       document.querySelector('#gen-submit')?.clientWidth > 0 &&
@@ -195,8 +197,8 @@ async function verify() {
     await click('[data-step=edit]');
     await until('edit workspace', `document.querySelector('[data-drama=cut]')?.clientWidth > 0`);
     console.log('  OK  Packaged video studio, project storage, shots and timeline');
-    await click('.side-brand-btn');
-    await until('return home', `Boolean(document.querySelector('.home-toolbar'))`);
+    await click('.side-new-chat-btn');
+    await until('return home', `Boolean(document.querySelector('.comp-bar .home-scope'))`);
     assert.deepEqual(errors, []);
   } finally {
     socket.close();

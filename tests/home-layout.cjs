@@ -66,24 +66,29 @@ async function verify() {
     await wait(100);
     writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
-  const checkIntro = async () => {
+  const checkCenter = async () => {
     assert.ok(await run(`(() => {
       const center = rect('.home-center');
-      const intro = rect('.home-intro');
-      const title = $('.home-title');
-      const actions = all('.home-action');
-      return title?.textContent.trim() === '新对话' && actions.length === 4 &&
-        Math.abs(intro.left + intro.right - center.left - center.right) <= 2 &&
-        title.getBoundingClientRect().bottom < rect('.home-dock').top &&
-        actions.every(button => button.getClientRects().length > 0 &&
-          button.getBoundingClientRect().bottom <= rect('.home-dock').top);
-    })()`), 'The home intro should stay centered above the dock');
+      const children = [...$('.home-center').children];
+      const avatar = $('.home-center .home-avatar');
+      const overview = $('.home-center .home-overview');
+      const activity = $('.home-center .token-activity');
+      if (!avatar || !overview || !activity || children.length !== 1 ||
+        !children[0].matches('.home-overview')) return false;
+      const box = avatar.getBoundingClientRect();
+      const activityBox = activity.getBoundingClientRect();
+      return !$('.home .home-intro') && !$('.home .home-title') &&
+        !$('.home .home-subtitle') && !$('.home .home-action') &&
+        Math.abs(box.left + box.right - center.left - center.right) <= 2 &&
+        Math.abs(activityBox.left + activityBox.right - center.left - center.right) <= 2 &&
+        box.bottom < activityBox.top && activityBox.bottom < rect('.home-dock').top;
+    })()`), 'The home center should contain the centered avatar and token activity above the dock');
   };
   const checkDock = async () => {
     const layout = await run(`(() => {
       const home = rect('.home');
       const composer = rect('.home .composer');
-      const controls = ['.home-toolbar .home-scope', '.composer textarea', '.home .pill-plus-btn', '.comp-bar .mp-trigger', '.send-btn'];
+      const controls = ['.comp-bar .home-scope', '.composer textarea', '.home .pill-plus-btn', '.comp-bar .mp-trigger', '.send-btn'];
       if ($('.home-mention')) controls.push('.home-mention');
       const hidden = controls.filter(selector => {
         const r = rect(selector);
@@ -117,7 +122,7 @@ async function verify() {
     await snap('home-project');
     await checkDock();
     assert.ok(await run("rect('.home-dock').right <= rect('.wb').left + 1"));
-    await checkIntro();
+    await checkCenter();
     await run("$('.wb-expand').click()");
     await until("$('.wb.is-expanded') && $('.home').inert");
     await run("$('.wb-expand').click()");
@@ -134,7 +139,7 @@ async function verify() {
     await until("!$('.wb') && !$('.home').inert && $('.home textarea').value.startsWith('请结合')");
     await until("hit('.home .send-btn') && rect('.home').bottom <= innerHeight + 1");
     const gap = await checkDock();
-    await checkIntro();
+    await checkCenter();
     await run("$('.home textarea').focus(); pasteSwatches()");
     await until("all('.attach-item').length === 8 && all('.attach-item img').every(img => img.naturalWidth)");
     const draft = [
@@ -210,7 +215,7 @@ async function verifyNoPi() {
     assert.equal(notice.title, '未检测到 pi');
     assert.ok(notice.body.includes('本地 pi CLI') && notice.body.includes('本地运行时'));
     assert.equal(notice.action, '打开设置');
-    assert.equal(notice.actions, 4);
+    assert.equal(notice.actions, 0);
     await wait(160);
     page.invalidate();
     await wait(80);

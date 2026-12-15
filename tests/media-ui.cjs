@@ -223,9 +223,14 @@ async function verify() {
   await click('#gen-ref-clear');
   await waitStudio("document.querySelector('#gen-ref-list').dataset.refCount === '0'");
   await setPrompt('一座海边灯塔');
+  await until("document.querySelector('#gen-model-logo')?.naturalWidth > 0 && !document.querySelector('#gen-model-logo').hidden && getComputedStyle(document.querySelector('#gen-model-icon')).display === 'none'", '#generate');
+  assert.equal(await create("document.querySelector('#gen-model-logo').getAttribute('src')"), 'ark-logo.svg');
   await click('#gen-model-chip summary');
   await until("document.querySelector('#gen-model-menu').clientHeight > 0", '#generate');
   assert.ok(await create("document.querySelector('#gen-model-menu').offsetWidth < 330"));
+  await until("document.querySelectorAll('#gen-model-menu .gen-model__logo').length === 2 && [...document.querySelectorAll('#gen-model-menu .gen-model__logo')].every(img => img.naturalWidth > 0)", '#generate');
+  assert.deepEqual(await create("[...document.querySelectorAll('#gen-model-menu .gen-model__logo')].map(img => img.getAttribute('src'))"),
+    ['ark-logo.svg', 'openai-logo.svg']);
   const key = (hash, name) => sub(hash,
     `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '${name}', bubbles: true, cancelable: true }))`);
   await until("document.activeElement.matches('#gen-model-menu [role=option][aria-selected=true]')", '#generate');
@@ -241,9 +246,11 @@ async function verify() {
   await create("document.querySelector('[data-gen-provider=openai]').click(); document.querySelector('#gen-submit').click()");
   await until("!!$('#studio-key-input:not(:disabled)')");
   assert.equal(await run("$('[name=imageProvider]').textContent"), 'OpenAI');
+  await until("document.querySelector('#gen-model-logo').getAttribute('src') === 'openai-logo.svg' && document.querySelector('#gen-model-logo').naturalWidth > 0 && !document.querySelector('#gen-model-logo').hidden", '#generate');
   assert.equal(requests.length, 0);
   await closeSettings();
   await create("document.querySelector('[data-gen-provider=ark]').click(); document.querySelector('#gen-new').click()");
+  await until("document.querySelector('#gen-model-logo').getAttribute('src') === 'ark-logo.svg'", '#generate');
   assert.equal(await create("document.querySelector('#gen-prompt').value"), '');
   assert.ok(await create("document.querySelector('#gen-submit').disabled"));
   await click('#gen-ratio > button[data-ratio="1:1"]:enabled');
@@ -587,7 +594,61 @@ async function verify() {
   await closeSettings();
   assert.equal(requests.length, 5);
   assert.deepEqual(errors, []);
-  console.log('Image creation passed: canvas, motion, cancellation, batch isolation, portrait scaling, protocol isolation, auto-gallery and history.');
+
+  // Multi-select gallery deletion with selection bar, confirm dialog and layout updates.
+  await run("$('.media-selector button:last-child').click()");
+  await until("document.querySelector('#grid').getBoundingClientRect().width > 0", '#prompt');
+  await sub('#prompt', "document.querySelector('#reset').click()");
+  await until("document.querySelectorAll('#grid .card__open').length === 6", '#prompt');
+  await sub('#prompt', "document.querySelector('#select').click()");
+  await until("!document.querySelector('#select-bar').hidden && document.querySelector('#toolbar .search').hidden", '#prompt');
+  assert.equal(await sub('#prompt', "document.querySelectorAll('#grid.is-selecting .card').length"), 6);
+  await sub('#prompt', "document.querySelector('#grid .card__open').click()");
+  await until("!document.querySelector('#select-delete').disabled && document.querySelector('#select-count').textContent.includes('1')", '#prompt');
+  await sub('#prompt', "document.querySelector('#grid .card__open').click()");
+  await until("document.querySelector('#select-delete').disabled && document.querySelector('#select-count').textContent.includes('0')", '#prompt');
+  await sub('#prompt', "document.querySelector('#select-all').click()");
+  await until("document.querySelectorAll('#grid .card.is-selected').length === 6", '#prompt');
+  await sub('#prompt', "document.querySelector('#select-all').click()");
+  await until("document.querySelectorAll('#grid .card.is-selected').length === 0", '#prompt');
+  await sub('#prompt', "(() => { const cards = [...document.querySelectorAll('#grid .card__open')]; cards[0].click(); cards[1].click(); })()");
+  await until("document.querySelectorAll('#grid .card.is-selected').length === 2", '#prompt');
+  assert.equal(await sub('#prompt', "document.querySelector('#viewer').open"), false);
+  await sub('#prompt', "document.querySelector('#select-delete').click()");
+  await until("document.querySelector('#delete-dialog').open", '#prompt');
+  assert.ok((await sub('#prompt', "document.querySelector('#delete-title').textContent")).includes('2'));
+  await snap('gallery-select');
+  await sub('#prompt', "document.querySelector('#delete-cancel').click()");
+  await until("!document.querySelector('#delete-dialog').open", '#prompt');
+  assert.equal(await sub('#prompt', "document.querySelectorAll('#grid .card.is-selected').length"), 2);
+  await chooseTheme('light', 1);
+  await sub('#prompt', "document.querySelector('#select-delete').click()");
+  await until("document.querySelector('#delete-dialog').open", '#prompt');
+  await snap('gallery-select-light');
+  await sub('#prompt', "document.querySelector('#delete-cancel').click()");
+  await until("!document.querySelector('#delete-dialog').open", '#prompt');
+  win.setContentSize(880, 580);
+  await until("innerWidth < 800 && innerHeight < 600", '#prompt');
+  await snap('gallery-select-narrow');
+  win.setContentSize(1270, 830);
+  await until("innerWidth > 900 && innerHeight > 650", '#prompt');
+  await sub('#prompt', "document.querySelector('#select-delete').click()");
+  await until("document.querySelector('#delete-dialog').open", '#prompt');
+  await sub('#prompt', "document.querySelector('#delete-confirm').click()");
+  await until("document.querySelectorAll('#grid .card').length === 4 && document.querySelector('#select-bar').hidden", '#prompt');
+  assert.equal(await sub('#generate', "fetch('/api/gallery/synced').then(r => r.json()).then(d => d.total)"), 4);
+
+  // Removing every remaining work switches the gallery back to its empty state.
+  await sub('#prompt', "document.querySelector('#select').click()");
+  await until("!document.querySelector('#select-bar').hidden", '#prompt');
+  await sub('#prompt', "document.querySelector('#select-all').click()");
+  await until("document.querySelectorAll('#grid .card.is-selected').length === 4", '#prompt');
+  await sub('#prompt', "document.querySelector('#select-delete').click()");
+  await until("document.querySelector('#delete-dialog').open", '#prompt');
+  await sub('#prompt', "document.querySelector('#delete-confirm').click()");
+  await until("document.querySelectorAll('#grid .card').length === 0", '#prompt');
+  await until("!!document.querySelector('.media-center h2') && document.querySelector('.media-center h2').textContent.includes('我的图库')");
+  console.log('Image creation passed: canvas, motion, cancellation, batch isolation, portrait scaling, protocol isolation, auto-gallery, history and multi-select deletion.');
   app.exit(0);
 }
 app.whenReady().then(verify).catch((error) => { console.error(error); app.exit(1); });

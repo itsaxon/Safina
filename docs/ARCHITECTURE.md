@@ -154,7 +154,7 @@ model thinking helpers and protocol schemes use the Safine names only.
 - `npm test` covers RPC/session contracts, pi model thinking, video/image pipelines,
   workspace safety, tasks, storage and profile migration. `npm run test:ui` runs the
   sandboxed preload smoke test plus the UI suites (`preload-smoke.cjs`, `ui.cjs`,
-  `home-layout.cjs`, `sidebar-ui.cjs`, `rim-ui.cjs`, `thinking-ui.cjs`,
+  `home-layout.cjs`, `activity-ui.cjs`, `sidebar-ui.cjs`, `thinking-ui.cjs`,
   `preferences-ui.cjs`, `models-ui.cjs`, `workbench.cjs`, `tasks-ui.cjs`,
   `media-ui.cjs`, `video-ui.cjs`).
 - `scripts/verify-release-version.mjs` checks that the tag, `package.json`,

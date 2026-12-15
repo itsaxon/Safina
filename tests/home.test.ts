@@ -5,7 +5,6 @@ import { DEFAULT_SIDEBAR_CONFIG } from '../src/renderer/ui-types';
 
 test('default navigation exposes both the workbench and the creation studio', () => {
   assert.deepEqual(DEFAULT_SIDEBAR_CONFIG.visibleNavItems, {
-    newChat: true,
     board: true,
     schedule: true,
     media: true,

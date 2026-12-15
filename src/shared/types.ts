@@ -107,6 +107,12 @@ export type SessionStats = {
   };
 };
 
+/** Aggregated pi token usage per local calendar day. */
+export type TokenActivity = {
+  days: { date: string; tokens: number }[];
+  partial?: boolean;
+};
+
 export type CreateSessionInput = {
   cwd: string;
   name?: string;
@@ -433,6 +439,9 @@ export type PiApi = {
   /** All live sessions. */
   listSessions(): Promise<SessionMeta[]>;
 
+  /** Local pi token usage, aggregated by day for the home heatmap. */
+  tokenActivity(): Promise<TokenActivity>;
+
   /** Close a live session process without deleting its disk file. */
   closeSession(id: string): Promise<void>;
 
@@ -583,6 +592,7 @@ export const CH = {
   createSession: 'pi:session:create',
   warmWorkspace: 'pi:session:warm',
   listSessions: 'pi:session:list',
+  tokenActivity: 'pi:token-activity',
   refreshSessions: 'pi:session:refresh',
   closeSession: 'pi:session:close',
   deleteSession: 'pi:session:delete',

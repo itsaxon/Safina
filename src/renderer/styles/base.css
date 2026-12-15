@@ -52,6 +52,11 @@
   --ok-soft: rgba(52, 211, 153, 0.12);
   --run: #60a5fa;
   --run-soft: rgba(96, 165, 250, 0.13);
+  --suggestion-aura-core: rgba(165, 180, 252, 0.36);
+  --suggestion-aura-mid: rgba(129, 140, 248, 0.18);
+  --suggestion-beam: #eef2ff;
+  --suggestion-ink: #e4e9ff;
+  --suggestion-speck: rgba(224, 231, 255, 0.7);
   --warn: #f59e0b;
   --warn-soft: rgba(245, 158, 11, 0.12);
   --err: #f87171;
@@ -98,6 +103,11 @@
   --ok-soft: rgba(16, 185, 129, 0.11);
   --run: #2563eb;
   --run-soft: rgba(37, 99, 235, 0.10);
+  --suggestion-aura-core: rgba(99, 102, 241, 0.18);
+  --suggestion-aura-mid: rgba(139, 92, 246, 0.10);
+  --suggestion-beam: #6366f1;
+  --suggestion-ink: #4338ca;
+  --suggestion-speck: rgba(99, 102, 241, 0.45);
   --warn: #d97706;
   --warn-soft: rgba(217, 119, 6, 0.11);
   --err: #dc2626;
@@ -307,9 +317,7 @@ kbd {
   padding: 0;
 }
 
-.app.rail-collapsed .side-brand-title,
 .app.rail-collapsed .side-head-tools,
-.app.rail-collapsed .rail-toggle-btn,
 .app.rail-collapsed .rail-customize-btn,
 .app.rail-collapsed .side-search,
 .app.rail-collapsed .side-scroll > :not(.side-nav-group),
@@ -321,7 +329,7 @@ kbd {
   gap: 2px;
 }
 
-.app.rail-collapsed .side-brand-btn,
+.app.rail-collapsed .rail-toggle-btn,
 .app.rail-collapsed .side-head-tools .icon-btn,
 .app.rail-collapsed .side-foot-settings {
   width: 32px;

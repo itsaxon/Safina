@@ -33,12 +33,6 @@ export function loadSidebarConfig(): SidebarConfig {
               VALID_NAV_ITEMS.includes(s as SidebarNavItemId),
             )
           : [];
-        if (!rawNavOrder.some((id) => ['board', 'schedule', 'media'].includes(id))) {
-          rawNavOrder.splice(rawNavOrder.indexOf('newChat') + 1, 0, 'board', 'schedule', 'media');
-        }
-        if (!rawNavOrder.includes('video') && rawNavOrder.includes('media')) {
-          rawNavOrder.splice(rawNavOrder.indexOf('media') + 1, 0, 'video');
-        }
         const navOrder: SidebarNavItemId[] = [
           ...new Set([...rawNavOrder, ...DEFAULT_SIDEBAR_CONFIG.navOrder]),
         ];
@@ -79,10 +73,6 @@ export function loadSidebarConfig(): SidebarConfig {
             schedule: visNav.schedule !== false,
             media: visNav.media !== false,
             video: visNav.video !== false,
-            newChat:
-              typeof visNav.newChat === 'boolean'
-                ? visNav.newChat
-                : DEFAULT_SIDEBAR_CONFIG.visibleNavItems.newChat,
             packages:
               typeof visNav.packages === 'boolean'
                 ? visNav.packages
@@ -166,9 +156,6 @@ export function loadAppPrefs(): AppPrefs {
       if (isRecord(parsed)) {
         return {
           ...DEFAULT_APP_PREFS,
-          ...(typeof parsed.composerRimGlow === 'boolean'
-            ? { composerRimGlow: parsed.composerRimGlow }
-            : {}),
           ...(parsed.chatFontSize === 'compact' ||
           parsed.chatFontSize === 'standard' ||
           parsed.chatFontSize === 'relaxed'

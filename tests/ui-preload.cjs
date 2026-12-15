@@ -43,7 +43,7 @@ if (!settingsFixture || !localStorage.getItem('safine:theme')) {
   localStorage.setItem('safine:theme', process.argv.includes('--dark-test') ? 'dark' : 'light');
 }
 if (!settingsFixture || !localStorage.getItem('safine:prefs-v2')) {
-  localStorage.setItem('safine:prefs-v2', JSON.stringify({ runningSubmit: 'follow-up', composerRimGlow: true }));
+  localStorage.setItem('safine:prefs-v2', JSON.stringify({ runningSubmit: 'follow-up' }));
 }
 contextBridge.exposeInMainWorld('pi', {
   mediaSettings: patch => ipcRenderer.invoke('pi:media:settings', patch),

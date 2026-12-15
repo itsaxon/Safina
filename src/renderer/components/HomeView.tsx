@@ -1,13 +1,14 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { Clapperboard, Columns3, Folder, FolderOpen, FolderPlus, Images, Laptop, TriangleAlert } from 'lucide-react';
+import { Folder, FolderPlus, Laptop, TriangleAlert } from 'lucide-react';
 import { Dropdown } from './Dropdown';
 import type { PiCommandInfo, WorkspaceFileEntry } from '@shared/types';
-import type { Dict } from '../i18n';
-import type { AppPrefs, DraftImage, ModelMenuState, RuntimeInfo, StudioPage } from '../ui-types';
+import type { Dict, Locale } from '../i18n';
+import type { AppPrefs, DraftImage, ModelMenuState, RuntimeInfo } from '../ui-types';
 import { basename } from '../utils';
 import Composer from './Composer';
 import type { ComposerHandle } from './Composer';
 import SafineLogo from './SafineLogo';
+import TokenActivity from './TokenActivity';
 import type { WorkspaceEntry } from './Sidebar';
 
 type HomeViewProps = {
@@ -24,6 +25,7 @@ type HomeViewProps = {
   workspaceFiles?: WorkspaceFileEntry[];
   prefs: AppPrefs;
   dict: Dict;
+  locale: Locale;
   runtimeInfo: RuntimeInfo | null;
   onDraftChange(value: string): void;
   onAddImages(files: File[]): void;
@@ -33,7 +35,6 @@ type HomeViewProps = {
   onBrowseFolder(): void;
   onDismissWorkspace?(): void;
   onOpenModels(): void;
-  onOpenPage(page: StudioPage): void;
   onOpenRuntimeSettings(): void;
   onSelectModel(model: string, effort?: string): void;
   onSelectThinking(level: string): void;
@@ -57,6 +58,7 @@ export default function HomeView({
   workspaceFiles,
   prefs,
   dict,
+  locale,
   runtimeInfo,
   onDraftChange,
   onAddImages,
@@ -66,7 +68,6 @@ export default function HomeView({
   onBrowseFolder,
   onDismissWorkspace,
   onOpenModels,
-  onOpenPage,
   onOpenRuntimeSettings,
   onSelectModel,
   onSelectThinking,
@@ -79,22 +80,25 @@ export default function HomeView({
   const placeholder = folder
     ? dict.homePlaceholderWithFolder(folder)
     : dict.homePlaceholderNoFolder;
-  const homeDir = runtimeInfo?.homeDir || '';
   const scopeOptions = [
-    { value: '', label: dict.thisComputer, detail: homeDir, title: homeDir || dict.thisComputer, icon: <Laptop size={15} /> },
+    { value: '', label: dict.thisComputer, icon: <Laptop size={15} /> },
     ...workspaces.map(ws => ({
-      value: ws.cwd, label: ws.label, detail: ws.cwd, title: ws.cwd, icon: <Folder size={15} />,
+      value: ws.cwd, label: ws.label, icon: <Folder size={15} />,
     })),
     ...(selectedCwd && !workspaces.some(ws => ws.cwd === selectedCwd)
-      ? [{ value: selectedCwd, label: folder, detail: selectedCwd, title: selectedCwd, icon: <Folder size={15} /> }]
+      ? [{ value: selectedCwd, label: folder, icon: <Folder size={15} /> }]
       : []),
     { value: ':browse', label: dict.chooseAnotherFolder, icon: <FolderPlus size={15} /> },
   ];
   const selectedScope = scopeOptions.find(option => option.value === (selectedCwd || ''));
   const scopeLabel = selectedScope?.label ?? (selectedCwd ? folder : dict.thisComputer);
-  const scopePath = selectedScope && 'detail' in selectedScope && selectedScope.detail
-    ? selectedScope.detail
-    : (selectedCwd || homeDir);
+  const scopePicker = (
+    <Dropdown className={`home-scope${selectedCwd ? ' is-project' : ''}`} label={dict.workingLocationLabel(scopeLabel)} minWidth={284}
+      value={selectedCwd || ''}
+      options={scopeOptions}
+      onChange={value => value === ':browse' ? onBrowseFolder() : onSelectCwd(value || null)}
+    />
+  );
   const piMissing = runtimeInfo !== null && !runtimeInfo.piPath && !runtimeInfo.piVersion;
 
   const home = useRef<HTMLDivElement>(null);
@@ -120,28 +124,11 @@ export default function HomeView({
     <>
       <div className="home" ref={home}>
         <div className="home-center">
-          <div className="home-intro">
-            <div className="home-brand-row">
-              <span className="home-avatar-wrap">
-                <SafineLogo className="home-avatar" decorative />
-              </span>
-              <h1 className="home-title">{dict.newSession}</h1>
-            </div>
-            <p className="home-subtitle">{dict.homeIntro}</p>
-            <div className="home-actions">
-              <button type="button" className="home-action" onClick={() => onOpenPage('media')}>
-                <Images size={16} aria-hidden="true" /><span>{dict.mediaStudio}</span>
-              </button>
-              <button type="button" className="home-action" onClick={() => onOpenPage('video')}>
-                <Clapperboard size={16} aria-hidden="true" /><span>{dict.videoStudio}</span>
-              </button>
-              <button type="button" className="home-action" onClick={() => onOpenPage('board')}>
-                <Columns3 size={16} aria-hidden="true" /><span>{dict.taskBoard}</span>
-              </button>
-              <button type="button" className="home-action" onClick={onBrowseFolder}>
-                <FolderOpen size={16} aria-hidden="true" /><span>{dict.chooseFolder}</span>
-              </button>
-            </div>
+          <div className="home-overview">
+            <h1 className="home-avatar-wrap">
+              <SafineLogo className="home-avatar" alt={dict.appName} />
+            </h1>
+            <TokenActivity locale={locale} />
           </div>
         </div>
         <div className="home-dock">
@@ -157,17 +144,11 @@ export default function HomeView({
               </button>
             </div>
           ) : null}
-          <div className="home-toolbar">
-            <Dropdown className="home-scope" label={dict.workingLocationLabel(scopeLabel, scopePath)} minWidth={284} showDetail
-              value={selectedCwd || ''}
-              options={scopeOptions}
-              onChange={value => value === ':browse' ? onBrowseFolder() : onSelectCwd(value || null)}
-            />
-          </div>
           <Composer
             ref={composerRef}
             variant="home-card"
             canMentionFiles={Boolean(selectedCwd)}
+            scopeSlot={scopePicker}
             value={draft}
             images={images}
             onChange={onDraftChange}
@@ -187,7 +168,6 @@ export default function HomeView({
             onSelectThinking={onSelectThinking}
             commands={commands}
             workspaceFiles={workspaceFiles}
-            rimGlowEnabled={prefs.composerRimGlow}
             sendKeyMode={prefs.sendKey}
             runningSubmitMode={prefs.runningSubmit}
             onRequestFiles={onRequestFiles}

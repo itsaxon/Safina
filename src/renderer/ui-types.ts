@@ -43,7 +43,6 @@ export type SendKeyMode = 'enter' | 'ctrl-enter';
 export type RunningSubmitMode = 'steer' | 'follow-up';
 
 export type AppPrefs = {
-  composerRimGlow: boolean;
   chatFontSize: ChatFontSize;
   sendKey: SendKeyMode;
   runningSubmit: RunningSubmitMode;
@@ -53,7 +52,6 @@ export type AppPrefs = {
 };
 
 export const DEFAULT_APP_PREFS: AppPrefs = {
-  composerRimGlow: typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches,
   chatFontSize: 'standard',
   sendKey: 'enter',
   runningSubmit: 'steer',
@@ -64,7 +62,7 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
 
 export type SidebarSectionId = 'nav' | 'pinned' | 'projects' | 'sessions';
 export type StudioPage = 'board' | 'schedule' | 'media' | 'video';
-export type SidebarNavItemId = 'newChat' | 'packages' | 'more' | StudioPage;
+export type SidebarNavItemId = 'packages' | 'more' | StudioPage;
 export type SidebarDensity = 'compact' | 'comfortable';
 export type RecentsFilter = 'all' | 'chats' | 'generated';
 
@@ -88,9 +86,8 @@ export const DEFAULT_SIDEBAR_CONFIG: SidebarConfig = {
     projects: true,
     sessions: true,
   },
-  navOrder: ['newChat', 'board', 'schedule', 'media', 'video', 'packages', 'more'],
+  navOrder: ['board', 'schedule', 'media', 'video', 'packages', 'more'],
   visibleNavItems: {
-    newChat: true,
     board: true,
     schedule: true,
     media: true,

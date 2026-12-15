@@ -21,9 +21,12 @@ import {
 
 const WORKS_PATH = join(PROJECT_ROOT, 'works.js');
 const WORKS_BACKUP_PATH = `${WORKS_PATH}.bak`;
+const DELETED_PATH = join(PROJECT_ROOT, 'gallery-deleted.json');
 const IMAGES_DIR = join(PROJECT_ROOT, 'media', 'prompt', 'images');
 const THUMBS_DIR = join(PROJECT_ROOT, 'media', 'prompt', 'thumbs');
 const THUMBS_SM_DIR = join(THUMBS_DIR, 'sm');
+const GALLERY_FILE_RE = /^media\/prompt\/(?:images|thumbs(?:\/sm)?)\/[\w-]+\.(?:png|jpe?g|webp)$/i;
+const MAX_DELETE_IDS = 10000;
 
 // Safine desktop: imports and generation share one atomic write queue.
 function readGallery() {
@@ -84,6 +87,34 @@ const EXT_BY_MIME = {
   'image/png': 'png',
   'image/webp': 'webp',
 };
+
+function validSourceKey(key) {
+  if (typeof key !== 'string') return false;
+  const separator = key.lastIndexOf(':');
+  if (separator <= 0) return false;
+  const index = key.slice(separator + 1);
+  return JOB_ID_RE.test(key.slice(0, separator)) && /^\d+$/.test(index) && Number(index) < LIMITS.maxImages;
+}
+
+// Removed works that came from the local generation archive. Without this list
+// the next startup would silently re-import them from generated/.
+function readDeleted() {
+  try {
+    const parsed = JSON.parse(readFileSync(DELETED_PATH, 'utf8'));
+    const list = Array.isArray(parsed) ? parsed : parsed?.keys;
+    return new Set(Array.isArray(list) ? list.filter(validSourceKey) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeDeleted(keys) {
+  if (!keys.size) {
+    try { unlinkSync(DELETED_PATH); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    return;
+  }
+  writeFileAtomic(DELETED_PATH, JSON.stringify({ version: 1, keys: [...keys].sort() }, null, 2) + '\n');
+}
 
 // Prompt formatting used by the gallery sync so a synced work reads like a
 // hand-formatted one: known labels in a fixed order, one blank line between
@@ -368,12 +399,13 @@ export function addArchivedWorks(records) {
   return serialized(async () => {
     const works = readGallery();
     const ids = sourceIndex(works);
+    const deleted = readDeleted();
     const created = [];
     let next = Number(nextWorkId(works));
     try {
       for (const record of records) {
         const key = sourceKey(record.meta);
-        if (ids.has(key)) continue;
+        if (!validSourceKey(key) || ids.has(key) || deleted.has(key)) continue;
         if (!created.length) {
           await fs.mkdir(IMAGES_DIR, { recursive: true });
           await checkLocal(IMAGES_DIR);
@@ -409,7 +441,11 @@ export async function loadGallery() {
   recovery ??= listStoredRecords().then(async records => {
     if (!records.length) return;
     const ids = sourceIndex(readGallery());
-    const missing = records.filter(record => !ids.has(sourceKey(record.meta)));
+    const deleted = readDeleted();
+    const missing = records.filter(record => {
+      const key = sourceKey(record.meta);
+      return validSourceKey(key) && !ids.has(key) && !deleted.has(key);
+    });
     missing.sort((a, b) => a.meta.createdAt - b.meta.createdAt || a.meta.index - b.meta.index);
     // Yield the writer lock between batches so a long first-run migration
     // cannot hold up new jobs until every old thumbnail has been decoded.
@@ -434,12 +470,16 @@ export function syncGalleryWork(body, getJobSyncMeta) {
   return serialized(async () => {
     const text = readWorksText();
     const works = parseWorks(text);
+    const deleted = readDeleted();
 
     // Idempotency is checked before touching the job: a synced work stays
     // addressable even after its in-memory original has expired.
     const key = sourceKey(input);
     const existing = works.find(work => sourceKey(work?.source) === key);
     if (existing) {
+      if (deleted.delete(key)) {
+        try { writeDeleted(deleted); } catch { /* stale tombstone is harmless */ }
+      }
       return { work: existing, created: false, total: works.length };
     }
 
@@ -485,6 +525,9 @@ export function syncGalleryWork(body, getJobSyncMeta) {
 
       works.push(work);
       saveGallery(works, text.includes('\r\n'));
+      if (deleted.delete(key)) {
+        try { writeDeleted(deleted); } catch { /* the work is present; keep the tombstone for later cleanup */ }
+      }
     } catch (err) {
       // A failed works.js write must not leave orphaned image files behind.
       removeFiles(created);
@@ -493,6 +536,108 @@ export function syncGalleryWork(body, getJobSyncMeta) {
     }
 
     return { work, created: true, total: works.length };
+  });
+}
+
+function parseDeleteIds(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw badRequest('请求内容不合法');
+  }
+  const raw = body.ids;
+  if (!Array.isArray(raw) || !raw.length || raw.length > MAX_DELETE_IDS) {
+    throw badRequest('请选择要删除的作品');
+  }
+  const ids = new Set();
+  for (const value of raw) {
+    if (typeof value !== 'string' || !/^[0-9]{1,16}$/.test(value)) {
+      throw badRequest('作品 ID 不合法');
+    }
+    ids.add(value);
+  }
+  return ids;
+}
+
+function workFiles(work) {
+  const files = new Set();
+  const add = (value) => {
+    if (typeof value !== 'string') return;
+    const file = value.replace(/^\/+/, '');
+    if (GALLERY_FILE_RE.test(file)) files.add(file);
+  };
+  const addShot = (value) => {
+    if (!value || typeof value !== 'object') return;
+    add(value.image); add(value.file); add(value.thumb);
+  };
+  if (!work || typeof work !== 'object') return files;
+  add(work.image); add(work.thumb); addShot(work.ref);
+  if (Array.isArray(work.shots)) work.shots.forEach(addShot);
+  return files;
+}
+
+/** POST /api/gallery/delete { ids: [workId, ...] } */
+export function deleteGalleryWorks(body) {
+  const ids = parseDeleteIds(body);
+  return serialized(async () => {
+    const text = readWorksText();
+    const works = parseWorks(text);
+    const removed = [];
+    const remaining = [];
+    for (const work of works) {
+      if (ids.has(String(work?.id))) removed.push(work);
+      else remaining.push(work);
+    }
+    if (!removed.length) return { removed: 0, total: works.length };
+
+    const keep = new Set();
+    for (const work of remaining) for (const file of workFiles(work)) keep.add(file);
+    const drop = new Set();
+    for (const work of removed) {
+      for (const file of workFiles(work)) if (!keep.has(file)) drop.add(file);
+    }
+    // Synced works also write a small thumbnail that is derived from the md one.
+    for (const file of [...drop]) {
+      const match = /^media\/prompt\/thumbs\/([\w-]+)\.[^.]+$/.exec(file);
+      if (!match) continue;
+      const small = `media/prompt/thumbs/sm/${match[1]}.webp`;
+      if (!keep.has(small)) drop.add(small);
+    }
+
+    const deleted = readDeleted();
+    let markDeleted = false;
+    for (const work of removed) {
+      const key = sourceKey(work?.source);
+      if (validSourceKey(key) && !deleted.has(key)) {
+        deleted.add(key);
+        markDeleted = true;
+      }
+    }
+
+    try {
+      saveGallery(remaining, text.includes('\r\n'));
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw syncFailed('删除作品失败，请检查磁盘权限');
+    }
+    if (markDeleted) {
+      try { writeDeleted(deleted); } catch { console.warn('[gallery] 无法记录已删除的原作'); }
+    }
+
+    let rootReal;
+    try { rootReal = await fs.realpath(PROJECT_ROOT); } catch { rootReal = PROJECT_ROOT; }
+    for (const file of drop) {
+      const target = join(PROJECT_ROOT, ...file.split('/'));
+      const relativePath = relative(PROJECT_ROOT, target);
+      if (!relativePath || relativePath.startsWith('..') || isAbsolute(relativePath)) continue;
+      try {
+        const dirReal = await fs.realpath(dirname(target));
+        const relDir = relative(rootReal, dirReal);
+        if (relDir.startsWith('..') || isAbsolute(relDir)) continue;
+        await fs.unlink(target);
+      } catch (error) {
+        if (error.code !== 'ENOENT') console.warn('[gallery] 无法删除作品文件', error.code);
+      }
+    }
+    return { removed: removed.length, total: remaining.length };
   });
 }
 

@@ -19,7 +19,7 @@ Safine is a local-first desktop **workbench and creation studio** for the [pi co
 
 **Creation studio**
 
-- **Images:** generate from a prompt and up to four references, batch variations, compare and zoom results, keep a local gallery with favourites, and attach images to chats.
+- **Images:** generate from a prompt and up to four references, batch variations, compare and zoom results, keep a local gallery with favourites, select and delete several images at once, and attach images to chats.
 - **Videos:** turn a script into episodes, reusable assets, storyboard shots and takes; trim and arrange clips; add voice, music and subtitles; then export MP4, SRT, ASS or a Jianying draft locally.
 - Image and video keys are stored with the operating system's encryption (or read from environment variables). Image jobs support a default model and a per-run spend cap; video providers are configured separately.
 

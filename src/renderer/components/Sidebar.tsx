@@ -555,13 +555,6 @@ const Sidebar = memo(function Sidebar({
 
   const navItemMeta = (id: SidebarNavItemId) => {
     switch (id) {
-      case 'newChat':
-        return {
-          label: dict.newSession,
-          icon: <SquarePen size={16} />,
-          active: page === null && activeId === null,
-          onClick: newScopedChat,
-        };
       case 'board':
         return { label: dict.taskBoard, icon: <Columns3 size={16} />, active: page === id, onClick: () => onOpenPage(id) };
       case 'schedule':
@@ -772,6 +765,15 @@ const Sidebar = memo(function Sidebar({
     <div className="side-wrap" style={{ width }}>
       <aside className={`side density-${sidebarConfig.density}`} aria-label={dict.sidebarLabel}>
         <div className="side-top-bar">
+          <button
+            type="button"
+            className="icon-btn sm rail-toggle-btn side-rail-toggle"
+            onClick={onToggleRail}
+            title={`${dict.hideSidebar} (${modKey('B')})`}
+            aria-label={dict.hideSidebar}
+          >
+            <PanelLeft size={17} />
+          </button>
           <div className="side-head-tools" ref={customizeRef}>
             {!sidebarConfig.showFooter ? (
               <button className="icon-btn sm" type="button" onClick={onOpenSettings}
@@ -785,7 +787,7 @@ const Sidebar = memo(function Sidebar({
             ) : null}
             <button
               type="button"
-              className={`icon-btn sm${searchOpen ? ' active' : ''}`}
+              className={`icon-btn sm side-search-btn${searchOpen ? ' active' : ''}`}
               onClick={() => (visible ? onToggleSearch() : onShowSearch())}
               title={`${dict.search} (${modKey('K')})`}
               aria-label={dict.search}
@@ -795,12 +797,15 @@ const Sidebar = memo(function Sidebar({
             </button>
             <button
               type="button"
-              className="icon-btn sm rail-toggle-btn"
-              onClick={onToggleRail}
-              title={`${dict.hideSidebar} (${modKey('B')})`}
-              aria-label={dict.hideSidebar}
+              className="icon-btn sm side-new-chat-btn"
+              onClick={() => {
+                setCustomizeOpen(false);
+                newScopedChat();
+              }}
+              title={`${dict.newSession} (${modKey('N')})`}
+              aria-label={dict.newSession}
             >
-              <PanelLeft size={17} />
+              <SquarePen size={17} />
             </button>
 
             {customizeOpen ? (
@@ -982,18 +987,6 @@ const Sidebar = memo(function Sidebar({
               </div>
             ) : null}
           </div>
-          <button
-            type="button"
-            className="side-brand-btn"
-            onClick={() => {
-              setCustomizeOpen(false);
-              newScopedChat();
-            }}
-            title={dict.newSession}
-            aria-label={`${dict.appName} · ${dict.newSession}`}
-          >
-            <span className="side-brand-title">{dict.appName}</span>
-          </button>
         </div>
 
         {/* Inline Quick Search */}
@@ -1098,7 +1091,7 @@ const Sidebar = memo(function Sidebar({
                           aria-current={meta.active && navId !== 'more' ? 'page' : undefined}
                           onClick={meta.onClick}
                           aria-expanded={navId === 'more' ? moreExpanded : undefined}
-                          title={navId === 'newChat' ? `${meta.label} (${modKey('N')})` : meta.label}
+                          title={meta.label}
                           data-tip={meta.label}
                         >
                           <span className="side-nav-ico">{meta.icon}</span>

@@ -435,7 +435,10 @@ button.gen-refthumb__rm { position:absolute; top:-6px; right:-6px; border-radius
 .model-chip > summary .gen-chip__v { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
 .model-chip > summary svg { color:var(--muted); }
 #gen-model-menu { width:280px; }
-.gen-model__group { overflow-wrap:anywhere; padding:8px 10px 5px; font-size:12px; color:var(--muted); }
+.gen-chip__logo { flex:none; width:16px; height:16px; object-fit:contain; }
+.gen-chip__logo[hidden], #gen-model-icon[hidden] { display:none; }
+.gen-model__group { display:flex; align-items:center; gap:6px; overflow-wrap:anywhere; padding:8px 10px 5px; font-size:12px; color:var(--muted); }
+.gen-model__logo { flex:none; width:15px; height:15px; object-fit:contain; }
 
 /* Ratio grid. */
 .ratio-grid { display:flex; flex-wrap:wrap; gap:8px; }

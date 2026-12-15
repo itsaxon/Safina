@@ -25,12 +25,14 @@ app.whenReady().then(async () => {
   const result = await win.webContents.executeJavaScript(`({
     pi: typeof window.pi,
     prompt: typeof window.pi?.prompt,
+    activity: typeof window.pi?.tokenActivity,
     tasks: typeof window.pi?.tasks?.list,
     video: typeof window.pi?.video?.load,
     require: typeof window.require,
     process: typeof window.process,
   })`);
-  assert.deepEqual(result, { pi: 'object', prompt: 'function', tasks: 'function', video: 'function', require: 'undefined', process: 'undefined' });
+  assert.deepEqual(result, { pi: 'object', prompt: 'function', activity: 'function', tasks: 'function',
+    video: 'function', require: 'undefined', process: 'undefined' });
   console.log('Sandboxed preload bundle passed');
   win.destroy();
   app.exit(0);

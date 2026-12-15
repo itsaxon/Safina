@@ -16,6 +16,10 @@ const { registerTextCredentials, piEnvironment } = require(join(root, 'text-cred
 const { registerMediaScheme, registerMedia } = require(join(root, 'media.js'));
 registerMediaScheme();
 
+// Keep provider keys from the real Windows user environment out of this
+// temporary credential-vault test and its piEnvironment assertions.
+if (process.env.OPENAI_API_KEY === undefined) process.env.OPENAI_API_KEY = '';
+
 async function verify() {
   let resets = 0;
   const agent = join(profile, 'agent');
@@ -222,17 +226,7 @@ async function verify() {
 
     await run("$('#st-tab-appearance').click()");
     await until("!!$('.st-preset-trigger')");
-    const rimToggle = "$('input[name=composerRimGlow]')";
     const storedPrefs = "JSON.parse(localStorage.getItem('safine:prefs-v2'))";
-    assert.equal(await run(rimToggle + ".closest('.st-card').querySelectorAll('input, button').length"), 1);
-    await run(rimToggle + ".click()");
-    await until("!$('.composer-rim-track') && " + storedPrefs + ".composerRimGlow === false");
-    await run(rimToggle + ".click()");
-    await until("!!$('.rim-glow') && " + storedPrefs + ".composerRimGlow === true");
-    assert.equal(await run("getComputedStyle($('.rim-glow')).animationDuration"), '36s');
-    assert.equal(await run(storedPrefs + ".rimSpeed"), undefined);
-    await run(rimToggle + ".scrollIntoView({block:'center'})");
-    await snap('settings-motion');
     await run("$('.st-preset-trigger').scrollIntoView({block:'center'})");
     await run("$('.st-preset-trigger').click()");
     await until("!!$('.ui-select-pop')");
@@ -313,8 +307,6 @@ async function verify() {
     await until("all('.st-nav-item').length === 3 && !!$('[data-setting=key][data-match]')");
     await run("press('Enter')");
     await until("document.activeElement === $('#text-key-input')");
-    await run("setInput('.st-search input', '输入框动效')");
-    await until("!!$('[data-setting=motion][data-match]') && $('[name=composerRimGlow]').getBoundingClientRect().bottom <= innerHeight");
     await run("setInput('.st-search input', '刷新本地会话')");
     await until("all('.st-nav-item').length === 1 && !!$('.st-refresh')");
     await checkLayout();

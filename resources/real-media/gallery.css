@@ -65,6 +65,11 @@ i { display: inline-flex; }
   border-color: var(--action, var(--ink));
 }
 .primary:enabled:hover { background: var(--action, var(--ink)); opacity: .86; }
+.destructive, .destructive:enabled:hover {
+  background: #b93737;
+  color: #fff;
+  border-color: #b93737;
+}
 [data-icon="heart"][aria-pressed="true"] svg { fill: currentColor; }
 
 /* Keep filters and view controls accessible while browsing long collections. */
@@ -93,6 +98,10 @@ i { display: inline-flex; }
 #clear { min-width: 24px; min-height: 24px; }
 #clear svg { width: 14px; }
 .filters { flex-wrap: wrap; }
+#select-bar { display: flex; align-items: center; gap: 8px; width: 100%; }
+#select-count { flex: 1; color: var(--muted); font-size: 13px; white-space: nowrap; }
+#select-delete { gap: 6px; }
+#select-delete svg { width: 15px; }
 .picker summary { gap: 6px; }
 .picker span { max-width: 15vw; overflow: hidden; text-overflow: ellipsis; }
 .picker i:last-of-type svg { width: 13px; }
@@ -152,6 +161,37 @@ i { display: inline-flex; }
   position: absolute;
   top: 10px;
   right: 10px;
+}
+.card__check {
+  display: none;
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  color: transparent;
+  box-shadow: 0 1px 4px #0002;
+}
+.card__check svg { width: 14px; height: 14px; stroke-width: 2.2; }
+#grid.is-selecting .card__check { display: grid; }
+#grid.is-selecting .card-label button { display: none; }
+.card.is-selected .card__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--action, var(--ink));
+  border-radius: 14px;
+  pointer-events: none;
+}
+.card.is-selected .card__check {
+  background: var(--action, var(--ink));
+  border-color: var(--action, var(--ink));
+  color: var(--inverse, var(--paper));
 }
 .card-stack svg { width: 14px; }
 .card-label { height: 38px; gap: 1px; padding-left: 2px; }
@@ -281,11 +321,13 @@ dialog { color: var(--ink); background: var(--paper); border: 0; }
   pointer-events: none;
   z-index: 5;
 }
-#age { margin: auto; width: min(376px, 92vw); border-radius: 16px; padding: 22px; }
-#age::backdrop { background: #0006; }
-#age h2 { font-size: 18px; }
+#age, #delete-dialog { margin: auto; width: min(376px, 92vw); border-radius: 16px; padding: 22px; }
+#age::backdrop, #delete-dialog::backdrop { background: #0006; }
+#age h2, #delete-dialog h2 { font-size: 18px; }
 #age p { color: var(--muted); margin: 10px 0 20px; }
-#age footer { display: flex; gap: 8px; justify-content: end; }
+#age footer, #delete-dialog footer { display: flex; gap: 8px; justify-content: end; }
+#delete-dialog footer { margin-top: 20px; }
+#age footer button, #delete-dialog footer button { padding-inline: 14px; }
 @media (max-width: 790px) {
   :root { --gutter: 18px; }
   .viewer-content { gap: 16px; }

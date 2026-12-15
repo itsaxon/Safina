@@ -65,6 +65,8 @@
     modelChip: 'gen-model-chip',
     modelMenu: 'gen-model-menu',
     modelName: 'gen-model-current',
+    modelLogo: 'gen-model-logo',
+    modelIcon: 'gen-model-icon',
     countSeg: 'gen-count-seg',
     film: 'gen-film',
     filmList: 'gen-film-list',
@@ -1084,14 +1086,37 @@
       return provider.label || provider.id;
     }
 
+    function providerLogo(provider) {
+      if (provider.id === 'ark') return 'ark-logo.svg';
+      if (provider.id === 'openai') return 'openai-logo.svg';
+      return '';
+    }
+
     function modelText(model) {
       return model ? model.label || model.id : '—';
+    }
+
+    function renderModelLogo() {
+      const image = els.modelLogo;
+      const fallback = els.modelIcon;
+      if (!image || !fallback) return;
+      const provider = currentProvider();
+      const logo = provider ? providerLogo(provider) : '';
+      if (!logo) {
+        image.hidden = true;
+        fallback.removeAttribute('hidden');
+        return;
+      }
+      if (image.getAttribute('src') !== logo) image.src = logo;
+      image.hidden = false;
+      fallback.setAttribute('hidden', '');
     }
 
     function renderModelSelect() {
       const menu = els.modelMenu;
       if (!menu) return;
       const provider = currentProvider();
+      renderModelLogo();
       menu.textContent = '';
       if (!state.providers.length || !provider) {
         setText(els.modelName, '—');
@@ -1107,7 +1132,19 @@
           const heading = document.createElement('div');
           heading.className = 'gen-model__group mono';
           heading.setAttribute('role', 'presentation');
-          heading.textContent = providerName(entry);
+          const logo = providerLogo(entry);
+          if (logo) {
+            const image = new Image();
+            image.className = 'gen-model__logo';
+            image.src = logo;
+            image.alt = '';
+            image.draggable = false;
+            image.setAttribute('aria-hidden', 'true');
+            heading.appendChild(image);
+          }
+          const name = document.createElement('span');
+          name.textContent = providerName(entry);
+          heading.appendChild(name);
           menu.appendChild(heading);
         }
         entry.models.forEach((model) => {
@@ -1772,6 +1809,18 @@
         });
         refreshSyncButtons();
       } catch (_) { /* an older server without the route: leave buttons unsynced */ }
+    }
+
+    function removeSynced(ids) {
+      const removed = new Set((Array.isArray(ids) ? ids : []).map(String));
+      let changed = false;
+      for (const [key, id] of Object.entries(state.synced)) {
+        if (removed.has(String(id))) {
+          delete state.synced[key];
+          changed = true;
+        }
+      }
+      if (changed) refreshSyncButtons();
     }
 
     async function syncItem(item) {
@@ -3242,6 +3291,7 @@
         prefill(detail);
       },
       copyResult,
+      removeSynced,
       destroy,
     };
   }
@@ -3282,6 +3332,7 @@
     addReference(file) { return controller?.addReferenceFiles([file]); },
     reloadProviders() { return controller?.loadProviders({ reload: true }); },
     copyResult(ok) { return controller?.copyResult(ok); },
+    removeSynced(ids) { return controller?.removeSynced(ids); },
     get mounted() { return !!controller; },
   };
 })();

@@ -21,7 +21,6 @@ const targets: Record<SettingsTab, Target[]> = {
     ['font', '界面字体', 'Interface font', 'inter serif 衬线'],
     ['language', '语言', 'Language', '简体中文 english locale'],
     ['size', '对话正文字号', 'Chat font size', '排版 字体大小 紧凑 舒展'],
-    ['motion', MESSAGES.zh.composerMotionLabel, MESSAGES.en.composerMotionLabel, '输入框动效 composer animation motion glow 流光 动画 光效'],
   ],
   models: [
     ['model', '默认模型', 'Default model', '新对话 chat'],

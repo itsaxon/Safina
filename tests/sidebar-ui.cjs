@@ -63,7 +63,7 @@ async function verify() {
     await win.loadFile(resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run('(' + installHelpers.toString() + ')()');
     await until("order().length === 3 && $('.home textarea')");
-    await until("$('.home-scope')?.textContent.includes('本机主目录') && $('.home-scope')?.textContent.includes('C:/Demo')");
+    await until("$('.home-scope')?.textContent.includes('本机主目录') && !$('.home-scope')?.textContent.includes('C:/Demo')");
   };
 
   try {
@@ -71,7 +71,7 @@ async function verify() {
     const recent = ['safine', 'gallery', 'daily-chat'];
     assert.deepEqual(await run('order()'), recent);
     assert.deepEqual(await run("all('.side-nav-row').map(el => el.dataset.page)"),
-      ['newChat', 'board', 'schedule', 'media', 'video', 'more']);
+      ['board', 'schedule', 'media', 'video', 'more']);
     await until("$('.thread-options')");
     assert.ok(await run("!!$('.proj-head .proj-heading')?.closest('h2') && !!$('.chat-head .chat-heading')?.closest('h2')"),
       'Section labels should expose heading semantics');
@@ -196,18 +196,18 @@ async function verify() {
     await run("press('Escape')");
     await until("!$('.side-search') && !$('.chat-list')");
     await click('.proj-add-btn');
-    await until("$('.home-scope').textContent.includes('safine') && $('.home-scope').textContent.includes('C:/Demo/safine')");
+    await until("$('.home-scope').textContent.includes('safine') && !$('.home-scope').textContent.includes('C:/Demo')");
     await click('.chat-create');
     await until("$('.home-scope').textContent.includes('safine') && document.activeElement === $('.home textarea')");
-    await click('[data-page=newChat]');
+    await click('.side-new-chat-btn');
     await until("$('.home-scope').textContent.includes('safine') && document.activeElement === $('.home textarea')");
     await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true, cancelable: true }))");
     await until("$('.home-scope').textContent.includes('safine') && document.activeElement === $('.home textarea')");
     await run("$('.home-scope').click()");
     await until("$('.ui-select-pop [role=option]')");
     await run("all('.ui-select-option')[0].click()");
-    await until("$('.home-scope').textContent.includes('本机主目录') && $('.home-scope').textContent.includes('C:/Demo') && !$('.ui-select-pop')");
-    await click('[data-page=newChat]');
+    await until("$('.home-scope').textContent.includes('本机主目录') && !$('.home-scope').textContent.includes('C:/Demo') && !$('.ui-select-pop')");
+    await click('.side-new-chat-btn');
     await until("$('.home-scope').textContent.includes('本机主目录') && document.activeElement === $('.home textarea')");
     assert.deepEqual(await run('chats()'), created.slice(1));
     await click('.chat-options');
@@ -273,7 +273,7 @@ async function verify() {
     await until("document.activeElement.matches('.thread-options') && !$('.sidebar-menu')");
     await click('.proj-row');
     await until("$('.proj-row.has-active')?.ariaExpanded === 'false'");
-    await click('.side-head-tools button:last-child');
+    await click('.side-rail-toggle');
     await until("$('.app.rail-collapsed') && !$('.side-wrap').inert && !!$('.side-nav-row') && !$('.tb-search')");
     await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }))");
     await until("!$('.app.rail-collapsed') && document.activeElement.matches('.side-search input')");
@@ -299,44 +299,51 @@ async function verify() {
     const macHeader = await run(`(() => {
       const app = $('.app');
       app.classList.add('platform-mac');
-      const title = $('.side-brand-title');
       const wrap = $('.side-wrap').getBoundingClientRect();
-      const tools = $('.side-head-tools').getBoundingClientRect();
-      const titleRect = title.getBoundingClientRect();
+      const toggle = $('.side-rail-toggle').getBoundingClientRect();
+      const search = $('.side-search-btn').getBoundingClientRect();
+      const compose = $('.side-new-chat-btn').getBoundingClientRect();
       app.classList.add('is-fullscreen');
-      const fullscreenLeft = title.getBoundingClientRect().left;
+      const fullscreenLeft = $('.side-rail-toggle').getBoundingClientRect().left;
+      const centerY = el => el.top + el.height / 2;
       const result = {
-        name: title.textContent,
-        truncated: title.scrollWidth > title.clientWidth,
-        inside: titleRect.right <= wrap.right && tools.right <= wrap.right,
-        brandLeft: Math.round(titleRect.left),
-        belowActions: titleRect.top >= tools.bottom,
+        brand: Boolean($('.side-brand-title, .side-brand-btn')),
+        toggleLeft: Math.round(toggle.left),
         fullscreenLeft: Math.round(fullscreenLeft),
+        sameRow: [search, compose].every(el => Math.abs(centerY(el) - centerY(toggle)) <= 2),
+        searchBeforeCompose: search.left < compose.left,
+        inside: toggle.left >= wrap.left && compose.right <= wrap.right,
+        top: Math.round(toggle.top),
       };
       app.classList.remove('platform-mac', 'is-fullscreen');
       return result;
     })()`);
-    assert.deepEqual(macHeader,
-      { name: 'Safine', truncated: false, inside: true, brandLeft: 20, belowActions: true, fullscreenLeft: 20 },
-      'The wordmark must sit below the window-control row and align with the sidebar content');
-    await click('.side-head-tools button:last-child');
+    assert.equal(macHeader.brand, false, 'The pure toolbar has no wordmark');
+    assert.equal(macHeader.toggleLeft, 78);
+    assert.equal(macHeader.fullscreenLeft, 20);
+    assert.equal(macHeader.searchBeforeCompose, true);
+    assert.equal(macHeader.inside, true);
+    assert.ok(macHeader.sameRow, 'The toolbar buttons share one row');
+    assert.ok(macHeader.top <= 34, 'The toolbar sits at the top of the sidebar');
+    await click('.side-rail-toggle');
     await until("$('.app.rail-collapsed')");
     await wait(250);
     const macRail = await run(`(() => {
       const app = $('.app');
       app.classList.add('platform-mac');
       const wrap = $('.side-wrap').getBoundingClientRect();
-      const brand = $('.side-brand-btn').getBoundingClientRect();
+      const toggle = $('.side-rail-toggle').getBoundingClientRect();
       const result = {
-        label: getComputedStyle($('.side-brand-btn'), '::before').content,
-        offset: Math.round((brand.left + brand.width / 2 - (wrap.left + wrap.width / 2)) * 100) / 100,
-        contained: brand.left >= wrap.left && brand.right <= wrap.right,
+        visible: toggle.width > 0 && toggle.height > 0,
+        offset: Math.round((toggle.left + toggle.width / 2 - (wrap.left + wrap.width / 2)) * 100) / 100,
+        contained: toggle.left >= wrap.left && toggle.right <= wrap.right,
+        toolsHidden: getComputedStyle($('.side-head-tools')).display === 'none',
       };
       app.classList.remove('platform-mac');
       return result;
     })()`);
-    assert.deepEqual(macRail, { label: '"S"', offset: 0, contained: true },
-      'The collapsed monogram must stay centered inside the rail');
+    assert.deepEqual(macRail, { visible: true, offset: 0, contained: true, toolsHidden: true },
+      'The collapsed rail keeps the centered panel toggle and hides top-bar tools');
     assert.deepEqual(errors, []);
   } finally {
     win.destroy();

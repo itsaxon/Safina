@@ -211,46 +211,6 @@
   border-radius: var(--radius-xl);
 }
 
-/* A single soft light follows the rounded outline at constant speed.
-   Mask it to the border before compositing the halo, including at corners. */
-@keyframes rim-travel {
-  from { offset-distance: 0%; }
-  to { offset-distance: 100%; }
-}
-.composer-rim-track {
-  position: absolute;
-  /* Cover the 1px border but paint beneath inline menus and usage details. */
-  inset: -1px;
-  border-radius: inherit;
-  z-index: -1;
-  pointer-events: none;
-  color: var(--run);
-  --rim-line: 1.7px;
-  filter: drop-shadow(0 0 4px color-mix(in srgb, currentColor 55%, transparent));
-}
-.rim-mask {
-  position: absolute;
-  inset: 0;
-  padding: var(--rim-line);
-  overflow: hidden;
-  border-radius: inherit;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-}
-.rim-glow {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: min(290px, 52%);
-  height: 174%;
-  background: radial-gradient(ellipse closest-side, currentColor 0%, transparent 100%);
-  offset-path: inset(0 round var(--radius-xl));
-  offset-anchor: center;
-  offset-rotate: 0deg;
-  animation: rim-travel 36s linear infinite;
-}
-.is-focused .composer-rim-track, .is-running .composer-rim-track { color: var(--cta-bg); }
-
 .comp-input-wrap {
   position: relative;
   min-width: 0;
@@ -259,6 +219,8 @@
 
 /* Keep the input and caret interactive underneath the hint. Only the explicit
    controls accept or dismiss it, so a click to start typing never fills a draft. */
+:root .composer .comp-input-wrap:has(.inline-suggestion) textarea { caret-color: transparent; }
+
 .inline-suggestion {
   position: absolute;
   inset: 0 0 auto 2px;
@@ -271,6 +233,44 @@
   white-space: nowrap;
   color: color-mix(in srgb, var(--text-3) 68%, var(--bg-elev));
   pointer-events: none;
+  isolation: isolate;
+}
+
+/* The recommendation reads as a luminous phrase: the typing beam sits at the
+   start of the line and a low violet bloom trails behind the suggested text. */
+.inline-suggestion::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: 50%;
+  width: 2px;
+  height: 22px;
+  border-radius: 1px;
+  transform: translateY(-50%);
+  background: linear-gradient(to bottom, transparent 0%, var(--suggestion-beam) 22%, var(--suggestion-beam) 78%, transparent 100%);
+  box-shadow: 0 0 10px 1.5px var(--suggestion-aura-core);
+  pointer-events: none;
+}
+
+.suggestion-aura {
+  position: absolute;
+  left: -18px;
+  top: 50%;
+  width: min(74%, 440px);
+  height: 46px;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translateY(-50%);
+  background:
+    radial-gradient(circle at 60% 22%, var(--suggestion-speck) 0 1px, transparent 2.2px),
+    radial-gradient(circle at 72% 74%, var(--suggestion-speck) 0 1px, transparent 2px),
+    radial-gradient(circle at 84% 34%, var(--suggestion-speck) 0 0.9px, transparent 2px),
+    radial-gradient(ellipse 34% 50% at 27% 50%, var(--suggestion-aura-core) 0%, transparent 90%),
+    radial-gradient(ellipse 58% 50% at 34% 50%, var(--suggestion-aura-mid) 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 78%, transparent 100%);
+  animation: suggestion-aura-in 640ms ease-out both, suggestion-aura-breathe 6.4s ease-in-out 640ms infinite;
 }
 
 /* Hide as soon as the browser paints composition text, before React's change event. */
@@ -279,6 +279,43 @@
   min-width: 0;
   text-overflow: ellipsis;
   overflow: hidden;
+  color: var(--suggestion-ink);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 52%, rgba(0, 0, 0, 0.62) 82%, rgba(0, 0, 0, 0.34) 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 52%, rgba(0, 0, 0, 0.62) 82%, rgba(0, 0, 0, 0.34) 100%);
+}
+
+@keyframes suggestion-aura-in {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) scaleX(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) scaleX(1);
+  }
+}
+
+@keyframes suggestion-aura-breathe {
+  0%, 100% { opacity: 0.86; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suggestion-aura {
+    animation-duration: 1600ms, 9s;
+    animation-delay: 0s, 1600ms;
+  }
+}
+
+@media (forced-colors: active) {
+  :root .composer .comp-input-wrap:has(.inline-suggestion) textarea { caret-color: auto; }
+  .inline-suggestion::before,
+  .suggestion-aura { display: none; }
+  .suggestion-text {
+    color: CanvasText;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }
 
 .inline-suggestion button {

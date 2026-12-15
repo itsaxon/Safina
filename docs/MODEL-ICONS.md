@@ -17,3 +17,10 @@
 | [Meta Llama](https://ai.meta.com/) | [Meta AI 官网图标](https://static.xx.fbcdn.net/rsrc.php/yf/r/-7pQO6hUGK_.svg) | meta.svg |
 
 本地文件位于 `src/renderer/assets/models/`。菜单按 pi 返回的供应商分组。图标优先匹配模型 ID、显示名称，再匹配来源和供应商。无法识别的模型使用通用图标。
+
+图像创作页的供应商分组与当前模型选择器使用单独的两枚官方标识，位于 `resources/real-media/`：
+
+| 供应商 | 官方来源 | 本地文件 |
+| --- | --- | --- |
+| 火山方舟（火山引擎） | [火山方舟产品文档页使用的官方品牌标识](https://lf3-static.bytednsdoc.com/obj/eden-cn/shayvw_lmjsvc/ljhwZthlaukjlkulzlp/logo-theme-light.svg) | ark-logo.svg（仅图形部分） |
+| OpenAI | [官网图标](https://openai.com/favicon.svg) | openai-logo.svg |

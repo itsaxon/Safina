@@ -20,6 +20,7 @@
       </div>
       <div class="filters">
         <button id="favorites" class="pill" data-icon="heart" aria-pressed="false"><span data-text="favorites"></span></button>
+        <button id="select" class="pill" data-icon="select" data-label="select"><span data-text="select"></span></button>
         <details id="category" class="picker">
           <summary class="pill"><i data-icon="tag"></i><span id="category-text"></span><i data-icon="down"></i></summary>
           <div class="picker-menu" role="listbox" data-label="category"></div>
@@ -44,6 +45,12 @@
             </div>
           </div>
         </div>
+      </div>
+      <div id="select-bar" hidden>
+        <button id="select-cancel" class="pill" data-text="cancel"></button>
+        <span id="select-count" role="status"></span>
+        <button id="select-all" class="pill"></button>
+        <button id="select-delete" class="primary destructive" disabled data-icon="trash"><span data-text="delete"></span></button>
       </div>
     </header>
     <div id="results" hidden>
@@ -128,6 +135,13 @@
     <footer>
       <button id="age-cancel" class="pill" data-text="cancel"></button>
       <button id="age-confirm" class="primary" data-text="ageConfirm"></button>
+    </footer>
+  </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title"></h2>
+    <footer>
+      <button id="delete-cancel" class="pill" data-text="cancel"></button>
+      <button id="delete-confirm" class="destructive" data-text="delete"></button>
     </footer>
   </dialog>
   <div role="status" id="toast" hidden></div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Images, Loader2, PanelLeftOpen, PencilLine, RefreshCw } from 'lucide-react';
+import { Images, Loader2, PencilLine, RefreshCw } from 'lucide-react';
 import type { ThemeAppearance } from '@shared/types';
 import { getPi } from '../api';
 import { MESSAGES, type Dict } from '../i18n';
@@ -14,8 +14,6 @@ type Props = {
   visible: boolean;
   dict: Dict;
   theme: ThemeAppearance;
-  railOpen: boolean;
-  onToggleRail(): void;
   onAttach(file: File): void;
 };
 type Panel = 'generate' | 'gallery';
@@ -26,7 +24,7 @@ function finishHistory(request: HistoryRequest, ok: boolean) {
   window.dispatchEvent(new CustomEvent('safine:media-history-result', { detail: { id: request.id, ok } }));
 }
 
-export function MediaStudio({ visible, dict, theme, palette, galleryRequest, historyAction, railOpen, onToggleRail, onAttach }: Props) {
+export function MediaStudio({ visible, dict, theme, palette, galleryRequest, historyAction, onAttach }: Props) {
   const zh = dict === MESSAGES.zh;
   const lang = zh ? 'zh' : 'en';
   // A theme or language change must never unload an in-flight generation.
@@ -92,6 +90,10 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
         if (request?.status === 'sent' && id === request.id) finishHistory(request, event.data.ok === true);
       } else if (type === 'studio:sync' && !fromGallery) {
         refreshGallery();
+      } else if (type === 'studio:gallery' && fromGallery) {
+        setCount(Number(event.data.count) || 0);
+        const ids = Array.isArray(event.data.ids) ? event.data.ids.map(String) : [];
+        generate.current?.contentWindow?.postMessage({ type: 'studio:unlinked', ids }, ORIGIN);
       } else if (type === 'studio:copy-image' && !fromGallery && blob instanceof Blob
         && blob.type === 'image/png' && blob.size && blob.size <= 15 * 1024 * 1024) {
         // Frames without clipboard activation (offscreen, unfocused) delegate the write.
@@ -158,11 +160,6 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
   return (
     <section className="media-studio" hidden={!visible} aria-label={dict.mediaStudio}>
       <div className="media-header">
-        {!railOpen ? (
-          <button type="button" className="media-rail-toggle" onClick={onToggleRail} title={dict.showSidebar} aria-label={dict.showSidebar}>
-            <PanelLeftOpen size={16} />
-          </button>
-        ) : null}
         <div className="media-selector">
           <button type="button" aria-pressed={!isGallery} onClick={() => setPanel('generate')}>
             <PencilLine size={14} />{createTitle}

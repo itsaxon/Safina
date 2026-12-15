@@ -750,22 +750,6 @@ export default function SettingsModal({
                     </div>
                   </div>
                 </div>
-
-                <div className="st-group-title">{dict.motionSection}</div>
-                <div className="st-card">
-                  <label data-setting="motion" className="st-row is-clickable">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{dict.composerMotionLabel}</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      className="switch-input"
-                      name="composerRimGlow"
-                      checked={prefs.composerRimGlow}
-                      onChange={(e) => onPrefsChange({ composerRimGlow: e.target.checked })}
-                    />
-                  </label>
-                </div>
               </div>
             ) : null}
 

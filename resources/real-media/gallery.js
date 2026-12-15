@@ -29,6 +29,9 @@
     noFavorites: ['还没有收藏', 'No favorites yet'], likeHint: ['点击图片旁的爱心即可收藏。', 'Select the heart next to an image to save it here.'],
     none: ['没有找到图片', 'No matching images'], hint: ['试试其他关键词或清除筛选。', 'Try another search or clear the filters.'],
     add: ['加入收藏', 'Add to favorites'], remove: ['取消收藏', 'Remove from favorites'],
+    select: ['选择', 'Select'], deselect: ['取消选择', 'Deselect'],
+    selectAll: ['全选', 'Select all'], selectNone: ['取消全选', 'Deselect all'],
+    delete: ['删除', 'Delete'], deleteFailed: ['删除失败，请检查本机存储。', 'Could not delete. Check local storage.'],
     storageError: ['本机存储不可用，更改仅本次有效。', 'Local storage unavailable. Changes will last for this visit only.'],
     copy: ['复制提示词', 'Copy prompt'], copyNegative: ['复制反向提示词', 'Copy negative prompt'],
     copied: ['已复制', 'Copied'], copyFailed: ['复制失败，请选中文字后手动复制。', 'Could not copy. Select the text and copy it manually.'],
@@ -71,6 +74,9 @@
     plus: 'M4 12h16M12 4v16', minus: 'M4 12h16',
     spark: 'm10 4 2.5 7 6.5 2-6.5 2.5L10 22l-2.5-6.5L1 13l6.5-2zM19 2v6m-3-3h6',
     attach: 'm20 11-9 9a5.6 5.6 0 0 1-8-8l10-10a4.2 4.2 0 0 1 6 6L9 18a2.1 2.1 0 0 1-3-3l9-9',
+    select: 'M4 4h16v16H4zM8 12l3 3 5-6',
+    check: 'm5 12 4.5 4.5L19 7',
+    trash: 'M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v6M14 11v6',
   };
   function icon(element, key) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -145,6 +151,17 @@
   let sortKey = 'newest';
   const more = $('#more');
   const age = $('#age');
+  const selectBar = $('#select-bar');
+  const selectButton = $('#select');
+  const selectCount = $('#select-count');
+  const selectAllButton = $('#select-all');
+  const selectDeleteButton = $('#select-delete');
+  const deleteDialog = $('#delete-dialog');
+  const toolbarSearch = $('#toolbar .search');
+  const toolbarFilters = $('#toolbar .filters');
+  let selectionMode = false;
+  let selectedIds = new Set();
+  let deleting = false;
   $('#age-cancel').onclick = () => age.close('cancel');
   $('#age-confirm').onclick = () => age.close('ok');
   let adult = get('realmedia.adult') === '1';
@@ -158,6 +175,114 @@
   let index = 0;
   let shotIndex = 0;
   let reference = false;
+
+  function collectTags() {
+    tags.clear();
+    for (const work of works) for (const value of work.tags) tags.add(value);
+  }
+  function refreshCategories() {
+    if (tag && !tags.has(tag)) tag = '';
+    category.replaceChildren(choice('', t('all')), ...Array.from(tags).sort().map(value => choice(value, tagName(value))));
+    syncPicker(category, tag);
+  }
+  function deleteTitle(count) {
+    return zh ? `删除选中的 ${count} 张图片？` : `Delete ${count} selected ${count === 1 ? 'image' : 'images'}?`;
+  }
+  function paintCard(item) {
+    const work = library.get(item.dataset.id);
+    if (!work) return;
+    const on = selectionMode && selectedIds.has(work.id);
+    item.classList.toggle('is-selected', on);
+    const button = item.querySelector('.card__open');
+    if (!button) return;
+    if (selectionMode) {
+      pressed(button, on);
+      label(button, t(on ? 'deselect' : 'select') + ' · ' + titleOf(work));
+    } else {
+      button.removeAttribute('aria-pressed');
+      label(button, titleOf(work));
+    }
+  }
+  function paintCards() {
+    for (const item of grid.children) paintCard(item);
+  }
+  function updateSelection() {
+    const count = selectedIds.size;
+    selectCount.textContent = zh ? `已选 ${count} 项` : `${count} selected`;
+    const allSelected = filtered.length > 0 && filtered.every(work => selectedIds.has(work.id));
+    selectAllButton.textContent = t(allSelected ? 'selectNone' : 'selectAll');
+    selectAllButton.disabled = !filtered.length || deleting;
+    selectDeleteButton.disabled = !count || deleting;
+    selectDeleteButton.setAttribute('aria-label', zh ? `删除已选 ${count} 张` : `Delete ${count} selected`);
+    $('#select-cancel').disabled = deleting;
+    $('#delete-confirm').disabled = deleting;
+    $('#delete-cancel').disabled = deleting;
+    if (deleteDialog.open) $('#delete-title').textContent = deleteTitle(count);
+  }
+  function setSelectionMode(on) {
+    if (selectionMode === on) return;
+    selectionMode = on;
+    selectedIds.clear();
+    toolbarSearch.hidden = on;
+    toolbarFilters.hidden = on;
+    selectBar.hidden = !on;
+    grid.classList.toggle('is-selecting', on);
+    if (on) pressed(selectButton, true);
+    else selectButton.removeAttribute('aria-pressed');
+    updateGrid(false);
+    if (on) updateSelection();
+  }
+  function toggleSelected(work) {
+    if (deleting) return;
+    if (selectedIds.has(work.id)) selectedIds.delete(work.id);
+    else selectedIds.add(work.id);
+    const item = grid.querySelector('.card[data-id="' + work.id + '"]');
+    if (item) paintCard(item);
+    updateSelection();
+  }
+  function openDeleteDialog() {
+    if (!selectedIds.size || deleting) return;
+    $('#delete-title').textContent = deleteTitle(selectedIds.size);
+    $('#delete-confirm').disabled = false;
+    $('#delete-cancel').disabled = false;
+    deleteDialog.showModal();
+  }
+  async function deleteSelected() {
+    if (deleting || !selectedIds.size) return;
+    const ids = [...selectedIds];
+    deleting = true;
+    updateSelection();
+    try {
+      const response = await fetch('/api/gallery/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error?.message || '');
+      for (const id of ids) {
+        library.delete(id);
+        const position = works.findIndex(work => work.id === id);
+        if (position >= 0) works.splice(position, 1);
+        favorites.delete(id);
+      }
+      save(favoritesKey, JSON.stringify([...favorites]));
+      collectTags();
+      refreshCategories();
+      deleting = false;
+      deleteDialog.close('ok');
+      setSelectionMode(false);
+      updateSelection();
+      toast(zh ? `已删除 ${ids.length} 张图片` : `Deleted ${ids.length} ${ids.length === 1 ? 'image' : 'images'}`);
+      post({ type: 'studio:gallery', count: works.length, ids });
+    } catch {
+      deleting = false;
+      if (deleteDialog.open) deleteDialog.close('cancel');
+      updateSelection();
+      toast(t('deleteFailed'));
+    }
+  }
+
   function requireAge(accept, decline) {
     if (adult) return accept();
     if (age.open) return;
@@ -239,7 +364,11 @@
     const name = titleOf(work);
     label(button, name);
     button.append(thumbnail(work.shots[0]));
-    button.onclick = () => openViewer(work);
+    const mark = create('span', 'card__check');
+    mark.setAttribute('aria-hidden', 'true');
+    icon(mark, 'check');
+    button.append(mark);
+    button.onclick = () => selectionMode ? toggleSelected(work) : openViewer(work);
     if (work.shots.length > 1) {
       const count = create('span', 'card-stack', String(work.shots.length));
       icon(count, 'copy');
@@ -262,6 +391,7 @@
     like.onclick = () => toggleFavorite(work);
     caption.append(like);
     item.append(button, caption);
+    if (selectionMode) paintCard(item);
     return item;
   }
 
@@ -269,7 +399,7 @@
   let gridWidth = 0;
   function positionCards() {
     const width = grid.clientWidth;
-    if (!width) return;
+    if (!width) { gridWidth = 0; return; }
     gridWidth = width;
     const gap = width < 620 ? 12 : 18;
     const columns = Math.max(1, Math.round((width + gap) / [174, 244, 328][density]));
@@ -315,7 +445,8 @@
       filtered.sort((a, b) => collator.compare(titleOf(a), titleOf(b)));
     }
     $('#clear').hidden = !search.value;
-    $('#results').hidden = !query && !tag && !favoriteOnly;
+    $('#results').hidden = selectionMode || (!query && !tag && !favoriteOnly);
+    selectButton.disabled = !filtered.length || selectionMode;
     $('#result-count').textContent = zh ? filtered.length + ' 项' : filtered.length + (filtered.length === 1 ? ' item' : ' items');
     pressed($('#favorites'), favoriteOnly);
     const failed = !Array.isArray(window.GALLERY_WORKS);
@@ -331,6 +462,25 @@
   search.oninput = () => updateGrid();
   $('#clear').onclick = () => { search.value = ''; updateGrid(); search.focus(); };
   $('#favorites').onclick = () => { favoriteOnly = !favoriteOnly; updateGrid(); };
+  selectButton.onclick = () => setSelectionMode(true);
+  $('#select-cancel').onclick = () => { if (!deleting) setSelectionMode(false); };
+  selectAllButton.onclick = () => {
+    if (deleting) return;
+    const allSelected = filtered.length > 0 && filtered.every(work => selectedIds.has(work.id));
+    for (const work of filtered) {
+      if (allSelected) selectedIds.delete(work.id);
+      else selectedIds.add(work.id);
+    }
+    paintCards();
+    updateSelection();
+  };
+  selectDeleteButton.onclick = openDeleteDialog;
+  $('#delete-cancel').onclick = () => { if (!deleting) deleteDialog.close('cancel'); };
+  $('#delete-confirm').onclick = () => void deleteSelected();
+  deleteDialog.addEventListener('cancel', event => {
+    if (deleting) event.preventDefault();
+    else deleteDialog.close('cancel');
+  });
   function choice(value, text) {
     const button = create('button', '', text);
     button.type = 'button';
@@ -660,8 +810,9 @@
     $('#v-' + action).onclick = event => useImage(event.currentTarget, action);
   }
   addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.isComposing || age.open) return;
+    if (event.defaultPrevented || event.isComposing || age.open || deleteDialog.open) return;
     if (!current) {
+      if (event.key === 'Escape' && selectionMode) { setSelectionMode(false); selectButton.focus(); return; }
       if (event.key === 'Escape' && !layouts.hidden) { menu(false); display.focus(); }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault();
@@ -694,11 +845,12 @@
     all('[data-label]').forEach(el => label(el, t(el.dataset.label)));
     search.placeholder = t('search');
     search.setAttribute('aria-label', t('search'));
-    category.replaceChildren(choice('', t('all')), ...Array.from(tags).sort().map(value => choice(value, tagName(value))));
+    collectTags();
+    refreshCategories();
     order.replaceChildren(...['newest', 'oldest', 'byName'].map(value => choice(value, t(value))));
-    syncPicker(category, tag);
     syncPicker(order, sortKey);
     updateGrid(false);
+    if (selectionMode) updateSelection();
     if (current) {
       renderInfo();
       Array.from($('#v-shot-list').children).forEach((el, i) => pressed(el, i === shotIndex && !reference));

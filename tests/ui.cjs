@@ -36,13 +36,6 @@ async function verify(dark) {
     await sleep(120);
     fs.writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
-  const checkRim = async () => {
-    const offset = "getComputedStyle($('.rim-glow')).offsetDistance";
-    const before = await run(offset);
-    await sleep(240);
-    assert.notEqual(await run(offset), before);
-    assert.equal(await run("all('.composer-rim-track .rim-glow').length"), 1);
-  };
   const checkToolbar = async () => {
     const layout = await run(`(() => {
       const box = selector => $(selector).getBoundingClientRect();
@@ -222,12 +215,38 @@ async function verify(dark) {
         getComputedStyle(hint).color !== getComputedStyle(input).color &&
         getComputedStyle(hint).fontSize === getComputedStyle(input).fontSize;
     })()`), 'The hint should share the empty input line without capturing text clicks');
+    const glow = await run(`(() => {
+      const suggestion = $('.inline-suggestion');
+      const aura = $('.suggestion-aura');
+      if (!suggestion || !aura) return null;
+      const auraStyle = getComputedStyle(aura);
+      const beam = getComputedStyle(suggestion, '::before');
+      return {
+        ariaHidden: aura.getAttribute('aria-hidden'),
+        pointerEvents: auraStyle.pointerEvents,
+        backgroundImage: auraStyle.backgroundImage,
+        animationName: auraStyle.animationName,
+        beamContent: beam.content,
+        beamBackgroundImage: beam.backgroundImage,
+        caretColor: getComputedStyle($('.composer textarea')).caretColor,
+      };
+    })()`);
+    assert.ok(glow
+      && glow.ariaHidden === 'true'
+      && glow.pointerEvents === 'none'
+      && glow.backgroundImage.includes('radial-gradient')
+      && glow.animationName.includes('suggestion-aura-in')
+      && glow.beamContent !== 'none' && glow.beamBackgroundImage.includes('linear-gradient')
+      && glow.caretColor === 'rgba(0, 0, 0, 0)',
+      'The follow-up suggestion should show its glow and beam: ' + JSON.stringify(glow));
     assert.equal(await run("$('.composer').offsetHeight"), height);
+    await sleep(700);
     await snap(dark ? 'suggestion-dark' : 'suggestion');
     await run("$('.composer textarea').focus(); press('Tab', { isComposing: true }); press('Enter')");
     assert.equal(await run("$('.composer textarea').value"), '');
     await run("press('Escape')");
     await until("!$('.inline-suggestion') && !!$('.composer textarea').placeholder");
+    assert.notEqual(await run("getComputedStyle($('.composer textarea')).caretColor"), 'rgba(0, 0, 0, 0)');
     await show(suggestion.repeat(5));
     await until("$('.suggestion-text')?.scrollWidth > $('.suggestion-text')?.clientWidth");
     assert.equal(await run("$('.composer').offsetHeight"), height);
@@ -265,37 +284,19 @@ async function verify(dark) {
       JSON.stringify(avatar));
   };
   const checkHome = async () => {
-    const selector = '.home .home-avatar img.is-' + (dark ? 'dark' : 'light');
-    await until("$('" + selector + "')?.naturalWidth > 0");
-    const info = await run(`(() => {
-      const title = $('.home .home-title');
-      const logo = $('.home .home-avatar');
-      const nav = $('.side-nav-row[data-page="newChat"]');
-      return {
-        title: title?.textContent.trim(),
-        titleTag: title?.tagName,
-        h1: document.querySelectorAll('.home .home-intro h1').length,
-        alts: [...document.querySelectorAll('.home .home-avatar img')].map(img => img.alt),
-        logoHidden: $('.home .safine-logo-wrap')?.getAttribute('aria-hidden'),
-        actions: [...document.querySelectorAll('.home .home-action')].map(button => button.innerText.trim()),
-        subtitle: $('.home .home-subtitle')?.textContent.trim(),
-        active: nav?.classList.contains('active') && nav?.getAttribute('aria-current') === 'page',
-        sendOpacity: getComputedStyle($('.home .send-btn')).opacity,
-        logoWidth: Math.round(logo.getBoundingClientRect().width),
-        aboveDock: title.getBoundingClientRect().bottom < $('.home-dock').getBoundingClientRect().top,
-      };
-    })()`);
-    assert.equal(info.title, '新对话');
-    assert.equal(info.titleTag, 'H1');
-    assert.equal(info.h1, 1);
-    assert.deepEqual(info.alts, ['', '']);
-    assert.equal(info.logoHidden, 'true');
-    assert.deepEqual(info.actions, ['图像创作', '视频创作', '任务看板', '选择工作目录']);
-    assert.ok(info.subtitle.includes('工作位置') && info.subtitle.includes('pi'), info.subtitle);
-    assert.ok(info.active, 'The home navigation item should be marked current');
-    assert.equal(info.sendOpacity, '0.28');
-    assert.ok(info.logoWidth >= 44 && info.logoWidth <= 72, String(info.logoWidth));
-    assert.ok(info.aboveDock, 'The title should sit above the composer');
+    await checkAvatar('.home');
+    const info = await run(`(() => ({
+      intro: Boolean($('.home .home-intro')),
+      title: Boolean($('.home .home-title')),
+      subtitle: Boolean($('.home .home-subtitle')),
+      actions: document.querySelectorAll('.home .home-action').length,
+      logoHidden: $('.home .safine-logo-wrap')?.getAttribute('aria-hidden') ?? null,
+      compose: $('.side-new-chat-btn')?.getAttribute('aria-label'),
+      sendOpacity: getComputedStyle($('.home .send-btn')).opacity,
+    }))()`);
+    assert.deepEqual(info, {
+      intro: false, title: false, subtitle: false, actions: 0, logoHidden: null, compose: '新对话', sendOpacity: '0.28',
+    });
   };
   try {
     await win.loadFile(resolve('dist/renderer/index.html'));
@@ -314,7 +315,7 @@ async function verify(dark) {
       window.confirm = () => { throw Error('Native confirmation used'); };
       void 0;
     `);
-    await until("all('.thread').length === 4 && $('.side-brand-title')?.textContent.trim().length > 0");
+    await until("all('.thread').length === 4 && $('.side-rail-toggle') && $('.side-new-chat-btn')");
     await checkHome();
     assert.equal(await run("all('.home canvas, .home-hero-fx').length"), 0);
     assert.equal(await run("getComputedStyle($('.home-avatar-wrap'), '::before').content"), 'none');
@@ -337,18 +338,17 @@ async function verify(dark) {
     assert.equal(await run("getComputedStyle($('.proj-children')).borderLeftWidth"), '0px');
     assert.equal(await run("all('.proj-children .thread').length"), 1);
     assert.equal(await run("all('.home-shortcuts, .nav-hist-btns, select').length"), 0);
-    await checkRim();
     await run("$('.home-scope').click()");
     await until("$('.ui-select-pop [role=option]')");
     await snap(dark ? 'scope-dark' : 'scope');
     await run("all('.ui-select-option').find(item => item.innerText.includes('safine')).click()");
     await until("$('.home-scope').textContent.includes('safine')");
-    assert.ok(await run("$('.home-scope').textContent.includes('C:/Demo/safine')"));
+    assert.ok(await run("$('.home-scope').textContent.includes('safine') && !$('.home-scope').textContent.includes('C:/Demo')"));
     await run("$('.home-scope').click()");
     await until("$('.ui-select-pop [role=option]')");
     await run("$('.ui-select-option').click()");
-    await until("$('.home-scope').textContent.includes('本机主目录') && $('.home-scope').textContent.includes('C:/Demo')");
-    assert.ok(await run("$('.home-scope').getAttribute('aria-label').includes('工作位置') && $('.home-scope').getAttribute('aria-label').includes('C:/Demo')"));
+    await until("$('.home-scope').textContent.includes('本机主目录') && !$('.home-scope').textContent.includes('C:/Demo')");
+    assert.ok(await run("$('.home-scope').getAttribute('aria-label').includes('工作位置') && $('.home-scope').getAttribute('aria-label').includes('本机主目录') && !$('.home-scope').getAttribute('aria-label').includes('C:/Demo')"));
     assert.ok(await run("$('.side-foot-settings').clientWidth >= $('.side-foot').clientWidth - 24"));
     assert.ok(await run(`(() => {
       const rect = $('.side-foot-settings').getBoundingClientRect();
@@ -381,7 +381,6 @@ async function verify(dark) {
     if (!dark) await checkReadingLayout();
     await checkTurnNavigation();
     assert.deepEqual(errors, []);
-    await checkRim();
     await run("$('.thread-options').click()");
     await until("$('.sidebar-menu [data-action=delete]')");
     await run("$('.sidebar-menu [data-action=delete]').click()");
@@ -408,11 +407,12 @@ async function verify(dark) {
         await run("openChat('" + title + "')");
         await until("$('.tb-title')?.textContent.includes('" + title + "')");
         await run("press('b', {ctrlKey:true})");
-        await until("$('.app.rail-collapsed') && $('.side-brand-btn')");
-        await run("$('.side-brand-btn').click()");
-        await until("$('.home-scope')?.textContent.includes('" + scope + "')");
+        await until("$('.app.rail-collapsed') && $('.side-rail-toggle') && !$('.tb-left-chrome')");
         if (scope === 'safine') await snap('collapsed');
-        await run("$('.tb-left-chrome button').click()");
+        await run("$('.side-rail-toggle').click()");
+        await until("!$('.app.rail-collapsed')");
+        await run("$('.side-new-chat-btn').click()");
+        await until("$('.home-scope')?.textContent.includes('" + scope + "')");
         await until("!$('.tb-new') && all('.thread').length === 4 && $('.thread').clientWidth > 0");
       }
       assert.deepEqual(errors, []);
@@ -543,7 +543,7 @@ async function verify(dark) {
     await run("$('.tb-acts button').click()");
     await until("$('.right-rail') !== null");
     await snap('narrow');
-    await run("$('.tb-acts button').click(); $('.side-brand-btn').click()");
+    await run("$('.tb-acts button').click(); $('.side-new-chat-btn').click()");
     await until("$('.home') !== null");
     await checkHome();
     await snap('home-narrow');

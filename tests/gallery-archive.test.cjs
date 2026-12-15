@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
@@ -115,5 +116,59 @@ test('local gallery recovers archived originals once and retains manual entries'
   assert.ok(history.images.every(image => !('path' in image) && !('filename' in image)));
   await fs.unlink(path.join(dir, id + '-1.png'));
   assert.deepEqual(Buffer.from(await (await read(auto.image)).arrayBuffer()), png);
+
+  // Multi-select deletion removes only the chosen works and unreferenced media;
+  // tombstones keep the archive from bringing them back on the next launch.
+  const exists = file => fs.access(file).then(() => true, () => false);
+  const postJson = async (route, body) => {
+    const response = await studio.request(new Request('safine-media://studio/' + route, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }));
+    return { status: response.status, body: await response.json() };
+  };
+  assert.equal((await postJson('api/gallery/delete', { ids: [] })).status, 400);
+  assert.equal((await postJson('api/gallery/delete', { ids: ['../works.js'] })).status, 400);
+  assert.equal((await postJson('api/gallery/delete', { ids: 1 })).status, 400);
+  assert.deepEqual((await postJson('api/gallery/delete', { ids: ['999999'] })).body, { removed: 0, total: 5 });
+  const first = saved.work;
+  const firstFiles = [
+    path.join(root, first.image), path.join(root, first.thumb),
+    path.join(root, 'media', 'prompt', 'thumbs', 'sm', path.basename(first.thumb).replace(/\.[^.]+$/, '.webp')),
+    path.join(root, auto.image),
+  ];
+  for (const file of firstFiles) assert.equal(await exists(file), true, file);
+  assert.deepEqual(await json('api/gallery/delete', { ids: [first.id, auto.id] }), { removed: 2, total: 3 });
+  for (const file of firstFiles) assert.equal(await exists(file), false, file);
+  assert.equal(await exists(path.join(dir, id + '-0.png')), true, 'the generated archive stays intact');
+  assert.equal((await gallery()).length, 3);
+  assert.equal((await json('api/gallery/synced')).total, 3);
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(root, 'gallery-deleted.json'), 'utf8')),
+    { version: 1, keys: [id + ':0', id + ':1'] });
+
+  // A fresh process must not backfill deleted works from generated/.
+  const desktop = path.join(__dirname, '../resources/real-media/desktop.cjs');
+  const script = `
+    const { openStudio } = require(process.env.SAFINE_TEST_DESKTOP);
+    (async () => {
+      const studio = await openStudio(process.env.SAFINE_TEST_ROOT);
+      const response = await studio.request(new Request('safine-media://studio/works.js'));
+      const text = await response.text();
+      const prefix = 'window.GALLERY_WORKS = JSON.parse(';
+      const works = JSON.parse(JSON.parse(text.slice(prefix.length, -2)));
+      process.stdout.write(String(works.length));
+    })().catch(error => { console.error(error); process.exit(1); });
+  `;
+  const child = execFileSync(process.execPath, ['-e', script], {
+    encoding: 'utf8',
+    env: { ...process.env, SAFINE_TEST_DESKTOP: desktop, SAFINE_TEST_ROOT: root },
+  });
+  assert.equal(child, '3');
+
+  // Explicitly saving the remaining archived original brings it back.
+  const restored = await manual(0);
+  assert.equal(restored.created, true);
+  assert.equal(restored.total, 4);
+  assert.equal(await exists(path.join(root, restored.work.image)), true);
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(root, 'gallery-deleted.json'), 'utf8')).keys, [id + ':1']);
   assert.equal(network.mock.callCount(), 0);
 });

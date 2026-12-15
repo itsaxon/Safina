@@ -2212,10 +2212,8 @@ export default function App() {
             session={page ? null : activeSession}
             pageTitle={page === 'video' ? dict.videoStudio : undefined}
             onReturnChat={page && page !== 'video' ? returnToChat : undefined}
-            railOpen={railOpen}
             rightSidebarOpen={rightSidebarVisible}
             dict={dict}
-            onToggleRail={toggleRail}
             onToggleRightSidebar={page || creating ? undefined : handleToggleRightSidebar}
             onRenameSession={handleRenameSession}
             pinned={pinnedEntries.some((p) => p.kind === 'session' && p.id === activeSession?.id)}
@@ -2250,7 +2248,6 @@ export default function App() {
 
         {mediaLoaded && (
           <MediaStudio historyAction={historyAction} visible={page === 'media'} dict={dict} theme={resolvedTheme} palette={palette} galleryRequest={galleryRequest}
-            railOpen={railOpen} onToggleRail={toggleRail}
             onAttach={(file) => {
               setPage(null);
               addDraftImages([file]);
@@ -2356,7 +2353,6 @@ export default function App() {
                     onRequestFiles={handleRequestFiles}
                     onRequestCommands={handleRequestCommands}
                     onStudioCommand={handleStudioCommand}
-                    rimGlowEnabled={prefs.composerRimGlow}
                     sendKeyMode={prefs.sendKey}
                     runningSubmitMode={prefs.runningSubmit}
                     suggestion={activeSuggestion}
@@ -2398,6 +2394,7 @@ export default function App() {
               workspaceFiles={activeWorkspaceFiles}
               prefs={prefs}
               dict={dict}
+              locale={locale}
               runtimeInfo={runtimeInfo}
               onDraftChange={setDraft}
               onAddImages={addDraftImages}
@@ -2406,7 +2403,6 @@ export default function App() {
               onSelectCwd={setHomeCwd}
               onBrowseFolder={() => void browseFolder()}
               onOpenModels={() => void loadGlobalModels()}
-              onOpenPage={openPage}
               onOpenRuntimeSettings={() => openSettings('runtime')}
               onSelectModel={(model, effort) => setHomeChoice({ model, effort })}
               onSelectThinking={setHomeThinking}

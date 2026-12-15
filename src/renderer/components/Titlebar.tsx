@@ -8,7 +8,6 @@ import {
   FolderOpen,
   GitBranch,
   Minimize2,
-  PanelLeftOpen,
   PanelRight,
   Pencil,
   Pin,
@@ -16,17 +15,15 @@ import {
 } from 'lucide-react';
 import type { SessionMeta } from '@shared/types';
 import type { Dict } from '../i18n';
-import { basename, modKey } from '../utils';
+import { basename } from '../utils';
 
 type TitlebarProps = {
   session: SessionMeta | null;
-  railOpen: boolean;
   rightSidebarOpen?: boolean;
   pinned?: boolean;
   dict: Dict;
   onReturnChat?(): void;
   pageTitle?: string;
-  onToggleRail(): void;
   onToggleRightSidebar?(): void;
   onRenameSession(id: string, name: string): void;
   onTogglePin?(): void;
@@ -40,13 +37,11 @@ type TitlebarProps = {
 
 const Titlebar = memo(function Titlebar({
   session,
-  railOpen,
   rightSidebarOpen,
   pinned,
   dict,
   onReturnChat,
   pageTitle,
-  onToggleRail,
   onToggleRightSidebar,
   onRenameSession,
   onTogglePin,
@@ -130,20 +125,6 @@ const Titlebar = memo(function Titlebar({
 
   return (
     <header className={`titlebar${session || onReturnChat || pageTitle ? '' : ' is-home'}`}>
-      {!railOpen ? (
-        <div className="tb-left-chrome tb-nodrag">
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onToggleRail}
-            title={`${dict.showSidebar} (${modKey('B')})`}
-            aria-label={dict.showSidebar}
-          >
-            <PanelLeftOpen size={15} />
-          </button>
-        </div>
-      ) : null}
-
       {session ? (
         <>
           <div className="tb-crumb">

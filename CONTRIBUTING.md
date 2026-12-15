@@ -60,7 +60,7 @@ changing `src/main` or `src/preload`.
 - Unit/integration tests: `*.test.ts` compiled with `tsconfig.tests.json` and run with
   `node --test`; CJS suites cover the media server. Add fixtures for parser/contract
   changes.
-- UI tests: `tests/ui.cjs`, `home-layout.cjs`, `sidebar-ui.cjs`, `rim-ui.cjs`,
+- UI tests: `tests/ui.cjs`, `home-layout.cjs`, `activity-ui.cjs`, `sidebar-ui.cjs`,
   `thinking-ui.cjs`, `preferences-ui.cjs`, `models-ui.cjs`, `workbench.cjs`,
   `tasks-ui.cjs`, `media-ui.cjs`, `video-ui.cjs`, and `preload-smoke.cjs`. They load
   the production build with a fake preload bridge; screenshots go to

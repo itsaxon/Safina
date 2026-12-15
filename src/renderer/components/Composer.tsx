@@ -87,6 +87,7 @@ type ComposerProps = {
   placeholder: string;
   dict: Dict;
   usageSlot?: ReactNode;
+  scopeSlot?: ReactNode;
   showModelPicker?: boolean;
   switchingModel?: boolean;
   modelValue?: string;
@@ -101,7 +102,6 @@ type ComposerProps = {
   onRequestFiles?(): void;
   onRequestCommands?(): void;
   onStudioCommand?(name: string): void;
-  rimGlowEnabled?: boolean;
   sendKeyMode?: SendKeyMode;
   runningSubmitMode?: RunningSubmitMode;
   variant?: 'standard' | 'home-card';
@@ -130,7 +130,6 @@ const Composer = memo(
     const [paletteDismissed, setPaletteDismissed] = useState(false);
     const [previewImg, setPreviewImg] = useState<string | null>(null);
 
-    const rimGlowEnabled = props.rimGlowEnabled === true;
     const sendKeyMode: SendKeyMode = props.sendKeyMode ?? 'enter';
     const runningSubmitMode: RunningSubmitMode = props.runningSubmitMode ?? 'steer';
     const isHomeCard = props.variant === 'home-card';
@@ -595,6 +594,7 @@ const Composer = memo(
         />
         {activeSuggestion && (
           <div className="inline-suggestion">
+            <span className="suggestion-aura" aria-hidden="true" />
             <span className="suggestion-text" aria-hidden="true">{activeSuggestion}</span>
             <button type="button" className="suggestion-fill"
               title={`${props.dict.suggestionAcceptHint} · ${activeSuggestion}`}
@@ -644,11 +644,6 @@ const Composer = memo(
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
-        {rimGlowEnabled && (
-          <div className="composer-rim-track" aria-hidden="true">
-            <div className="rim-mask"><div className="rim-glow" /></div>
-          </div>
-        )}
         {images.length > 0 ? (
           <div
             ref={attachStripRef}
@@ -759,6 +754,7 @@ const Composer = memo(
             </>
           ) : null}
 
+          {props.scopeSlot}
 
           {props.canMentionFiles && (
             <button type="button" className="home-mention" disabled={props.disabled}
