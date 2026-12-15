@@ -2,7 +2,7 @@ import logoLight from '../assets/logo.png';
 import logoDark from '../assets/logo-dark.png';
 import appIcon from '../../../build/icon.png';
 
-type SafineLogoProps = {
+type SafinaLogoProps = {
   className?: string;
   alt?: string;
   decorative?: boolean;
@@ -11,30 +11,30 @@ type SafineLogoProps = {
 };
 
 /**
- * Theme-adaptive Safine logo:
+ * Theme-adaptive Safina logo:
  * - Light mode: black-ink portrait on the light logo backdrop
  * - Dark mode: white-ink portrait on the dark logo backdrop
  */
-export default function SafineLogo({ className = '', alt = '', decorative = false, mark = false }: SafineLogoProps) {
+export default function SafinaLogo({ className = '', alt = '', decorative = false, mark = false }: SafinaLogoProps) {
   if (mark) {
     return <img src={appIcon} alt={decorative ? '' : alt} className={className}
       aria-hidden={decorative || undefined} draggable={false} />;
   }
   return (
     <span
-      className={`safine-logo-wrap${className ? ` ${className}` : ''}`}
+      className={`safina-logo-wrap${className ? ` ${className}` : ''}`}
       aria-hidden={decorative || undefined}
     >
       <img
         src={logoLight}
         alt={decorative ? '' : alt}
-        className="safine-logo-img is-light"
+        className="safina-logo-img is-light"
         draggable={false}
       />
       <img
         src={logoDark}
         alt={decorative ? '' : alt}
-        className="safine-logo-img is-dark"
+        className="safina-logo-img is-dark"
         draggable={false}
       />
     </span>

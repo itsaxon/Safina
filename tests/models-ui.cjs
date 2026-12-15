@@ -125,7 +125,7 @@ async function verify(light) {
     assert.ok(await run("!!all('.mp-option').at(-1).querySelector('[aria-expanded=true]')"));
   };
   try {
-    await win.loadFile(resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
+    await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run("window.$ = s => document.querySelector(s); window.all = s => Array.from(document.querySelectorAll(s)); void 0");
 
     await until("$('.home .mp-trigger')?.value === 'openai/gpt-test'");

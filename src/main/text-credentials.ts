@@ -161,7 +161,7 @@ export function textModelsDirectory(): string {
   return activeDirectory;
 }
 
-/** Extra `--extension` file for custom providers, only while Safine has any. */
+/** Extra `--extension` file for custom providers, only while Safina has any. */
 export function customProviderExtensionPath(): string | undefined {
   if (!activeDirectory || customProviders.length === 0) return undefined;
   const target = path.join(activeDirectory, CUSTOM_EXTENSION_FILE);

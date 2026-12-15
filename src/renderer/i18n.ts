@@ -1,6 +1,6 @@
 export type Locale = 'zh' | 'en';
 
-const STORAGE_KEY = 'safine:locale';
+const STORAGE_KEY = 'safina:locale';
 
 export function loadLocale(): Locale {
   try {
@@ -22,7 +22,7 @@ export function saveLocale(locale: Locale): void {
 
 export const MESSAGES = {
   zh: {
-    appName: 'Safine',
+    appName: 'Safina',
     // Sidebar
     search: '搜索',
     sidebarLabel: '侧栏',
@@ -67,7 +67,7 @@ export const MESSAGES = {
     selectProject: '选择项目',
     workingLocationLabel: (label: string) => `工作位置：${label}`,
     piMissingTitle: '未检测到 pi',
-    piMissingBody: '聊天和任务需要本地 pi CLI。请安装 pi，或在 设置 → 本地运行时 中配置 PI_BIN，然后重新启动 Safine。',
+    piMissingBody: '聊天和任务需要本地 pi CLI。请安装 pi，或在 设置 → 本地运行时 中配置 PI_BIN，然后重新启动 Safina。',
     openSettings: '打开设置',
     projectContextLabel: (name: string) => `项目：${name}`,
     updatedAtLabel: (time: string) => `更新于 ${time}`,
@@ -101,7 +101,7 @@ export const MESSAGES = {
     viewerPrevSlide: '上一张幻灯片',
     viewerNextSlide: '下一张幻灯片',
     viewerLoadingOrFile: '暂无预览，可在项目中打开文件。',
-    homeDisclaimer: 'Safine 可能会出错，请核查重要改动。',
+    homeDisclaimer: 'Safina 可能会出错，请核查重要改动。',
     plusAddImage: '添加图片',
     plusPasteImage: '粘贴图片',
     statusError: '异常',
@@ -158,7 +158,7 @@ export const MESSAGES = {
     thinking: '思考',
     defaultLabel: '默认',
     loadingModels: '正在加载模型…',
-    modelSwitchUnavailable: '当前版本不支持此操作，请更新 Safine。',
+    modelSwitchUnavailable: '当前版本不支持此操作，请更新 Safina。',
     noModels: '暂无可用模型',
     noMatchingModels: '没有匹配的模型',
     searchModels: '搜索模型…',
@@ -260,8 +260,8 @@ export const MESSAGES = {
     jumpToLatest: '回到底部',
     copy: '复制',
     copied: '已复制',
-    working: 'Safine 正在处理…',
-    startingTitle: '正在启动 Safine',
+    working: 'Safina 正在处理…',
+    startingTitle: '正在启动 Safina',
     startingHint: '正在检查本地对话…',
     toolRead: '读取',
     toolEdit: '编辑',
@@ -306,7 +306,7 @@ export const MESSAGES = {
     runtime: '本地运行时',
     piVersion: 'pi 版本',
     piBinary: 'pi 可执行文件',
-    appVersion: 'Safine 版本',
+    appVersion: 'Safina 版本',
     notDetected: '未检测到',
     shortcuts: '快捷键',
     shortcutNew: '新对话',
@@ -336,12 +336,12 @@ export const MESSAGES = {
     errAbort: (e: string) => `停止回复失败：${e}`,
     errTranscript: (e: string) => `无法加载对话记录：${e}`,
     errPrompt: (e: string) => `发送失败：${e}`,
-    errPiMissing: '未检测到可用的 pi CLI。请先安装 pi，或在 设置 → 本地运行时 中配置 PI_BIN，然后重新启动 Safine。',
+    errPiMissing: '未检测到可用的 pi CLI。请先安装 pi，或在 设置 → 本地运行时 中配置 PI_BIN，然后重新启动 Safina。',
     errPiAuth: '模型供应商拒绝了这次请求。请检查 设置 → 文本模型 中的密钥和权限。',
     errPiNetwork: '无法连接到模型供应商。请检查网络连接后重试。',
   },
   en: {
-    appName: 'Safine',
+    appName: 'Safina',
     search: 'Search',
     sidebarLabel: 'Sidebar',
     sidebarNavLabel: 'Main navigation',
@@ -385,7 +385,7 @@ export const MESSAGES = {
     selectProject: 'Select project',
     workingLocationLabel: (label: string) => `Working location: ${label}`,
     piMissingTitle: 'pi not detected',
-    piMissingBody: 'Chats and tasks need the local pi CLI. Install pi or set PI_BIN in Settings → Local runtime, then restart Safine.',
+    piMissingBody: 'Chats and tasks need the local pi CLI. Install pi or set PI_BIN in Settings → Local runtime, then restart Safina.',
     openSettings: 'Open settings',
     projectContextLabel: (name: string) => `Project: ${name}`,
     updatedAtLabel: (time: string) => `Updated ${time}`,
@@ -419,7 +419,7 @@ export const MESSAGES = {
     viewerPrevSlide: 'Previous slide',
     viewerNextSlide: 'Next slide',
     viewerLoadingOrFile: 'No preview available. Open the file in your project.',
-    homeDisclaimer: 'Safine can make mistakes.',
+    homeDisclaimer: 'Safina can make mistakes.',
     plusAddImage: 'Attach image',
     plusPasteImage: 'Paste clipboard image',
     statusError: 'Error',
@@ -473,7 +473,7 @@ export const MESSAGES = {
     thinking: 'Thinking',
     defaultLabel: 'Default',
     loadingModels: 'Loading models…',
-    modelSwitchUnavailable: 'Update Safine to use this feature.',
+    modelSwitchUnavailable: 'Update Safina to use this feature.',
     noModels: 'No models available',
     noMatchingModels: 'No matching models',
     searchModels: 'Search models…',
@@ -574,8 +574,8 @@ export const MESSAGES = {
     jumpToLatest: 'Jump to latest',
     copy: 'Copy',
     copied: 'Copied',
-    working: 'Safine is working…',
-    startingTitle: 'Starting Safine',
+    working: 'Safina is working…',
+    startingTitle: 'Starting Safina',
     startingHint: 'Checking local chats…',
     toolRead: 'Read',
     toolEdit: 'Edit',
@@ -618,7 +618,7 @@ export const MESSAGES = {
     runtime: 'Local runtime',
     piVersion: 'pi version',
     piBinary: 'pi executable',
-    appVersion: 'Safine version',
+    appVersion: 'Safina version',
     notDetected: 'Not detected',
     shortcuts: 'Shortcuts',
     shortcutNew: 'New chat',
@@ -646,7 +646,7 @@ export const MESSAGES = {
     errAbort: (e: string) => `Could not stop the turn: ${e}`,
     errTranscript: (e: string) => `Could not load transcript: ${e}`,
     errPrompt: (e: string) => `Prompt failed: ${e}`,
-    errPiMissing: 'Safine could not find a working pi CLI. Install pi or set PI_BIN in Settings → Local runtime, then restart Safine.',
+    errPiMissing: 'Safina could not find a working pi CLI. Install pi or set PI_BIN in Settings → Local runtime, then restart Safina.',
     errPiAuth: 'The model provider rejected the request. Check keys and permissions in Settings → Text models.',
     errPiNetwork: 'Could not reach the model provider. Check your connection and try again.',
   },
@@ -654,7 +654,7 @@ export const MESSAGES = {
 
 export type Dict = (typeof MESSAGES)['zh'] | (typeof MESSAGES)['en'];
 
-/** Translate only Safine's built-in status messages, preserving any provider details. */
+/** Translate only Safina's built-in status messages, preserving any provider details. */
 export function localizeNotice(text: string, dict: Dict): string {
   if (dict !== MESSAGES.zh) return text;
   switch (text) {

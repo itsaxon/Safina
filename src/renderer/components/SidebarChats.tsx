@@ -5,7 +5,7 @@ import type { FeedEntry } from './Sidebar';
 import { SidebarRows } from './SidebarRows';
 import { SidebarSectionHeader } from './SidebarMenu';
 
-const STORAGE_KEY = 'safine:chat-list-v1';
+const STORAGE_KEY = 'safina:chat-list-v1';
 const labels = {
   zh: { options: '对话选项', recent: '最近更新', created: '创建时间', generated: '显示生成内容' },
   en: { options: 'Chat options', recent: 'Last updated', created: 'Date created', generated: 'Show generated content' },

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Safine 图像创作 · 界面重设计</title>
+<title>Safina 图像创作 · 界面重设计</title>
 <!--
   设计方向：暗房光台（The Darkroom Light Table）
   深夜的工作台；中央是更深的显影盘，成片以纸白呈现，生成记录沿左侧排成接触印样。
@@ -712,8 +712,8 @@ svg{display:block}
   <!-- ───── sidebar ───── -->
   <aside class="sidebar" id="sidebar" aria-label="主导航">
     <div class="side-head">
-      <div class="brand" aria-label="Safine">
-        <span class="brand-full">Safine<span class="brand-dot" aria-hidden="true"></span></span>
+      <div class="brand" aria-label="Safina">
+        <span class="brand-full">Safina<span class="brand-dot" aria-hidden="true"></span></span>
         <span class="brand-rail" aria-hidden="true">S</span>
       </div>
       <div class="side-tools">
@@ -795,7 +795,7 @@ svg{display:block}
     </header>
 
     <main class="body">
-      <h1 class="sr-only">Safine 图像创作</h1>
+      <h1 class="sr-only">Safina 图像创作</h1>
 
       <!-- create view -->
       <section class="view-create" id="viewCreate" role="tabpanel" aria-labelledby="tabCreate">
@@ -1696,7 +1696,7 @@ svg{display:block}
     if (!work) return;
     const a = document.createElement('a');
     a.href = work.url;
-    a.download = `safine-${work.ratio.replace(':', 'x')}-${work.id}.svg`;
+    a.download = `safina-${work.ratio.replace(':', 'x')}-${work.id}.svg`;
     document.body.appendChild(a);
     a.click();
     a.remove();

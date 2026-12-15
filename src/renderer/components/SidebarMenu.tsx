@@ -27,12 +27,12 @@ type HeaderProps = {
   section: 'proj' | 'chat';
   label: string;
   menuLabel: string;
-  createLabel: string;
+  createLabel?: string;
   visible: boolean;
   searching: boolean;
   folded: boolean;
   onToggle(): void;
-  onCreate(): void;
+  onCreate?(): void;
   items: Action[];
 };
 
@@ -61,10 +61,12 @@ export function SidebarSectionHeader({
         onClick={() => setOpen(value => !value)}>
         <SlidersHorizontal size={15} />
       </button>
-      <button type="button" className={`icon-btn sm ${section}-create`}
-        title={createLabel} aria-label={createLabel} onClick={onCreate}>
-        {section === 'proj' ? <Plus size={17} /> : <SquarePen size={15} />}
-      </button>
+      {onCreate && (
+        <button type="button" className={`icon-btn sm ${section}-create`}
+          title={createLabel} aria-label={createLabel} onClick={onCreate}>
+          {section === 'proj' ? <Plus size={17} /> : <SquarePen size={15} />}
+        </button>
+      )}
       {open && <SidebarMenu anchor={trigger} placement="below" label={menuLabel}
         onClose={() => setOpen(false)} items={items} />}
     </div>

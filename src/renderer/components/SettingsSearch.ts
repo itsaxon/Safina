@@ -14,7 +14,7 @@ const targets: Record<SettingsTab, Target[]> = {
   ],
   appearance: [
     ['mode', '颜色模式', 'Color mode', 'light dark system 浅色 深色 暗色 跟随系统 白天 夜间'],
-    ['preset', '主题', 'Theme', 'preset 配色 视觉风格 safine graphite ocean grove iris rose sand 石墨 深海 松林 鸢尾 玫瑰 暖砂'],
+    ['preset', '主题', 'Theme', 'preset 配色 视觉风格 safina graphite ocean grove iris rose sand 石墨 深海 松林 鸢尾 玫瑰 暖砂'],
     ['accent', '强调色', 'Accent color', 'hex 按钮 颜色 高亮'],
     ['background', '背景', 'Background', 'hex 背景色 颜色'],
     ['foreground', '前景', 'Foreground', 'hex 文字颜色 对比度 contrast'],

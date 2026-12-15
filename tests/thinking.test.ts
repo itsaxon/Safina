@@ -46,7 +46,7 @@ test('Token Plan effective levels differ by model and the patch is idempotent', 
   native.thinkingLevelMap!.off = 'none';
   activate([], native);
   assert.deepEqual(modelThinking(native).thinkingLevels, ['off', 'low', 'high', 'xhigh']);
-  assert.equal(native.safineThinkingPatched, undefined);
+  assert.equal(native.safinaThinkingPatched, undefined);
 });
 
 test('same names at other providers and explicit or new mappings are left alone', () => {

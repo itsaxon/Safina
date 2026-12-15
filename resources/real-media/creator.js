@@ -1,4 +1,4 @@
-// Safine's image composer runs on the private media origin, with no preload bridge.
+// Safina's image composer runs on the private media origin, with no preload bridge.
 (() => {
   'use strict';
   const id = key => document.getElementById(key);

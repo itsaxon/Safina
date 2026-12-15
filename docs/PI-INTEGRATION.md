@@ -1,7 +1,7 @@
 # pi integration contract
 
-Safine does not implement a coding agent. It drives the local `pi` CLI and reads the
-files under the pi agent directory. This page lists what Safine depends on, how each
+Safina does not implement a coding agent. It drives the local `pi` CLI and reads the
+files under the pi agent directory. This page lists what Safina depends on, how each
 surface is tested, and what to check when upgrading pi.
 
 ## Surfaces
@@ -13,7 +13,7 @@ surface is tested, and what to check when upgrading pi.
 | `pi --list-models` | Fallback model catalog for the desktop before an RPC session exists | `pi-rpc.ts` → `parseListModelsOutput` in `session-store.ts` |
 | Installed `@earendil-works/pi-ai` package | Built-in text provider catalog (ids, display names, auth env vars, model counts) shown in Settings → Text models | `src/main/pi-provider-catalog.ts` |
 | Session and settings files | Listing saved sessions, reading branches/metadata, root settings and instructions | `src/main/session-store.ts` |
-| `--extension` | Correcting selected model thinking-level descriptors before a session starts; registering Safine-local custom API providers at launch | `src/main/pi-thinking.ts`, generated `<userData>/text-models/custom-providers.extension.cjs` |
+| `--extension` | Correcting selected model thinking-level descriptors before a session starts; registering Safina-local custom API providers at launch | `src/main/pi-thinking.ts`, generated `<userData>/text-models/custom-providers.extension.cjs` |
 | pi package commands | Browse/install/remove/update pi packages and skills | `src/main/packages.ts` |
 
 RPC command types used by the client include `get_state`, `get_available_models`,
@@ -35,7 +35,7 @@ is the source of truth for payload shapes.
   `tests/session.test.ts`.
 - **Model thinking descriptors.** `pi-thinking.ts` patches only exact built-in model
   provider/id/endpoint/thinkingLevelMap combinations and marks corrected descriptors with
-  `safineThinkingPatched`. The RPC client re-applies a requested thinking level after the
+  `safinaThinkingPatched`. The RPC client re-applies a requested thinking level after the
   extension's `session_start` hook. Never broaden this matching to custom endpoints; if
   pi already sends the right levels, delete the corresponding rule and test.
 - **RPC event shapes.** `SessionManager.reduceEvent` handles message start/update/end,
@@ -47,8 +47,8 @@ is the source of truth for payload shapes.
   argument validation; on macOS/Linux direct executables and Node scripts are supported.
 - **Text provider catalog and custom providers.** `pi-provider-catalog.ts` dynamically
   imports `builtinProviders()` and `findEnvKeys()` from the installed pi-ai package. If that
-  module layout or export shape changes, Safine shows a short fallback list together with
-  a catalog warning. Custom providers are persisted only under Safine's profile
+  module layout or export shape changes, Safina shows a short fallback list together with
+  a catalog warning. Custom providers are persisted only under Safina's profile
   (`custom-providers.json`) and exposed to pi through a generated extension that calls
   `pi.registerProvider` with `apiKey: '$ENV'`. Secret values stay in the encrypted store
   and `piEnvironment`; explicit `--extension` paths still load under `--no-extensions`.

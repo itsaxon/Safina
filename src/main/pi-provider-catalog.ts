@@ -101,7 +101,7 @@ export function resolvePiAiModulePath(binaryPath?: string): string | undefined {
 
 /**
  * Ask the installed pi package for its built-in provider list, auth env vars
- * and model counts instead of maintaining a hard-coded copy in Safine.
+ * and model counts instead of maintaining a hard-coded copy in Safina.
  */
 export async function loadPiBuiltinProviders(binaryPath?: string): Promise<PiBuiltinProviderInfo[]> {
   const modulePath = resolvePiAiModulePath(binaryPath);

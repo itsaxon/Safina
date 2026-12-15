@@ -53,7 +53,7 @@ jobs:
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: safine-windows
+          name: safina-windows
           path: release/*.exe
           if-no-files-found: error
 
@@ -83,7 +83,7 @@ jobs:
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: safine-macos
+          name: safina-macos
           path: release/*.dmg
           if-no-files-found: error
 

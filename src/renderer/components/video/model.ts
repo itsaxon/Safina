@@ -1,12 +1,12 @@
 import { resolutions, videoModels, type VideoProvider } from '@shared/video';
 
-export const VIDEO_PROVIDER_KEY = 'safine:video-provider';
-export const VIDEO_PROVIDER_EVENT = 'safine:video-provider';
-export const VIDEO_KEYS_EVENT = 'safine:video-keys';
+export const VIDEO_PROVIDER_KEY = 'safina:video-provider';
+export const VIDEO_PROVIDER_EVENT = 'safina:video-provider';
+export const VIDEO_KEYS_EVENT = 'safina:video-keys';
 export const providers = Object.keys(videoModels) as VideoProvider[];
 export const ratios = ['16:9', '9:16', '1:1'] as const;
 export const durations = [5, 8, 10] as const;
-export const mediaUrl = (id: string) => 'safine-video://library/' + encodeURIComponent(id);
+export const mediaUrl = (id: string) => 'safina-video://library/' + encodeURIComponent(id);
 
 export function selectedProvider(): VideoProvider {
   try {

@@ -16,7 +16,7 @@ const message = (id: string, tokens: number) => ({
 });
 
 async function fixture(t: TestContext) {
-  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'safine-usage-'));
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'safina-usage-'));
   t.after(async () => {
     assert.equal(path.dirname(home), path.resolve(os.tmpdir()));
     await fs.rm(home, { recursive: true, force: true });

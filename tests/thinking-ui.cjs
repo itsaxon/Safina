@@ -6,7 +6,7 @@ const { join, resolve } = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
 
 const out = resolve('.test-build/ui');
-const renderer = resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html');
+const renderer = resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html');
 mkdirSync(out, { recursive: true });
 app.setPath('userData', join(out, 'thinking-profile'));
 app.disableHardwareAcceleration();

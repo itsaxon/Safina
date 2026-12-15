@@ -8,7 +8,7 @@ import './ModelSettings.css';
 type Common = { zh: boolean; toast(message: string, error?: boolean): void };
 type HistoryAction = 'restore' | 'clear';
 
-const reload = () => window.dispatchEvent(new CustomEvent('safine:media-reload'));
+const reload = () => window.dispatchEvent(new CustomEvent('safina:media-reload'));
 
 const IMAGE_PROVIDERS: Array<{ id: MediaProvider; zh: string; en: string; env: string }> = [
   { id: 'ark', zh: '火山方舟', en: 'Volcengine Ark', env: 'ARK_API_KEY' },

@@ -832,8 +832,8 @@ function CustomProviderForm({
       <div className="mp-modal-body">
         <p className="mp-desc">
           {zh
-            ? '连接兼容 OpenAI、Anthropic 或 Google 协议的服务端点。配置仅保存在 Safine，并由 pi 启动时临时注册，不修改 pi 的全局配置文件。'
-            : 'Connect an OpenAI-, Anthropic- or Google-compatible endpoint. Safine stores it locally and registers it with pi at launch without editing pi’s global config.'}
+            ? '连接兼容 OpenAI、Anthropic 或 Google 协议的服务端点。配置仅保存在 Safina，并由 pi 启动时临时注册，不修改 pi 的全局配置文件。'
+            : 'Connect an OpenAI-, Anthropic- or Google-compatible endpoint. Safina stores it locally and registers it with pi at launch without editing pi’s global config.'}
         </p>
         <div className="mp-grid-2">
           <div className="mp-field">

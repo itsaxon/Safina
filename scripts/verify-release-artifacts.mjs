@@ -19,11 +19,11 @@ const minBytes = 40 * 1024 * 1024;
 const expected = [];
 
 if (platform === 'win') {
-  expected.push(`Safine-Setup-${version}.exe`, `Safine-Portable-${version}.exe`);
+  expected.push(`Safina-Setup-${version}.exe`, `Safina-Portable-${version}.exe`);
 } else if (platform === 'mac') {
   const requested = flag('arch', undefined);
   const arches = requested === 'host' ? [process.arch] : (requested ?? 'arm64,x64').split(',').filter(Boolean);
-  for (const arch of arches) expected.push(`Safine-${version}-${arch}.dmg`);
+  for (const arch of arches) expected.push(`Safina-${version}-${arch}.dmg`);
 } else {
   console.error('Usage: verify-release-artifacts.mjs --platform win|mac [--arch arm64,x64|host] [--version X] [--dir release]');
   process.exit(1);

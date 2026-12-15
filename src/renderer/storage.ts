@@ -4,12 +4,12 @@ import { isRecord } from './utils';
 
 const VALID_NAV_ITEMS = DEFAULT_SIDEBAR_CONFIG.navOrder;
 
-export const WORKSPACES_KEY = 'safine:workspaces';
-export const HIDDEN_SCOPES_KEY = 'safine:hidden-workspaces';
-export const RAIL_WIDTH_KEY = 'safine:rail-width-v2';
-export const PREFS_KEY = 'safine:prefs-v2';
-export const SIDEBAR_CONFIG_KEY = 'safine:sidebar-config-v3';
-export const PINNED_KEY = 'safine:pinned-v1';
+export const WORKSPACES_KEY = 'safina:workspaces';
+export const HIDDEN_SCOPES_KEY = 'safina:hidden-workspaces';
+export const RAIL_WIDTH_KEY = 'safina:rail-width-v2';
+export const PREFS_KEY = 'safina:prefs-v2';
+export const SIDEBAR_CONFIG_KEY = 'safina:sidebar-config-v3';
+export const PINNED_KEY = 'safina:pinned-v1';
 export const MIN_RAIL = 212;
 
 export function loadSidebarConfig(): SidebarConfig {

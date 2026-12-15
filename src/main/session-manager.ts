@@ -2083,7 +2083,7 @@ export class SessionManager {
 
   async listGlobalModels(): Promise<PiDefaults> {
     // Coalesce simultaneous requests while letting the next menu opening see
-    // sign-ins, sign-outs and extensions changed outside Safine.
+    // sign-ins, sign-outs and extensions changed outside Safina.
     if (!this.catalog) {
       const rpc = new PiRpc({
         cwd: os.homedir(), noSession: true, env: { ...process.env, PI_OFFLINE: '1' },

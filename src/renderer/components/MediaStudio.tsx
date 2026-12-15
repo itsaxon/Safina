@@ -4,27 +4,42 @@ import type { ThemeAppearance } from '@shared/types';
 import { getPi } from '../api';
 import { MESSAGES, type Dict } from '../i18n';
 import type { ThemePalette } from '../theme';
+import CollapsedSidebarControls from './CollapsedSidebarControls';
 import './MediaStudio.css';
 
-const ORIGIN = 'safine-media://studio';
+const ORIGIN = 'safina-media://studio';
 type Props = {
   galleryRequest: number;
   historyAction?: { id: number; action: 'restore' | 'clear' };
   palette: ThemePalette;
   visible: boolean;
+  railOpen: boolean;
   dict: Dict;
   theme: ThemeAppearance;
   onAttach(file: File): void;
+  onToggleRail(): void;
+  onNewChat(): void;
 };
 type Panel = 'generate' | 'gallery';
 type HistoryRequest = { id: number; status: 'waiting' | 'sent' | 'done' };
 
 function finishHistory(request: HistoryRequest, ok: boolean) {
   request.status = 'done';
-  window.dispatchEvent(new CustomEvent('safine:media-history-result', { detail: { id: request.id, ok } }));
+  window.dispatchEvent(new CustomEvent('safina:media-history-result', { detail: { id: request.id, ok } }));
 }
 
-export function MediaStudio({ visible, dict, theme, palette, galleryRequest, historyAction, onAttach }: Props) {
+export function MediaStudio({
+  visible,
+  railOpen,
+  dict,
+  theme,
+  palette,
+  galleryRequest,
+  historyAction,
+  onAttach,
+  onToggleRail,
+  onNewChat,
+}: Props) {
   const zh = dict === MESSAGES.zh;
   const lang = zh ? 'zh' : 'en';
   // A theme or language change must never unload an in-flight generation.
@@ -84,7 +99,7 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
         else setReady(true);
       } else if (type === 'studio:settings' && !fromGallery && visible) {
         const provider = event.data.provider === 'openai' ? 'openai' : 'ark';
-        window.dispatchEvent(new CustomEvent('safine:media-settings', { detail: { provider } }));
+        window.dispatchEvent(new CustomEvent('safina:media-settings', { detail: { provider } }));
       } else if (type === 'studio:history-result' && !fromGallery) {
         const request = history.current;
         if (request?.status === 'sent' && id === request.id) finishHistory(request, event.data.ok === true);
@@ -110,7 +125,7 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
         else pending.current.push({ type: 'studio:apply', detail });
       } else if (visible && fromGallery === isGallery && type === 'studio:attach' && blob instanceof Blob
         && /^image\/(jpeg|png|webp)$/.test(blob.type) && blob.size && blob.size <= 15 * 1024 * 1024) {
-        const file = new File([blob], 'Safine.' + blob.type.split('/')[1], { type: blob.type });
+        const file = new File([blob], 'Safina.' + blob.type.split('/')[1], { type: blob.type });
         onAttach(file);
       }
     };
@@ -124,8 +139,8 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
       if (ready) generate.current?.contentWindow?.postMessage({ type: 'studio:reload' }, ORIGIN);
     };
     if (ready && needsReload.current) reload();
-    window.addEventListener('safine:media-reload', reload);
-    return () => window.removeEventListener('safine:media-reload', reload);
+    window.addEventListener('safina:media-reload', reload);
+    return () => window.removeEventListener('safina:media-reload', reload);
   }, [ready]);
 
   // Settings can request history maintenance without opening the image workspace.
@@ -155,6 +170,13 @@ export function MediaStudio({ visible, dict, theme, palette, galleryRequest, his
   return (
     <section className="media-studio" hidden={!visible} aria-label={dict.mediaStudio}>
       <div className="media-header">
+        {!railOpen ? (
+          <CollapsedSidebarControls
+            dict={dict}
+            onToggleRail={onToggleRail}
+            onNewChat={onNewChat}
+          />
+        ) : null}
         <div className="media-selector">
           <button type="button" aria-pressed={!isGallery} onClick={() => setPanel('generate')}>
             <PencilLine size={14} />{createTitle}

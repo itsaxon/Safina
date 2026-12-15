@@ -12,8 +12,8 @@ function colors(background: string, foreground: string, accent: string): Colors 
 }
 
 export const PRESETS = {
-  safine: {
-    zh: 'Safine', en: 'Safine',
+  safina: {
+    zh: 'Safina', en: 'Safina',
     light: colors('#ffffff', '#15151a', '#245cd5'),
     dark: colors('#17171a', '#ececf1', '#90b7ff'),
   },
@@ -57,7 +57,7 @@ export type Appearance = {
   light?: Partial<Colors>;
   dark?: Partial<Colors>;
 };
-export const DEFAULT_APPEARANCE: Appearance = { preset: 'safine', font: 'inter' };
+export const DEFAULT_APPEARANCE: Appearance = { preset: 'safina', font: 'inter' };
 
 export function isHex(value: unknown): value is string {
   return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);

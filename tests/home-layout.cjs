@@ -107,14 +107,14 @@ async function verify() {
   };
 
   try {
-    await win.loadFile(resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
+    await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run('(' + installHelpers.toString() + ')()');
     await until("$('.home > .home-center .home-avatar img.is-dark')?.naturalWidth && $('.home > .home-dock .mp-trigger')?.value && $('.proj-children .thread')");
     await checkDock();
     await run("$('.home-scope').click()");
-    await until("all('.ui-select-option').some(item => item.textContent.includes('safine'))");
-    await run("all('.ui-select-option').find(item => item.textContent.includes('safine')).click()");
-    await until("$('.home-scope').textContent.includes('safine') && !$('.ui-select-pop')");
+    await until("all('.ui-select-option').some(item => item.textContent.includes('safina'))");
+    await run("all('.ui-select-option').find(item => item.textContent.includes('safina')).click()");
+    await until("$('.home-scope').textContent.includes('safina') && !$('.ui-select-pop')");
     assert.ok(await run(`(() => {
       const scope = $('.home-scope.is-project');
       if (!scope) return false;

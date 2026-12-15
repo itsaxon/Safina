@@ -6,7 +6,7 @@ import test from 'node:test';
 import { loadPiBuiltinProviders, resolvePiAiModulePath } from '../src/main/pi-provider-catalog';
 
 test('built-in provider metadata comes from the installed pi package', async t => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'safine-pi-package-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'safina-pi-package-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const packageRoot = path.join(root, 'node_modules', '@earendil-works', 'pi-ai');
   const providersDir = path.join(packageRoot, 'dist', 'providers');

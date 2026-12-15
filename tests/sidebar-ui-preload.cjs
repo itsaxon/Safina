@@ -1,6 +1,6 @@
 const { contextBridge } = require('electron');
 const homeDir = 'C:/Demo';
-localStorage.setItem('safine:workspaces', JSON.stringify([homeDir + '/safine']));
+localStorage.setItem('safina:workspaces', JSON.stringify([homeDir + '/safina']));
 const stamp = minute => Date.now() - (1000 - minute) * 60_000;
 const session = (id, cwd, name, lastActiveAt, createdAt = 1) => ({
   id, name, cwd: cwd ? homeDir + '/' + cwd : homeDir,
@@ -16,18 +16,18 @@ const chats = localStorage.getItem('fixture-chats') ? [
 const large = localStorage.getItem('fixture-large') === '1';
 const titles = ['设计规范与组件库', '冬季主题配色', '设计图导出格式', '移动端留白', '侧栏设计评审', '夜间阅读模式'];
 const history = large ? Array.from({ length: 1600 }, (_, i) => ({
-  ...session('history-' + i, i % 2 ? '' : 'safine',
+  ...session('history-' + i, i % 2 ? '' : 'safina',
     titles[i] || (i === 1598 ? '设计稿归档 [v2]' : '阅读笔记 · ' + i), 980 - i * 10, -16000),
   model: 'qwen/qwen3-coder-plus',
 })) : [];
 
-localStorage.setItem('safine:theme', 'dark');
-localStorage.setItem('safine:locale', 'zh');
-localStorage.setItem('safine:rail-width', '260');
-localStorage.setItem('safine:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
-if (!sessionStorage.getItem('safine-sidebar-fixture')) {
-  localStorage.removeItem('safine:sidebar-config-v3');
-  sessionStorage.setItem('safine-sidebar-fixture', '1');
+localStorage.setItem('safina:theme', 'dark');
+localStorage.setItem('safina:locale', 'zh');
+localStorage.setItem('safina:rail-width', '260');
+localStorage.setItem('safina:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
+if (!sessionStorage.getItem('safina-sidebar-fixture')) {
+  localStorage.removeItem('safina:sidebar-config-v3');
+  sessionStorage.setItem('safina-sidebar-fixture', '1');
 }
 contextBridge.exposeInMainWorld('pi', {
   info: async () => ({ platform: 'win32', homeDir, piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0' }),
@@ -40,9 +40,9 @@ contextBridge.exposeInMainWorld('pi', {
     models: [{ provider: 'qwen', id: 'qwen3-coder-plus', name: 'Qwen3 Coder Plus', thinkingLevels: [] }],
   }),
   listSessions: async () => new Promise(resolve => setTimeout(() => resolve([
-    session('a', 'safine', '梳理交互流程', 500),
+    session('a', 'safina', '梳理交互流程', 500),
     session('b', 'daily-chat', '阅读清单', 200),
-    session('c', 'safine', '准备发布日志', 100),
+    session('c', 'safina', '准备发布日志', 100),
     session('d', 'gallery', '整理摄影素材', 300),
     ...chats,
     ...history,

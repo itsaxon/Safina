@@ -13,7 +13,7 @@ fs.mkdirSync(out, { recursive: true });
 app.setPath('userData', path.join(out, 'task-profile'));
 app.on('window-all-closed', () => {});
 const root = fs.mkdtempSync(path.join(out, 'task-fixture-'));
-const cwd = path.join(root, 'safine');
+const cwd = path.join(root, 'safina');
 fs.mkdirSync(cwd);
 const calls = [];
 const stopped = [];
@@ -85,7 +85,7 @@ async function verify(tasks, dark) {
     await until("!$('.ui-select-pop')");
   };
   try {
-    await win.loadFile(path.resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
+    await win.loadFile(path.resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run(`
       window.$ = (sel) => document.querySelector(sel);
       window.all = (sel) => [...document.querySelectorAll(sel)];

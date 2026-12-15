@@ -1,7 +1,7 @@
 // A private home renderer with deterministic pi token usage and no filesystem access.
 const { contextBridge } = require('electron');
 const homeDir = 'C:/Demo';
-const cwd = homeDir + '/safine';
+const cwd = homeDir + '/safina';
 const provider = 'qwen';
 const id = 'qwen3-coder-plus';
 const model = provider + '/' + id;
@@ -14,10 +14,10 @@ const files = [
   return { name, dir, path: dir + '/' + name };
 });
 
-localStorage.setItem('safine:theme', process.argv.includes('--dark-test') ? 'dark' : 'light');
-localStorage.setItem('safine:locale', process.argv.includes('--en-test') ? 'en' : 'zh');
-localStorage.setItem('safine:rail-width', '320');
-localStorage.setItem('safine:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
+localStorage.setItem('safina:theme', process.argv.includes('--dark-test') ? 'dark' : 'light');
+localStorage.setItem('safina:locale', process.argv.includes('--en-test') ? 'en' : 'zh');
+localStorage.setItem('safina:rail-width', '320');
+localStorage.setItem('safina:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
 
 const two = n => String(n).padStart(2, '0');
 const dateKey = date => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;

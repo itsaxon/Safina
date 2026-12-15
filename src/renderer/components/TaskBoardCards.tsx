@@ -34,7 +34,7 @@ export function TaskCard({ task, view, text, busy, onMove, onDrag, onDialog, onC
       draggable={draggable}
       onDragStart={(event) => {
         if (!draggable) return;
-        event.dataTransfer.setData('application/x-safine-task', task.id);
+        event.dataTransfer.setData('application/x-safina-task', task.id);
         event.dataTransfer.effectAllowed = 'move';
         onDrag(task.id);
       }}

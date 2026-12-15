@@ -95,7 +95,7 @@ server.on("error", (err) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
-  console.log(`Safine site → http://127.0.0.1:${port}/`);
+  console.log(`Safina site → http://127.0.0.1:${port}/`);
   console.log(`Serving ${siteRoot}`);
 });
 

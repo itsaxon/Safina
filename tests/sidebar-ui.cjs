@@ -60,7 +60,7 @@ async function verify() {
     writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
   const load = async () => {
-    await win.loadFile(resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
+    await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run('(' + installHelpers.toString() + ')()');
     await until("order().length === 3 && $('.home textarea')");
     await until("$('.home-scope')?.textContent.includes('本机主目录') && !$('.home-scope')?.textContent.includes('C:/Demo')");
@@ -72,7 +72,7 @@ async function verify() {
       'History controls start disabled');
     assert.ok(await run("$('.side-new-chat')?.offsetHeight > 0 && $('.side-new-chat span')?.textContent === '新建对话'"),
       'The full-width new chat button sits below the toolbar');
-    const recent = ['safine', 'gallery', 'daily-chat'];
+    const recent = ['safina', 'gallery', 'daily-chat'];
     assert.deepEqual(await run('order()'), recent);
     assert.deepEqual(await run("all('.side-nav-row').map(el => el.dataset.page)"),
       ['media', 'more']);
@@ -205,7 +205,7 @@ async function verify() {
     await run("press('ArrowDown'); document.activeElement.click()");
     await until("$('.proj-row').draggable && document.activeElement === $('.proj-options')");
     await run("drag(...all('.proj-row'))");
-    const manual = ['gallery', 'safine', 'daily-chat'];
+    const manual = ['gallery', 'safina', 'daily-chat'];
     assert.deepEqual(await run('order()'), manual);
     await run("all('.thread')[1].focus(); press('ArrowDown', true)");
     await until("threads()[1] === '准备发布日志' && document.activeElement === all('.thread')[2]");
@@ -266,13 +266,13 @@ async function verify() {
     await run("press('Escape')");
     await until("!$('.side-search') && !$('.chat-list')");
     await click('.proj-add-btn');
-    await until("$('.home-scope').textContent.includes('safine') && !$('.home-scope').textContent.includes('C:/Demo')");
+    await until("$('.home-scope').textContent.includes('safina') && !$('.home-scope').textContent.includes('C:/Demo')");
     await click('.side-new-chat');
-    await until("$('.home-scope').textContent.includes('safine') && document.activeElement === $('.home textarea')");
+    await until("$('.home-scope').textContent.includes('safina') && document.activeElement === $('.home textarea')");
     await click('.chat-create');
-    await until("$('.home-scope').textContent.includes('safine') && document.activeElement === $('.home textarea')");
+    await until("$('.home-scope').textContent.includes('safina') && document.activeElement === $('.home textarea')");
     await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true, cancelable: true }))");
-    await until("$('.home-scope').textContent.includes('safine') && document.activeElement === $('.home textarea')");
+    await until("$('.home-scope').textContent.includes('safina') && document.activeElement === $('.home textarea')");
     await run("$('.home-scope').click()");
     await until("$('.ui-select-pop [role=option]')");
     await run("all('.ui-select-option')[0].click()");
@@ -285,18 +285,18 @@ async function verify() {
     await click('.chat-options');
     await click('[data-action=chat-recent]');
     assert.deepEqual(await run('chats()'), latest);
-    await click('.proj-create');
-    await until("order().includes('sketchbook')");
+    assert.ok(await run("!$('.proj-create') && !$('.proj-list .side-empty-btn')"),
+      'The default sidebar offers no add-project action');
 
     // Large histories must stay searchable past both initial page sizes.
     await run(`
       localStorage.setItem('fixture-large', '1');
-      localStorage.removeItem('safine:project-list-v1');
-      localStorage.setItem('safine:pinned-v1', JSON.stringify([{kind: 'session', id: 'history-0'}]));
+      localStorage.removeItem('safina:project-list-v1');
+      localStorage.setItem('safina:pinned-v1', JSON.stringify([{kind: 'session', id: 'history-0'}]));
     `);
     win.setContentSize(1250, 890);
     await load();
-    await until("$('.is-pinned-row .thread-origin')?.textContent === 'safine' && chats().length === 10");
+    await until("$('.is-pinned-row .thread-origin')?.textContent === 'safina' && chats().length === 10");
     assert.ok(await run("all('.thread').length < 30 && !threads().includes('设计规范与组件库')"));
     assert.equal(await run("$('.proj-children .side-show-more span').textContent"), '795');
     const threadCount = await run('threads().length');
@@ -326,7 +326,7 @@ async function verify() {
     await until("$('.side-result-count')?.textContent === '1593'");
     assert.ok(await run("all('.thread').length <= 50"));
     await click('.side-search-box button');
-    await page.insertText('DEMO\\safine ＱＷＥＮ [v2]');
+    await page.insertText('DEMO\\safina ＱＷＥＮ [v2]');
     await until("threads()[0] === '设计稿归档 [v2]' && all('.thread').length === 1");
     await run("press('Enter')");
     await until("!$('.side-search') && $('.thread.active .thread-title')?.textContent === '设计稿归档 [v2]' && $('.md')");
@@ -349,7 +349,8 @@ async function verify() {
     await click('.proj-row');
     await until("$('.proj-row.has-active')?.ariaExpanded === 'false'");
     await click('.side-rail-toggle');
-    await until("$('.app.rail-collapsed') && !$('.side-wrap').inert && !!$('.side-nav-row') && !$('.tb-search')");
+    await until("$('.app.rail-collapsed') && !$('.side-wrap') && !$('.side-nav-row')"
+      + " && $('.tb-left-chrome .tb-rail-toggle') && $('.tb-left-chrome .tb-new-chat')");
     await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }))");
     await until("!$('.app.rail-collapsed') && document.activeElement.matches('.side-search input')");
     await page.insertText('设计规范');
@@ -403,12 +404,12 @@ async function verify() {
         searchInset: Math.round(wrap.right - search.right),
       };
     })()`);
-    assert.ok(winHeader.height === 68 && winHeader.paddingLeft === '20px'
+    assert.ok(winHeader.height === 44 && winHeader.paddingLeft === '20px'
       && winHeader.toolsDisplay === 'contents' && winHeader.toggleLeft === 20
-      && winHeader.toggleGap === 8 && winHeader.forwardGap === 8
+      && winHeader.toggleGap === 1 && winHeader.forwardGap === 1
       && winHeader.searchGap > 50 && winHeader.order
       && Math.abs(winHeader.searchInset - 15) <= 1,
-      'Windows puts back/forward beside the sidebar toggle and keeps search at the right: '
+      'The sidebar toolbar keeps back/forward beside the toggle and search at the right: '
         + JSON.stringify(winHeader));
     const macHeader = await run(`(async () => {
       const app = $('.app');
@@ -493,25 +494,41 @@ async function verify() {
     assert.equal(macHeader.tightest.fourButtons, true);
     assert.ok(macHeader.tightest.leftGap >= 0 && macHeader.tightest.forwardGap >= 0,
       'The minimum rail width does not overlap the navigation buttons');
-    await click('.side-rail-toggle');
-    await until("$('.app.rail-collapsed')");
+    await click('.side-wrap .side-rail-toggle');
+    await until("$('.app.rail-collapsed') && !$('.side-wrap')");
     await wait(250);
-    const macRail = await run(`(() => {
+    const collapsed = await run(`(() => {
       const app = $('.app');
-      app.classList.add('platform-mac');
-      const wrap = $('.side-wrap').getBoundingClientRect();
-      const toggle = $('.side-rail-toggle').getBoundingClientRect();
-      const result = {
-        visible: toggle.width > 0 && toggle.height > 0,
-        offset: Math.round((toggle.left + toggle.width / 2 - (wrap.left + wrap.width / 2)) * 100) / 100,
-        contained: toggle.left >= wrap.left && toggle.right <= wrap.right,
-        toolsHidden: getComputedStyle($('.side-head-tools')).display === 'none',
+      const read = () => {
+        const titlebar = $('.titlebar');
+        return {
+          side: Boolean($('.side-wrap')),
+          railIcons: Boolean($('.side-nav-row')),
+          home: titlebar.classList.contains('is-home'),
+          controls: all('.tb-left-chrome .icon-btn').map(el => el.className),
+          paddingLeft: getComputedStyle(titlebar).paddingLeft,
+          height: Math.round(titlebar.getBoundingClientRect().height),
+        };
       };
-      app.classList.remove('platform-mac');
-      return result;
+      app.classList.add('platform-mac');
+      const mac = read();
+      app.classList.add('is-fullscreen');
+      const fullscreen = read();
+      app.classList.remove('platform-mac', 'is-fullscreen');
+      const win = read();
+      return { mac, fullscreen, win };
     })()`);
-    assert.deepEqual(macRail, { visible: true, offset: 0, contained: true, toolsHidden: true },
-      'The collapsed rail keeps the centered panel toggle and hides top-bar tools');
+    for (const state of [collapsed.mac, collapsed.fullscreen, collapsed.win]) {
+      assert.equal(state.side, false, 'The folded sidebar is removed, not a 52px rail');
+      assert.equal(state.railIcons, false, 'No sidebar icons remain at the far left');
+      assert.equal(state.home, true, 'The default no-conversation home keeps its floating titlebar');
+      assert.equal(state.controls.length, 2, 'Only the sidebar toggle and new-chat button remain');
+      assert.ok(state.controls.every(name => name.includes('tb-rail-toggle') || name.includes('tb-new-chat')));
+      assert.equal(state.height, 44);
+    }
+    assert.equal(collapsed.mac.paddingLeft, '91px', 'macOS reserves room for the window controls');
+    assert.equal(collapsed.fullscreen.paddingLeft, '20px');
+    assert.equal(collapsed.win.paddingLeft, '20px', 'Windows matches fullscreen macOS');
     assert.deepEqual(errors, []);
   } finally {
     win.destroy();

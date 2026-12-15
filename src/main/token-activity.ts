@@ -252,7 +252,7 @@ async function collect({ root }: Request): Promise<TokenActivity> {
 
 // A single short-lived worker keeps file checkpoints across panel refreshes.
 // Only local dates/counts cross back to Electron.
-const workerTag = 'safine-token-activity';
+const workerTag = 'safina-token-activity';
 if (!isMainThread && workerData === workerTag && parentPort) {
   parentPort.on('message', async ({ request, id }: { request: Request; id: number }) => {
     const result = await collect(request).catch(() => ({ days: [], partial: true }));

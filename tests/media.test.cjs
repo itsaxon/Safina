@@ -16,7 +16,7 @@ const baseUrl = 'http://127.0.0.1:1/v1';
 const params = { providerId: 'fixture', modelId: 'solid', width: 256, height: 256, prompt: '纯黑色背景' };
 
 function client(studio) {
-  const request = (route, options) => studio.request(new Request('safine-media://studio' + route, options));
+  const request = (route, options) => studio.request(new Request('safina-media://studio' + route, options));
   const json = async (route, body, status = 200) => {
     const response = await request(route, body === undefined ? {} : {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -82,10 +82,10 @@ if (workerData?.mediaRecovery) {
 } else {
   test('desktop media provider, generation and local library', { timeout: 20000 }, async (t) => {
     const tmp = os.tmpdir();
-    const root = await fs.mkdtemp(path.join(tmp, 'safine-media-'));
+    const root = await fs.mkdtemp(path.join(tmp, 'safina-media-'));
     const env = process.env;
     // Isolate the registry before it loads any provider, including built-ins.
-    process.env = { SAFINE_MEDIA_FIXTURE: key };
+    process.env = { SAFINA_MEDIA_FIXTURE: key };
     t.after(async () => {
       process.env = env;
       assert.equal(path.dirname(root), path.resolve(tmp));
@@ -107,7 +107,7 @@ if (workerData?.mediaRecovery) {
       return Response.json({ data: [{ b64_json: png.toString('base64') }] });
     });
     const provider = {
-      id: params.providerId, protocol: 'openai-images', baseUrl, envVar: 'SAFINE_MEDIA_FIXTURE',
+      id: params.providerId, protocol: 'openai-images', baseUrl, envVar: 'SAFINA_MEDIA_FIXTURE',
       models: [{ id: params.modelId, sizes: [{ ratio: '1:1', tier: 'test', width: 256, height: 256 }] }],
     };
     await fs.writeFile(path.join(root, 'providers.local.json'), JSON.stringify({ providers: [provider] }));
@@ -141,11 +141,11 @@ if (workerData?.mediaRecovery) {
       assert.equal(config.providers.find(item => item.id === provider.id).keyPresent, true);
       assert.equal((await json('/api/generate', { ...params, width: 300 }, 400)).error.code, 'BAD_REQUEST');
       assert.equal((await json('/api/generate', { ...params, images: ['invalid'] }, 400)).error.code, 'BAD_REQUEST');
-      delete process.env.SAFINE_MEDIA_FIXTURE;
+      delete process.env.SAFINA_MEDIA_FIXTURE;
       try {
         assert.equal((await json('/api/generate', params, 400)).error.code, 'KEY_MISSING');
       } finally {
-        process.env.SAFINE_MEDIA_FIXTURE = key;
+        process.env.SAFINA_MEDIA_FIXTURE = key;
       }
       assert.equal(calls.length, 0);
     });

@@ -1,4 +1,4 @@
-// Safine's local collection. Imported content is text and validated image paths only.
+// Safina's local collection. Imported content is text and validated image paths only.
 (() => {
   'use strict';
   const $ = (selector) => document.querySelector(selector);
@@ -106,7 +106,7 @@
   function save(key, value) {
     try { localStorage.setItem(key, value); } catch { toast(t('storageError')); }
   }
-  const favoritesKey = 'safine:gallery:favorites:v1';
+  const favoritesKey = 'safina:gallery:favorites:v1';
   let favorites = new Set();
   try {
     const ids = JSON.parse(get(favoritesKey));
@@ -795,7 +795,7 @@
       if (!current || activeShot() !== shot) return;
       if (action === 'download') {
         const link = create('a');
-        link.download = 'Safine-' + work.id + (reference ? '-ref' : '-' + (shotIndex + 1)) + '.' + shot.file.split('.').pop();
+        link.download = 'Safina-' + work.id + (reference ? '-ref' : '-' + (shotIndex + 1)) + '.' + shot.file.split('.').pop();
         link.href = URL.createObjectURL(blob);
         viewer.append(link);
         link.click();

@@ -244,6 +244,7 @@
 /* Keep the input and caret interactive underneath the hint. Only the explicit
    controls accept or dismiss it, so a click to start typing never fills a draft. */
 :root .composer .comp-input-wrap:has(.inline-suggestion) textarea { caret-color: transparent; }
+:root .composer.has-suggestion .comp-input-wrap textarea { caret-color: transparent; }
 
 .inline-suggestion {
   position: absolute;

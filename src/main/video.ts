@@ -64,7 +64,7 @@ export function registerVideo() {
   let loaded: Promise<void> | undefined;
   const loadKeys = () => loaded ??= vault.load();
   const active = new Map<string, Active>();
-  protocol.handle('safine-video', req => storage.response(req));
+  protocol.handle('safina-video', req => storage.response(req));
 
   function handle<K extends Exclude<keyof VideoApi, 'onProgress'>>(key: K,
     handler: (win: BrowserWindow, ...args: Parameters<VideoApi[K]>) => ReturnType<VideoApi[K]>) {
@@ -93,7 +93,7 @@ export function registerVideo() {
       ? name.replace(/[^\p{L}\p{N}_ -]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 80)
       : '';
     const picked = await dialog.showSaveDialog(win, {
-      defaultPath: (stem || 'Safine') + '.mp4',
+      defaultPath: (stem || 'Safina') + '.mp4',
       filters: [{ name: 'MP4', extensions: ['mp4'] }],
     });
     if (picked.canceled || !picked.filePath) return null;

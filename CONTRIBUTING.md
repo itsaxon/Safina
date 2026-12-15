@@ -1,11 +1,11 @@
-# Contributing to Safine
+# Contributing to Safina
 
-Thanks for helping improve Safine. Bug reports with reproduction steps and focused pull
+Thanks for helping improve Safina. Bug reports with reproduction steps and focused pull
 requests are welcome.
 
 ## Scope
 
-Safine is a local-first **pi workbench and creation studio** for macOS and Windows:
+Safina is a local-first **pi workbench and creation studio** for macOS and Windows:
 
 - Workbench: project chats and pi sessions, workspace previews/diffs, model and thinking
   controls, task board and schedules, pi packages.
@@ -83,7 +83,7 @@ changing `src/main` or `src/preload`.
 ## Releasing (maintainers)
 
 1. Update `package.json` and `package-lock.json` together, plus the heading of
-   `docs/SAFINE-ZH.md` and any screenshots or docs that mention the version.
+   `docs/SAFINA-ZH.md` and any screenshots or docs that mention the version.
 2. Run `npm run verify:release-version` and the full checks.
 3. Commit, push `main`, then push a tag `v<version>`. The Release workflow verifies the
    tag, builds Windows installers and arm64/x64 unsigned macOS DMGs, checks the expected

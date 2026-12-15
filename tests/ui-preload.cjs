@@ -19,7 +19,7 @@ const sessions = [
   chat('chat', '检查项目构建结果'),
   chat('slow', '整理更新说明'),
   chat('retry', '交互设计规范'),
-  chat('project', '桌面端性能优化', 'C:/Demo/safine'),
+  chat('project', '桌面端性能优化', 'C:/Demo/safina'),
 ];
 const items = [
   { kind: 'message', seq: 1, role: 'user', text: '帮我检查构建结果，告诉我还有哪些问题。', entryId: 'q1',
@@ -39,11 +39,11 @@ const items = [
 let listener, creates = 0, prompts = 0, retries = 0, slowReads = 0;
 const actions = [];
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-if (!settingsFixture || !localStorage.getItem('safine:theme')) {
-  localStorage.setItem('safine:theme', process.argv.includes('--dark-test') ? 'dark' : 'light');
+if (!settingsFixture || !localStorage.getItem('safina:theme')) {
+  localStorage.setItem('safina:theme', process.argv.includes('--dark-test') ? 'dark' : 'light');
 }
-if (!settingsFixture || !localStorage.getItem('safine:prefs-v2')) {
-  localStorage.setItem('safine:prefs-v2', JSON.stringify({ runningSubmit: 'follow-up' }));
+if (!settingsFixture || !localStorage.getItem('safina:prefs-v2')) {
+  localStorage.setItem('safina:prefs-v2', JSON.stringify({ runningSubmit: 'follow-up' }));
 }
 contextBridge.exposeInMainWorld('pi', {
   mediaSettings: patch => ipcRenderer.invoke('pi:media:settings', patch),

@@ -567,7 +567,7 @@ const Composer = memo(
 
     const composerInner = (
       <div
-        className={`composer${isHomeCard ? ' composer-home-card' : ''}${props.disabled ? ' is-disabled' : ''}${dragging ? ' is-dragging' : ''}`}
+        className={`composer${isHomeCard ? ' composer-home-card' : ''}${props.disabled ? ' is-disabled' : ''}${dragging ? ' is-dragging' : ''}${activeSuggestion ? ' has-suggestion' : ''}`}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}

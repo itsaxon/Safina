@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Brand the local Electron dev bundle on macOS so the Dock tooltip, app
-// switcher and Finder show Safine instead of Electron. `npm ci` restores the
+// switcher and Finder show Safina instead of Electron. `npm ci` restores the
 // stock electron package, and the dev/start scripts rerun this automatically.
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -113,9 +113,9 @@ function iconIsCurrent(source, target) {
 }
 
 function createIcns(source, target) {
-  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'safine-dev-icon-'));
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'safina-dev-icon-'));
   try {
-    const iconset = path.join(workDir, 'Safine.iconset');
+    const iconset = path.join(workDir, 'Safina.iconset');
     fs.mkdirSync(iconset);
     for (const size of [16, 32, 128, 256, 512]) {
       for (const [suffix, pixels] of [['', size], ['@2x', size * 2]]) {
@@ -174,7 +174,7 @@ function main() {
     warn(`Could not update bundle names: ${error.message}`);
   }
 
-  const sourceIcon = path.join(PROJECT_ROOT, 'build', 'icon.png');
+  const sourceIcon = path.join(PROJECT_ROOT, 'build', 'icon-mac.png');
   const targetIcon = path.join(bundle.appDir, 'Contents', 'Resources', 'icon.icns');
   if (fs.existsSync(sourceIcon)) {
     try {

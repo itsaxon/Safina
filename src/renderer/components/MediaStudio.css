@@ -10,6 +10,8 @@
   -webkit-app-region: drag;
   user-select: none;
 }
+.app.rail-collapsed .media-header { padding-left: 20px; }
+.app.rail-collapsed.platform-mac:not(.is-fullscreen) .media-header { padding-left: 91px; }
 .media-header button,
 .media-selector { -webkit-app-region: no-drag; }
 .media-selector {

@@ -8,7 +8,7 @@ const { openStudio } = require('../resources/real-media/desktop.cjs');
 
 // Storage-only regression. Never submit generation requests, even to a mock.
 test('local gallery recovers archived originals once and retains manual entries', async t => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'safine-gallery-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'safina-gallery-'));
   t.after(async () => {
     assert.equal(path.dirname(root), path.resolve(os.tmpdir()));
     await fs.rm(root, { recursive: true, force: true });
@@ -37,7 +37,7 @@ test('local gallery recovers archived originals once and retains manual entries'
 
   const studio = await openStudio(root);
   const read = async (route, body) => {
-    const response = await studio.request(new Request('safine-media://studio/' + route,
+    const response = await studio.request(new Request('safina-media://studio/' + route,
       body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}));
     assert.equal(response.status, 200, route);
     return response;
@@ -121,7 +121,7 @@ test('local gallery recovers archived originals once and retains manual entries'
   // tombstones keep the archive from bringing them back on the next launch.
   const exists = file => fs.access(file).then(() => true, () => false);
   const postJson = async (route, body) => {
-    const response = await studio.request(new Request('safine-media://studio/' + route, {
+    const response = await studio.request(new Request('safina-media://studio/' + route, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     }));
     return { status: response.status, body: await response.json() };
@@ -148,10 +148,10 @@ test('local gallery recovers archived originals once and retains manual entries'
   // A fresh process must not backfill deleted works from generated/.
   const desktop = path.join(__dirname, '../resources/real-media/desktop.cjs');
   const script = `
-    const { openStudio } = require(process.env.SAFINE_TEST_DESKTOP);
+    const { openStudio } = require(process.env.SAFINA_TEST_DESKTOP);
     (async () => {
-      const studio = await openStudio(process.env.SAFINE_TEST_ROOT);
-      const response = await studio.request(new Request('safine-media://studio/works.js'));
+      const studio = await openStudio(process.env.SAFINA_TEST_ROOT);
+      const response = await studio.request(new Request('safina-media://studio/works.js'));
       const text = await response.text();
       const prefix = 'window.GALLERY_WORKS = JSON.parse(';
       const works = JSON.parse(JSON.parse(text.slice(prefix.length, -2)));
@@ -160,7 +160,7 @@ test('local gallery recovers archived originals once and retains manual entries'
   `;
   const child = execFileSync(process.execPath, ['-e', script], {
     encoding: 'utf8',
-    env: { ...process.env, SAFINE_TEST_DESKTOP: desktop, SAFINE_TEST_ROOT: root },
+    env: { ...process.env, SAFINA_TEST_DESKTOP: desktop, SAFINA_TEST_ROOT: root },
   });
   assert.equal(child, '3');
 

@@ -165,7 +165,7 @@ export function ensureUserPath(): void {
   userPathLoaded = true;
   if (process.platform === 'win32') return;
 
-  const marker = '__SAFINE_PATH__';
+  const marker = '__SAFINA_PATH__';
   const shell = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/sh');
   let output: string;
   try {
@@ -637,7 +637,7 @@ export class PiRpc {
       throw new Error(`pi RPC process is not running${this.stderrDetail()}`);
     }
 
-    const id = `safine_${++this.requestCounter}`;
+    const id = `safina_${++this.requestCounter}`;
     const payload = { ...command, id };
     const response = new Promise<unknown>((resolve, reject) => {
       const timer = setTimeout(() => {

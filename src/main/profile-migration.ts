@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Product names used before the Safine rename. Their Electron profile folders
+ * Product names used before the Safina rename. Their Electron profile folders
  * live next to the current one inside appData and may contain tasks, image/video
  * projects and encrypted keys.
  */
-const LEGACY_PROFILE_NAMES = ['Safina'] as const;
+const LEGACY_PROFILE_NAMES = ['Safine'] as const;
 
-/** Entries owned by Safine. Chromium runtime files are intentionally excluded. */
+/** Entries owned by Safina. Chromium runtime files are intentionally excluded. */
 const PROFILE_DATA_ENTRIES = ['tasks.json', 'image-studio', 'video-studio', 'text-models'] as const;
 
 type MigrationOptions = {
@@ -22,10 +22,10 @@ function hasAppData(dir: string): boolean {
 }
 
 /**
- * Copy or move known Safine data entries from a legacy profile into the current
+ * Copy or move known Safina data entries from a legacy profile into the current
  * Electron profile without overwriting anything. Electron can create runtime
  * folders (Crashpad, caches) before the main script runs, so the current
- * profile is considered initialized only when it already holds Safine data.
+ * profile is considered initialized only when it already holds Safina data.
  * Legacy profiles are left intact apart from entries moved with renameSync.
  */
 export function migrateLegacyProfile(options: MigrationOptions): string | undefined {

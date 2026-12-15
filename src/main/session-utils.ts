@@ -225,7 +225,7 @@ export function mapModelInfo(value: unknown): PiModelInfo | undefined {
 export async function startupState(rpc: PiRpc, requested?: string): Promise<RawState> {
   const raw = await rpc.send({ type: 'get_state' }, 20_000);
   const state = parseState(raw);
-  if (state.isStreaming || !isRecord(raw) || !isRecord(raw.model) || !raw.model.safineThinkingPatched) {
+  if (state.isStreaming || !isRecord(raw) || !isRecord(raw.model) || !raw.model.safinaThinkingPatched) {
     return state;
   }
   // pi resolves --thinking and resumed settings before extension session_start.

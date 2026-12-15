@@ -3,7 +3,7 @@
 ## Supported versions
 
 Security fixes are made on `main` and included in the next tagged release. Use the latest
-[GitHub Release](https://github.com/itsaxon/Safine/releases/latest).
+[GitHub Release](https://github.com/itsaxon/Safina/releases/latest).
 
 ## Reporting a vulnerability
 
@@ -14,10 +14,10 @@ response as soon as the maintainer can triage it.
 
 ## Threat model
 
-Safine is a local desktop app that runs the user's pi CLI with the user's permissions. A
+Safina is a local desktop app that runs the user's pi CLI with the user's permissions. A
 chat, task or extension can read and change files and run commands in the chosen folders —
 that is the product's purpose, not a vulnerability by itself. Reports are in scope when
-Safine crosses a boundary the user did not authorize, for example:
+Safina crosses a boundary the user did not authorize, for example:
 
 - renderer-to-main IPC reachable from a non-main frame or remote content;
 - script execution or network access that escapes the sandboxed media/document frames or
@@ -40,8 +40,8 @@ unsigned binaries after download.
   preload bridge.
 - Renderer CSP injected at build time (remote scripts, frames and connections are blocked;
   inline scripts remain allowed only for sandboxed generated HTML previews).
-- Image/video frames use private protocols (`safine-media://studio`,
-  `safine-video://library/`) with no listening socket; frame sandboxing and no Node access.
+- Image/video frames use private protocols (`safina-media://studio`,
+  `safina-video://library/`) with no listening socket; frame sandboxing and no Node access.
 - Provider keys: Electron `safeStorage` async API, or environment variables; status
   responses expose only stored/unavailable/none. Linux's `basic_text` backend is rejected.
 - File previews resolve real paths (including junctions/symlinks) against the workspace

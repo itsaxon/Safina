@@ -310,11 +310,11 @@ function MediaProviderDialog({
   const title = zh ? '编辑模型提供商' : 'Edit model provider';
   const desc = kind === 'image'
     ? (zh
-      ? '填入 API 密钥即可在图像创作中使用此服务的模型。密钥只保存在本机加密存储中，并仅提供给 Safine 的图像服务进程。'
-      : 'Add an API key to use this service’s models in Image Studio. The key stays in encrypted local storage and is only provided to Safine’s image service.')
+      ? '填入 API 密钥即可在图像创作中使用此服务的模型。密钥只保存在本机加密存储中，并仅提供给 Safina 的图像服务进程。'
+      : 'Add an API key to use this service’s models in Image Studio. The key stays in encrypted local storage and is only provided to Safina’s image service.')
     : (zh
-      ? '填入 API 密钥即可在视频创作中使用此服务的模型。密钥只保存在本机加密存储中，并仅注入 Safine 的视频生成进程。'
-      : 'Add an API key to use this service’s models in Video Studio. The key stays in encrypted local storage and is only injected into Safine’s video generation process.');
+      ? '填入 API 密钥即可在视频创作中使用此服务的模型。密钥只保存在本机加密存储中，并仅注入 Safina 的视频生成进程。'
+      : 'Add an API key to use this service’s models in Video Studio. The key stays in encrypted local storage and is only injected into Safina’s video generation process.');
   const modelCount = provider.models.length;
 
   return (

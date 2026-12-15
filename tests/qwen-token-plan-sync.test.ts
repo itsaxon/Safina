@@ -30,7 +30,7 @@ test('formatTokenPlanModelName formats new model IDs consistently', () => {
 });
 
 test('syncQwenTokenPlanModels diffs remote models against pi and generates a safe merge extension', async () => {
-  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'safine-token-plan-'));
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'safina-token-plan-'));
   try {
     const mockFetch: typeof fetch = async (input) => {
       assert.equal(String(input), 'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1/models');
@@ -123,7 +123,7 @@ test('syncQwenTokenPlanModels diffs remote models against pi and generates a saf
     );
     assert.equal(registeredModels[2].name, 'DeepSeek V4.1 Flash 1214');
     assert.equal(registeredModels[2].contextWindow, 1000000);
-    assert.ok(tokenPlanExtensionSource([]).includes('safineTokenPlanModels'));
+    assert.ok(tokenPlanExtensionSource([]).includes('safinaTokenPlanModels'));
   } finally {
     await fsp.rm(dir, { recursive: true, force: true });
   }

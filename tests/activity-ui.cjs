@@ -130,7 +130,7 @@ async function verify({ dark, width, height, suffix, screen }) {
   };
 
   try {
-    await win.loadFile(resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
+    await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
     page.debugger.attach('1.3');
     await page.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
     await run('(' + helpers.toString() + ')()');
@@ -298,6 +298,11 @@ async function verify({ dark, width, height, suffix, screen }) {
     if (screen === 'light') {
       win.setContentSize(880, 580);
       await until('Math.abs(innerWidth - 880) <= 3 && Math.abs(innerHeight - 580) <= 3');
+      await until(`(() => {
+        const activity = $('.token-activity').getBoundingClientRect();
+        const chart = $('.token-heat').getBoundingClientRect();
+        return chart.left >= activity.left - 1 && chart.right <= activity.right + 1;
+      })()`);
       await checkLayout();
       await snap('activity-narrow');
       key('End');

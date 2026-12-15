@@ -16,14 +16,18 @@ import {
 import type { SessionMeta } from '@shared/types';
 import type { Dict } from '../i18n';
 import { basename } from '../utils';
+import CollapsedSidebarControls from './CollapsedSidebarControls';
 
 type TitlebarProps = {
   session: SessionMeta | null;
+  railOpen: boolean;
   rightSidebarOpen?: boolean;
   pinned?: boolean;
   dict: Dict;
   onReturnChat?(): void;
   pageTitle?: string;
+  onToggleRail(): void;
+  onNewChat(): void;
   onToggleRightSidebar?(): void;
   onRenameSession(id: string, name: string): void;
   onTogglePin?(): void;
@@ -37,11 +41,14 @@ type TitlebarProps = {
 
 const Titlebar = memo(function Titlebar({
   session,
+  railOpen,
   rightSidebarOpen,
   pinned,
   dict,
   onReturnChat,
   pageTitle,
+  onToggleRail,
+  onNewChat,
   onToggleRightSidebar,
   onRenameSession,
   onTogglePin,
@@ -125,6 +132,13 @@ const Titlebar = memo(function Titlebar({
 
   return (
     <header className={`titlebar${session || onReturnChat || pageTitle ? '' : ' is-home'}`}>
+      {!railOpen ? (
+        <CollapsedSidebarControls
+          dict={dict}
+          onToggleRail={onToggleRail}
+          onNewChat={onNewChat}
+        />
+      ) : null}
       {session ? (
         <>
           <div className="tb-crumb">

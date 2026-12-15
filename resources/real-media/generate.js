@@ -1213,7 +1213,7 @@
         return;
       }
       try {
-        // Embedded in Safine: let the trusted host perform the clipboard write.
+        // Embedded in Safina: let the trusted host perform the clipboard write.
         // Sandboxed/offscreen frames otherwise spend up to 1.5s waiting for a
         // rejected navigator.clipboard call before reaching the same fallback.
         if (window.parent !== window) throw Error('delegated');

@@ -28,7 +28,7 @@ import type {
 } from '@shared/types';
 import { getPi } from '../api';
 import type { Dict, Locale } from '../i18n';
-import SafineLogo from './SafineLogo';
+import SafinaLogo from './SafinaLogo';
 import { ImageStudioIcon } from './ImageStudioIcon';
 import { thinkingDescription, thinkingLabel } from '../i18n';
 import { modKey } from '../utils';
@@ -543,7 +543,7 @@ export default function SettingsModal({
           </div>
 
           <div className="st-nav-foot">
-            <SafineLogo mark className="st-foot-logo" decorative />
+            <SafinaLogo mark className="st-foot-logo" decorative />
             <div className="st-foot-meta">
               <div className="st-foot-name">{dict.appName}</div>
               <div className="st-foot-sub mono">

@@ -3,7 +3,7 @@ const { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeIma
 const { resolve, join } = require('node:path');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const { registerMediaScheme, registerMedia } = require(resolve(process.env.SAFINE_TEST_MAIN || 'dist/main', 'media.js'));
+const { registerMediaScheme, registerMedia } = require(resolve(process.env.SAFINA_TEST_MAIN || 'dist/main', 'media.js'));
 const out = resolve('.test-build/ui');
 fs.mkdirSync(out, { recursive: true });
 const profile = fs.mkdtempSync(join(out, 'studio-'));
@@ -51,7 +51,7 @@ async function verify() {
   const requests = [];
   globalThis.fetch = async (url, init) => {
     assert.match(String(url), /^https:\/\/ark\.cn-beijing\.volces\.com\/api\/v3\/images\/generations$/);
-    assert.equal(init.headers.Authorization, 'Bearer safine-synthetic-key');
+    assert.equal(init.headers.Authorization, 'Bearer safina-synthetic-key');
     const { prompt, size } = JSON.parse(init.body);
     const { signal } = init;
     const png = await new Promise((finish, reject) => {
@@ -64,7 +64,7 @@ async function verify() {
   const project = join(profile, 'demo');
   fs.mkdirSync(project);
   fs.writeFileSync(join(project, 'demo.png'), lighthouse);
-  const works = [{ id: '10', image: 'demo.png', title: 'Safine', prompt: '一座海边灯塔', tags: ['Landscape'] },
+  const works = [{ id: '10', image: 'demo.png', title: 'Safina', prompt: '一座海边灯塔', tags: ['Landscape'] },
     { id: '11', image: '../outside.png' }];
   fs.writeFileSync(join(project, 'works.js'), 'window.GALLERY_WORKS = ' + JSON.stringify(works) + ';');
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [project] });
@@ -97,7 +97,7 @@ async function verify() {
     await sleep(120);
     fs.writeFileSync(join(out, name + '.png'), (await page.capturePage()).toPNG());
   };
-  await win.loadFile(resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html'));
+  await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
   await run("window.$ = s => document.querySelector(s); window.setInput = (selector, value) => { const input = $(selector); input.focus(); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); }; void 0");
   await until("!!$('.side-nav-row[data-page=media]')");
   const openImages = async () => {
@@ -112,7 +112,7 @@ async function verify() {
   };
   // History maintenance must work even before opening the creation workspace.
   await openImages();
-  await run("window.results = []; window.addEventListener('safine:media-history-result', e => window.results.push(e.detail)); $('[name=restoreHistory]').click()");
+  await run("window.results = []; window.addEventListener('safina:media-history-result', e => window.results.push(e.detail)); $('[name=restoreHistory]').click()");
   await until("window.results.length === 1");
   assert.equal(await run("window.results[0].ok && !!$('.media-studio[hidden]')"), true);
   await closeSettings();
@@ -121,6 +121,20 @@ async function verify() {
   assert.equal(await run("!!$('.tb-return')"), false);
   assert.equal(await run("!!$('.titlebar')"), false);
   assert.ok(await run("$('.media-selector button[aria-pressed=true]').textContent.includes('创作台')"));
+  await run("$('.side-rail-toggle').click()");
+  await until("$('.app.rail-collapsed') && !$('.side-wrap') && $('.media-header .tb-left-chrome .tb-new-chat')");
+  assert.equal(await run("document.querySelectorAll('.media-header .tb-left-chrome .icon-btn').length"), 2);
+  assert.equal(await run("getComputedStyle($('.media-header')).paddingLeft"), '20px');
+  const macMediaInset = await run(`(() => {
+    const app = $('.app');
+    app.classList.add('platform-mac');
+    const left = getComputedStyle($('.media-header')).paddingLeft;
+    app.classList.remove('platform-mac');
+    return left;
+  })()`);
+  assert.equal(macMediaInset, '91px');
+  await run("$('.media-header .tb-left-chrome .side-rail-toggle').click()");
+  await until("!$('.app.rail-collapsed') && $('.side-wrap') && !$('.media-header .tb-left-chrome')");
   await until("!!window.RealMediaGenerate?.mounted", '#generate');
   assert.equal(await sub('#generate', 'typeof window.pi'), 'undefined');
   assert.equal(await sub('#generate', 'typeof window.require'), 'undefined');
@@ -300,14 +314,14 @@ async function verify() {
   await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('火山方舟')");
   assert.equal(await run("$('.mp-model-note--list .mp-model-item')?.textContent.includes('Seedream')"), true);
   await snap('image-settings-dialog');
-  await run("setInput('#studio-key-input', 'safine-synthetic-key'); $('.image-key-editor button[type=submit]').click()");
+  await run("setInput('#studio-key-input', 'safina-synthetic-key'); $('.image-key-editor button[type=submit]').click()");
   await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=ark] .mp-badge--enabled')");
   await snap('image-settings');
   await closeSettings();
   assert.ok(await create("document.querySelector('#gen-prompt').value.includes('灯塔')"));
   await until("fetch('/api/providers').then(r => r.json()).then(d => d.providers.some(p => p.id === 'ark' && p.keyPresent))", '#generate');
   const enc = fs.readFileSync(join(profile, 'library', 'ark.enc'));
-  assert.equal(enc.includes('safine-synthetic-key'), false);
+  assert.equal(enc.includes('safina-synthetic-key'), false);
   assert.equal(await sub('#generate', "fetch('/ark.enc').then(r => r.status)"), 404);
   const submit = async (prompt, expectedRequests, jobs = 1) => {
     await setPrompt(prompt);
@@ -516,7 +530,7 @@ async function verify() {
   await until("document.activeElement.matches('#order [role=option][aria-selected=true]')", '#prompt');
   await key('#prompt', 'Home');
   await key('#prompt', 'Enter');
-  await sub('#prompt', "[...document.querySelectorAll('#grid .card')].find(card => card.textContent.includes('Safine')).querySelector('.card__open').click()");
+  await sub('#prompt', "[...document.querySelectorAll('#grid .card')].find(card => card.textContent.includes('Safina')).querySelector('.card__open').click()");
   await until("document.querySelector('#viewer').getAttribute('aria-hidden') === 'false' && document.querySelector('#v-img').naturalWidth > 0", '#');
   await snap('gallery-viewer');
   await sub('#', "document.querySelector('#v-favorite').click(); document.querySelector('#v-zoom-in').click()");

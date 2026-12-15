@@ -21,10 +21,10 @@ if (tagArg) {
   if (tag !== `v${version}`) errors.push(`tag ${tag} does not match package.json version v${version}`);
 }
 
-if (fs.existsSync('docs/SAFINE-ZH.md')) {
-  const firstLine = fs.readFileSync('docs/SAFINE-ZH.md', 'utf8').split(/\r?\n/, 1)[0];
+if (fs.existsSync('docs/SAFINA-ZH.md')) {
+  const firstLine = fs.readFileSync('docs/SAFINA-ZH.md', 'utf8').split(/\r?\n/, 1)[0];
   if (!firstLine.includes(version)) {
-    errors.push(`docs/SAFINE-ZH.md heading must include the current version ${version}`);
+    errors.push(`docs/SAFINA-ZH.md heading must include the current version ${version}`);
   }
 }
 

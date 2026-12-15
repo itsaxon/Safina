@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Safine — Minimalist Home, Customizable Sidebar, Pill Composer & Viewer
+   Safina — Minimalist Home, Customizable Sidebar, Pill Composer & Viewer
    ========================================================================== */
 
 :root,
@@ -24,8 +24,8 @@
 
 /* ------------------------------------------- Minimalist Sidebar Redesign */
 
-/* Theme-adaptive in-app Safine logo: light and dark artwork are swapped with the theme. */
-.safine-logo-wrap {
+/* Theme-adaptive in-app Safina logo: light and dark artwork are swapped with the theme. */
+.safina-logo-wrap {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -33,7 +33,7 @@
   user-select: none;
 }
 
-.safine-logo-img {
+.safina-logo-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -42,69 +42,44 @@
   -webkit-user-drag: none;
 }
 
-.safine-logo-img.is-dark {
+.safina-logo-img.is-dark {
   display: none;
 }
 
-[data-theme='dark'] .safine-logo-img.is-light {
+[data-theme='dark'] .safina-logo-img.is-light {
   display: none;
 }
 
-[data-theme='dark'] .safine-logo-img.is-dark {
+[data-theme='dark'] .safina-logo-img.is-dark {
   display: block;
 }
 
-/* Pure sidebar toolbar: panel toggle on the left, back, forward and search on the right. */
+/* Sidebar toolbar: shared geometry across platforms. Only the macOS
+   window-control inset differs; the controls themselves stay identical. */
 .side-top-bar {
   position: relative;
   display: flex;
   flex: none;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  height: 68px;
-  padding: 8px 14px 0 20px;
+  gap: 1px;
+  height: var(--header-h);
+  padding: 2px 14px 0 20px;
   -webkit-app-region: drag;
   user-select: none;
-}
-
-/* On macOS the toolbar shares the window-controls row, inset like the
-   reference chrome. Back/forward sit tight beside the sidebar toggle; search
-   stays at the far right. */
-.app.platform-mac:not(.rail-collapsed) .side-top-bar {
-  height: var(--header-h);
-  gap: 1px;
-  padding: 2px 14px 0 20px;
 }
 
 .app.platform-mac:not(.is-fullscreen):not(.rail-collapsed) .side-top-bar {
   padding-left: 91px;
 }
 
-.app.platform-mac:not(.rail-collapsed) .side-rail-toggle {
-  width: 30px;
-  height: 30px;
-}
-
-.app.platform-mac:not(.rail-collapsed) .side-head-tools {
-  display: contents;
-}
-
-.app.platform-mac:not(.rail-collapsed) .side-back-btn { order: 1; }
-.app.platform-mac:not(.rail-collapsed) .side-forward-btn { order: 2; }
-.app.platform-mac:not(.rail-collapsed) .rail-customize-btn { order: 3; margin-left: auto; }
-.app.platform-mac:not(.rail-collapsed) .side-search-btn { order: 4; margin-left: auto; }
-.app.platform-mac:not(.rail-collapsed) .side-head-tools:has(.rail-customize-btn) .side-search-btn {
-  margin-left: 0;
-}
-
-/* Windows keeps back/forward beside the rail toggle; search stays at the right. */
-.app:not(.platform-mac):not(.rail-collapsed) .side-head-tools { display: contents; }
-.app:not(.platform-mac):not(.rail-collapsed) .side-back-btn { order: 1; }
-.app:not(.platform-mac):not(.rail-collapsed) .side-forward-btn { order: 2; }
-.app:not(.platform-mac):not(.rail-collapsed) .rail-customize-btn { order: 3; margin-left: auto; }
-.app:not(.platform-mac):not(.rail-collapsed) .side-search-btn { order: 4; margin-left: auto; }
-.app:not(.platform-mac):not(.rail-collapsed) .side-head-tools:has(.rail-customize-btn) .side-search-btn {
+/* Back/forward sit beside the rail toggle; search stays at the far right. */
+.app:not(.rail-collapsed) .side-head-tools { display: contents; }
+.app:not(.rail-collapsed) .side-back-btn { order: 1; }
+.app:not(.rail-collapsed) .side-forward-btn { order: 2; }
+.app:not(.rail-collapsed) .rail-customize-btn { order: 3; margin-left: auto; }
+.app:not(.rail-collapsed) .side-search-btn { order: 4; margin-left: auto; }
+.app:not(.rail-collapsed) .side-head-tools:has(.rail-customize-btn) .side-search-btn {
   margin-left: 0;
 }
 
@@ -126,8 +101,7 @@
   -webkit-app-region: no-drag;
 }
 
-.side-rail-toggle,
-.side-head-tools .icon-btn.sm {
+.side-top-bar .icon-btn.sm {
   width: 30px;
   height: 30px;
 }
@@ -303,7 +277,7 @@
   gap: 9px;
   width: calc(100% - 16px);
   height: 34px;
-  margin: 8px 8px 0;
+  margin: 9px 8px 0;
   padding: 0 8px;
   border: 1px solid var(--border-med);
   border-radius: 10px;
@@ -319,8 +293,6 @@
   background: var(--bg-hover);
   border-color: var(--border-strong);
 }
-
-.app.platform-mac .side-new-chat { margin-top: 9px; }
 
 .side-new-chat svg {
   flex: none;

@@ -14,7 +14,7 @@ import { runPiCli } from './pi-rpc';
 
 const CATALOG_BASE_URL = 'https://pi.dev/packages';
 const CATALOG_CACHE_TTL_MS = 5 * 60_000;
-const USER_AGENT = `Safine/${app.getVersion()}`;
+const USER_AGENT = `Safina/${app.getVersion()}`;
 
 type CacheEntry = {
   at: number;

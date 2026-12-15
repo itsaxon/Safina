@@ -1,15 +1,15 @@
 {
-  "name": "safine",
-  "version": "0.4.9",
+  "name": "safina",
+  "version": "0.4.10",
   "private": true,
-  "description": "Safine — desktop workbench and local creation studio for the pi coding agent",
+  "description": "Safina — desktop workbench and local creation studio for the pi coding agent",
   "author": "itsaxon",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/itsaxon/Safine.git"
+    "url": "https://github.com/itsaxon/Safina.git"
   },
-  "homepage": "https://itsaxon.github.io/Safine/",
+  "homepage": "https://itsaxon.github.io/Safina/",
   "engines": {
     "node": ">=22.12.0"
   },
@@ -17,7 +17,7 @@
   "type": "commonjs",
   "scripts": {
     "dev": "concurrently -k \"vite\" \"npm:dev:electron\"",
-    "dev:electron": "node scripts/brand-dev-electron.cjs && npm run build:main && npm run build:preload && wait-on tcp:5273 && cross-env SAFINE_DEV=1 electron .",
+    "dev:electron": "node scripts/brand-dev-electron.cjs && npm run build:main && npm run build:preload && wait-on tcp:5273 && cross-env SAFINA_DEV=1 electron .",
     "test": "tsc -p tsconfig.tests.json && node --test \".test-build/tests/*.test.js\" tests/media.test.cjs tests/gallery-archive.test.cjs",
     "test:ui": "npm run build && electron tests/preload-smoke.cjs && electron tests/ui.cjs && electron tests/home-layout.cjs && electron tests/activity-ui.cjs && electron tests/sidebar-ui.cjs && electron tests/thinking-ui.cjs && electron tests/preferences-ui.cjs && electron tests/models-ui.cjs && electron tests/workbench.cjs && electron tests/tasks-ui.cjs && electron tests/media-ui.cjs && electron tests/video-ui.cjs",
     "build": "npm run build:renderer && npm run build:main && npm run build:preload",
@@ -61,8 +61,8 @@
     "shiki": "^4.6.1"
   },
   "build": {
-    "appId": "dev.itsaxon.safine",
-    "productName": "Safine",
+    "appId": "dev.itsaxon.safina",
+    "productName": "Safina",
     "afterPack": "build/after-pack.cjs",
     "directories": {
       "output": "release",
@@ -113,22 +113,22 @@
           "target": "dmg"
         }
       ],
-      "icon": "build/icon.png",
+      "icon": "build/icon-mac.png",
       "identity": null
     },
     "dmg": {
-      "artifactName": "Safine-${version}-${arch}.${ext}"
+      "artifactName": "Safina-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
-      "artifactName": "Safine-Setup-${version}.${ext}",
+      "artifactName": "Safina-Setup-${version}.${ext}",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "Safine-Portable-${version}.${ext}"
+      "artifactName": "Safina-Portable-${version}.${ext}"
     },
     "extraResources": [
       {

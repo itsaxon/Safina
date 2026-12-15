@@ -21,7 +21,7 @@ import type { PendingMessage, SendKeyMode } from '../ui-types';
 import { shortModel } from '../utils';
 import Markdown from './Markdown';
 import type { PreviewSnippetPayload } from './Markdown';
-import SafineLogo from './SafineLogo';
+import SafinaLogo from './SafinaLogo';
 import WorkTimeline from './WorkTimeline';
 import TurnNavigator from './TurnNavigator';
 import { createTranscriptSelector, turnSpeed } from '../transcript';
@@ -452,7 +452,7 @@ const Transcript = memo(function Transcript({
             </>
           ) : (
             <h2 className="home-avatar-wrap">
-              <SafineLogo className="home-avatar" alt={dict.appName} />
+              <SafinaLogo className="home-avatar" alt={dict.appName} />
             </h2>
           )}
         </div>

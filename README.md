@@ -1,10 +1,10 @@
-# Safine
+# Safina
 
-Safine is a local-first desktop **workbench and creation studio** for the [pi coding agent](https://pi.dev), for macOS and Windows. It runs the `pi` CLI you already use for chats, tasks and planning, and adds image and video production on top of your own providers.
+Safina is a local-first desktop **workbench and creation studio** for the [pi coding agent](https://pi.dev), for macOS and Windows. It runs the `pi` CLI you already use for chats, tasks and planning, and adds image and video production on top of your own providers.
 
-[中文使用说明](docs/SAFINE-ZH.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Releases](https://github.com/itsaxon/Safine/releases/latest)
+[中文使用说明](docs/SAFINA-ZH.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Releases](https://github.com/itsaxon/Safina/releases/latest)
 
-![Safine home screen](site/safine-home.png)
+![Safina home screen](site/safina-home.png)
 
 ## What it does
 
@@ -13,7 +13,7 @@ Safine is a local-first desktop **workbench and creation studio** for the [pi co
 - Start chats in a project folder or reopen saved pi sessions from the sidebar. Branch, edit a message, clone and export conversations.
 - Read replies while they stream, expand the work log, attach images, and jump between turns.
 - Preview project files, inspect Git changes and open the folder in your editor or terminal.
-- Run work on a five-column task board with acceptance checklists, or schedule one-off, daily and weekly pi runs. Keep Safine running for on-time execution.
+- Run work on a five-column task board with acceptance checklists, or schedule one-off, daily and weekly pi runs. Keep Safina running for on-time execution.
 - Browse the models and thinking levels pi reports, manage provider keys for pi in Settings, and browse the pi package catalog.
 - Use light/dark themes and a compact, customizable sidebar. `⌘N`/`Ctrl+N` starts a chat, `⌘K`/`Ctrl+K` searches, `⌘B`/`Ctrl+B` toggles the sidebar, and `Esc` stops a running reply.
 
@@ -25,11 +25,11 @@ Safine is a local-first desktop **workbench and creation studio** for the [pi co
 
 | Chat | Task board |
 |---|---|
-| ![Safine chat](site/safine-chat.png) | ![Safine task board](site/safine-tasks.png) |
+| ![Safina chat](site/safina-chat.png) | ![Safina task board](site/safina-tasks.png) |
 
 | Image studio | Video studio |
 |---|---|
-| ![Safine image studio](site/safine-create.png) | ![Safine video studio](site/safine-video.png) |
+| ![Safina image studio](site/safina-create.png) | ![Safina video studio](site/safina-video.png) |
 
 ## Requirements
 
@@ -41,11 +41,11 @@ Chat models, credentials and saved sessions use your local pi setup. Image and v
 
 ## Install
 
-Download the latest build from [Releases](https://github.com/itsaxon/Safine/releases/latest):
+Download the latest build from [Releases](https://github.com/itsaxon/Safina/releases/latest):
 
-- `Safine-Setup-<version>.exe` installs Safine for your Windows user.
-- `Safine-Portable-<version>.exe` runs without installation.
-- `Safine-<version>-arm64.dmg` and `Safine-<version>-x64.dmg` are unsigned macOS builds for Apple Silicon and Intel. Right-click → Open the first time, or allow the app under **System Settings → Privacy & Security**.
+- `Safina-Setup-<version>.exe` installs Safina for your Windows user.
+- `Safina-Portable-<version>.exe` runs without installation.
+- `Safina-<version>-arm64.dmg` and `Safina-<version>-x64.dmg` are unsigned macOS builds for Apple Silicon and Intel. Right-click → Open the first time, or allow the app under **System Settings → Privacy & Security**.
 
 Current builds are unsigned. See [Building on macOS](docs/BUILD-MACOS.md) for signing and notarization notes if you distribute the app yourself.
 
@@ -75,7 +75,7 @@ See [Building on Windows](docs/BUILD.md) and [Building on macOS](docs/BUILD-MACO
 
 Electron owns the desktop window, a sandboxed preload bridge and the `pi --mode rpc` processes used by active chats. The sandboxed process structure, typed IPC contract, local studio protocols, profile storage and pi integration points are described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The pi-facing surface is covered by [docs/PI-INTEGRATION.md](docs/PI-INTEGRATION.md).
 
-User data lives under the Electron profile directory (`~/Library/Application Support/Safine` on macOS, `%APPDATA%\Safine` on Windows); pi sessions remain in `~/.pi/agent`. On first launch after upgrading from earlier Safina builds, tasks, studio projects and encrypted keys are migrated from the legacy profile without overwriting existing Safine data. Browser-side state tied to the old names — the image gallery's history index and local UI preferences such as theme or sidebar layout — starts fresh; original images, gallery files, workspace folders and pi sessions remain intact.
+User data lives under the Electron profile directory (`~/Library/Application Support/Safina` on macOS, `%APPDATA%\Safina` on Windows); pi sessions remain in `~/.pi/agent`. On first launch after upgrading from earlier Safine builds, tasks, studio projects and encrypted keys are migrated from the legacy profile without overwriting existing Safina data. Browser-side state tied to the old names — the image gallery's history index and local UI preferences such as theme or sidebar layout — starts fresh; original images, gallery files, workspace folders and pi sessions remain intact.
 
 ## Contributing
 
@@ -83,4 +83,4 @@ Bug reports, reproductions and focused pull requests are welcome. Read [CONTRIBU
 
 ## License
 
-Safine is MIT licensed. The integrated REAL MEDIA code is distributed under [Apache-2.0](resources/real-media/LICENSE) with its [notice](resources/real-media/NOTICE). Windows builds bundle the x64 FFmpeg binaries listed in the [third-party notices](resources/video/NOTICE.txt) for test fixtures. Your personal gallery, video takes, credentials and pi sessions are not part of the app package.
+Safina is MIT licensed. The integrated REAL MEDIA code is distributed under [Apache-2.0](resources/real-media/LICENSE) with its [notice](resources/real-media/NOTICE). Windows builds bundle the x64 FFmpeg binaries listed in the [third-party notices](resources/video/NOTICE.txt) for test fixtures. Your personal gallery, video takes, credentials and pi sessions are not part of the app package.

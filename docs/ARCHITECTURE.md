@@ -1,6 +1,6 @@
-# Safine architecture
+# Safina architecture
 
-Safine is a macOS and Windows desktop workbench and local creation studio for the
+Safina is a macOS and Windows desktop workbench and local creation studio for the
 [pi coding agent](https://github.com/earendil-works/pi). It is built with Electron 45,
 React 19, TypeScript 7 and Vite 8. It runs the local `pi` CLI in the folder chosen for
 each chat; pi remains responsible for provider access and credentials. A remote provider
@@ -18,9 +18,9 @@ can receive prompts, attachments and file contents.
 - **Main process** (`src/main/`): windows, IPC handlers, pi RPC processes, task scheduler,
   persistence and the private studio protocols.
 - **Image studio frames** (`resources/real-media/`): served from
-  `safine-media://studio` in sandboxed iframes (`allow-same-origin allow-scripts
+  `safina-media://studio` in sandboxed iframes (`allow-same-origin allow-scripts
   allow-downloads`), with no preload bridge. Their IndexedDB data lives on that origin.
-- **Video files** are streamed over the private `safine-video://library/` protocol.
+- **Video files** are streamed over the private `safina-video://library/` protocol.
 - **Typed IPC**: channels live in `src/shared/types.ts`, `src/shared/tasks.ts` and
   `src/shared/video.ts`. Every handler rejects calls that do not come from the main frame
   of a desktop window. The renderer gets a Content-Security-Policy at build time
@@ -47,13 +47,13 @@ policy allows inline scripts but still blocks network-loaded scripts.
    a `handled` disposition without starting an agent turn.
 
 Chats use a long-lived `pi --mode rpc` process. Saved chats are read from disk before a
-process is resumed. Safine can prepare idle processes for selected folders. Titles and
+process is resumed. Safina can prepare idle processes for selected folders. Titles and
 follow-up suggestions use separate `pi --print` requests with tools and session
 persistence disabled.
 
 ## pi integration
 
-See [PI-INTEGRATION.md](PI-INTEGRATION.md). In short, Safine uses pi's documented RPC mode,
+See [PI-INTEGRATION.md](PI-INTEGRATION.md). In short, Safina uses pi's documented RPC mode,
 ephemeral print mode, session/settings files under the pi agent directory, and a small
 `--extension` that corrects a few model thinking-level descriptors at session start. Any
 change to those private-to-pi shapes must be covered by the contract tests.
@@ -86,7 +86,7 @@ change to those private-to-pi shapes must be covered by the contract tests.
   with a small fallback list when the package cannot be loaded. Built-in and custom API
   provider keys are encrypted with `safeStorage` and injected only into pi child process
   environments. Custom providers live in `<userData>/text-models/custom-providers.json`;
-  Safine generates a small pi extension there at launch so pi registers them without
+  Safina generates a small pi extension there at launch so pi registers them without
   editing `~/.pi/agent` or installing global extensions.
 - **Image studio** (`src/main/media.ts`, `resources/real-media/`): a private Electron
   protocol routes assets and the REAL MEDIA API without a listening socket. Built-in
@@ -97,7 +97,7 @@ change to those private-to-pi shapes must be covered by the contract tests.
 - **Video studio** (`src/main/video.ts`, `video-storage.ts`, `video-providers.ts`): a
   lightweight single-shot take library under the profile's `video-studio` folder. The
   renderer owns the take history in `studio.json`; opaque file IDs are served through
-  `safine-video://library/` and provider adapters poll remote video jobs. First-frame images
+  `safina-video://library/` and provider adapters poll remote video jobs. First-frame images
   are copied into the local library. There is no storyboard, timeline or local video export.
 
 ## Storage and profile migration
@@ -105,7 +105,7 @@ change to those private-to-pi shapes must be covered by the contract tests.
 | Data | Location |
 |---|---|
 | pi sessions, settings and instructions | pi agent directory (`PI_CODING_AGENT_DIR`, default `~/.pi/agent`) |
-| Safine profile (task board, Chromium state) | Electron `userData` (`Safine` directory) |
+| Safina profile (task board, Chromium state) | Electron `userData` (`Safina` directory) |
 | Task board | `<userData>/tasks.json` |
 | Image studio | `<userData>/image-studio/` |
 | Video studio | `<userData>/video-studio/` |
@@ -113,11 +113,11 @@ change to those private-to-pi shapes must be covered by the contract tests.
 | Keys | encrypted `*.enc` files in the relevant profile folder, or environment variables |
 
 `src/main/profile-migration.ts` moves task, image/video studio and encrypted-key entries
-from a pre-rename profile into the current `userData` location before any subsystem reads
+from a legacy Safine profile into the current `userData` location before any subsystem reads
 them. Electron may create runtime folders such as Crashpad before the main script runs,
-so migration checks for Safine data entries rather than directory emptiness. Existing
-Safine data or an already-initialized profile wins; nothing is overwritten. Encrypted
-model thinking helpers and protocol schemes use the Safine names only.
+so migration checks for Safina data entries rather than directory emptiness. Existing
+Safina data or an already-initialized profile wins; nothing is overwritten. Encrypted
+model thinking helpers and protocol schemes use the Safina names only.
 
 ## Source map
 
@@ -141,12 +141,12 @@ model thinking helpers and protocol schemes use the Safine names only.
 
 ## Runtime, controls and packaging
 
-- `PI_BIN` overrides CLI discovery. Otherwise Safine checks `PATH`, then the login
+- `PI_BIN` overrides CLI discovery. Otherwise Safina checks `PATH`, then the login
   shell PATH on macOS, then the platform fallback (`~/.pi/agent/bin/pi` on macOS,
   `~/.pi/agent/bin/pi.cmd` on Windows).
 - `PI_CODING_AGENT_DIR` overrides the default pi directory and
   `PI_CODING_AGENT_SESSION_DIR` overrides the saved sessions directory.
-- `npm run dev` sets `SAFINE_DEV=1` for Electron and loads the Vite renderer at
+- `npm run dev` sets `SAFINA_DEV=1` for Electron and loads the Vite renderer at
   `http://localhost:5273`. Packaged builds load `dist/renderer/index.html`.
 - `npm run build` creates the renderer, compiles main/preload with TypeScript and bundles
   the preload entry. `npm run dist` / `dist:win` / `dist:mac` / `dist:mac:both` pass

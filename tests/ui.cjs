@@ -350,7 +350,7 @@ async function verify(dark) {
         aboveInput: rect.top >= 0 && rect.bottom < $('.composer').getBoundingClientRect().top,
       };
     })()`);
-    assert.deepEqual(avatar.labels, ['Safine']);
+    assert.deepEqual(avatar.labels, ['Safina']);
     assert.equal(avatar.heading, '');
     const [min, max] = scope === '.home' ? [108, 144] : [86, 116];
     assert.ok(Math.abs(avatar.offset) <= 1 && avatar.size >= min && avatar.size <= max && avatar.aboveInput,
@@ -363,7 +363,7 @@ async function verify(dark) {
       title: Boolean($('.home .home-title')),
       subtitle: Boolean($('.home .home-subtitle')),
       actions: document.querySelectorAll('.home .home-action').length,
-      logoHidden: $('.home .safine-logo-wrap')?.getAttribute('aria-hidden') ?? null,
+      logoHidden: $('.home .safina-logo-wrap')?.getAttribute('aria-hidden') ?? null,
       compose: $('.chat-create')?.getAttribute('aria-label'),
       sendOpacity: getComputedStyle($('.home .send-btn')).opacity,
     }))()`);
@@ -414,9 +414,9 @@ async function verify(dark) {
     await run("$('.home-scope').click()");
     await until("$('.ui-select-pop [role=option]')");
     await snap(dark ? 'scope-dark' : 'scope');
-    await run("all('.ui-select-option').find(item => item.innerText.includes('safine')).click()");
-    await until("$('.home-scope').textContent.includes('safine')");
-    assert.ok(await run("$('.home-scope').textContent.includes('safine') && !$('.home-scope').textContent.includes('C:/Demo')"));
+    await run("all('.ui-select-option').find(item => item.innerText.includes('safina')).click()");
+    await until("$('.home-scope').textContent.includes('safina')");
+    assert.ok(await run("$('.home-scope').textContent.includes('safina') && !$('.home-scope').textContent.includes('C:/Demo')"));
     await run("$('.home-scope').click()");
     await until("$('.ui-select-pop [role=option]')");
     await run("$('.ui-select-option').click()");
@@ -477,14 +477,18 @@ async function verify(dark) {
       await run("$('.delete-chat').dispatchEvent(new Event('cancel', { cancelable: true }))");
       await until("!$('.delete-chat')");
       assert.deepEqual(await run("fixture.state().actions"), []);
-      for (const [title, scope] of [['桌面端性能优化', 'safine'], ['检查项目', '本机主目录']]) {
+      for (const [title, scope] of [['桌面端性能优化', 'safina'], ['检查项目', '本机主目录']]) {
         await run("openChat('" + title + "')");
         await until("$('.tb-title')?.textContent.includes('" + title + "')");
         await run("press('b', {ctrlKey:true})");
-        await until("$('.app.rail-collapsed') && $('.side-rail-toggle') && !$('.tb-left-chrome')");
-        if (scope === 'safine') await snap('collapsed');
-        await run("$('.side-rail-toggle').click()");
-        await until("!$('.app.rail-collapsed')");
+        await until("$('.app.rail-collapsed') && !$('.side-wrap') && !$('.side-nav-row')"
+          + " && $('.tb-left-chrome .tb-rail-toggle') && $('.tb-left-chrome .tb-new-chat')");
+        if (scope === 'safina') await snap('collapsed');
+        await run("$('.tb-left-chrome .tb-new-chat').click()");
+        await until("$('.home') && $('.app.rail-collapsed') && !$('.side-wrap')"
+          + " && $('.home-scope')?.textContent.includes('" + scope + "')");
+        await run("$('.tb-left-chrome .side-rail-toggle').click()");
+        await until("!$('.app.rail-collapsed') && $('.side-wrap') && !$('.tb-left-chrome')");
         await run("$('.chat-create').click()");
         await until("$('.home-scope')?.textContent.includes('" + scope + "')");
         await until("!$('.tb-new') && all('.thread').length === 4 && $('.thread').clientWidth > 0");

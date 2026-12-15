@@ -1,4 +1,4 @@
-// Safine Desktop integration for REAL MEDIA. Only this trusted entry is loaded
+// Safina Desktop integration for REAL MEDIA. Only this trusted entry is loaded
 // by Electron. The renderer cannot launch Node, select a data root or read keys.
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -67,7 +67,7 @@ exports.openStudio = async function openStudio(root, keys = new Map()) {
     jobStats,
     async request(req) {
       const url = new URL(req.url);
-      if (url.protocol !== 'safine-media:' || url.host !== 'studio') return new Response(null, { status: 403 });
+      if (url.protocol !== 'safina-media:' || url.host !== 'studio') return new Response(null, { status: 403 });
       const name = url.pathname.slice(1) || 'index.html';
       if (name.startsWith('api/')) {
         // Provider URLs and environment variable names may only be set by editing

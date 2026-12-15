@@ -5,13 +5,13 @@ const { mkdirSync, writeFileSync, mkdtempSync, readFileSync, existsSync } = requ
 const { join, resolve } = require('node:path');
 
 const output = resolve('.test-build', 'ui');
-const renderer = resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html');
+const renderer = resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(output, { recursive: true });
 app.disableHardwareAcceleration();
 const profile = mkdtempSync(join(output, 'preferences-'));
 app.setPath('userData', profile);
-const root = resolve(process.env.SAFINE_TEST_MAIN || 'dist/main');
+const root = resolve(process.env.SAFINA_TEST_MAIN || 'dist/main');
 const { registerTextCredentials, piEnvironment } = require(join(root, 'text-credentials.js'));
 const { registerMediaScheme, registerMedia } = require(join(root, 'media.js'));
 registerMediaScheme();
@@ -62,7 +62,7 @@ async function verify() {
     }
     throw Error(condition + '\n' + await run(`JSON.stringify({
       theme: document.documentElement.dataset.theme,
-      appearance: localStorage.getItem('safine:appearance'),
+      appearance: localStorage.getItem('safina:appearance'),
       focus: document.activeElement.tagName,
       hex: $('.st-hex input[type=text]')?.value,
       width: innerWidth, height: innerHeight,
@@ -197,7 +197,7 @@ async function verify() {
     await snap('settings-text');
     const readCount = await run("fixture.state().modelReads");
     const previous = process.env.DEEPSEEK_API_KEY;
-    const token = 'offline-safine-test-key';
+    const token = 'offline-safina-test-key';
     await run("$('.mp-builtin-grid .mp-card[data-provider=deepseek] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('#text-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('DeepSeek')");
     await until("!!$('.mp-static-value .mp-brand-logo img, .mp-static-value .mp-brand-logo.mp-brand-logo--mask')");
@@ -205,13 +205,13 @@ async function verify() {
     await run("setInput('#text-key-input','   '); $('.mp-save-btn').click()");
     await until("$('.st-toast')?.getAttribute('role') === 'alert'");
     assert.equal(resets, 0);
-    await run("setInput('#text-key-input','offline-safine-test-key'); $('.mp-save-btn').click()");
+    await run("setInput('#text-key-input','offline-safina-test-key'); $('.mp-save-btn').click()");
     await until("!$('.model-provider-modal') && fixture.state().modelReads > " + readCount);
     await until("!!$('.mp-configured .mp-card[data-provider=deepseek] .mp-badge--enabled')?.textContent.includes('已启用')");
     assert.equal(resets, 1);
     assert.equal(await run("pi.textKeys().then(data => data.providers.deepseek)"), 'stored');
     assert.equal(readFileSync(join(folder, 'deepseek.enc')).includes(token), false);
-    assert.equal(await run("pi.textKeys().then(data=>JSON.stringify(data).includes('offline-safine-test-key'))"), false);
+    assert.equal(await run("pi.textKeys().then(data=>JSON.stringify(data).includes('offline-safina-test-key'))"), false);
     assert.equal(process.env.DEEPSEEK_API_KEY === previous, true);
     assert.equal(piEnvironment({}).DEEPSEEK_API_KEY, token);
     await run("$('.mp-configured .mp-card[data-provider=deepseek] .mp-edit-btn').click()");
@@ -254,7 +254,7 @@ async function verify() {
     assert.equal(custom.custom.baseUrl, 'http://127.0.0.1:8000/v1');
     assert.equal(custom.custom.models[0].id, 'local-chat');
     assert.equal(custom.keyState, 'stored');
-    assert.equal(custom.envVars[0], 'SAFINE_CUSTOM_LOCAL_GATEWAY_API_KEY');
+    assert.equal(custom.envVars[0], 'SAFINA_CUSTOM_LOCAL_GATEWAY_API_KEY');
     assert.equal(piEnvironment({})[custom.envVars[0]], 'custom-secret');
     assert.equal(resets, 3);
     assert.ok(existsSync(join(folder, 'local-gateway.enc')));
@@ -264,7 +264,7 @@ async function verify() {
     const extensionFile = join(folder, 'custom-providers.extension.cjs');
     assert.ok(existsSync(extensionFile));
     const extensionSource = readFileSync(extensionFile, 'utf8');
-    assert.ok(extensionSource.includes('registerProvider') && extensionSource.includes('SAFINE_CUSTOM_LOCAL_GATEWAY_API_KEY'));
+    assert.ok(extensionSource.includes('registerProvider') && extensionSource.includes('SAFINA_CUSTOM_LOCAL_GATEWAY_API_KEY'));
     assert.equal(extensionSource.includes('custom-secret'), false);
     await run("$('.mp-configured .mp-card[data-provider=local-gateway] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('[name=delete-provider]')");
@@ -337,7 +337,7 @@ async function verify() {
 
     await run("$('#st-tab-appearance').click()");
     await until("!!$('.st-preset-trigger')");
-    const storedPrefs = "JSON.parse(localStorage.getItem('safine:prefs-v2'))";
+    const storedPrefs = "JSON.parse(localStorage.getItem('safina:prefs-v2'))";
     await run("$('.st-preset-trigger').scrollIntoView({block:'center'})");
     await run("$('.st-preset-trigger').click()");
     await until("!!$('.ui-select-pop')");

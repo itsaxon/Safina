@@ -1,14 +1,14 @@
-# Building Safine on Windows
+# Building Safina on Windows
 
-Safine uses [electron-builder](https://www.electron.build/) to create Windows x64
+Safina uses [electron-builder](https://www.electron.build/) to create Windows x64
 installers and a portable executable. macOS builds use the DMG targets described in
 [BUILD-MACOS.md](BUILD-MACOS.md).
 
 | Artifact | File | Notes |
 |---|---|---|
-| NSIS installer | `release/Safine-Setup-<version>.exe` | Per-user install, choose the folder, uninstall entry |
-| Portable | `release/Safine-Portable-<version>.exe` | Single self-extracting `.exe`, no install |
-| Unpacked app | `release/win-unpacked/Safine.exe` | Created by `npm run pack` |
+| NSIS installer | `release/Safina-Setup-<version>.exe` | Per-user install, choose the folder, uninstall entry |
+| Portable | `release/Safina-Portable-<version>.exe` | Single self-extracting `.exe`, no install |
+| Unpacked app | `release/win-unpacked/Safina.exe` | Created by `npm run pack` |
 
 Builds are unsigned by default. Windows may show a SmartScreen warning.
 
@@ -68,7 +68,7 @@ The build runs in three stages:
    at `dist/preload/index.js`.
 2. `electron-builder --win --publish never`: packages NSIS and portable targets for x64
    using the `build` block in `package.json`. The `build/after-pack.cjs` hook embeds the
-   icon and version in `Safine.exe` when `rcedit-x64.exe` is available in the
+   icon and version in `Safina.exe` when `rcedit-x64.exe` is available in the
    electron-builder cache.
 3. `--publish never` keeps builds local. Only the Release workflow uploads assets, so a
    local or tag build cannot fail for a missing GitHub token or publish twice.
@@ -83,22 +83,22 @@ For version 0.4.0 the output directory includes:
 
 ```text
 release/
-  Safine-Setup-0.4.0.exe        NSIS installer
-  Safine-Portable-0.4.0.exe     portable exe
+  Safina-Setup-0.4.0.exe        NSIS installer
+  Safina-Portable-0.4.0.exe     portable exe
   *.blockmap                    differential-update blocks
   win-unpacked/                 unpacked app used by the packagers
 ```
 
 Git ignores `release/`. Update `package.json` and `package-lock.json` together (for
 example with `npm version --no-git-tag-version`), update the heading of
-`docs/SAFINE-ZH.md`, then tag `v0.4.0`. `npm run verify:release-version` checks all of
+`docs/SAFINA-ZH.md`, then tag `v0.4.0`. `npm run verify:release-version` checks all of
 these before anything is built.
 
 For a quick local test, build only the unpacked app:
 
 ```powershell
 npm run pack
-& .\release\win-unpacked\Safine.exe
+& .\release\win-unpacked\Safina.exe
 ```
 
 `npm run verify:release-artifacts -- --platform win` checks that both expected
@@ -109,7 +109,7 @@ executables exist and are at least 40 MB.
 ### Landing page
 
 `.github/workflows/pages.yml` publishes `site/` to GitHub Pages on every push to `main`
-(and on manual dispatch). The URL is **https://itsaxon.github.io/Safine/**.
+(and on manual dispatch). The URL is **https://itsaxon.github.io/Safina/**.
 
 ### Continuous integration
 

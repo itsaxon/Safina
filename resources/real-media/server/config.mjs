@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { getStoragePath } from './storage.mjs';
 import { ApiError, roundCny } from './util.mjs';
 
-// Safine desktop keeps mutable data outside its signed/packaged program files.
+// Safina desktop keeps mutable data outside its signed/packaged program files.
 export const PROJECT_ROOT = getStoragePath();
 export const CONFIG_PATH = join(PROJECT_ROOT, 'providers.local.json');
 
@@ -515,7 +515,7 @@ export function saveFileEntries(providersRaw) {
 // Load once at import time; POST /reload and POST /config refresh it.
 reloadConfigFile();
 
-// Keys stored by Safine are scoped to the original first-party endpoints.
+// Keys stored by Safina are scoped to the original first-party endpoints.
 let desktopKeys;
 export function setDesktopKeys(keys) { desktopKeys = keys; }
 

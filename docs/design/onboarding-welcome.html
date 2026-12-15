@@ -3,7 +3,7 @@
 <head>
 <meta charset='utf-8'>
 <meta name='viewport' content='width=device-width, initial-scale=1'>
-<title>Safine · 首次启动引导 — UI 设计稿</title>
+<title>Safina · 首次启动引导 — UI 设计稿</title>
 <style>
 :root{--sans:'Inter','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;--serif:'Playfair Display','Songti SC',Georgia,serif;--mono:'JetBrains Mono','SF Mono',Menlo,Consolas,monospace;--ink-grad:linear-gradient(120deg,#46c7df 0%,#707aff 38%,#cb87f0 68%,#ffa57b 100%);--bg-app:#17171a;--bg-side:#101013;--bg-elev:#1f1f25;--bg-elev2:#27272f;--border:rgba(255,255,255,.075);--border-2:rgba(255,255,255,.13);--text-1:#ececf1;--text-2:#b9b9c4;--text-3:#858592;--text-4:#646470;--accent:#90b7ff;--accent-hover:#a7c7ff;--accent-ink:#0c1424;--accent-soft:rgba(144,183,255,.12);--success:#6ee7a8;--warning:#f2b35d;--modal-bg:linear-gradient(180deg,#1d1d23 0%,#18181d 100%);--cmd-bg:#0c0d10}
 @font-face{font-family:'Inter';src:url('assets/inter-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
@@ -287,7 +287,7 @@ h1{margin:15px 0 0;font-size:39px;line-height:1.18;letter-spacing:-.035em;font-w
 <div class='app-shell' id='appShell'>
   <aside class='side'>
     <div class='side-top'>
-      <div class='side-brand'>Safine</div>
+      <div class='side-brand'>Safina</div>
       <div class='side-icons'>
         <button class='icon-btn' aria-label='搜索'><svg class='i i-15'><use href='#i-search'/></svg></button>
         <button class='icon-btn' aria-label='收展侧栏'><svg class='i i-15'><use href='#i-panel'/></svg></button>
@@ -300,7 +300,7 @@ h1{margin:15px 0 0;font-size:39px;line-height:1.18;letter-spacing:-.035em;font-w
     </nav>
     <div class='side-section'>
       <div class='side-label'>项目</div>
-      <a class='side-row active'><svg class='i i-14'><use href='#i-folder'/></svg><span>safine</span></a>
+      <a class='side-row active'><svg class='i i-14'><use href='#i-folder'/></svg><span>safina</span></a>
     </div>
     <div class='side-section'>
       <div class='side-label'>对话</div>
@@ -317,7 +317,7 @@ h1{margin:15px 0 0;font-size:39px;line-height:1.18;letter-spacing:-.035em;font-w
       <div class='warn-actions'><button class='btn-primary sm' id='btn-install-banner'>安装 pi</button><button class='icon-btn' id='btn-dismiss-banner' aria-label='暂时关闭'><svg class='i i-14'><use href='#i-x'/></svg></button></div>
     </div>
     <div class='home-center'>
-      <div class='avatar-tile'><img src='assets/logo-mark.png' alt='Safine'></div>
+      <div class='avatar-tile'><img src='assets/logo-mark.png' alt='Safina'></div>
     </div>
     <div class='composer-wrap'>
       <div class='composer-pill'><svg class='i i-14'><use href='#i-laptop'/></svg>此计算机<svg class='i i-12'><use href='#i-chev-down'/></svg></div>
@@ -343,7 +343,7 @@ h1{margin:15px 0 0;font-size:39px;line-height:1.18;letter-spacing:-.035em;font-w
     <header class='modal-head'>
       <div class='brand'>
         <span class='brand-mark'><img src='assets/logo-mark.png' alt=''></span>
-        <span class='brand-name'>Safine</span>
+        <span class='brand-name'>Safina</span>
         <span class='brand-tag'>首次启动</span>
       </div>
       <span class='platform-chip'><svg class='i i-12'><use href='#i-laptop'/></svg>macOS · Apple Silicon</span>
@@ -361,12 +361,12 @@ h1{margin:15px 0 0;font-size:39px;line-height:1.18;letter-spacing:-.035em;font-w
       <section class='screen' data-screen='welcome'>
         <div class='welcome-grid'>
           <div class='welcome-left'>
-            <span class='eyebrow'><i></i>WELCOME TO SAFINE</span>
-            <h1 id='modalTitle'>欢迎使用 <span class='wordmark'>Safine</span></h1>
+            <span class='eyebrow'><i></i>WELCOME TO SAFINA</span>
+            <h1 id='modalTitle'>欢迎使用 <span class='wordmark'>Safina</span></h1>
             <p class='lead'>一个本地优先的创作工作台。先准备好 pi 智能体，让对话、任务与自动化在这台电脑上跑起来。</p>
             <ul class='features'>
               <li><span class='f-ico cyan'><svg class='i i-17'><use href='#i-message'/></svg></span><div><strong>对话与任务</strong><span>pi 驱动的流式对话、工具调用与任务看板。</span></div></li>
-              <li><span class='f-ico violet'><svg class='i i-17'><use href='#i-video'/></svg></span><div><strong>图像与视频工作室</strong><span>生成、收藏、剪辑与导出，全部内置在 Safine。</span></div></li>
+              <li><span class='f-ico violet'><svg class='i i-17'><use href='#i-video'/></svg></span><div><strong>图像与视频工作室</strong><span>生成、收藏、剪辑与导出，全部内置在 Safina。</span></div></li>
               <li><span class='f-ico peach'><svg class='i i-17'><use href='#i-shield'/></svg></span><div><strong>数据留在本机</strong><span>会话、项目与密钥都保存在你的电脑上。</span></div></li>
             </ul>
             <p class='fineprint'><svg class='i i-13'><use href='#i-shield'/></svg>pi 是开源智能体运行时<span class='dot'>·</span>MIT License</p>
@@ -377,7 +377,7 @@ h1{margin:15px 0 0;font-size:39px;line-height:1.18;letter-spacing:-.035em;font-w
               <div class='pi-title'><strong>pi 运行时</strong><span>智能体内核</span></div>
               <span class='status-pill warn' id='piStatus'><i></i>未检测到</span>
             </div>
-            <p class='pi-desc'>Safine 需要 pi 才能对话与执行任务。官方推荐使用安装脚本，脚本会自动检查并按需安装 Node.js。</p>
+            <p class='pi-desc'>Safina 需要 pi 才能对话与执行任务。官方推荐使用安装脚本，脚本会自动检查并按需安装 Node.js。</p>
             <div class='cmd-box'>
               <div class='cmd-tabs'>
                 <button class='cmd-tab active' data-os='mac'>macOS / Linux</button>
@@ -390,7 +390,7 @@ h1{margin:15px 0 0;font-size:39px;line-height:1.18;letter-spacing:-.035em;font-w
             <div class='pi-flow'>
               <div class='flow-step'><span class='idx'>01</span><div><strong>运行官方安装脚本</strong><em>一键执行，或复制命令到终端</em></div></div>
               <div class='flow-step'><span class='idx'>02</span><div><strong>自动检查并准备环境</strong><em>缺少 Node.js 时由脚本按需安装</em></div></div>
-              <div class='flow-step'><span class='idx'>03</span><div><strong>检测并验证版本</strong><em>确认 pi 就绪后进入 Safine</em></div></div>
+              <div class='flow-step'><span class='idx'>03</span><div><strong>检测并验证版本</strong><em>确认 pi 就绪后进入 Safina</em></div></div>
             </div>
             <div class='pi-card-foot'>
               <button class='link-btn' id='btn-redetect'><svg class='i i-13'><use href='#i-refresh'/></svg>重新检测</button>
@@ -443,7 +443,7 @@ h1{margin:15px 0 0;font-size:39px;line-height:1.18;letter-spacing:-.035em;font-w
         <div class='success-main'>
           <div class='success-emblem'><svg class='i i-30'><use href='#i-check'/></svg></div>
           <h2>pi 已就绪</h2>
-          <p class='success-sub'>pi 1.10.0 已安装完成，Safine 的智能体能力现在可以使用了。</p>
+          <p class='success-sub'>pi 1.10.0 已安装完成，Safina 的智能体能力现在可以使用了。</p>
           <div class='stat-row'>
             <div class='stat'><span>版本</span><strong class='mono'>pi 1.10.0</strong></div>
             <div class='stat'><span>安装位置</span><strong class='mono'>~/.pi/agent/install</strong></div>
@@ -451,7 +451,7 @@ h1{margin:15px 0 0;font-size:39px;line-height:1.18;letter-spacing:-.035em;font-w
           </div>
           <div class='next-tip'>
             <span class='tip-ico'><svg class='i i-15'><use href='#i-key'/></svg></span>
-            <p><strong>下一步</strong>进入 Safine 后，在 <em>设置 → 模型</em> 中填写模型 API Key，即可开始对话。</p>
+            <p><strong>下一步</strong>进入 Safina 后，在 <em>设置 → 模型</em> 中填写模型 API Key，即可开始对话。</p>
             <button class='link-btn' id='btn-log-toggle'>查看安装日志</button>
           </div>
           <pre class='success-log' id='successLog' hidden>$ curl -fsSL https://pi.dev/install.sh | sh
@@ -463,7 +463,7 @@ h1{margin:15px 0 0;font-size:39px;line-height:1.18;letter-spacing:-.035em;font-w
         </div>
         <footer class='modal-foot'>
           <span class='foot-note'><svg class='i i-13'><use href='#i-shield'/></svg>配置与会话保存在本机 ~/.pi/agent</span>
-          <div class='foot-actions'><button class='btn-primary' id='btn-enter'>进入 Safine<kbd>↵</kbd></button></div>
+          <div class='foot-actions'><button class='btn-primary' id='btn-enter'>进入 Safina<kbd>↵</kbd></button></div>
         </footer>
       </section>
 

@@ -51,7 +51,7 @@ let video: ReturnType<typeof registerVideo> | undefined;
 let taskController: TaskController | undefined;
 let media: ReturnType<typeof registerMedia> | undefined;
 
-const isDev = process.env.SAFINE_DEV === '1';
+const isDev = process.env.SAFINA_DEV === '1';
 
 // The product rename changes Electron's profile directory. Move an existing
 // profile before any subsystem reads credentials, tasks, or studio projects.
@@ -381,14 +381,14 @@ function registerIpc(): void {
     // Use the actual PATH entry: an editor can ship a native executable or a cmd shim.
     const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(bin);
     const executable = shim ? process.env.ComSpec || 'cmd.exe' : bin;
-    const args = shim ? ['/d', '/v:off', '/s', '/c', '""%SAFINE_EDITOR%" "%SAFINE_FOLDER%""'] : [folder];
+    const args = shim ? ['/d', '/v:off', '/s', '/c', '""%SAFINA_EDITOR%" "%SAFINA_FOLDER%""'] : [folder];
     await new Promise<void>((resolve, reject) => {
       const child = spawn(executable, args, {
         detached: true,
         stdio: 'ignore',
         windowsHide: true,
         windowsVerbatimArguments: shim,
-        env: shim ? { ...process.env, SAFINE_EDITOR: bin, SAFINE_FOLDER: folder } : process.env,
+        env: shim ? { ...process.env, SAFINA_EDITOR: bin, SAFINA_FOLDER: folder } : process.env,
       });
       child.once('error', reject);
       child.once('spawn', () => {
@@ -627,6 +627,9 @@ function registerIpc(): void {
 
 function appIconPath(): string | undefined {
   const candidates = [
+    ...(process.platform === 'darwin' && !app.isPackaged
+      ? [path.join(__dirname, '../../build/icon-mac.png')]
+      : []),
     path.join(process.resourcesPath ?? '', 'icon.png'),
     path.join(__dirname, '../../build/icon.png'),
   ];
@@ -641,7 +644,7 @@ function appIconPath(): string | undefined {
 }
 
 function applyDevDockIcon(): void {
-  // Packaged macOS builds take their icon from Safine.app. The dev launcher
+  // Packaged macOS builds take their icon from Safina.app. The dev launcher
   // brands its Electron bundle too; setting the icon here also covers a plain
   // `electron .` run from an unbranded installation.
   if (process.platform !== 'darwin' || app.isPackaged) return;
@@ -658,7 +661,7 @@ async function createWindow(): Promise<BrowserWindow> {
   const isMac = process.platform === 'darwin';
   const win = new BrowserWindow({
     icon: appIconPath(),
-    title: 'Safine',
+    title: 'Safina',
     width: 1320,
     height: 860,
     minWidth: 880,
@@ -711,11 +714,11 @@ async function createWindow(): Promise<BrowserWindow> {
     const zh = app.getLocale().startsWith('zh');
     const choice = dialog.showMessageBoxSync(win, {
       type: 'warning',
-      title: 'Safine',
-      message: zh ? '仍有任务在运行，确定退出吗？' : 'Tasks are still running. Quit Safine?',
+      title: 'Safina',
+      message: zh ? '仍有任务在运行，确定退出吗？' : 'Tasks are still running. Quit Safina?',
       detail: zh ? '退出会中断当前操作。已提交的模型请求可能仍会计费。' :
         'Quitting interrupts active work. Providers may charge for requests already sent.',
-      buttons: zh ? ['继续运行', '退出 Safine'] : ['Keep running', 'Quit Safine'],
+      buttons: zh ? ['继续运行', '退出 Safina'] : ['Keep running', 'Quit Safina'],
       defaultId: 0, cancelId: 0,
     });
     if (choice !== 1) event.preventDefault();
@@ -736,7 +739,7 @@ async function createWindow(): Promise<BrowserWindow> {
 }
 
 if (process.platform === 'win32') {
-  app.setAppUserModelId('dev.itsaxon.safine');
+  app.setAppUserModelId('dev.itsaxon.safina');
 }
 
 // One scheduler owns a profile. A second launch brings the current window forward.
@@ -778,7 +781,7 @@ if (primary) app
     });
   })
   .catch((error) => {
-    console.error('Could not start Safine:', error);
+    console.error('Could not start Safina:', error);
     app.quit();
   });
 

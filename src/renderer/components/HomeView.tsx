@@ -7,7 +7,7 @@ import type { AppPrefs, DraftImage, ModelMenuState, RuntimeInfo } from '../ui-ty
 import { basename } from '../utils';
 import Composer from './Composer';
 import type { ComposerHandle } from './Composer';
-import SafineLogo from './SafineLogo';
+import SafinaLogo from './SafinaLogo';
 import TokenActivity from './TokenActivity';
 import type { WorkspaceEntry } from './Sidebar';
 
@@ -122,7 +122,7 @@ export default function HomeView({
         <div className="home-center">
           <div className="home-overview">
             <h1 className="home-avatar-wrap">
-              <SafineLogo className="home-avatar" alt={dict.appName} />
+              <SafinaLogo className="home-avatar" alt={dict.appName} />
             </h1>
             <TokenActivity locale={locale} />
           </div>

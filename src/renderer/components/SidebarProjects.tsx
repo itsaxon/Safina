@@ -6,7 +6,7 @@ import type { WorkspaceEntry } from './Sidebar';
 import { SidebarRows } from './SidebarRows';
 import { SidebarSectionHeader } from './SidebarMenu';
 
-const STORAGE_KEY = 'safine:project-list-v1';
+const STORAGE_KEY = 'safina:project-list-v1';
 const labels = {
   zh: {
     options: '项目选项', sort: '聊天排序方式', recent: '最近更新', manual: '手动排序',
@@ -53,13 +53,12 @@ type Props<T> = {
   activeId: string | null;
   query: string;
   visible: boolean;
-  onAdd(): void;
   onNew(cwd: string): void;
   renderThread(item: T, movement: ProjectMovement): ReactNode;
 };
 
 export function SidebarProjects<T extends { id: string }>({
-  groups, dict, activeId, query, visible, onAdd, onNew, renderThread,
+  groups, dict, activeId, query, visible, onNew, renderThread,
 }: Props<T>) {
   const searching = Boolean(query);
   const text = dict === MESSAGES.zh ? labels.zh : labels.en;
@@ -107,11 +106,6 @@ export function SidebarProjects<T extends { id: string }>({
     if (searching) setSearchExpansion(prev => ({ ...prev, ...change }));
     else setPrefs(prev => ({ ...prev, ...change }));
   }
-  const createProject = () => {
-    expand({ folded: false });
-    onAdd();
-  };
-
   function movement(list: string, ids: string[], id: string): ProjectMovement {
     if (!manual || searching || ids.length < 2) return {};
     const reorder = (source: string, index: number) => {
@@ -139,7 +133,7 @@ export function SidebarProjects<T extends { id: string }>({
       onDragStart(event) {
         dragging.current = { list, id };
         event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('application/x-safine-row', 'move');
+        event.dataTransfer.setData('application/x-safina-row', 'move');
       },
       onDragOver(event) {
         const from = dragging.current;
@@ -170,9 +164,8 @@ export function SidebarProjects<T extends { id: string }>({
     <div className="side-sec">
       <SidebarSectionHeader section="proj" label={dict.sectionProjects}
         visible={visible} searching={searching} folded={folded}
-        menuLabel={text.options} createLabel={dict.newProject}
+        menuLabel={text.options}
         onToggle={() => expand({ folded: !folded })}
-        onCreate={createProject}
         items={[
           { id: 'sort', icon: <ArrowUpDown size={16} />, label: text.sort, children: [
             { id: 'recent', icon: <Calendar size={16} />, label: text.recent, checked: !manual,
@@ -188,12 +181,7 @@ export function SidebarProjects<T extends { id: string }>({
       {!folded && (
         <div className="sec-list proj-list">
           {rows.length === 0 ? (
-            <div className="side-empty side-empty-action">
-              <span>{dict.noProjects}</span>
-              <button type="button" className="side-empty-btn" onClick={createProject}>
-                {dict.newProject}
-              </button>
-            </div>
+            <div className="side-empty">{dict.noProjects}</div>
           ) : (
             <SidebarRows key={query} items={rows} dict={dict} limit={14} auto
               current={activeId ? rows.find(row => row.items.some(it => it.id === activeId)) : undefined}>

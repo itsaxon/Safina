@@ -97,7 +97,6 @@ function ContentKindIcon({ kind, size = 13 }: { kind: GeneratedContentKind; size
 type SidebarProps = {
   width: number;
   visible: boolean;
-  onAddProject(): void;
   sessions: SessionMeta[];
   generatedItems: GeneratedContentItem[];
   workspaces: WorkspaceEntry[];
@@ -140,7 +139,6 @@ type SidebarProps = {
 const Sidebar = memo(function Sidebar({
   width,
   visible,
-  onAddProject,
   sessions,
   generatedItems,
   workspaces,
@@ -728,8 +726,6 @@ const Sidebar = memo(function Sidebar({
   const resultCount = searchScope === 'all' ? total : counts[searchScope];
   const noSearchMatches = query && !resultCount;
   const scopes: Scope[] = ['all', 'projects', 'sessions', 'pinned'];
-  // Settings also makes background panes inert; the collapsed rail stays interactive.
-
   return (
     <div className="side-wrap" style={{ width }}>
       <aside className="side density-comfortable" aria-label={dict.sidebarLabel}>
@@ -981,7 +977,7 @@ const Sidebar = memo(function Sidebar({
                 <SidebarProjects key="projects" dict={dict} groups={projectGroups}
                   activeId={activeContentId ? null : activeId}
                   query={query} visible={visible}
-                  onAdd={onAddProject} onNew={onNewChatInProject}
+                  onNew={onNewChatInProject}
                   renderThread={(item, movement) => renderFeedRow(item, undefined, movement)}
                 />
               );

@@ -39,7 +39,7 @@ test('get_available_models rejects malformed replies and strips provider-private
 test('startupState reapplies a requested thinking level only for patched descriptors', async () => {
   const calls: string[] = [];
   const model = { provider: 'openai', id: 'gpt-test', reasoning: true, thinkingLevels: ['low', 'high'],
-    safineThinkingPatched: true };
+    safinaThinkingPatched: true };
   let thinkingLevel = 'low';
   const rpc = fakeRpc((command) => {
     calls.push(command.type);
@@ -56,7 +56,7 @@ test('startupState reapplies a requested thinking level only for patched descrip
 
   const unpatched = fakeRpc((command) => {
     calls.push('unpatched:' + command.type);
-    return { model: { ...model, safineThinkingPatched: false }, thinkingLevel: 'low', isStreaming: false };
+    return { model: { ...model, safinaThinkingPatched: false }, thinkingLevel: 'low', isStreaming: false };
   });
   assert.equal((await startupState(unpatched, 'high')).thinking, 'low');
 });

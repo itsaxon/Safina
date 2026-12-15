@@ -181,7 +181,7 @@ export default function App() {
     setHistoryAction({ id, action });
     return new Promise<boolean>(resolve => {
       const finish = (ok: boolean) => {
-        window.removeEventListener('safine:media-history-result', handleResult);
+        window.removeEventListener('safina:media-history-result', handleResult);
         setHistoryAction(current => current?.id === id ? undefined : current);
         resolve(ok);
       };
@@ -189,7 +189,7 @@ export default function App() {
         const detail = (event as CustomEvent).detail;
         if (detail?.id === id) finish(detail.ok === true);
       };
-      window.addEventListener('safine:media-history-result', handleResult);
+      window.addEventListener('safina:media-history-result', handleResult);
     });
   }, []);
   useEffect(() => {
@@ -198,8 +198,8 @@ export default function App() {
       setSettingsInitialTab(undefined);
       setSettingsOpen(true);
     };
-    window.addEventListener('safine:media-settings', handle);
-    return () => window.removeEventListener('safine:media-settings', handle);
+    window.addEventListener('safina:media-settings', handle);
+    return () => window.removeEventListener('safina:media-settings', handle);
   }, []);
   const openPage = useCallback((next: StudioPage, panel: 'generate' | 'gallery' = 'generate') => {
     setBanner(null);
@@ -1574,6 +1574,11 @@ export default function App() {
   }, []);
 
   const toggleRail = useCallback(() => setRailOpen((v) => !v), []);
+  useEffect(() => {
+    if (railOpen) return;
+    setSearchOpen(false);
+    setSearchQuery('');
+  }, [railOpen]);
   const toggleSearch = useCallback(() => {
     setSearchOpen((v) => !v);
     setSearchQuery('');
@@ -2205,57 +2210,61 @@ export default function App() {
 
   return (
     <div className={appClasses}>
-      <Sidebar
-        width={railOpen ? railWidth : 52}
-        visible={railOpen}
-        onAddProject={handleAddWorkspace}
-        sessions={sessions}
-        generatedItems={allGeneratedItems}
-        workspaces={workspaces}
-        homeDir={runtimeInfo?.homeDir}
-        hiddenScopes={hiddenScopes}
-        page={page}
-        onOpenPage={openPage}
-        activeId={page ? null : activeId}
-        activeContentId={page ? null : activeContent?.id ?? null}
-        runningSince={runningSince}
-        searchOpen={searchOpen}
-        searchQuery={searchQuery}
-        sidebarConfig={sidebarConfig}
-        pinnedEntries={pinnedEntries}
-        recentsFilter={recentsFilter}
-        dict={dict}
-        onResizeStart={onResizeStart}
-        onSelectSession={handleSelectSession}
-        onOpenGenerated={handleOpenGenerated}
-        onRenameSession={handleRenameSession}
-        onDeleteSession={handleDeleteSession}
-        onTogglePin={togglePinEntry}
-        onMovePinned={movePinnedEntry}
-        onUpdateSidebarConfig={updateSidebarConfig}
-        onRecentsFilterChange={setRecentsFilter}
-        onNewChatScoped={newInScope}
-        onNewChatInProject={handleNewChatInProject}
-        onToggleRail={toggleRail}
-        canGoBack={navAvailability.back}
-        canGoForward={navAvailability.forward}
-        onBack={goBack}
-        onForward={goForward}
-        onToggleSearch={toggleSearch}
-        onShowSearch={showSearch}
-        onSearchChange={setSearchQuery}
-        onOpenPackages={openPackages}
-        onOpenSettings={openSettings}
-      />
+      {railOpen ? (
+        <Sidebar
+          width={railWidth}
+          visible
+          sessions={sessions}
+          generatedItems={allGeneratedItems}
+          workspaces={workspaces}
+          homeDir={runtimeInfo?.homeDir}
+          hiddenScopes={hiddenScopes}
+          page={page}
+          onOpenPage={openPage}
+          activeId={page ? null : activeId}
+          activeContentId={page ? null : activeContent?.id ?? null}
+          runningSince={runningSince}
+          searchOpen={searchOpen}
+          searchQuery={searchQuery}
+          sidebarConfig={sidebarConfig}
+          pinnedEntries={pinnedEntries}
+          recentsFilter={recentsFilter}
+          dict={dict}
+          onResizeStart={onResizeStart}
+          onSelectSession={handleSelectSession}
+          onOpenGenerated={handleOpenGenerated}
+          onRenameSession={handleRenameSession}
+          onDeleteSession={handleDeleteSession}
+          onTogglePin={togglePinEntry}
+          onMovePinned={movePinnedEntry}
+          onUpdateSidebarConfig={updateSidebarConfig}
+          onRecentsFilterChange={setRecentsFilter}
+          onNewChatScoped={newInScope}
+          onNewChatInProject={handleNewChatInProject}
+          onToggleRail={toggleRail}
+          canGoBack={navAvailability.back}
+          canGoForward={navAvailability.forward}
+          onBack={goBack}
+          onForward={goForward}
+          onToggleSearch={toggleSearch}
+          onShowSearch={showSearch}
+          onSearchChange={setSearchQuery}
+          onOpenPackages={openPackages}
+          onOpenSettings={openSettings}
+        />
+      ) : null}
 
       <main className="main">
         {page !== 'media' ? (
           <Titlebar
             session={page ? null : activeSession}
+            railOpen={railOpen}
             pageTitle={page === 'video' ? dict.videoStudio : undefined}
             onReturnChat={page && page !== 'video' ? returnToChat : undefined}
             rightSidebarOpen={rightSidebarVisible}
             dict={dict}
+            onToggleRail={toggleRail}
+            onNewChat={newInScope}
             onToggleRightSidebar={page || creating ? undefined : handleToggleRightSidebar}
             onRenameSession={handleRenameSession}
             pinned={pinnedEntries.some((p) => p.kind === 'session' && p.id === activeSession?.id)}
@@ -2289,7 +2298,9 @@ export default function App() {
         ) : null}
 
         {mediaLoaded && (
-          <MediaStudio historyAction={historyAction} visible={page === 'media'} dict={dict} theme={resolvedTheme} palette={palette} galleryRequest={galleryRequest}
+          <MediaStudio historyAction={historyAction} visible={page === 'media'} railOpen={railOpen} dict={dict} theme={resolvedTheme} palette={palette} galleryRequest={galleryRequest}
+            onToggleRail={toggleRail}
+            onNewChat={newInScope}
             onAttach={(file) => {
               setPage(null);
               addDraftImages([file]);

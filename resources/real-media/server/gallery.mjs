@@ -28,7 +28,7 @@ const THUMBS_SM_DIR = join(THUMBS_DIR, 'sm');
 const GALLERY_FILE_RE = /^media\/prompt\/(?:images|thumbs(?:\/sm)?)\/[\w-]+\.(?:png|jpe?g|webp)$/i;
 const MAX_DELETE_IDS = 10000;
 
-// Safine desktop: imports and generation share one atomic write queue.
+// Safina desktop: imports and generation share one atomic write queue.
 function readGallery() {
   return parseWorks(readWorksText());
 }

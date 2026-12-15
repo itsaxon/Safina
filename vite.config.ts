@@ -11,11 +11,11 @@ const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https: safine-media: safine-video:",
-  "media-src 'self' data: blob: safine-video:",
+  "img-src 'self' data: blob: https: safina-media: safina-video:",
+  "media-src 'self' data: blob: safina-video:",
   "font-src 'self' data:",
-  "connect-src 'self' data: blob: safine-media: safine-video:",
-  "frame-src 'self' data: blob: safine-media: safine-video:",
+  "connect-src 'self' data: blob: safina-media: safina-video:",
+  "frame-src 'self' data: blob: safina-media: safina-video:",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'none'",
@@ -29,7 +29,7 @@ export default defineConfig({
   plugins: [
     react(),
     {
-      name: 'safine-content-security-policy',
+      name: 'safina-content-security-policy',
       apply: 'build',
       transformIndexHtml() {
         return [{

@@ -7,15 +7,15 @@ const { mkdirSync, mkdtempSync, readFileSync, writeFileSync } = require('node:fs
 const { join, resolve } = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
 
-const out = resolve(process.env.SAFINE_TEST_VIDEO_OUT || '.test-build/ui');
-const renderer = resolve(process.env.SAFINE_TEST_RENDERER || 'dist/renderer', 'index.html');
+const out = resolve(process.env.SAFINA_TEST_VIDEO_OUT || '.test-build/ui');
+const renderer = resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html');
 mkdirSync(out, { recursive: true });
 const profile = mkdtempSync(join(out, 'video-test-'));
 app.setPath('userData', profile);
 app.disableHardwareAcceleration();
 app.on('window-all-closed', () => {});
 protocol.registerSchemesAsPrivileged([{
-  scheme: 'safine-video', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true },
+  scheme: 'safina-video', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true },
 }]);
 
 function buildMovie() {
@@ -69,7 +69,7 @@ async function verify(en) {
   const errors = [];
   page.session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
     (_, callback) => { errors.push('Unexpected network request'); callback({ cancel: true }); });
-  page.session.protocol.handle('safine-video', request => {
+  page.session.protocol.handle('safina-video', request => {
     const url = new URL(request.url);
     const name = decodeURIComponent(url.pathname.slice(1));
     const extension = name.split('.').pop();

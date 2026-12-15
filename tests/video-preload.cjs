@@ -12,9 +12,9 @@ const read = (key, fallback) => JSON.parse(localStorage.getItem('fixture:' + key
 const write = (key, value) => localStorage.setItem('fixture:' + key, JSON.stringify(value));
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-localStorage.setItem('safine:theme', en ? 'dark' : 'light');
-localStorage.setItem('safine:locale', en ? 'en' : 'zh');
-localStorage.setItem('safine:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
+localStorage.setItem('safina:theme', en ? 'dark' : 'light');
+localStorage.setItem('safina:locale', en ? 'en' : 'zh');
+localStorage.setItem('safina:prefs-v2', JSON.stringify({ prewarmEnabled: false }));
 
 const listeners = new Set();
 const active = new Map();
@@ -89,7 +89,7 @@ contextBridge.exposeInMainWorld('pi', {
     },
     saveCopy: async (id, name) => {
       write('saved', { id, name });
-      return 'C:/Demo/' + (name || 'Safine') + '.mp4';
+      return 'C:/Demo/' + (name || 'Safina') + '.mp4';
     },
     generate,
     cancel: async id => {

@@ -37,11 +37,11 @@ test('builtin provider normalization orders env vars, drops invalid entries and 
 
 test('custom provider env names are sanitized and avoid collisions', () => {
   const used = new Set<string>();
-  assert.equal(customProviderEnvName('local-gateway', used), 'SAFINE_CUSTOM_LOCAL_GATEWAY_API_KEY');
-  used.add('SAFINE_CUSTOM_LOCAL_GATEWAY_API_KEY');
-  assert.equal(customProviderEnvName('local.gateway', used), 'SAFINE_CUSTOM_LOCAL_GATEWAY_2_API_KEY');
+  assert.equal(customProviderEnvName('local-gateway', used), 'SAFINA_CUSTOM_LOCAL_GATEWAY_API_KEY');
+  used.add('SAFINA_CUSTOM_LOCAL_GATEWAY_API_KEY');
+  assert.equal(customProviderEnvName('local.gateway', used), 'SAFINA_CUSTOM_LOCAL_GATEWAY_2_API_KEY');
   assert.equal(customProviderEnvName('a-very-long-provider-id-that-keeps-going-and-going', new Set()),
-    'SAFINE_CUSTOM_A_VERY_LONG_PROVIDER_ID_THAT_KEEPS_GOING_AND_GOING_API_KEY');
+    'SAFINA_CUSTOM_A_VERY_LONG_PROVIDER_ID_THAT_KEEPS_GOING_AND_GOING_API_KEY');
 });
 
 test('custom provider validation rejects unsafe input and fills model defaults', () => {
@@ -60,7 +60,7 @@ test('custom provider validation rejects unsafe input and fills model defaults',
     name: '本地网关',
     baseUrl: 'http://127.0.0.1:8000/v1',
     api: 'openai-completions',
-    keyEnv: 'SAFINE_CUSTOM_LOCAL_GATEWAY_API_KEY',
+    keyEnv: 'SAFINA_CUSTOM_LOCAL_GATEWAY_API_KEY',
     models: [{
       id: 'local-chat',
       name: 'local-chat',
@@ -94,7 +94,7 @@ test('stored custom providers keep their environment name unless it collides', (
     name: 'Local',
     baseUrl: 'https://example.test/v1',
     api: 'anthropic-messages',
-    keyEnv: 'SAFINE_CUSTOM_KEEP_API_KEY',
+    keyEnv: 'SAFINA_CUSTOM_KEEP_API_KEY',
     models: [{ id: 'model-a', reasoning: true, input: ['text', 'image'], contextWindow: 64000, maxTokens: 4096 }],
   };
   const kept = normalizeStoredCustomProvider(raw, {
@@ -102,11 +102,11 @@ test('stored custom providers keep their environment name unless it collides', (
     usedIds: new Set(),
     usedEnvNames: new Set(['OPENAI_API_KEY']),
   });
-  assert.equal(kept?.keyEnv, 'SAFINE_CUSTOM_KEEP_API_KEY');
+  assert.equal(kept?.keyEnv, 'SAFINA_CUSTOM_KEEP_API_KEY');
   assert.equal(normalizeStoredCustomProvider(raw, {
     builtinIds,
     usedIds: new Set(),
-    usedEnvNames: new Set(['SAFINE_CUSTOM_KEEP_API_KEY']),
+    usedEnvNames: new Set(['SAFINA_CUSTOM_KEEP_API_KEY']),
   }), undefined);
   assert.equal(normalizeStoredCustomProvider({ ...raw, id: 'openai' }, {
     builtinIds,
@@ -131,7 +131,7 @@ test('generated pi extension registers local custom providers without secrets', 
     name: '本地网关',
     baseUrl: 'http://127.0.0.1:8000/v1',
     api: 'openai-responses',
-    keyEnv: 'SAFINE_CUSTOM_LOCAL_GATEWAY_API_KEY',
+    keyEnv: 'SAFINA_CUSTOM_LOCAL_GATEWAY_API_KEY',
     models: [
       { id: 'local-chat', name: 'Local Chat', reasoning: true, input: ['text', 'image'], contextWindow: 64000, maxTokens: 4096 },
       { id: 'plain', name: '', reasoning: false, input: [], contextWindow: 128000, maxTokens: 16384 },
@@ -139,7 +139,7 @@ test('generated pi extension registers local custom providers without secrets', 
   };
   const source = customProviderExtensionSource([record]);
   assert.equal(source.includes('local-chat'), true);
-  assert.equal(source.includes('SAFINE_CUSTOM_LOCAL_GATEWAY_API_KEY'), true);
+  assert.equal(source.includes('SAFINA_CUSTOM_LOCAL_GATEWAY_API_KEY'), true);
   assert.equal(source.includes("apiKey: '$' + p.keyEnv"), true);
   const module = { exports: undefined as ((pi: unknown) => void) | undefined };
   new Function('module', 'exports', source)(module, {});
@@ -153,7 +153,7 @@ test('generated pi extension registers local custom providers without secrets', 
   assert.equal(registered[0].id, 'local-gateway');
   assert.equal(registered[0].config.name, '本地网关');
   assert.equal(registered[0].config.baseUrl, 'http://127.0.0.1:8000/v1');
-  assert.equal(registered[0].config.apiKey, '$SAFINE_CUSTOM_LOCAL_GATEWAY_API_KEY');
+  assert.equal(registered[0].config.apiKey, '$SAFINA_CUSTOM_LOCAL_GATEWAY_API_KEY');
   assert.equal(registered[0].config.api, 'openai-responses');
   const models = registered[0].config.models as Array<Record<string, unknown>>;
   assert.equal(models.length, 2);

@@ -7,8 +7,8 @@ export type { Appearance, ThemePalette } from './palette';
 
 export type ThemeMode = 'system' | 'dark' | 'light';
 
-const STORAGE_KEY = 'safine:theme';
-const APPEARANCE_KEY = 'safine:appearance';
+const STORAGE_KEY = 'safina:theme';
+const APPEARANCE_KEY = 'safina:appearance';
 
 function loadAppearance(): Appearance {
   try {

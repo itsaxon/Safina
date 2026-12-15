@@ -2,9 +2,9 @@ REAL MEDIA
 
 Copyright 2026 REAL MEDIA
 
-Adapted in 2026 for Safine Desktop. Changes include a private Electron protocol,
+Adapted in 2026 for Safina Desktop. Changes include a private Electron protocol,
 per-profile storage, a new image composer and gallery, gallery import, navigation,
-and chat attachments. Safine supplies its own UI styles and canvas artwork. Original
+and chat attachments. Safina supplies its own UI styles and canvas artwork. Original
 gallery images, generation history and user configuration are excluded.
 
 The Apache License 2.0 in LICENSE applies to the source code and configuration of this project.

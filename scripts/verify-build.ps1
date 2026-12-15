@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Sanity-checks a packaged Safine build.
+    Sanity-checks a packaged Safina build.
 
 .DESCRIPTION
     Checks the current Windows installer and portable executable, launches the portable
@@ -111,7 +111,7 @@ if ($TimeoutSeconds -lt 5) { Fail "-TimeoutSeconds must be at least 5." }
 if ($Port -lt 1 -or $Port -gt 65535) { Fail "-Port must be between 1 and 65535." }
 
 Write-Host ""
-Write-Host "Safine build verification" -ForegroundColor White
+Write-Host "Safina build verification" -ForegroundColor White
 Write-Host ""
 
 # --- 1. Artifacts ----------------------------------------------------------------------
@@ -176,7 +176,7 @@ $testEnv = @{
     PI_CODING_AGENT_DIR = Join-Path $smokeProfile "agent"
     PI_CODING_AGENT_SESSION_DIR = Join-Path $smokeProfile "sessions"
     PI_OFFLINE = "1"
-    SAFINE_DEV = $null
+    SAFINA_DEV = $null
     USERPROFILE = Join-Path $smokeProfile "home"
     HOME = Join-Path $smokeProfile "home"
     APPDATA = Join-Path $smokeProfile "roaming"
@@ -232,7 +232,7 @@ try {
         if ($LASTEXITCODE -ne 0) { Fail "Renderer checks failed." }
         Write-Ok "Home, tasks, schedules, image creation, gallery and video studio"
     }
-    Write-Host "PASS  Safine opened its packaged renderer." -ForegroundColor Green
+    Write-Host "PASS  Safina opened its packaged renderer." -ForegroundColor Green
 } finally {
     Stop-LaunchedApp
 }
