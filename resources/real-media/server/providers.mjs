@@ -93,6 +93,24 @@ async function probeOpenAi(provider, apiKey) {
     || new ApiError('PROVIDER_ERROR', `${provider.label || 'OpenAI'} 未通过连通性检查（HTTP ${response.status}）。`, 502);
 }
 
+async function probeDashScope(provider, apiKey) {
+  const response = await fetchJson(joinUrl(provider.baseUrl, '/services/aigc/multimodal-generation/generation'), {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: {},
+    timeoutMs: 15000,
+    maxBytes: 256 * 1024,
+  });
+  if (response.status >= 200 && response.status < 300) return;
+  const mapped = mapProbeStatus(response.status, provider, apiKey);
+  if (mapped) throw mapped;
+  // 400/422 with an authenticated request means the key reached the service.
+}
+
 /**
  * Connectivity probe. Returns {ok,latencyMs,error} with HTTP 200 even when the
  * probe fails, so the client can render the reason without a fetch error.
@@ -116,6 +134,7 @@ export async function testProvider(providerId) {
   const started = Date.now();
   try {
     if (provider.protocol === 'ark-images') await probeArk(provider, apiKey);
+    else if (provider.protocol === 'dashscope-multimodal-images') await probeDashScope(provider, apiKey);
     else if (provider.protocol === 'openai-images') await probeOpenAi(provider, apiKey);
     else throw new ApiError('BAD_REQUEST', `不支持的协议：${provider.protocol}`, 400);
     return { ok: true, latencyMs: Date.now() - started, error: null };

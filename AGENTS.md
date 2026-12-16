@@ -34,7 +34,6 @@ macOS 不随包附带 FFmpeg；界面测试的视频夹具使用 `FFMPEG_PATH`�
 2. **思考档位解析顺序**：`thinkingLevels` → `thinkingLevelMap` → pi 默认值；`null` 不显示；只接受开关的适配器显示「关闭/开启」，内部仍走 pi 的 `off`/`medium`。参数映射的依据记录在 `docs/MODEL-THINKING.md`，改动需同步文档。
 3. **只改自己启动的进程**：`src/main/pi-thinking.ts` 只改写 Safina 启动的 RPC 进程内的模型描述。不写全局扩展、不改 pi 安装目录、不覆盖用户 `~/.pi/agent` 配置。
 4. **文件与路径安全**：预览必须对真实路径（含 junction）做根目录校验，文本上限 512 KiB、图片上限 8 MiB；媒体统一走 `safina-media://studio` 协议，不新增监听端口，不执行用户目录里的代码或配置。
-5. **密钥**：一律经 `src/main/key-store.ts` + Electron `safeStorage` 保存；密钥、图库、视频记录、生成缓存不得进入安装包（`build.files` 与 `.gitignore` 已约束，新增资源时自行确认）。
 6. **测试不花钱**：禁止在测试/验证中调用真实付费接口。图像生成固定 `gpt-image-2.5-flare` + 1K + LOW + 本地模拟；视频用预加载模拟任务，只对本地 FFmpeg 生成的测试夹具做真实解码校验。
 
 ## 设计语言（用户明确要求，改动前先遵守）

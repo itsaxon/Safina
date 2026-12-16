@@ -136,8 +136,8 @@ async function verify() {
       '.media-header .media-selector button',
     ].map(centerY);
   })()`);
-  assert.deepEqual(mediaChromeCenters, [22, 22, 22],
-    'Media header controls share the homepage titlebar line with the window controls');
+  assert.deepEqual(mediaChromeCenters, [23, 23, 23],
+    'Media header controls share the sidebar top bar line with the window controls');
   const macMediaInset = await run(`(() => {
     const app = $('.app');
     app.classList.add('platform-mac');
@@ -266,7 +266,8 @@ async function verify() {
   await waitStudio("!document.querySelector('#gen-advanced-toggle').open");
   await snap('studio');
   assert.equal(await create("document.querySelector('#gen-empty').tagName"), 'DIV');
-  assert.equal(await create("!!document.querySelector('#gen-empty svg, #gen-empty span, #gen-ref-input, #gen-ref-dock, #gen-ref-list, #gen-ref-clear, #gen-actions [data-canvas-act=ref], #gen-lb-use-ref')"), false);
+  assert.equal(await create("!!document.querySelector('#gen-empty svg, #gen-empty span')"), false);
+  assert.equal(await create("!!document.querySelector('#gen-ref-dock') && !!document.querySelector('#gen-ref-input') && !!document.querySelector('#gen-actions [data-canvas-act=ref]') && !!document.querySelector('#gen-lb-use-ref')"), true);
   await setPrompt('一座海边灯塔');
   await until("document.querySelector('#gen-model-logo')?.naturalWidth > 0 && !document.querySelector('#gen-model-logo').hidden && getComputedStyle(document.querySelector('#gen-model-icon')).display === 'none'", '#generate');
   assert.equal(await create("document.querySelector('#gen-model-logo').getAttribute('src')"), 'ark-logo.svg');
@@ -313,7 +314,7 @@ async function verify() {
   await checkLayout();
   await click('#gen-tier [data-tier="2K"]');
   await waitStudio("document.querySelector('#gen-tier [data-tier=\"2K\"]').getAttribute('aria-pressed') === 'true'");
-  assert.ok(await create("document.querySelector('#gen-tier [data-tier=\"2K\"]').textContent.includes('px')"));
+  assert.equal(await create("document.querySelector('#gen-tier [data-tier=\"2K\"]').textContent"), '2K');
   assert.ok(await create("document.querySelector('#gen-bar-size').textContent.includes('×')"));
   await click('#gen-tier [data-tier="1K"]');
   await waitStudio("document.querySelector('#gen-tier [data-tier=\"1K\"]').getAttribute('aria-pressed') === 'true'");
@@ -447,7 +448,7 @@ async function verify() {
   };
   await checkPortrait();
   assert.deepEqual(await create("[...document.querySelectorAll('#gen-actions [data-canvas-act]')].map(b => b.dataset.canvasAct)"),
-    ['video', 'inpaint', 'upscale', 'variant', 'download', 'full']);
+    ['ref', 'video', 'inpaint', 'upscale', 'variant', 'download', 'full']);
   assert.ok(await create(`document.querySelector('#gen-view-tools').hidden === false
     && document.querySelector('#gen-meta').hidden === false
     && document.querySelector('#gen-zoom-level').textContent === '100%'

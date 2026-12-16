@@ -75,6 +75,12 @@
         <button id="v-next" data-icon="right" data-label="next"></button>
       </nav>
       <div>
+        <div id="v-tools">
+          <button id="v-zoom-out" data-icon="minus" data-label="zoomOut"></button>
+          <button id="v-reset" data-label="fit">100%</button>
+          <button id="v-zoom-in" data-icon="plus" data-label="zoomIn"></button>
+        </div>
+        <span class="v-bar-sep" aria-hidden="true"></span>
         <button id="v-favorite" data-icon="heart"></button>
         <button id="v-download" data-icon="download" data-label="download"></button>
         <button id="v-details" data-icon="panel" data-label="details" aria-pressed="true" aria-controls="v-panel"></button>
@@ -85,12 +91,11 @@
         <div id="stage">
           <img id="v-img" alt="" draggable="false">
           <div id="v-failure" role="status" hidden></div>
-          <div id="v-tools">
-            <button id="v-zoom-out" data-icon="minus" data-label="zoomOut"></button>
-            <button id="v-reset" data-label="fit">100%</button>
-            <button id="v-zoom-in" data-icon="plus" data-label="zoomIn"></button>
-          </div>
         </div>
+        <button type="button" id="v-fs-exit" class="v-fs-btn" aria-label="退出全屏" title="退出全屏"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+        <button type="button" id="v-fs-prev" class="v-fs-btn" data-icon="left" data-label="prev"></button>
+        <button type="button" id="v-fs-next" class="v-fs-btn" data-icon="right" data-label="next"></button>
+        <span id="v-fs-counter" class="v-fs-counter" aria-live="polite"></span>
         <div id="v-shots" hidden>
           <button id="v-shot-prev" data-icon="left" data-label="shotPrev"></button>
           <div id="v-shot-list"></div>
@@ -108,6 +113,10 @@
               <button id="v-copy" data-icon="copy" data-label="copy"></button>
             </header>
             <p id="v-prompt" dir="auto"></p>
+            <div class="v-prompt-actions">
+              <button type="button" id="v-copy-btn">复制提示词</button>
+              <button type="button" id="v-fill-btn">填入提示词</button>
+            </div>
           </section>
           <section id="v-negative-block">
             <header>

@@ -7,6 +7,8 @@ export const PROVIDER_LOGOS = {
   'anthropic': 'anthropic',
   ark: 'ark',
   'azure': 'azure',
+  bailian: 'bailian',
+  'bailian-token-plan': 'bailian',
   'baseten': 'baseten',
   'cerebras': 'cerebras',
   'cloudflare-ai-gateway': 'cloudflare',

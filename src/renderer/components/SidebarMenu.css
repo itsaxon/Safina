@@ -107,7 +107,7 @@
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.side .proj-row.has-active .proj-ico, .side .thread.active .thread-lead-ico {
+.side .thread.active .thread-lead-ico {
   color: var(--cta-bg);
 }
 .side .proj-row.has-active[aria-expanded="false"] { background: var(--bg-active); }
@@ -140,7 +140,7 @@
 .side-shortcuts.sidebar-menu [data-action="delete"],
 .side-shortcuts.sidebar-menu [data-action="delete"] svg { color: var(--err); }
 @media (hover: none), (any-pointer: coarse) {
-  .side .proj-add-btn { opacity: 1; }
+  .side .proj-add-btn, .side .proj-more-btn { opacity: 1; }
   .side .thread-when { display: none; }
   .side .thread-row:has(.thread-options) .thread { padding-right: 34px; }
   .thread-options { opacity: 1; pointer-events: auto; right: 1px; width: 32px; height: 100%; }

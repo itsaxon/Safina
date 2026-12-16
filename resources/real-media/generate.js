@@ -17,7 +17,10 @@
   const DB_STORE = 'history';
   const MAX_FAILURES = 20;
   const POLL_MS = 900;
-  const COUNT_MAX = 4;
+  const COUNT_MAX = 6;
+  const REF_MAX = 10;
+  const REF_MAX_BYTES = 10 * 1024 * 1024;
+  const REF_MIME_RE = /^image\/(png|jpeg|webp)$/i;
   // Mirrors server LIMITS.maxConcurrentJobs; the status bar shows n/6.
   const MAX_ACTIVE_JOBS = 6;
   const MAX_PROMPT = 8000;
@@ -71,6 +74,8 @@
     batch: 'gen-batch',
     actions: 'gen-actions',
     meta: 'gen-meta',
+    barLogo: 'gen-bar-logo',
+    barIcon: 'gen-bar-icon',
     barModel: 'gen-bar-model',
     barRatio: 'gen-bar-ratio',
     barSize: 'gen-bar-size',
@@ -88,6 +93,14 @@
     inspire: 'gen-inspire',
     prompt: 'gen-prompt',
     promptCount: 'gen-prompt-count',
+    refDock: 'gen-ref-dock',
+    refInput: 'gen-ref-input',
+    refList: 'gen-ref-list',
+    refAdd: 'gen-ref-add',
+    refHint: 'gen-ref-hint',
+    refMeta: 'gen-ref-meta',
+    refCount: 'gen-ref-count',
+    refClear: 'gen-ref-clear',
     optimize: 'gen-optimize',
     negativeCard: 'gen-negative-card',
     negativeWrap: 'gen-negative-wrap',
@@ -108,6 +121,7 @@
     advancedHint: 'gen-advanced-hint',
     lightbox: 'gen-lightbox',
     lbImage: 'gen-lb-image',
+    lbFullscreen: 'gen-lb-fullscreen',
     lbMeta: 'gen-lb-meta',
     metaModel: 'gen-meta-model',
     metaSize: 'gen-meta-size',
@@ -117,6 +131,7 @@
     lbCopy: 'gen-lb-copy',
     lbFill: 'gen-lb-fill',
     lbAgain: 'gen-lb-again',
+    lbUseRef: 'gen-lb-use-ref',
     lbPrev: 'gen-lb-prev',
     lbNext: 'gen-lb-next',
     lbDelete: 'gen-lb-delete',
@@ -449,6 +464,7 @@
       width: null,
       height: null,
       count: clamp(Math.round(Number(prefs.count)) || 1, 1, COUNT_MAX),
+      refImages: [],
       advancedOpen: false,
       selectedKey: null,
       zoom: 1,
@@ -572,6 +588,136 @@
       if (els.promptCount) els.promptCount.dataset.state = over ? 'over' : '';
       if (els.prompt) els.prompt.setAttribute('aria-invalid', String(over));
       if (over) warnPromptLimit();
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('read failed'));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function renderRefs() {
+      if (!els.refList) return;
+      $$('.ref-item', els.refList).forEach((node) => node.remove());
+      state.refImages.forEach((ref, idx) => {
+        const item = document.createElement('div');
+        item.className = 'ref-item';
+        const img = document.createElement('img');
+        img.src = ref.dataUrl;
+        img.alt = ref.name || `#${idx + 1}`;
+        img.draggable = false;
+        const badge = document.createElement('span');
+        badge.className = 'ref-item__idx';
+        badge.textContent = String(idx + 1);
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'ref-item__rm';
+        rm.setAttribute('aria-label', tx('close'));
+        rm.innerHTML = '<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+        rm.addEventListener('click', () => {
+          state.refImages.splice(idx, 1);
+          renderRefs();
+        });
+        item.append(img, badge, rm);
+        const before = els.refAdd && els.refAdd.parentNode === els.refList ? els.refAdd : null;
+        els.refList.insertBefore(item, before);
+      });
+      const count = state.refImages.length;
+      if (els.refList) els.refList.hidden = count === 0;
+      if (els.refAdd) els.refAdd.disabled = count >= REF_MAX;
+      if (els.refCount) els.refCount.textContent = `${count}/${REF_MAX}`;
+    }
+
+    async function addRefFiles(fileList) {
+      const files = Array.from(fileList || []).filter(Boolean);
+      if (!files.length) return;
+      let added = 0;
+      let invalid = false;
+      for (const file of files) {
+        if (state.refImages.length >= REF_MAX) {
+          toast(tx('genRefFull', { max: REF_MAX }));
+          break;
+        }
+        if (!REF_MIME_RE.test(file.type || '') || file.size > REF_MAX_BYTES) {
+          invalid = true;
+          continue;
+        }
+        try {
+          const dataUrl = await blobToDataUrl(file);
+          if (dataUrl.startsWith('data:image/')) {
+            state.refImages.push({ id: `${Date.now()}-${Math.random()}`, name: file.name || '', dataUrl });
+            added += 1;
+          }
+        } catch {
+          invalid = true;
+        }
+      }
+      if (added) renderRefs();
+      if (invalid && !added) toast(tx('genRefInvalid'));
+    }
+
+    async function imageElementToDataUrl(img) {
+      if (!img || !img.naturalWidth || !img.naturalHeight) return '';
+      const maxDim = 2048;
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return '';
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const png = canvas.toDataURL('image/png');
+      if (png.length * 0.75 <= REF_MAX_BYTES) return png;
+      return canvas.toDataURL('image/jpeg', 0.9);
+    }
+
+    async function addItemAsRef(item) {
+      if (!item) return;
+      if (state.refImages.length >= REF_MAX) {
+        toast(tx('genRefFull', { max: REF_MAX }));
+        return;
+      }
+      const src = item.url || item.thumbSrc || '';
+      if (!src) return;
+      try {
+        let dataUrl = '';
+        if (src.startsWith('data:image/')) {
+          dataUrl = src;
+        } else {
+          try {
+            const res = await fetch(src, { credentials: 'same-origin' });
+            if (res.ok) {
+              const rawBlob = await res.blob();
+              if (rawBlob.size > 0 && rawBlob.size <= REF_MAX_BYTES) {
+                const typedBlob = rawBlob.type && rawBlob.type.startsWith('image/')
+                  ? rawBlob
+                  : new Blob([rawBlob], { type: 'image/png' });
+                dataUrl = await blobToDataUrl(typedBlob);
+              }
+            }
+          } catch {
+            // Fall back to already-loaded image element below
+          }
+          if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+            const img = $('.gen-cell__img', els.sheet) || els.lbImage;
+            if (img && img.complete && img.naturalWidth > 0) {
+              dataUrl = await imageElementToDataUrl(img);
+            }
+          }
+        }
+        if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+          toast(tx('genRefInvalid'));
+          return;
+        }
+        state.refImages.push({ id: `${Date.now()}-${Math.random()}`, name: item.id || '', dataUrl });
+        renderRefs();
+        toast(tx('genRefAdded', { count: state.refImages.length, max: REF_MAX }));
+      } catch {
+        toast(tx('genRefInvalid'));
+      }
     }
 
     function promptTooLong(value) {
@@ -798,7 +944,7 @@
         els.quality.textContent = '';
         if (els.qualityRow) els.qualityRow.hidden = true;
         if (els.advancedHint) els.advancedHint.hidden = false;
-        setText(els.advancedSummary, tx('genAdvancedNote'));
+        setText(els.advancedSummary, '');
         state.quality = null;
         return;
       }
@@ -820,7 +966,7 @@
         btn.textContent = value.toUpperCase();
         els.quality.appendChild(btn);
       });
-      setText(els.advancedSummary, `${tx('genQuality')} ${state.quality.toUpperCase()}`);
+      setText(els.advancedSummary, '');
     }
 
     function renderChoices() {
@@ -847,7 +993,7 @@
         const tier = btn.dataset.tier;
         const size = sizes.find((item) => item.ratio === state.ratio && item.tier === tier);
         const px = size ? Math.max(size.width, size.height) : null;
-        btn.textContent = tier === state.tier && px ? `${tier} (${px}px)` : tier;
+        btn.textContent = tier;
         btn.title = px ? `${tier} · ${size.width} × ${size.height}` : tier;
       });
     }
@@ -871,6 +1017,8 @@
       if (els.meta) els.meta.hidden = filmItems().length === 0;
       const item = !state.jobs.length && !state.failures.length ? selectedItem() : null;
       if (item) {
+        const providerId = item.providerId || (item.payload && item.payload.providerId) || state.providerId;
+        renderProviderLogo(els.barLogo, els.barIcon, providerId);
         setText(els.barModel, item.modelLabel || modelText(currentModel()) || '—');
         setText(els.barRatio, item.ratio || '—');
         setText(els.barSize, item.width && item.height ? `${item.width} × ${item.height} px` : '—');
@@ -878,6 +1026,7 @@
         if (els.barTimeSep) els.barTimeSep.hidden = !sec;
         if (els.barTime) { els.barTime.hidden = !sec; setText(els.barTime, sec ? `${tx('genElapsed')} ${sec}s` : ''); }
       } else {
+        renderProviderLogo(els.barLogo, els.barIcon, currentProvider());
         setText(els.barModel, modelText(currentModel()) || '—');
         setText(els.barRatio, state.ratio || '—');
         setText(els.barSize, state.width && state.height ? `${state.width} × ${state.height} px` : '—');
@@ -900,12 +1049,16 @@
 
     function providerName(provider) {
       if (provider.id === 'ark' && I18N.lang === 'en') return 'Volcengine Ark';
+      if (provider.id === 'bailian' && I18N.lang === 'en') return 'Alibaba Cloud Bailian';
+      if (provider.id === 'bailian-token-plan' && I18N.lang === 'en') return 'Bailian Token Plan';
       return provider.label || provider.id;
     }
 
     function providerLogo(provider) {
-      if (provider.id === 'ark') return 'ark-logo.svg';
-      if (provider.id === 'openai') return 'openai-logo.svg';
+      const id = typeof provider === 'string' ? provider : provider && provider.id;
+      if (id === 'ark') return 'ark-logo.svg';
+      if (id === 'openai') return 'openai-logo.svg';
+      if (id === 'bailian' || id === 'bailian-token-plan') return 'bailian-logo.svg';
       return '';
     }
 
@@ -913,12 +1066,9 @@
       return model ? model.label || model.id : '—';
     }
 
-    function renderModelLogo() {
-      const image = els.modelLogo;
-      const fallback = els.modelIcon;
+    function renderProviderLogo(image, fallback, provider) {
       if (!image || !fallback) return;
-      const provider = currentProvider();
-      const logo = provider ? providerLogo(provider) : '';
+      const logo = providerLogo(provider);
       if (!logo) {
         image.hidden = true;
         fallback.removeAttribute('hidden');
@@ -929,21 +1079,33 @@
       fallback.setAttribute('hidden', '');
     }
 
+    function renderModelLogo() {
+      renderProviderLogo(els.modelLogo, els.modelIcon, currentProvider());
+    }
+
     function renderModelSelect() {
       const menu = els.modelMenu;
       if (!menu) return;
+      const configured = state.providers.filter((entry) => entry.keyPresent && entry.models.length);
+      const visibleProviders = configured.length
+        ? configured
+        : state.providers.filter((entry) => entry.models.length);
+      if (visibleProviders.length && !visibleProviders.some((entry) => entry.id === state.providerId)) {
+        state.providerId = visibleProviders[0].id;
+        state.modelId = visibleProviders[0].models[0] ? visibleProviders[0].models[0].id : null;
+      }
       const provider = currentProvider();
       renderModelLogo();
       menu.textContent = '';
-      if (!state.providers.length || !provider) {
+      if (!visibleProviders.length || !provider) {
         setText(els.modelName, '—');
         return;
       }
       if (!provider.models.some((model) => model.id === state.modelId)) {
         state.modelId = provider.models[0] ? provider.models[0].id : null;
       }
-      const multiProvider = state.providers.length > 1;
-      state.providers.forEach((entry) => {
+      const multiProvider = visibleProviders.length > 1;
+      visibleProviders.forEach((entry) => {
         if (!entry.models.length) return;
         if (multiProvider) {
           const heading = document.createElement('div');
@@ -1410,10 +1572,21 @@
     function renderBatch() {
       const box = els.batch;
       if (!box) return;
-      const items = !state.jobs.length && !state.failures.length ? doneItems() : [];
+      const current = !state.jobs.length && !state.failures.length ? selectedItem() : null;
+      let items = [];
+      if (current) {
+        const done = doneItems();
+        if (done.some((item) => item.key === current.key)) {
+          items = done;
+        } else if (current.jobId) {
+          items = filmEntries()
+            .map((entry) => entry.item)
+            .filter((item) => item && item.jobId === current.jobId);
+        }
+        if (!items.length) items = [current];
+      }
       box.hidden = !items.length;
       box.textContent = '';
-      const current = selectedItem();
       items.forEach((item) => {
         const button = canvasElement('button', 'batch-thumb');
         button.type = 'button';
@@ -1806,12 +1979,17 @@
       state.lightboxIndex = index;
       state.lightboxReturn = document.activeElement;
       setLightbox(true);
+      if (els.lightbox) els.lightbox.classList.add('is-fullscreen');
       renderLightbox();
-      els.lbClose?.focus({ preventScroll: true });
+      els.lbFullscreen?.focus({ preventScroll: true });
     }
 
     function closeLightbox() {
       if (!state.lightboxOpen) return;
+      if (els.lightbox) {
+        els.lightbox.classList.remove('is-fullscreen');
+        if (els.lbImage) els.lbImage.style.removeProperty('--lb-zoom');
+      }
       setLightbox(false);
       state.lightboxOpen = false;
       state.lightboxIndex = -1;
@@ -2170,6 +2348,9 @@
       }
       if (Array.isArray(model.qualities) && model.qualities.length && state.quality) {
         payload.quality = state.quality;
+      }
+      if (state.refImages.length) {
+        payload.images = state.refImages.map((ref) => ref.dataUrl);
       }
       return payload;
     }
@@ -2694,34 +2875,54 @@
         const item = selectedItem();
         if (!item) return;
         switch (btn.dataset.canvasAct) {
-          case 'variant':
-            againFromItem(item);
+          case 'ref':
+            void addItemAsRef(item);
             break;
-          case 'video':
-            toast(tx('genToVideoSoon'));
+          case 'copy-prompt':
+            void copyText(item.prompt || '');
             break;
-          case 'inpaint':
-            toast(tx('genInpaintSoon'));
-            break;
-          case 'upscale':
-            toast(tx('genUpscaleSoon'));
-            break;
-          case 'copy': {
-            const image = $('.gen-cell__img', els.sheet);
-            if (image) void copyImageToClipboard(image);
-            break;
-          }
           case 'download':
             downloadItem(item);
-            break;
-          case 'full':
-            openLightbox(item);
             break;
         }
       });
       on(els.zoomIn, 'click', () => setZoom(state.zoom + 0.25));
       on(els.zoomOut, 'click', () => setZoom(state.zoom - 0.25));
       on(els.zoomFit, 'click', () => setZoom(1));
+      on(els.refAdd, 'click', () => els.refInput && els.refInput.click());
+      on(els.refInput, 'change', () => {
+        if (els.refInput && els.refInput.files) void addRefFiles(els.refInput.files);
+        if (els.refInput) els.refInput.value = '';
+      });
+      on(els.refClear, 'click', () => {
+        state.refImages = [];
+        renderRefs();
+      });
+      on(els.refDock, 'dragover', (event) => {
+        event.preventDefault();
+        if (els.refDock) els.refDock.classList.add('is-dragover');
+      });
+      on(els.refDock, 'dragleave', () => {
+        if (els.refDock) els.refDock.classList.remove('is-dragover');
+      });
+      on(els.refDock, 'drop', (event) => {
+        event.preventDefault();
+        if (els.refDock) els.refDock.classList.remove('is-dragover');
+        if (event.dataTransfer && event.dataTransfer.files) void addRefFiles(event.dataTransfer.files);
+      });
+      on(els.prompt, 'paste', (event) => {
+        const items = event.clipboardData && event.clipboardData.items;
+        if (!items) return;
+        const files = [];
+        for (const it of items) {
+          if (it.kind === 'file' && REF_MIME_RE.test(it.type)) {
+            const f = it.getAsFile();
+            if (f) files.push(f);
+          }
+        }
+        if (files.length) void addRefFiles(files);
+      });
+      renderRefs();
       on(els.viewFull, 'click', () => {
         const item = selectedItem();
         if (item) openLightbox(item);
@@ -2856,9 +3057,16 @@
           return;
         }
         const cell = event.target.closest && event.target.closest('[data-gen-cell][data-cell-key]');
-        if (!cell) return;
-        const item = doneItems().find((row) => row.key === cell.dataset.cellKey);
-        if (item) openLightbox(item);
+        if (cell) {
+          const item = doneItems().find((row) => row.key === cell.dataset.cellKey) || selectedItem();
+          if (item) openLightbox(item);
+          return;
+        }
+        const img = event.target.closest && event.target.closest('.gen-cell__img');
+        if (img) {
+          const item = selectedItem();
+          if (item) openLightbox(item);
+        }
       });
       on(els.sheet, 'keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -2873,7 +3081,18 @@
           closeLightbox();
           return;
         }
-        if (event.target.closest && event.target.closest('[data-gen-lb-close]')) closeLightbox();
+        if (event.target.closest && event.target.closest('[data-gen-lb-close]')) {
+          closeLightbox();
+          return;
+        }
+        if (
+          els.lightbox &&
+          els.lightbox.classList.contains('is-fullscreen') &&
+          event.target instanceof Element &&
+          !event.target.closest('img, button')
+        ) {
+          closeLightbox();
+        }
       });
       on(els.lbClose, 'click', () => closeLightbox());
       on(els.lbPrev, 'click', () => stepLightbox(-1));
@@ -2887,6 +3106,26 @@
         fillItem(item);
       });
       on(els.lbAgain, 'click', () => againFromItem(lightboxCurrent()));
+      on(els.lbUseRef, 'click', () => { void addItemAsRef(lightboxCurrent()); });
+      let lbZoom = 1;
+      const setLbZoom = (next) => {
+        lbZoom = clamp(Math.round(next * 100) / 100, 0.5, 4);
+        if (els.lbImage) els.lbImage.style.setProperty('--lb-zoom', String(lbZoom));
+      };
+      const toggleLbFullscreen = () => {
+        if (!els.lightbox) return;
+        setLbZoom(1);
+        closeLightbox();
+      };
+      on(els.lbFullscreen, 'click', toggleLbFullscreen);
+      const lbPreview = els.lightbox ? $('.preview', els.lightbox) : null;
+      on(lbPreview, 'wheel', (event) => {
+        if (!state.lightboxOpen) return;
+        event.preventDefault();
+        setLbZoom(lbZoom + (event.deltaY < 0 ? 0.15 : -0.15));
+      }, { passive: false });
+      on(els.lbPrev, 'click', () => setLbZoom(1));
+      on(els.lbNext, 'click', () => setLbZoom(1));
       on(els.lbSync, 'click', () => void syncItem(lightboxCurrent()));
       on(els.lbDelete, 'click', (event) => {
         event.preventDefault();

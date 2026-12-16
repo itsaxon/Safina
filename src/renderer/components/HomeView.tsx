@@ -9,6 +9,7 @@ import Composer from './Composer';
 import type { ComposerHandle } from './Composer';
 import SafinaLogo from './SafinaLogo';
 import TokenActivity from './TokenActivity';
+import HomeClickRipple from './reactbits/HomeClickRipple';
 import type { WorkspaceEntry } from './Sidebar';
 
 type HomeViewProps = {
@@ -119,6 +120,7 @@ export default function HomeView({
   return (
     <>
       <div className="home" ref={home}>
+        <HomeClickRipple containerRef={home} />
         <div className="home-center">
           <div className="home-overview">
             <h1 className="home-avatar-wrap">

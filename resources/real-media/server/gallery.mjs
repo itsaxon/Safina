@@ -295,6 +295,18 @@ function buildWork(workId, job, index, paths) {
   if (!ext) throw syncFailed('原图格式不受支持，只能保存 JPEG / PNG / WebP');
   const px = `${dimensions.width} × ${dimensions.height}`;
   const model = String(job.modelLabel || job.modelId || '');
+  const elapsedMs = Number(job.elapsedMs) > 0
+    ? Number(job.elapsedMs)
+    : (job.startedAt && job.finishedAt ? Math.max(0, Number(job.finishedAt) - Number(job.startedAt)) : 0);
+  const count = Math.max(1, Number(job.count) || 1);
+  const unitCost = job.costCny != null && Number.isFinite(Number(job.costCny))
+    ? Number(job.costCny)
+    : (job.totalCostCny != null && Number.isFinite(Number(job.totalCostCny))
+      ? Number(job.totalCostCny) / count
+      : null);
+  const params = { Model: model };
+  if (elapsedMs > 0) params.Time = `${(elapsedMs / 1000).toFixed(1)}s`;
+  if (unitCost != null && unitCost >= 0) params.Cost = `¥${unitCost.toFixed(2)}`;
   const date = new Date(Number(job.createdAt) || Date.now());
   const imagePath = `media/prompt/images/${basename(paths.image)}`;
   const thumbPath = paths.thumb ? `media/prompt/thumbs/${basename(paths.thumb)}` : imagePath;
@@ -309,7 +321,7 @@ function buildWork(workId, job, index, paths) {
     negative: typeof job.negative === 'string' ? job.negative : '',
     tags: [],
     date: outputDateDir(Number.isFinite(date.getTime()) ? date : undefined),
-    params: { Model: model },
+    params,
     avif: false,
     shots: [{
       image: imagePath,

@@ -25,28 +25,28 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg-side: #111113;
-  --bg-main: #161619;
-  --bg-elev: #1d1d21;
-  --bg-elev-2: #242429;
-  --bg-code: #121215;
-  --bg-hover: rgba(255, 255, 255, 0.045);
-  --bg-active: rgba(255, 255, 255, 0.072);
-  --bg-bubble: #222227;
+  --bg-side: #161616;
+  --bg-main: #181818;
+  --bg-elev: #212121;
+  --bg-elev-2: #2a2a2a;
+  --bg-code: #141414;
+  --bg-hover: rgba(255, 255, 255, 0.05);
+  --bg-active: rgba(255, 255, 255, 0.08);
+  --bg-bubble: #262626;
   --bg-backdrop: rgba(0, 0, 0, 0.56);
 
   --border: rgba(255, 255, 255, 0.068);
   --border-med: rgba(255, 255, 255, 0.115);
   --border-strong: rgba(255, 255, 255, 0.18);
 
-  --text-1: #ececf1;
-  --text-2: #b8b8c4;
-  --text-3: #8a8a98;
-  --text-4: #9898a5;
+  --text-1: #ececec;
+  --text-2: #b4b4b4;
+  --text-3: #8a8a8a;
+  --text-4: #969696;
 
-  --cta-bg: #ececef;
+  --cta-bg: #ececec;
   --cta-bg-hover: #ffffff;
-  --cta-ink: #111113;
+  --cta-ink: #161616;
 
   --ok: #34d399;
   --ok-soft: rgba(52, 211, 153, 0.12);
@@ -116,24 +116,24 @@
   --ok-soft: rgba(16, 185, 129, 0.11);
   --run: #2563eb;
   --run-soft: rgba(37, 99, 235, 0.10);
-  --suggestion-beam: #4f46e5;
+  --suggestion-beam: #6366f1;
   --suggestion-blend: normal;
-  --suggestion-cursor-glow: rgba(255, 255, 255, 0.9);
-  --suggestion-cursor-spill: rgba(99, 102, 241, 0.36);
-  --suggestion-cursor-ambient: rgba(99, 102, 241, 0.16);
-  --suggestion-haze-hot: rgba(99, 102, 241, 0.14);
-  --suggestion-haze-1: rgba(99, 102, 241, 0.15);
-  --suggestion-haze-2: rgba(139, 92, 246, 0.07);
-  --suggestion-core-1: rgba(99, 102, 241, 0.24);
-  --suggestion-core-2: rgba(139, 92, 246, 0.12);
-  --suggestion-ink-1: rgba(49, 46, 129, 0.9);
-  --suggestion-ink-2: rgba(67, 56, 202, 0.74);
-  --suggestion-ink-3: rgba(79, 70, 229, 0.48);
-  --suggestion-ink-4: rgba(99, 102, 241, 0.26);
-  --suggestion-text-glow: rgba(99, 102, 241, 0.14);
-  --suggestion-mote: rgba(79, 70, 229, 0.85);
-  --suggestion-mote-glow: rgba(99, 102, 241, 0.22);
-  --suggestion-divider: rgba(99, 102, 241, 0.32);
+  --suggestion-cursor-glow: rgba(255, 255, 255, 0.92);
+  --suggestion-cursor-spill: rgba(129, 140, 248, 0.24);
+  --suggestion-cursor-ambient: rgba(165, 180, 252, 0.14);
+  --suggestion-haze-hot: rgba(165, 180, 252, 0.12);
+  --suggestion-haze-1: rgba(129, 140, 248, 0.085);
+  --suggestion-haze-2: rgba(165, 180, 252, 0.035);
+  --suggestion-core-1: rgba(129, 140, 248, 0.12);
+  --suggestion-core-2: rgba(165, 180, 252, 0.05);
+  --suggestion-ink-1: rgba(30, 34, 66, 0.82);
+  --suggestion-ink-2: rgba(55, 62, 108, 0.64);
+  --suggestion-ink-3: rgba(92, 100, 148, 0.44);
+  --suggestion-ink-4: rgba(120, 128, 168, 0.26);
+  --suggestion-text-glow: rgba(129, 140, 248, 0.08);
+  --suggestion-mote: rgba(99, 102, 241, 0.45);
+  --suggestion-mote-glow: rgba(129, 140, 248, 0.14);
+  --suggestion-divider: rgba(129, 140, 248, 0.22);
   --warn: #d97706;
   --warn-soft: rgba(217, 119, 6, 0.11);
   --err: #dc2626;
@@ -780,7 +780,7 @@ kbd {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-1);
-  font-weight: var(--weight-medium);
+  font-weight: inherit;
 }
 
 .thread-title.is-generating,
@@ -802,7 +802,7 @@ kbd {
 }
 
 .thread-meta.live {
-  color: var(--run);
+  color: var(--text-3);
 }
 
 .thread-meta.err {

@@ -123,6 +123,8 @@ type SidebarProps = {
   onRecentsFilterChange(filter: RecentsFilter): void;
   onNewChatScoped(): void;
   onNewChatInProject(cwd: string): void;
+  onAddProject?(): void;
+  onDeleteProject?(workspace: WorkspaceEntry): void;
   onToggleRail(): void;
   canGoBack: boolean;
   canGoForward: boolean;
@@ -165,6 +167,8 @@ const Sidebar = memo(function Sidebar({
   onRecentsFilterChange,
   onNewChatScoped,
   onNewChatInProject,
+  onAddProject,
+  onDeleteProject,
   onToggleRail,
   canGoBack,
   canGoForward,
@@ -895,6 +899,8 @@ const Sidebar = memo(function Sidebar({
                   activeId={activeContentId ? null : activeId}
                   query={query} visible={visible}
                   onNew={onNewChatInProject}
+                  onAddProject={onAddProject}
+                  onDeleteProject={onDeleteProject}
                   renderThread={(item, movement) => renderFeedRow(item, undefined, movement)}
                 />
               );

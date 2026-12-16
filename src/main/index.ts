@@ -353,7 +353,7 @@ function registerIpc(): void {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || win.isDestroyed()) return;
     const validColor = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
-    win.setBackgroundColor(validColor(background) ? background : theme === 'dark' ? '#161619' : '#ffffff');
+    win.setBackgroundColor(validColor(background) ? background : theme === 'dark' ? '#181818' : '#ffffff');
     if (process.platform !== 'darwin' && typeof win.setTitleBarOverlay === 'function') {
       try {
         win.setTitleBarOverlay({
@@ -667,7 +667,7 @@ async function createWindow(): Promise<BrowserWindow> {
     minWidth: 880,
     minHeight: 580,
     show: false,
-    backgroundColor: '#161619',
+    backgroundColor: '#181818',
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     ...(isMac
       ? {

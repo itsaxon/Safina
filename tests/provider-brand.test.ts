@@ -30,6 +30,11 @@ test('every built-in pi provider has a bundled brand mark', () => {
   for (const key of Object.values(PROVIDER_LOGOS)) {
     assert.ok(hasAsset(key), `missing bundled provider icon: ${key}.svg`);
   }
+  for (const file of files) {
+    if (!file.endsWith('.svg')) continue;
+    const svg = fs.readFileSync(path.join(assetDir, file), 'utf8');
+    assert.match(svg, /xmlns="http:\/\/www\.w3\.org\/2000\/svg"/, `provider icon missing SVG xmlns: ${file}`);
+  }
 });
 
 test('provider logo lookup normalizes ids and ignores unknown custom ids', () => {

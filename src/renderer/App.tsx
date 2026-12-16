@@ -130,6 +130,7 @@ export default function App() {
   );
   const [activeId, navigateTo] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SessionMeta | null>(null);
+  const [deleteProjectTarget, setDeleteProjectTarget] = useState<WorkspaceEntry | null>(null);
   const [loadError, setLoadError] = useState<{ id: string; message: string } | null>(null);
   const [loadAttempt, retryLoad] = useReducer((n: number) => n + 1, 0);
   const [homeCwd, setHomeCwd] = useState<string | null>(null);
@@ -491,6 +492,22 @@ export default function App() {
       saveStringArray(HIDDEN_SCOPES_KEY, next, 128);
       return next;
     });
+  }, []);
+
+  const removeProject = useCallback(async (workspace: WorkspaceEntry) => {
+    const key = workspace.key;
+    setSavedFolders((prev) => {
+      const next = prev.filter((item) => normalizeCwdKey(item) !== key);
+      saveStringArray(WORKSPACES_KEY, next, 24);
+      return next;
+    });
+    setHiddenScopes((prev) => {
+      if (prev.includes(key)) return prev;
+      const next = [...prev, key];
+      saveStringArray(HIDDEN_SCOPES_KEY, next, 128);
+      return next;
+    });
+    setHomeCwd((prev) => (prev && normalizeCwdKey(prev) === key ? null : prev));
   }, []);
 
   const showAllScopes = useCallback(() => {
@@ -2250,6 +2267,8 @@ export default function App() {
           onRecentsFilterChange={setRecentsFilter}
           onNewChatScoped={newInScope}
           onNewChatInProject={handleNewChatInProject}
+          onAddProject={() => void addWorkspace()}
+          onDeleteProject={(ws) => setDeleteProjectTarget(ws)}
           onToggleRail={toggleRail}
           canGoBack={navAvailability.back}
           canGoForward={navAvailability.forward}
@@ -2478,6 +2497,15 @@ export default function App() {
         <DeleteChatDialog dict={dict} name={deleteTarget.name || basename(deleteTarget.cwd)}
           onConfirm={() => deleteSession(deleteTarget.id)}
           onClose={() => setDeleteTarget(null)} />
+      )}
+      {deleteProjectTarget && (
+        <DeleteChatDialog dict={dict} name={deleteProjectTarget.label}
+          title={locale === 'zh' ? '删除项目' : 'Remove project'}
+          prefix={locale === 'zh' ? '移除「' : 'Remove “'}
+          suffix={locale === 'zh' ? '」？仅从侧边栏移除，不会删除本地文件夹。' : '”? This only removes it from the sidebar and keeps the local folder.'}
+          confirmLabel={locale === 'zh' ? '删除项目' : 'Remove'}
+          onConfirm={() => removeProject(deleteProjectTarget)}
+          onClose={() => setDeleteProjectTarget(null)} />
       )}
       <SettingsModal
         open={settingsOpen}

@@ -21,7 +21,7 @@ export const CONFIG_PATH = join(PROJECT_ROOT, 'providers.local.json');
 
 export const LIMITS = {
   bodyBytes: 256 * 1024,
-  maxRefImages: 4,
+  maxRefImages: 10,
   maxRefImageBytes: 10 * 1024 * 1024,
   // Each 3 bytes of a reference become 4 in JSON. Leave the usual request
   // allowance for prompts, settings, data URL prefixes and escaping.
@@ -29,9 +29,9 @@ export const LIMITS = {
     return this.bodyBytes + this.maxRefImages * 4 * Math.ceil(this.maxRefImageBytes / 3);
   },
   // Request cap only; some upstream models apply stricter limits/truncation.
-  maxPromptChars: 8000,
+  maxPromptChars: 10000,
   maxNegativeChars: 1000,
-  maxImages: 4,
+  maxImages: 6,
   minSide: 256,
   maxSide: 8192,
   requestTimeoutMs: 240000,
@@ -52,7 +52,7 @@ export const LIMITS = {
   defaultSpendLimitCny: 200,
 };
 
-export const PROTOCOLS = ['ark-images', 'openai-images'];
+export const PROTOCOLS = ['ark-images', 'dashscope-multimodal-images', 'openai-images'];
 export const BILLINGS = ['metered', 'custom'];
 const ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const ID_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
@@ -64,15 +64,15 @@ const SECRET_VALUE_RE = /^(sk-[A-Za-z0-9._-]{8,}|ark-[A-Za-z0-9._-]{16,}|ak-[A-Z
 // ---------------------------------------------------------------------------
 
 const ARK_50_SIZES = {
-  '1K': [['1:1', 1024, 1024], ['4:3', 1152, 864], ['3:4', 864, 1152], ['16:9', 1424, 800], ['9:16', 800, 1424]],
-  '1.5K': [['1:1', 1536, 1536], ['4:3', 1792, 1344], ['3:4', 1344, 1792], ['16:9', 2048, 1152], ['9:16', 1152, 2048]],
-  '2K': [['1:1', 2048, 2048], ['4:3', 2368, 1776], ['3:4', 1776, 2368], ['16:9', 2816, 1584], ['9:16', 1584, 2816]],
+  '1K': [['9:16', 800, 1424], ['2:3', 832, 1248], ['3:4', 864, 1152], ['1:1', 1024, 1024], ['4:3', 1152, 864], ['3:2', 1248, 832], ['16:9', 1424, 800]],
+  '1.5K': [['9:16', 1152, 2048], ['2:3', 1248, 1872], ['3:4', 1344, 1792], ['1:1', 1536, 1536], ['4:3', 1792, 1344], ['3:2', 1872, 1248], ['16:9', 2048, 1152]],
+  '2K': [['9:16', 1584, 2816], ['2:3', 1664, 2496], ['3:4', 1776, 2368], ['1:1', 2048, 2048], ['4:3', 2368, 1776], ['3:2', 2496, 1664], ['16:9', 2816, 1584]],
 };
 
 const ARK_40_SIZES = {
-  '1K': [['1:1', 1024, 1024], ['4:3', 1152, 864], ['3:4', 864, 1152], ['16:9', 1280, 720], ['9:16', 720, 1280]],
-  '2K': [['1:1', 2048, 2048], ['4:3', 2304, 1728], ['3:4', 1728, 2304], ['16:9', 2848, 1600], ['9:16', 1600, 2848]],
-  '4K': [['1:1', 4096, 4096], ['4:3', 4704, 3520], ['3:4', 3520, 4704], ['16:9', 5504, 3040], ['9:16', 3040, 5504]],
+  '1K': [['9:16', 720, 1280], ['2:3', 832, 1248], ['3:4', 864, 1152], ['1:1', 1024, 1024], ['4:3', 1152, 864], ['3:2', 1248, 832], ['16:9', 1280, 720]],
+  '2K': [['9:16', 1600, 2848], ['2:3', 1664, 2496], ['3:4', 1728, 2304], ['1:1', 2048, 2048], ['4:3', 2304, 1728], ['3:2', 2496, 1664], ['16:9', 2848, 1600]],
+  '4K': [['9:16', 3040, 5504], ['2:3', 3328, 4992], ['3:4', 3520, 4704], ['1:1', 4096, 4096], ['4:3', 4704, 3520], ['3:2', 4992, 3328], ['16:9', 5504, 3040]],
 };
 
 // OpenAI GPT Image 2 / 2.5 / 2.6 sizing rules (verified 2026-12-10):
@@ -114,6 +114,36 @@ const OPENAI_GPT_IMAGE_SIZES = {
     ['4:3', 3200, 2400],
     ['3:2', 3456, 2304],
     ['16:9', 3840, 2160],
+  ],
+};
+
+const DASHSCOPE_IMAGE_SIZES = {
+  '1K': [
+    ['9:16', 768, 1344],
+    ['2:3', 832, 1248],
+    ['3:4', 864, 1152],
+    ['1:1', 1024, 1024],
+    ['4:3', 1152, 864],
+    ['3:2', 1248, 832],
+    ['16:9', 1344, 768],
+  ],
+  '1.5K': [
+    ['9:16', 1152, 2048],
+    ['2:3', 1248, 1872],
+    ['3:4', 1344, 1792],
+    ['1:1', 1536, 1536],
+    ['4:3', 1792, 1344],
+    ['3:2', 1872, 1248],
+    ['16:9', 2048, 1152],
+  ],
+  '2K': [
+    ['9:16', 1440, 2560],
+    ['2:3', 1664, 2496],
+    ['3:4', 1728, 2304],
+    ['1:1', 2048, 2048],
+    ['4:3', 2304, 1728],
+    ['3:2', 2496, 1664],
+    ['16:9', 2560, 1440],
   ],
 };
 
@@ -199,23 +229,81 @@ function builtinProviders() {
       models: [
         model('gpt-image-2.6-sunburst', 'GPT Image 2.6 Sunburst', sizes(OPENAI_GPT_IMAGE_SIZES), {
           qualities: GPT_IMAGE_25_QUALITIES,
-          defaultQuality: 'max',
+          defaultQuality: 'high',
         }),
         model('gpt-image-2.6-flare', 'GPT Image 2.6 Flare', sizes(OPENAI_GPT_IMAGE_SIZES), {
           qualities: GPT_IMAGE_25_QUALITIES,
-          defaultQuality: 'max',
+          defaultQuality: 'high',
         }),
         model('gpt-image-2.5-sunburst', 'GPT Image 2.5 Sunburst', sizes(OPENAI_GPT_IMAGE_SIZES), {
           qualities: GPT_IMAGE_25_QUALITIES,
-          defaultQuality: 'max',
+          defaultQuality: 'high',
         }),
         model('gpt-image-2.5-flare', 'GPT Image 2.5 Flare', sizes(OPENAI_GPT_IMAGE_SIZES), {
           qualities: GPT_IMAGE_25_QUALITIES,
-          defaultQuality: 'max',
+          defaultQuality: 'high',
         }),
         model('gpt-image-2', 'GPT Image 2', sizes(OPENAI_GPT_IMAGE_SIZES), {
           qualities: GPT_IMAGE_20_QUALITIES,
           defaultQuality: 'high',
+        }),
+      ],
+    },
+    {
+      id: 'bailian',
+      label: '阿里云百炼',
+      billing: 'metered',
+      envVar: 'DASHSCOPE_API_KEY',
+      protocol: 'dashscope-multimodal-images',
+      baseUrl: 'https://dashscope.aliyuncs.com/api/v1',
+      editable: false,
+      models: [
+        model('qwen-image-3.0-pro', 'Qwen-Image 3.0 Pro', sizes(DASHSCOPE_IMAGE_SIZES), {
+          supportsNegative: true,
+          supportsSeed: true,
+        }),
+        model('qwen-image-3.0', 'Qwen-Image 3.0', sizes(DASHSCOPE_IMAGE_SIZES), {
+          supportsNegative: true,
+          supportsSeed: true,
+        }),
+        model('wan2.7-image-pro', 'Wan 2.7 Image Pro', sizes(DASHSCOPE_IMAGE_SIZES), {
+          supportsNegative: true,
+          supportsSeed: true,
+        }),
+        model('wan2.7-image', 'Wan 2.7 Image', sizes(DASHSCOPE_IMAGE_SIZES), {
+          supportsNegative: true,
+          supportsSeed: true,
+        }),
+        model('z-image-turbo', 'Z-Image Turbo', sizes(DASHSCOPE_IMAGE_SIZES), {
+          supportsNegative: true,
+          supportsSeed: true,
+        }),
+      ],
+    },
+    {
+      id: 'bailian-token-plan',
+      label: '阿里云百炼 Token Plan',
+      billing: 'metered',
+      envVar: 'BAILIAN_TOKEN_PLAN_API_KEY',
+      protocol: 'dashscope-multimodal-images',
+      baseUrl: 'https://token-plan.cn-beijing.maas.aliyuncs.com/api/v1',
+      editable: false,
+      models: [
+        model('qwen-image-3.0-pro', 'Qwen-Image 3.0 Pro', sizes(DASHSCOPE_IMAGE_SIZES), {
+          supportsNegative: true,
+          supportsSeed: true,
+        }),
+        model('qwen-image-3.0', 'Qwen-Image 3.0', sizes(DASHSCOPE_IMAGE_SIZES), {
+          supportsNegative: true,
+          supportsSeed: true,
+        }),
+        model('wan2.7-image-pro', 'Wan 2.7 Image Pro', sizes(DASHSCOPE_IMAGE_SIZES), {
+          supportsNegative: true,
+          supportsSeed: true,
+        }),
+        model('wan2.7-image', 'Wan 2.7 Image', sizes(DASHSCOPE_IMAGE_SIZES), {
+          supportsNegative: true,
+          supportsSeed: true,
         }),
       ],
     },

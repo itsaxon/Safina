@@ -28,7 +28,12 @@ export function registerMediaScheme() {
 // This frame has neither a Node context nor the desktop's preload bridge.
 export function registerMedia(resources = path.join(app.isPackaged ? process.resourcesPath :
   path.join(app.getAppPath(), 'resources'), 'real-media'), storage = path.join(app.getPath('userData'), 'image-studio')) {
-  const vault = new KeyStore<MediaProvider>(storage, { ark: 'ARK_API_KEY', openai: 'OPENAI_API_KEY' }, safeStorage);
+  const vault = new KeyStore<MediaProvider>(storage, {
+    ark: 'ARK_API_KEY',
+    openai: 'OPENAI_API_KEY',
+    bailian: 'DASHSCOPE_API_KEY',
+    'bailian-token-plan': 'BAILIAN_TOKEN_PLAN_API_KEY',
+  }, safeStorage);
   let current: Studio | undefined;
   let studio: Promise<Studio> | undefined;
   let importing = 0;

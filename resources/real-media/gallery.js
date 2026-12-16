@@ -592,11 +592,41 @@
     paint();
   };
   stage.onlostpointercapture = () => { drag = null; };
+  const viewerEl = $('#viewer');
+  let suppressFullscreenExit = false;
+  const setViewerFullscreen = on => {
+    if (!viewerEl) return;
+    viewerEl.classList.toggle('is-fullscreen', Boolean(on));
+    scale = 1;
+    panX = 0;
+    panY = 0;
+    requestAnimationFrame(paint);
+  };
+  if (viewerEl) {
+    viewerEl.addEventListener('click', event => {
+      if (suppressFullscreenExit) {
+        suppressFullscreenExit = false;
+        return;
+      }
+      if (!viewerEl.classList.contains('is-fullscreen')) return;
+      if (event.target instanceof Element && !event.target.closest('img, button')) {
+        setViewerFullscreen(false);
+      }
+    });
+  }
   stage.onpointerup = event => {
     if (!drag || drag.id !== event.pointerId) return;
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     drag = null;
-    if (Math.hypot(dx, dy) < 5) zoom(scale > 1 ? 1 : 2, event);
+    if (Math.hypot(dx, dy) < 5) {
+      if (viewerEl && !viewerEl.classList.contains('is-fullscreen')) {
+        suppressFullscreenExit = true;
+        setViewerFullscreen(true);
+        setTimeout(() => { suppressFullscreenExit = false; }, 0);
+      } else {
+        zoom(scale > 1 ? 1 : 2, event);
+      }
+    }
     else if (scale === 1 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
   };
 
@@ -655,8 +685,13 @@
   }
   function renderInfo() {
     $('#v-title').textContent = titleOf(current);
-    $('#v-counter').textContent = (index + 1) + ' / ' + sequence.length;
-    $('#v-prev').disabled = $('#v-next').disabled = sequence.length < 2;
+    const counterText = (index + 1) + ' / ' + sequence.length;
+    $('#v-counter').textContent = counterText;
+    if ($('#v-fs-counter')) $('#v-fs-counter').textContent = counterText;
+    const single = sequence.length < 2;
+    $('#v-prev').disabled = $('#v-next').disabled = single;
+    if ($('#v-fs-prev')) $('#v-fs-prev').disabled = single;
+    if ($('#v-fs-next')) $('#v-fs-next').disabled = single;
     markFavorite($('#v-favorite'), current);
     $('#v-tags').replaceChildren(...current.tags.map(value => {
       const button = create('button', '', tagName(value));
@@ -673,10 +708,39 @@
     $('#v-positive').hidden = $('#v-gen').hidden = !current.prompt;
     $('#v-negative').textContent = current.negative;
     $('#v-negative-block').hidden = !current.negative;
-    $('#v-meta').hidden = !current.meta.length;
-    $('#v-meta').replaceChildren(...current.meta.flatMap(([key, value]) => [
-      create('dt', '', zh && Object.hasOwn(metaNames, key) ? metaNames[key] : key),
-      create('dd', '', String(value)),
+    const metaMap = new Map(current.meta.map(([k, v]) => [String(k).toLowerCase(), [k, v]]));
+    const pickMeta = (keys) => {
+      for (const k of keys) {
+        const hit = metaMap.get(k);
+        if (hit && String(hit[1] || '').trim()) {
+          metaMap.delete(k);
+          return String(hit[1]);
+        }
+      }
+      return '';
+    };
+    const shot = activeShot();
+    const sizeVal = pickMeta(['size', '尺寸', 'resolution', '分辨率'])
+      || (shot.width && shot.height ? `${shot.width} × ${shot.height}` : '—');
+    const modelVal = pickMeta(['model', '模型']) || '—';
+    const createdVal = pickMeta(['created', '生成时间', 'date', '时间']) || current.date || '—';
+    const elapsedVal = pickMeta(['elapsed', 'time', '用时', 'duration']) || '—';
+    const costVal = pickMeta(['cost', '费用', 'price']) || '—';
+    const orderedMeta = [
+      [zh ? '模型' : 'Model', modelVal],
+      [zh ? '尺寸' : 'Size', sizeVal],
+      [zh ? '生成时间' : 'Created', createdVal],
+      [zh ? '用时' : 'Time', elapsedVal],
+      [zh ? '费用' : 'Cost', costVal],
+      ...Array.from(metaMap.values()).map(([key, value]) => [
+        zh && Object.hasOwn(metaNames, key) ? metaNames[key] : key,
+        String(value),
+      ]),
+    ];
+    $('#v-meta').hidden = false;
+    $('#v-meta').replaceChildren(...orderedMeta.flatMap(([key, value]) => [
+      create('dt', '', key),
+      create('dd', '', value),
     ]));
     $('#v-source').hidden = !current.ref.file;
     if (current.ref.file) $('#v-source img').src = current.ref.thumb || current.ref.file;
@@ -760,6 +824,9 @@
   $('#v-close').onclick = closeViewer;
   $('#v-prev').onclick = () => step(-1);
   $('#v-next').onclick = () => step(1);
+  if ($('#v-fs-prev')) $('#v-fs-prev').onclick = () => step(-1);
+  if ($('#v-fs-next')) $('#v-fs-next').onclick = () => step(1);
+  if ($('#v-fs-exit')) $('#v-fs-exit').onclick = () => setViewerFullscreen(false);
   $('#v-shot-prev').onclick = () => chooseShot(shotIndex - 1);
   $('#v-shot-next').onclick = () => chooseShot(shotIndex + 1);
   $('#v-source').onclick = () => { reference = !reference; renderShot(); };
@@ -770,6 +837,8 @@
   };
   $('#v-favorite').onclick = () => toggleFavorite(current);
   $('#v-copy').onclick = () => copy(current.prompt);
+  if ($('#v-copy-btn')) $('#v-copy-btn').onclick = () => copy(current.prompt);
+  if ($('#v-fill-btn')) $('#v-fill-btn').onclick = () => $('#v-gen')?.click();
   $('#v-negative-copy').onclick = () => copy(current.negative);
   $('#v-gen').onclick = () => {
     const { width, height } = current.shots[shotIndex];
@@ -823,7 +892,10 @@
     }
     if (event.altKey || event.metaKey || event.ctrlKey) return;
     switch (event.key) {
-      case 'Escape': closeViewer(); break;
+      case 'Escape':
+        if (viewerEl && viewerEl.classList.contains('is-fullscreen')) setViewerFullscreen(false);
+        else closeViewer();
+        break;
       case 'ArrowLeft': step(-1); break;
       case 'ArrowRight': step(1); break;
       case 'ArrowUp':

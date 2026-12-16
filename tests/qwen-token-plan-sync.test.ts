@@ -88,6 +88,7 @@ test('syncQwenTokenPlanModels diffs remote models against pi and generates a saf
     assert.ok(handler);
 
     let registeredProvider = '';
+    let registeredApiKey = '';
     let registeredModels: Array<{ id: string; name: string; contextWindow?: number }> = [];
     handler!({}, {
       modelRegistry: {
@@ -108,21 +109,31 @@ test('syncQwenTokenPlanModels diffs remote models against pi and generates a saf
             baseUrl: 'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1',
             contextWindow: 1000000,
           },
+          {
+            provider: 'qwen-token-plan-individual-cn',
+            id: 'qwen4-max',
+            name: 'Qwen4 Max',
+            api: 'openai-completions',
+            baseUrl: 'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1',
+            contextWindow: 1000000,
+          },
         ],
-        registerProvider: (provider: string, config: { models: Array<{ id: string; name: string; contextWindow?: number }> }) => {
+        registerProvider: (provider: string, config: { apiKey?: string; models: Array<{ id: string; name: string; contextWindow?: number }> }) => {
           registeredProvider = provider;
+          registeredApiKey = config.apiKey ?? '';
           registeredModels = config.models;
         },
       },
     });
 
     assert.equal(registeredProvider, 'qwen-token-plan-individual-cn');
+    assert.equal(registeredApiKey, '$QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY');
     assert.deepEqual(
       registeredModels.map((m) => m.id),
-      ['deepseek-v4.1-flash', 'glm-5.3', 'deepseek-v4.1-flash-1214', 'glm-5.4'],
+      ['deepseek-v4.1-flash', 'deepseek-v4.1-flash-1214', 'glm-5.3', 'glm-5.4', 'qwen4-max'],
     );
-    assert.equal(registeredModels[2].name, 'DeepSeek V4.1 Flash 1214');
-    assert.equal(registeredModels[2].contextWindow, 1000000);
+    assert.equal(registeredModels[1].name, 'DeepSeek V4.1 Flash 1214');
+    assert.equal(registeredModels[1].contextWindow, 1000000);
     assert.ok(tokenPlanExtensionSource([]).includes('safinaTokenPlanModels'));
   } finally {
     await fsp.rm(dir, { recursive: true, force: true });

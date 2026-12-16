@@ -7,7 +7,7 @@
   --muted: #626267;
   --line: #dedee1;
   --shadow: 0 6px 24px #00000012, 0 1px 4px #0000000b;
-  --gutter: 28px;
+  --gutter: 16px;
   color: var(--ink);
   background: var(--paper);
   font-variant-numeric: tabular-nums;
@@ -260,16 +260,17 @@ dialog { color: var(--ink); background: var(--paper); border: 0; }
 #stage.zoom #v-img { cursor: grab; }
 #stage.zoom:active #v-img { cursor: grabbing; }
 #v-tools {
-  position: absolute;
-  background: var(--paper);
-  box-shadow: var(--shadow);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  bottom: 14px;
-  padding: 3px;
+  display: inline-flex;
+  align-items: center;
   gap: 2px;
 }
-#v-reset { font-size: 12px; min-width: 51px; }
+.v-bar-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+  margin-inline: 4px;
+}
+#v-reset { font-size: 12px; min-width: 46px; }
 #v-failure { position: absolute; padding: 6px 11px; background: var(--paper); border-radius: 10px; max-width: 90%; }
 #v-shots { flex: none; justify-content: center; }
 #v-shot-list { display: flex; overflow-x: auto; gap: 6px; padding: 3px; }
@@ -329,7 +330,7 @@ dialog { color: var(--ink); background: var(--paper); border: 0; }
 #delete-dialog footer { margin-top: 20px; }
 #age footer button, #delete-dialog footer button { padding-inline: 14px; }
 @media (max-width: 790px) {
-  :root { --gutter: 18px; }
+  :root { --gutter: 16px; }
   .viewer-content { gap: 16px; }
   #toolbar { flex-wrap: wrap; }
   .search { min-width: min(100%, 198px); }
@@ -358,4 +359,114 @@ dialog { color: var(--ink); background: var(--paper); border: 0; }
   .picker span { max-width: 21vw; }
   .viewer-bar > :is(nav,div) { gap: 0; }
   .viewer-bar button { min-width: 27px; }
+}
+
+/* Fullscreen pure-image mode in gallery viewer (synced with creation studio lightbox) */
+.v-fs-btn,
+.v-fs-counter {
+  display: none;
+}
+#viewer.is-fullscreen {
+  padding: 0;
+  background: var(--surface);
+}
+#viewer.is-fullscreen .viewer-bar,
+#viewer.is-fullscreen #v-panel,
+#viewer.is-fullscreen #v-shots,
+#viewer.is-fullscreen #v-tools {
+  display: none !important;
+}
+#viewer.is-fullscreen .viewer-content {
+  height: 100%;
+  gap: 0;
+}
+#viewer.is-fullscreen .preview {
+  position: relative;
+  height: 100%;
+  padding: 24px 48px 54px;
+  background: var(--surface);
+}
+#viewer.is-fullscreen #stage {
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+  cursor: zoom-out;
+}
+#viewer.is-fullscreen #v-img {
+  cursor: zoom-in;
+  border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(15, 18, 30, 0.14), 0 1px 3px rgba(15, 18, 30, 0.08);
+}
+:root[data-theme="dark"] #viewer.is-fullscreen #v-img {
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
+}
+#viewer.is-fullscreen .v-fs-btn,
+#viewer.is-fullscreen .v-fs-counter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  z-index: 3;
+  border-radius: 999px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 8px rgba(15, 18, 30, 0.08);
+}
+#viewer.is-fullscreen .v-fs-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+#viewer.is-fullscreen .v-fs-btn:hover {
+  background: var(--paper);
+}
+#viewer.is-fullscreen .v-fs-btn:disabled {
+  display: none;
+}
+#v-fs-exit {
+  top: 14px;
+  right: 14px;
+}
+#v-fs-prev {
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+#v-fs-next {
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+#v-fs-counter {
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 12px;
+  pointer-events: none;
+}
+
+.v-prompt-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.v-prompt-actions button {
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--stroke, rgba(128, 128, 140, 0.22));
+  background: var(--surface, transparent);
+  color: var(--ink, inherit);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.v-prompt-actions button:hover {
+  background: var(--hover, rgba(128, 128, 140, 0.1));
 }

@@ -15,7 +15,7 @@ export const PRESETS = {
   safina: {
     zh: 'Safina', en: 'Safina',
     light: colors('#ffffff', '#15151a', '#245cd5'),
-    dark: colors('#17171a', '#ececf1', '#90b7ff'),
+    dark: colors('#181818', '#ececec', '#90b7ff'),
   },
   graphite: {
     zh: '石墨', en: 'Graphite',
@@ -145,7 +145,7 @@ export function resolvePalette(mode: ThemeAppearance, appearance: Appearance) {
   const muted = (ratio: number) => readable(mix(bg, fg, ratio), bubble, fg, 4.5);
   return {
     '--bg-main': bg,
-    '--bg-side': dark ? mix(bg, '#000000', 0.2) : surface,
+    '--bg-side': dark ? mix(bg, '#000000', 0.08) : surface,
     '--bg-elev': elevated,
     '--bg-elev-2': bubble,
     '--bg-bubble': bubble,

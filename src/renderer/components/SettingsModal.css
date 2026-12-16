@@ -56,8 +56,10 @@
   -webkit-app-region: drag;
 }
 .st-window .st-nav-top {
-  margin: 0 -12px 9px;
-  padding: 0 12px;
+  height: auto;
+  min-height: 54px;
+  margin: 0 -12px 10px;
+  padding: 14px 12px 4px;
   display: flex;
   align-items: center;
 }
@@ -66,15 +68,20 @@
   position: static;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 7px;
   height: 32px;
-  padding: 0 10px;
-  color: var(--text-1);
+  padding: 0 11px 0 9px;
+  color: var(--text-2);
   border-radius: 8px;
+  font-size: 13px;
   font-weight: var(--weight-medium);
+  transition: background 120ms ease, color 120ms ease;
   -webkit-app-region: no-drag;
 }
-.st-window .st-close:hover { background: var(--bg-hover); }
+.st-window .st-close:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
 .st-window .st-search {
   flex: none;
   padding: 0 12px;

@@ -68,7 +68,7 @@ function correct(model: Model) {
   }
   if (map.off !== null || Object.keys(map).length !== levels.length) return;
   let enabled: string[] | undefined;
-  if (['deepseek-v4.1-flash', 'deepseek-v4.1-flash-1017', 'deepseek-v4-flash-0731',
+  if (['deepseek-v4.1-flash', 'deepseek-v4.1-flash-1017', 'deepseek-v4.1-flash-1214', 'deepseek-v4-flash-0731',
     'deepseek-v4-pro-0813'].includes(model.id)) enabled = ['low', 'high', 'max'];
   if (['deepseek-v4-pro', 'glm-5.2'].includes(model.id)) enabled = ['high', 'max'];
   if (['qwen3.8-max', 'qwen3.8-flash'].includes(model.id)) enabled = ['low', 'medium', 'xhigh'];

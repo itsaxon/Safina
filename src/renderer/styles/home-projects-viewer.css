@@ -67,7 +67,7 @@
   border-radius: 8px;
   color: var(--text-1);
   font-size: calc(var(--chat-font-size, 14px) - 1px);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-regular);
   text-align: left;
   min-width: 0;
   transition: background 100ms ease, color 100ms ease;
@@ -114,11 +114,18 @@
   white-space: nowrap;
 }
 
-.proj-add-btn {
+.proj-row-actions {
   position: absolute;
   right: 4px;
   top: 50%;
   transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.proj-add-btn,
+.proj-more-btn {
   display: grid;
   place-items: center;
   width: 22px;
@@ -130,13 +137,44 @@
 }
 
 .proj-row-wrap:hover .proj-add-btn,
-.proj-add-btn:focus-visible {
+.proj-row-wrap:hover .proj-more-btn,
+.proj-row-wrap[data-menu-open="true"] .proj-add-btn,
+.proj-row-wrap[data-menu-open="true"] .proj-more-btn,
+.proj-add-btn:focus-visible,
+.proj-more-btn:focus-visible {
   opacity: 1;
 }
 
-.proj-add-btn:hover {
+.proj-add-btn:hover,
+.proj-more-btn:hover {
   background: var(--bg-elev-2);
   color: var(--text-1);
+}
+
+.proj-pin-ico {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--text-3);
+  opacity: 0.7;
+  transition: opacity 100ms ease;
+}
+
+.proj-row-wrap:hover .proj-pin-ico,
+.proj-row-wrap[data-menu-open="true"] .proj-pin-ico {
+  opacity: 0;
+}
+
+.proj-rename-input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  background: var(--bg-elev-1);
+  color: var(--text-1);
+  font: inherit;
+  outline: none;
 }
 
 .proj-children {
@@ -149,7 +187,6 @@
 .thread.is-proj-child {
   height: 28px;
   padding-left: 8px;
-  font-size: 12.6px;
 }
 
 /* ------------------------------------------- Minimalist Right Sidebar Rail */
@@ -769,8 +806,14 @@
     animation-duration: 1.8s;
   }
 
-  .thread-run-dot {
-    animation-duration: 4.5s !important;
+  .thread-run-dot::after {
+    animation-duration: 3.6s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .thread.is-run.active .thread-title:not(.is-generating) {
+    animation-duration: 4.8s !important;
+    animation-iteration-count: infinite !important;
   }
 
   .thinking-dots i {

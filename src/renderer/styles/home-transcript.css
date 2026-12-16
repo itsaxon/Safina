@@ -8,6 +8,7 @@
   flex: 1 1 0;
   min-height: 0;
   min-width: 0;
+  overflow: hidden;
   padding: var(--header-h) clamp(14px, 3.6cqw, 40px) var(--composer-inset);
 }
 .titlebar.is-home + .banner ~ .home-workspace .home { padding-top: 0; }
@@ -29,6 +30,7 @@
   display: grid;
   place-items: center;
   position: relative;
+  z-index: 1;
   container: home-portrait / size;
   width: 100%;
   pointer-events: none;

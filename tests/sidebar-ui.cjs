@@ -104,6 +104,8 @@ async function verify() {
     })()`);
     assert.ok(rowRhythm.length >= 2 && rowRhythm.every(gap => Math.abs(gap - rowRhythm[0]) <= 1),
       'New chat and navigation rows must share the same vertical rhythm: ' + JSON.stringify(rowRhythm));
+    await until("order().length === 3 && !$('.proj-children') && all('.proj-row[aria-expanded=false]').length === 3");
+    await click('.proj-row');
     await until("$('.thread-options')");
     assert.equal(await run("all('.side .thread .lucide-message-circle').length"), 0,
       'Chat rows do not repeat a speech-bubble glyph beside every title');
@@ -365,8 +367,8 @@ async function verify() {
     await click('.chat-options');
     await click('[data-action=chat-recent]');
     assert.deepEqual(await run('chats()'), latest);
-    assert.ok(await run("!$('.proj-create') && !$('.proj-list .side-empty-btn')"),
-      'The default sidebar offers no add-project action');
+    assert.ok(await run("!!$('.proj-create') && !$('.proj-list .side-empty-btn')"),
+      'Projects header exposes the hover add-project action without a duplicate empty-state button');
 
     // Large histories must stay searchable past both initial page sizes.
     await run(`
@@ -376,9 +378,10 @@ async function verify() {
     `);
     win.setContentSize(1250, 890);
     await load();
-    await until("$('.is-pinned-row .thread-origin')?.textContent === 'safina' && chats().length === 10");
+    await until("$('.is-pinned-row .thread-origin')?.textContent === 'safina' && chats().length === 10 && !$('.proj-children')");
+    await click('.proj-row');
+    await until("$('.proj-children .side-show-more span')?.textContent === '795'");
     assert.ok(await run("all('.thread').length < 30 && !threads().includes('设计规范与组件库')"));
-    assert.equal(await run("$('.proj-children .side-show-more span').textContent"), '795');
     const threadCount = await run('threads().length');
     await click('.proj-children .side-show-more');
     await until(`threads().length === ${threadCount + 40}`);

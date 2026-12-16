@@ -79,6 +79,83 @@ if (workerData?.mediaRecovery) {
     console.error(error);
     process.exitCode = 1;
   });
+} else if (workerData?.bailianCheck) {
+  (async () => {
+    const { root } = workerData.bailianCheck;
+    const calls = [];
+    globalThis.fetch = async (url, init = {}) => {
+      const target = String(url);
+      if (target === 'https://dashscope-result.local/out.png') {
+        return new Response(png, { status: 200, headers: { 'content-type': 'image/png' } });
+      }
+      calls.push({
+        url: target,
+        auth: init.headers?.Authorization || init.headers?.authorization,
+        body: JSON.parse(init.body),
+      });
+      return new Response(JSON.stringify({
+        output: {
+          choices: [{ message: { content: [{ image: 'https://dashscope-result.local/out.png' }] } }],
+        },
+        usage: { image_count: 1, width: 1024, height: 1024 },
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+
+    const keys = new Map([
+      ['bailian', 'sk-bailian-payg-test'],
+      ['bailian-token-plan', 'sk-sp-token-plan-test'],
+    ]);
+    const studio = await openStudio(root, keys);
+    const { json, image } = client(studio);
+
+    const { providers } = await json('/api/providers');
+    const payg = providers.find(p => p.id === 'bailian');
+    const tokenPlan = providers.find(p => p.id === 'bailian-token-plan');
+    assert.ok(payg && payg.keyPresent && payg.protocol === 'dashscope-multimodal-images');
+    assert.ok(tokenPlan && tokenPlan.keyPresent && tokenPlan.protocol === 'dashscope-multimodal-images');
+    assert.ok(payg.models.some(m => m.id === 'qwen-image-3.0-pro'));
+    assert.ok(tokenPlan.models.some(m => m.id === 'qwen-image-3.0-pro'));
+
+    const runAndCheck = async (providerId, modelId, expectedUrl, expectedAuth) => {
+      const created = await json('/api/generate', {
+        providerId,
+        modelId,
+        width: 1024,
+        height: 1024,
+        prompt: '赛博朋克小猫',
+        images: ['data:image/png;base64,' + png.toString('base64')],
+      }, 202);
+      const job = await poll(() => json('/api/jobs/' + created.jobId), item => item.state === 'succeeded' || item.state === 'failed');
+      assert.equal(job.state, 'succeeded');
+      const call = calls.at(-1);
+      assert.equal(call.url, expectedUrl);
+      assert.equal(call.auth, expectedAuth);
+      assert.equal(call.body.model, modelId);
+      assert.equal(call.body.parameters.size, '1024*1024');
+      assert.equal(call.body.parameters.watermark, false);
+      assert.equal(call.body.input.messages[0].content.length, 2);
+      assert.ok(call.body.input.messages[0].content[0].image.startsWith('data:image/png;base64,'));
+      assert.equal(call.body.input.messages[0].content[1].text, '赛博朋克小猫');
+      await image(job.images[0].url, 'image/png', png);
+    };
+
+    await runAndCheck(
+      'bailian',
+      'qwen-image-3.0-pro',
+      'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
+      'Bearer sk-bailian-payg-test',
+    );
+    await runAndCheck(
+      'bailian-token-plan',
+      'qwen-image-3.0-pro',
+      'https://token-plan.cn-beijing.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
+      'Bearer sk-sp-token-plan-test',
+    );
+    await studio.finishArchiveWrites();
+  })().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  });
 } else {
   test('desktop media provider, generation and local library', { timeout: 20000 }, async (t) => {
     const tmp = os.tmpdir();
@@ -215,5 +292,16 @@ if (workerData?.mediaRecovery) {
       }
       await studio.finishArchiveWrites();
     });
+  });
+
+  test('bailian pay-as-you-go and token-plan image providers use dashscope multimodal protocol', async (t) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'safina-media-bailian-'));
+    t.after(() => fs.rm(root, { recursive: true, force: true }));
+    const exit = await new Promise((resolve, reject) => {
+      new Worker(__filename, { workerData: { bailianCheck: { root } } })
+        .on('error', reject)
+        .on('exit', resolve);
+    });
+    assert.equal(exit, 0);
   });
 }

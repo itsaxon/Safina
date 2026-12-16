@@ -19,7 +19,7 @@ export const QWEN_TOKEN_PLAN_PROVIDERS: readonly TokenPlanProviderSpec[] = [
   {
     provider: 'qwen-token-plan-cn',
     baseUrl: 'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1',
-    envVar: 'QWEN_TOKEN_PLAN_CN_API_KEY',
+    envVar: 'QWEN_TOKEN_PLAN_TEAM_CN_API_KEY',
   },
   {
     provider: 'qwen-token-plan-individual',
@@ -29,7 +29,7 @@ export const QWEN_TOKEN_PLAN_PROVIDERS: readonly TokenPlanProviderSpec[] = [
   {
     provider: 'qwen-token-plan',
     baseUrl: 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1',
-    envVar: 'QWEN_TOKEN_PLAN_API_KEY',
+    envVar: 'QWEN_TOKEN_PLAN_TEAM_API_KEY',
   },
 ];
 
@@ -114,6 +114,27 @@ function pickTemplate(existing, targetId) {
   return brandMatch || existing[0];
 }
 
+function findInsertIndex(list, targetId) {
+  const lower = targetId.toLowerCase();
+  const basePrefix = lower.replace(/-\d{4}$/, '');
+  let idx = -1;
+  for (let i = 0; i < list.length; i += 1) {
+    const id = list[i].id.toLowerCase();
+    if (id === basePrefix || basePrefix.startsWith(id + '-') || id.startsWith(basePrefix + '-')) {
+      idx = i;
+    }
+  }
+  if (idx >= 0) return idx + 1;
+  const brand = lower.split('-')[0];
+  for (let i = 0; i < list.length; i += 1) {
+    const id = list[i].id.toLowerCase();
+    if (id === brand || id.startsWith(brand + '-')) {
+      idx = i;
+    }
+  }
+  return idx >= 0 ? idx + 1 : list.length;
+}
+
 module.exports = function safinaTokenPlanModels(pi) {
   pi.on('session_start', function (_event, ctx) {
     if (!ctx || !ctx.modelRegistry || typeof ctx.modelRegistry.getAvailable !== 'function') return;
@@ -123,20 +144,25 @@ module.exports = function safinaTokenPlanModels(pi) {
       const existing = all.filter(function (m) { return m.provider === entry.provider; });
       if (existing.length === 0) continue;
       const existingIds = new Set(existing.map(function (m) { return m.id; }));
-      const added = [];
+      const merged = existing.slice();
+      let addedCount = 0;
       for (const item of entry.models) {
         if (existingIds.has(item.id)) continue;
         const tpl = pickTemplate(existing, item.id);
         if (!tpl) continue;
-        added.push(Object.assign({}, tpl, { id: item.id, name: item.name || item.id }));
+        const nextModel = Object.assign({}, tpl, { id: item.id, name: item.name || item.id });
+        const insertAt = findInsertIndex(merged, item.id);
+        merged.splice(insertAt, 0, nextModel);
+        existingIds.add(item.id);
+        addedCount += 1;
       }
-      if (added.length === 0) continue;
+      if (addedCount === 0) continue;
       const base = existing[0];
       ctx.modelRegistry.registerProvider(entry.provider, {
         baseUrl: base.baseUrl || entry.baseUrl,
-        apiKey: entry.envVar,
+        apiKey: '$' + entry.envVar,
         api: base.api || 'openai-completions',
-        models: existing.concat(added),
+        models: merged,
       });
     }
   });
