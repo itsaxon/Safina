@@ -5,9 +5,7 @@ const model = 'demo/deepseek-v4.1-flash';
 const defaults = { model, thinking: 'high', models: [{ id: model.slice(5), provider: 'demo' }] };
 const settingsFixture = process.argv.includes('--settings-fixture');
 let modelReads = 0;
-const settingsConfig = {
-  globalInstructions: '', agentDir: homeDir, sessionsDir: homeDir,
-};
+const settingsConfig = { agentDir: homeDir, sessionsDir: homeDir };
 const settingsModels = [
   { provider: 'openai', id: 'alpha', name: 'Alpha', thinkingLevels: ['low', 'high'] },
   { provider: 'qwen', id: 'beta', name: 'Beta', thinkingLevels: ['off', 'low'] },
@@ -55,7 +53,10 @@ contextBridge.exposeInMainWorld('pi', {
   mediaKeys: (provider, key) => ipcRenderer.invoke('pi:media:keys', provider, key),
   importMedia: (kind) => ipcRenderer.invoke('pi:media:import', kind),
   video: {
-    keys: async () => ({ encryptedStorage: true, providers: { ark: 'stored', wan: 'stored', minimax: 'none' } }),
+    keys: async () => ({
+      encryptedStorage: true,
+      providers: { ark: 'stored', wan: 'stored', 'bailian-token-plan': 'none' },
+    }),
   },
   info: async () => ({
     platform: 'win32', homeDir, version: process.env.npm_package_version || 'dev',
@@ -82,7 +83,6 @@ contextBridge.exposeInMainWorld('pi', {
   readPiConfig: async () => settingsFixture ? ipcRenderer.invoke('pref:config') : settingsConfig,
   ...(settingsFixture ? {
     updatePiConfig: patch => ipcRenderer.invoke('pref:update', patch),
-    saveGlobalInstructions: text => ipcRenderer.invoke('pref:save', text),
   } : {}),
   getStats: async () => ({
     userMessages: 1, assistantMessages: 2, toolCalls: 3, cost: 0.001,

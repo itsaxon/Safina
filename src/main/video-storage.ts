@@ -105,7 +105,12 @@ function take(value: unknown, providers: Set<string>): VideoTake {
   };
 }
 
-function readLibrary(json: string): VideoLibrary {
+// MiniMax video support was removed. Libraries written by older versions may
+// still contain those takes; skip them on read rather than invalidating every
+// other take in the file. New saves only accept the current providers.
+const REMOVED_PROVIDERS = new Set(['minimax']);
+
+function readLibrary(json: string, allowRemoved = false): VideoLibrary {
   let data: unknown;
   try { data = JSON.parse(json); } catch { throw Error('视频记录数据异常'); }
   if (!record(data) || !Array.isArray(data.takes) || data.takes.length > MAX_VIDEO_TAKES) {
@@ -113,7 +118,11 @@ function readLibrary(json: string): VideoLibrary {
   }
   const providers = new Set(Object.keys(videoModels));
   const ids = new Set<string>();
-  const takes = data.takes.map(item => {
+  const entries = allowRemoved
+    ? data.takes.filter(item => !(record(item) && typeof item.provider === 'string'
+      && REMOVED_PROVIDERS.has(item.provider)))
+    : data.takes;
+  const takes = entries.map(item => {
     const value = take(item, providers);
     if (ids.has(value.id)) throw Error('视频记录 ID 重复');
     ids.add(value.id);
@@ -133,7 +142,7 @@ export class VideoStorage {
   async ready() { await fs.mkdir(this.folder, { recursive: true }); }
   async load(): Promise<VideoLibrary> {
     await this.writes;
-    try { return readLibrary(await fs.readFile(this.index, 'utf8')); }
+    try { return readLibrary(await fs.readFile(this.index, 'utf8'), true); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { takes: [] };
       throw error;

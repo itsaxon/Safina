@@ -34,31 +34,15 @@ const targets: Record<SettingsTab, Target[]> = {
   ],
   videos: [
     ['video-model', '默认模型', 'Default model', '视频创作 视频生成 轻量生成 模型'],
-    ['provider', '模型提供商', 'Model providers', '供应商 火山方舟 阿里百炼 Wan MiniMax Seedance'],
+    ['provider', '模型提供商', 'Model providers', '供应商 火山方舟 阿里云百炼 百炼 Token Plan Seedance'],
     ['key', 'API 密钥', 'API key', '凭据 token credential'],
   ],
   images: [
     ['image-model', '默认模型', 'Default model', '图像创作 图片模型 生图'],
-    ['budget', '单次运行费用上限', 'Spend limit per launch', '预算 花费 限额 成本 budget cost'],
+    ['openai-balance', 'OpenAI 美元余额', 'OpenAI USD balance', '预算 花费 余额 成本 budget cost balance'],
     ['provider', '模型提供商', 'Model providers', '供应商 火山方舟 ark openai'],
     ['key', 'API 密钥', 'API key', '凭据 token credential'],
     ['history', '生成历史', 'Generation history', '本地数据 恢复 清空生成记录 restore clear'],
-  ],
-  instructions: [['instructions', '全局指令', 'Global instructions', 'agents.md 提示词 偏好 自定义规则 prompt']],
-  workspaces: [
-    ['chats', MESSAGES.zh.refreshSessions, MESSAGES.en.refreshSessions, '刷新本地会话 本地对话存储目录 默认工作区对话目录 扫描 sessions chat storage directory default workspace'],
-    ['projects', '项目工作目录', 'Project folders', '隐藏 显示 添加项目 hide show workspace'],
-  ],
-  packages: [['packages', '全局扩展包', 'Global packages', '更新 扩展市场 插件 update marketplace']],
-  runtime: [
-    ['pi-version', MESSAGES.zh.piVersion, MESSAGES.en.piVersion],
-    ['binary', MESSAGES.zh.piBinary, MESSAGES.en.piBinary, 'pi 路径 binary cli path'],
-    ['version', MESSAGES.zh.appVersion, MESSAGES.en.appVersion, '应用版本 关于 about app version'],
-    ['agent', 'pi 配置目录', 'pi config directory', '文件夹 folder'],
-  ],
-  shortcuts: [
-    ['navigation', '导航与对话', 'Navigation & chats', 'ctrl+n ctrl+k ctrl+b ctrl+, esc 新对话 侧栏 中止 打开设置 open settings'],
-    ['composer', '输入框操作', 'Composer shortcuts', 'tab 快捷键 换行 粘贴 截图 命令 引用 技能 文件 bash slash'],
   ],
 };
 

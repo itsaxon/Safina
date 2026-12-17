@@ -91,7 +91,7 @@ async function verify() {
   const until = (label, expression) => waitFor(label, () => evaluate(expression));
   async function click(selector) {
     // Require a visible, enabled button with a clickable center. Use isolated local drafts.
-    // Never submit a task, chat or generation request.
+    // Never submit a chat or generation request.
     await until(selector, `(() => {
       const button = document.querySelector(${JSON.stringify(selector)});
       if (!button || button.disabled) return false;
@@ -138,32 +138,15 @@ async function verify() {
       document.querySelector('.home .composer textarea:not(:disabled)')?.clientWidth > 0 &&
       document.querySelector('.home-dock .mp-trigger') && document.querySelector('.home-scope') &&
       document.querySelector('.home-center > .home-overview .token-activity .token-heat-cell') &&
-      typeof window.pi?.tokenActivity === 'function' &&
-      typeof window.pi?.tasks?.list === 'function'`);
-    assert.equal(await evaluate('window.pi.tasks.list().then(items => items.length)'), 0,
-      'Expected a new, empty smoke profile');
+      typeof window.pi?.tokenActivity === 'function'`);
     assert.ok(await evaluate(`document.querySelector('.home-center > .home-overview > .home-avatar-wrap')
       && typeof window.pi.tokenActivity === 'function'`), 'Expected the portrait and pi token activity');
-    console.log('  OK  Home, portrait, token activity, sidebar toolbar, composer, model picker and task IPC');
+    console.log('  OK  Home, portrait, token activity, sidebar toolbar, composer and model picker');
     await click('.side-foot-settings');
     await until('full-width settings', `document.querySelector('.modal-settings')?.clientWidth >= window.innerWidth - 2`);
     await click('#st-tab-appearance');
     await until('theme picker', `Boolean(document.querySelector('.st-preset-trigger'))`);
     await click('.st-close');
-    await click('.chat-create');
-    await openNav('board');
-    await until('task board', `document.querySelectorAll('.task-board .task-column').length === 5 &&
-      !document.querySelector('.task-tabs') &&
-      document.querySelector('.task-board .task-new:not(:disabled)')?.clientWidth > 0 &&
-      !document.querySelector('.task-board [role=alert], .task-card')`);
-    console.log('  OK  Task board with five empty columns');
-    await click('.chat-create');
-    await openNav('schedule');
-    await until('schedule view', `document.querySelector('.task-board[data-view=schedule]') &&
-      !document.querySelector('.task-tabs, .task-column') &&
-      document.querySelector('.task-empty .task-button:not(:disabled)')?.clientWidth > 0 &&
-      !document.querySelector('.task-board [role=alert]')`);
-    console.log('  OK  Scheduled tasks and empty state');
     await click('.chat-create');
     await click('.side-nav-row[data-page=media]');
     await studio('generate', `document.querySelector('#gen-prompt')?.clientHeight > 0 &&

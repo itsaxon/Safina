@@ -198,7 +198,7 @@ async function verify() {
   };
   const emptyStage = `!!document.querySelector('.gen-canvas:not(.has-content) #gen-empty')?.offsetHeight
     && !document.querySelector('#gen-sheet .gen-cell')`;
-  await waitStudio(emptyStage + " && !!document.querySelector('[data-gen-model]') && !document.querySelector('#gen-film-empty').hidden");
+  await waitStudio(emptyStage + " && document.querySelector('#gen-model-chip').dataset.providers === 'ready' && !document.querySelector('#gen-film-empty').hidden");
   assert.equal(await create("document.querySelector('#gen-meta').hidden"), true);
   const filmColumn = `(() => {
     const film = document.querySelector('#gen-film');
@@ -269,8 +269,64 @@ async function verify() {
   assert.equal(await create("!!document.querySelector('#gen-empty svg, #gen-empty span')"), false);
   assert.equal(await create("!!document.querySelector('#gen-ref-dock') && !!document.querySelector('#gen-ref-input') && !!document.querySelector('#gen-actions [data-canvas-act=ref]') && !!document.querySelector('#gen-lb-use-ref')"), true);
   await setPrompt('一座海边灯塔');
-  await until("document.querySelector('#gen-model-logo')?.naturalWidth > 0 && !document.querySelector('#gen-model-logo').hidden && getComputedStyle(document.querySelector('#gen-model-icon')).display === 'none'", '#generate');
-  assert.equal(await create("document.querySelector('#gen-model-logo').getAttribute('src')"), 'ark-logo.svg');
+  // No provider has a credential: the model entry is unavailable, the menu
+  // offers nothing to select and submitting is disabled.
+  assert.equal(await create("document.querySelector('#gen-model-chip').dataset.unconfigured"), 'true');
+  assert.equal(await create("document.querySelector('#gen-model-chip').getAttribute('aria-disabled')"), 'true');
+  assert.equal(await create("document.querySelector('#gen-model-current').textContent"), '未配置');
+  assert.equal(await create("document.querySelector('#gen-model-logo').hidden"), true);
+  assert.equal(await create("document.querySelector('#gen-submit').disabled"), true);
+  await click('#gen-model-chip summary');
+  await sleep(100);
+  assert.equal(await create("document.querySelector('#gen-model-chip').open"), false);
+  assert.equal(await create("document.querySelectorAll('#gen-model-menu [data-gen-model]').length"), 0);
+  assert.ok(await create("!document.querySelector('#notice').hidden && document.querySelector('#notice').textContent.includes('配置')"));
+  // The keyboard shortcut goes through the same guard rather than creating a
+  // failed request for an unconfigured model.
+  await create("document.querySelector('#gen-prompt').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, ctrlKey: true, bubbles: true, cancelable: true }))");
+  await sleep(80);
+  assert.equal(await create("document.querySelectorAll('#gen-sheet .gen-cell').length"), 0);
+  assert.equal(requests.length, 0);
+
+  // Settings starts with nothing configured and only offers Automatic. A
+  // preferred default never appears as configured without a key.
+  await openImages();
+  assert.equal(await run("document.querySelectorAll('.mp-configured .mp-card').length"), 0);
+  assert.ok(await run("!!$('.mp-builtin-grid .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]') && !$('.mp-badge--default')"));
+  await run("$('[name=defaultImageModel]').click()");
+  await until("!!$('.ui-select-option')");
+  assert.deepEqual(await run("[...document.querySelectorAll('.ui-select-option')].map(item => item.textContent.trim())"), ['自动']);
+  await run("$('.ui-select-option').click()");
+  await until("!$('.ui-select-option')");
+  // Configure Volcengine Ark from the built-in grid.
+  await run("$('.mp-builtin-grid .mp-card[data-provider=ark] .mp-edit-btn').click()");
+  await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('火山方舟')");
+  assert.equal(await run("$('.mp-model-note--list .mp-model-item')?.textContent.includes('Seedream')"), true);
+  await snap('image-settings-dialog');
+  await run("setInput('#studio-key-input', 'safina-synthetic-key'); $('.image-key-editor button[type=submit]').click()");
+  await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=ark] .mp-badge--enabled')");
+  await snap('image-settings');
+  // The default dropdown only lists the newly configured provider.
+  await run("$('[name=defaultImageModel]').click()");
+  await until("document.querySelectorAll('.ui-select-option').length > 1");
+  assert.ok(await run("[...document.querySelectorAll('.ui-select-option')].slice(1).every(item => item.dataset.value.includes('ark'))"));
+  await run("$('.ui-select-option').click()");
+  await until("!$('.ui-select-option')");
+  await closeSettings();
+  await until("document.querySelector('#gen-model-chip').dataset.unconfigured === 'false' && document.querySelector('#gen-model-logo').getAttribute('src') === 'ark-logo.svg'", '#generate');
+  // Configure OpenAI too so both providers can be exercised.
+  await openImages();
+  await run("$('.mp-builtin-grid .mp-card[data-provider=openai] .mp-edit-btn').click()");
+  await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('OpenAI')");
+  await run("setInput('#studio-key-input', 'safina-openai-key'); $('.image-key-editor button[type=submit]').click()");
+  await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--enabled')");
+  // Pick an Ark model as the saved default; the badge sits on a configured card.
+  await run("$('[name=defaultImageModel]').click()");
+  await until("document.querySelectorAll('.ui-select-option').length > 2");
+  await run("[...document.querySelectorAll('.ui-select-option')].find(item => item.dataset.value.includes('ark')).click()");
+  await until("document.querySelector('[name=defaultImageModel]').value.includes('ark') && !!$('.mp-configured .mp-card[data-provider=ark] .mp-badge--default')");
+  await closeSettings();
+  await until("document.querySelector('#gen-model-chip').dataset.unconfigured === 'false' && document.querySelector('#gen-model-logo').getAttribute('src') === 'ark-logo.svg' && document.querySelector('#gen-model-logo').naturalWidth > 0 && !document.querySelector('#gen-model-logo').hidden && getComputedStyle(document.querySelector('#gen-model-icon')).display === 'none'", '#generate');
   await click('#gen-model-chip summary');
   await until("document.querySelector('#gen-model-menu').clientHeight > 0", '#generate');
   assert.notEqual(await create("getComputedStyle(document.querySelector('#gen-model-chip summary')).boxShadow"), 'none',
@@ -291,13 +347,9 @@ async function verify() {
   assert.deepEqual(await create("[...new Set([...document.querySelectorAll('[data-gen-model]')].map(item => getComputedStyle(item).fontWeight))]"), ['500']);
   assert.notEqual(await create("getComputedStyle(document.querySelector('[data-gen-model][aria-selected=true]'),'::after').content"), 'none');
   await snap('image-models');
-  await create("document.querySelector('[data-gen-provider=openai]').click(); document.querySelector('#gen-submit').click()");
-  await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('OpenAI')");
+  await create("document.querySelector('[data-gen-provider=openai]').click()");
   await until("document.querySelector('#gen-model-logo').getAttribute('src') === 'openai-logo.svg' && document.querySelector('#gen-model-logo').naturalWidth > 0 && !document.querySelector('#gen-model-logo').hidden", '#generate');
   assert.equal(requests.length, 0);
-  await run("$('.model-provider-modal .mp-modal-head button').click()");
-  await until("!$('.model-provider-modal')");
-  await closeSettings();
   await create("document.querySelector('[data-gen-provider=ark]').click(); document.querySelector('#gen-new').click()");
   await until("document.querySelector('#gen-model-logo').getAttribute('src') === 'ark-logo.svg'", '#generate');
   assert.equal(await create("document.querySelector('#gen-prompt').value"), '');
@@ -340,17 +392,11 @@ async function verify() {
   assert.equal(await create("document.documentElement.style.getPropertyValue('--action')"), parentAccent);
   assert.equal(await create("getComputedStyle(document.querySelector('#gen-submit')).backgroundColor"),
     await run("(() => { const el = document.createElement('span'); el.style.color = '" + parentAccent + "'; document.body.append(el); const value = getComputedStyle(el).color; el.remove(); return value; })()"));
-  // The creation frame can only request a jump to host Settings. It never receives secrets.
+  // The creation frame never receives secrets; the stored key stays in the
+  // host profile and only reaches the media process.
   await setPrompt('一座海边灯塔');
-  await click('#gen-submit:enabled');
-  await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('火山方舟')");
-  assert.equal(await run("$('.mp-model-note--list .mp-model-item')?.textContent.includes('Seedream')"), true);
-  await snap('image-settings-dialog');
-  await run("setInput('#studio-key-input', 'safina-synthetic-key'); $('.image-key-editor button[type=submit]').click()");
-  await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=ark] .mp-badge--enabled')");
-  await snap('image-settings');
-  await closeSettings();
-  assert.ok(await create("document.querySelector('#gen-prompt').value.includes('灯塔')"));
+  assert.equal(await create("document.querySelector('#gen-prompt').value"), '一座海边灯塔');
+  await until("document.querySelector('#gen-model-chip').dataset.unconfigured === 'false'", '#generate');
   await until("fetch('/api/providers').then(r => r.json()).then(d => d.providers.some(p => p.id === 'ark' && p.keyPresent))", '#generate');
   const enc = fs.readFileSync(join(profile, 'library', 'ark.enc'));
   assert.equal(enc.includes('safina-synthetic-key'), false);
@@ -415,8 +461,9 @@ async function verify() {
         && document.querySelector('.gen-job-controls .gen-cell__status').textContent.trim().length > 0
         && !!document.querySelector('.gen-job-controls .gen-cell__elapsed').offsetHeight;
     })()`));
-    const reduced = await create("matchMedia('(prefers-reduced-motion: reduce)').matches");
-    const prop = reduced ? 'opacity' : 'transform';
+    // Both pseudo-elements animate opacity in both motion modes; only the
+    // specular layer animates transform in no-preference mode.
+    const prop = 'opacity';
     for (const part of ['::before', '::after']) {
       const value = `getComputedStyle(document.querySelector('${motion}'), '${part}').${prop}`;
       const first = await create(value);
@@ -448,7 +495,7 @@ async function verify() {
   };
   await checkPortrait();
   assert.deepEqual(await create("[...document.querySelectorAll('#gen-actions [data-canvas-act]')].map(b => b.dataset.canvasAct)"),
-    ['ref', 'video', 'inpaint', 'upscale', 'variant', 'download', 'full']);
+    ['ref', 'copy-prompt', 'download']);
   assert.ok(await create(`document.querySelector('#gen-view-tools').hidden === false
     && document.querySelector('#gen-meta').hidden === false
     && document.querySelector('#gen-zoom-level').textContent === '100%'
@@ -510,7 +557,7 @@ async function verify() {
     const box = button.getBoundingClientRect();
     return box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth
       && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === button;
-  }).map(button => button.dataset.ratio)`), ['9:16', '2:3', '3:4', '1:1', '4:3', '3:2', '16:9']);
+  }).map(button => button.dataset.ratio)`), ['auto', '9:16', '2:3', '3:4', '1:1', '4:3', '3:2', '16:9', 'custom']);
   await snap('image-wide');
   await click('[data-gen-provider=ark]');
   await setPrompt(description);
@@ -530,10 +577,24 @@ async function verify() {
   await run("$('.image-key-editor [name=remove]').click()");
   await until("!!$('.image-key-editor [name=confirm-remove]')");
   await run("$('.image-key-editor [name=confirm-remove]').click()");
-  await until("!$('.model-provider-modal') && !$('.mp-configured .mp-card[data-provider=ark]') && !!$('.mp-card[data-provider=ark]')");
+  await until("!$('.model-provider-modal') && !$('.mp-configured .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=ark]')");
+  // The saved default was Ark, but without its key that is only a preference:
+  // it must leave Configured and must not keep the Default badge.
+  assert.ok(await run("!!$('.mp-configured .mp-card[data-provider=openai]') && !$('.mp-configured .mp-badge--default') && !$('.mp-builtin-grid .mp-card[data-provider=ark] .mp-badge--default') && $('[name=defaultImageModel]').value === ''"));
   await closeSettings();
   assert.equal(fs.existsSync(join(profile, 'library', 'ark.enc')), false);
-  await until("fetch('/api/providers').then(r => r.json()).then(d => !d.providers.some(p => p.keyPresent))", '#generate');
+  await until("fetch('/api/providers').then(r => r.json()).then(d => !d.providers.some(p => p.id === 'ark' && p.keyPresent))", '#generate');
+  // The studio falls back to the remaining configured provider.
+  await until("document.querySelector('#gen-model-chip').dataset.unconfigured === 'false' && document.querySelector('[data-gen-model][aria-selected=true]')?.dataset.genProvider === 'openai'", '#generate');
+  // Restore the Ark key: the still-saved default (Ark) becomes effective again.
+  await openImages();
+  await run("$('.mp-builtin-grid .mp-card[data-provider=ark] .mp-edit-btn').click()");
+  await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)')");
+  await run("setInput('#studio-key-input', 'safina-synthetic-key'); $('.image-key-editor button[type=submit]').click()");
+  await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=ark] .mp-badge--default')");
+  assert.ok(await run("$('[name=defaultImageModel]').value.includes('ark')"));
+  await closeSettings();
+  await until("document.querySelector('#gen-model-chip').dataset.unconfigured === 'false' && document.querySelector('[data-gen-model][aria-selected=true]')?.dataset.genProvider === 'ark'", '#generate');
   await run("$('.media-selector button:last-child').click()");
   // The backend archives every completed image. All four finished results are
   // already in the library before any manual import.
@@ -623,13 +684,13 @@ async function verify() {
   await closeSettings();
   await create("document.querySelector('[data-gen-provider=ark]').click()");
   await openImages();
-  await until("!!$('#image-limit:not(:disabled)')");
-  await run(`const limit = $('#image-limit');
+  await until("!!$('#openai-balance:not(:disabled)')");
+  await run(`const limit = $('#openai-balance');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(limit, '13.25');
     limit.dispatchEvent(new Event('input', { bubbles: true }))`);
-  await until("!!$('#image-limit').form.querySelector('button:enabled')");
+  await until("!!$('#openai-balance').form.querySelector('button:enabled')");
   await create("window.modelBeforeReload = document.querySelector('[data-gen-model]'); void 0");
-  await run("$('#image-limit').form.requestSubmit()");
+  await run("$('#openai-balance').form.requestSubmit()");
   await until("!window.modelBeforeReload.isConnected", '#generate');
   assert.equal(await create("document.querySelector('[data-gen-model][aria-selected=true]').dataset.genProvider"), 'ark');
   // Switching the default back to Automatic selects the first available provider.

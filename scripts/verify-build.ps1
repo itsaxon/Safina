@@ -21,8 +21,8 @@
     Validate names and sizes without launching the app.
 
 .PARAMETER CheckRenderer
-    Check the home composer, sidebar links, empty task board, schedules, and the isolated
-    image creation and gallery. No chat, generation or task is submitted.
+    Check the home composer, sidebar links, and the isolated image creation, gallery and
+    video studio. No chat or generation is submitted.
 
 .PARAMETER Port
     Remote-debugging port. Default: 9445
@@ -230,7 +230,7 @@ try {
     if ($CheckRenderer) {
         & $node.Source (Join-Path $PSScriptRoot "verify-renderer.cjs") $Port $TimeoutSeconds
         if ($LASTEXITCODE -ne 0) { Fail "Renderer checks failed." }
-        Write-Ok "Home, tasks, schedules, image creation, gallery and video studio"
+        Write-Ok "Home, settings, image creation, gallery and video studio"
     }
     Write-Host "PASS  Safina opened its packaged renderer." -ForegroundColor Green
 } finally {

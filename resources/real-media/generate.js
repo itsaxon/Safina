@@ -576,6 +576,24 @@
       return provider ? provider.models.find((model) => model.id === state.modelId) || null : null;
     }
 
+    // Only providers with a credential are selectable. A default model or a
+    // remembered draft never makes an unconfigured provider usable.
+    function configuredProviders() {
+      return state.providers.filter((provider) => provider.keyPresent && provider.models.length);
+    }
+
+    function unconfiguredLabel() {
+      if (I18N.lang === 'zh') return '未配置';
+      if (I18N.lang === 'ja') return '未設定';
+      return 'Not configured';
+    }
+
+    function noProviderMessage() {
+      if (I18N.lang === 'zh') return '请先在设置中配置图像模型 API 密钥';
+      if (I18N.lang === 'ja') return '設定で画像モデルの API キーを先に設定してください';
+      return 'Configure an image model API key in Settings first';
+    }
+
     function activeCount() {
       return state.jobs.length;
     }
@@ -653,13 +671,15 @@
 
     function updateSubmit() {
       if (!els.submit) return;
+      const provider = currentProvider();
       const model = currentModel();
       const autoSize = isAutoSize(model);
       const customSize = isCustomSize(model);
       const sizeInvalid = !autoSize && (
         !state.width || !state.height || (customSize && !isValidCustomSize(model, state.width, state.height))
       );
-      els.submit.disabled = state.providersLoading || !els.prompt.value.trim() || !currentProvider()
+      els.submit.disabled = state.providersLoading || !els.prompt.value.trim() || !provider
+        || !provider.keyPresent
         || !model
         || sizeInvalid
         || atCapacity();
@@ -1306,19 +1326,27 @@
     function renderModelSelect() {
       const menu = els.modelMenu;
       if (!menu) return;
-      const configured = state.providers.filter((entry) => entry.keyPresent && entry.models.length);
-      const visibleProviders = configured.length
-        ? configured
-        : state.providers.filter((entry) => entry.models.length);
-      if (visibleProviders.length && !visibleProviders.some((entry) => entry.id === state.providerId)) {
+      const visibleProviders = configuredProviders();
+      if (!visibleProviders.length) {
+        state.providerId = null;
+        state.modelId = null;
+      } else if (!visibleProviders.some((entry) => entry.id === state.providerId)) {
         state.providerId = visibleProviders[0].id;
         state.modelId = visibleProviders[0].models[0] ? visibleProviders[0].models[0].id : null;
       }
       const provider = currentProvider();
+      const unavailable = !visibleProviders.length || !provider;
+      if (els.modelChip) {
+        els.modelChip.dataset.unconfigured = String(unavailable);
+        els.modelChip.setAttribute('aria-disabled', String(unavailable));
+        if (els.modelChip.tagName === 'DETAILS' && unavailable && els.modelChip.open) els.modelChip.open = false;
+        els.modelChip.style.opacity = unavailable ? '0.55' : '';
+        els.modelChip.style.cursor = unavailable ? 'default' : '';
+      }
       renderModelLogo();
       menu.textContent = '';
-      if (!visibleProviders.length || !provider) {
-        setText(els.modelName, '—');
+      if (unavailable) {
+        setText(els.modelName, unconfiguredLabel());
         return;
       }
       if (!provider.models.some((model) => model.id === state.modelId)) {
@@ -1379,17 +1407,23 @@
     function applyProviders(data) {
       const list = Array.isArray(data?.providers) ? data.providers : [];
       state.providers = list.map(normalizeProvider).filter(item => item?.models.length);
+      if (els.modelChip) els.modelChip.dataset.providers = 'ready';
       if (data.defaultProvider !== defaultProvider || data.defaultModel !== defaultModel) hasDraftModel = false;
       defaultProvider = data.defaultProvider;
       defaultModel = data.defaultModel;
-      const draft = hasDraftModel && currentProvider();
+      const configured = configuredProviders();
+      const draft = hasDraftModel
+        ? configured.find(item => item.id === state.providerId
+          && item.models.some(model => model.id === state.modelId))
+        : null;
+      if (hasDraftModel && !draft) hasDraftModel = false;
       const provider = draft
-        || state.providers.find(item => item.id === defaultProvider)
-        || state.providers.find(item => item.keyPresent)
-        || state.providers[0];
+        || configured.find(item => item.id === defaultProvider)
+        || configured.find(item => item.models.some(model => model.id === defaultModel))
+        || configured[0];
       const model = draft ? state.modelId : defaultModel;
       state.providerId = provider?.id || null;
-      state.modelId = provider?.models.find(item => item.id === model)?.id || provider?.models[0].id || null;
+      state.modelId = provider?.models.find(item => item.id === model)?.id || provider?.models[0]?.id || null;
       renderModelSelect();
       syncModel();
       applyPrefillModel();
@@ -2501,8 +2535,9 @@
     async function launch(payload, ratio, tier, retry) {
       if (!mounted || !payload) return;
       const provider = state.providers.find((p) => p.id === payload.providerId);
-      if (provider && !provider.keyPresent) {
-        parent.postMessage({ type: 'studio:settings', provider: provider.id }, '*');
+      if (!provider || !provider.keyPresent) {
+        if (provider) parent.postMessage({ type: 'studio:settings', provider: provider.id }, '*');
+        else toast(noProviderMessage(), true);
         return;
       }
       if (payload.prompt && promptTooLong(payload.prompt)) {
@@ -2616,6 +2651,11 @@
         toast(errText('RATE_LIMITED'), true);
         return;
       }
+      const provider = currentProvider();
+      if (!provider || !provider.keyPresent || !currentModel()) {
+        toast(noProviderMessage(), true);
+        return;
+      }
       const payload = buildPayload();
       if (!payload) {
         addFailure({ payload: { prompt: els.prompt.value }, startedAt: Date.now() }, { code: 'BAD_REQUEST' });
@@ -2713,7 +2753,8 @@
       const raw = String(reference || '').trim();
       if (!raw) return null;
       const upper = raw.toUpperCase();
-      for (const provider of state.providers) {
+      const pool = configuredProviders();
+      for (const provider of pool) {
         for (const model of provider.models) {
           if (model.id === raw
             || raw === `${provider.id}:${model.id}`
@@ -2727,12 +2768,12 @@
       }
       const tail = raw.split(/[:/]/).pop();
       if (tail && tail !== raw) {
-        for (const provider of state.providers) {
+        for (const provider of pool) {
           const model = provider.models.find((item) => item.id === tail);
           if (model) return { provider, model };
         }
       }
-      for (const provider of state.providers) {
+      for (const provider of pool) {
         const model = provider.models.find((item) => String(item.label || '').toUpperCase().startsWith(upper));
         if (model) return { provider, model };
       }
@@ -3095,8 +3136,10 @@
         const btn = event.target.closest && event.target.closest('[data-gen-model]');
         if (!btn) return;
         event.preventDefault();
+        const provider = state.providers.find((item) => item.id === btn.dataset.genProvider && item.keyPresent);
+        if (!provider || !provider.models.some((model) => model.id === btn.dataset.genModel)) return;
         hasDraftModel = true;
-        if (btn.dataset.genProvider) state.providerId = btn.dataset.genProvider;
+        state.providerId = provider.id;
         state.modelId = btn.dataset.genModel;
         renderModelSelect();
         syncModel();
@@ -3216,6 +3259,22 @@
         }
       });
       [els.modelChip, els.ratioChip, els.tier, els.quality].forEach(bindChipDismiss);
+      // The model picker is unavailable until a provider has a credential.
+      // Keep the native <details> closed and explain the only way forward.
+      const modelUnavailable = () => !!els.modelChip && els.modelChip.dataset.unconfigured === 'true';
+      on(els.modelChip, 'click', (event) => {
+        if (!modelUnavailable()) return;
+        event.preventDefault();
+        event.stopPropagation();
+        toast(noProviderMessage(), true);
+      }, true);
+      on(els.modelChip, 'keydown', (event) => {
+        if (!modelUnavailable()) return;
+        if (!['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        toast(noProviderMessage(), true);
+      }, true);
       on(document, 'pointerdown', (event) => {
         const target = event.target;
         [els.modelChip, els.ratioChip, els.tier, els.quality].forEach((el) => {
@@ -3555,6 +3614,7 @@
       }, true);
       on(document, 'realmedia:lang', () => {
         if (!mounted) return;
+        renderModelSelect();
         syncModel();
         renderSheet();
         if (state.lightboxOpen) renderLightbox();

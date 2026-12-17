@@ -1,7 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Code2,
   Download,
@@ -24,8 +23,6 @@ type TitlebarProps = {
   rightSidebarOpen?: boolean;
   pinned?: boolean;
   dict: Dict;
-  onReturnChat?(): void;
-  pageTitle?: string;
   onToggleRail(): void;
   onNewChat(): void;
   onToggleRightSidebar?(): void;
@@ -45,8 +42,6 @@ const Titlebar = memo(function Titlebar({
   rightSidebarOpen,
   pinned,
   dict,
-  onReturnChat,
-  pageTitle,
   onToggleRail,
   onNewChat,
   onToggleRightSidebar,
@@ -131,7 +126,7 @@ const Titlebar = memo(function Titlebar({
   };
 
   return (
-    <header className={`titlebar${session || onReturnChat || pageTitle ? '' : ' is-home'}`}>
+    <header className={`titlebar${session ? '' : ' is-home'}`}>
       {!railOpen ? (
         <CollapsedSidebarControls
           dict={dict}
@@ -361,12 +356,6 @@ const Titlebar = memo(function Titlebar({
         </>
       ) : (
         <>
-          {pageTitle && <span className="tb-page-title">{pageTitle}</span>}
-          {onReturnChat && (
-            <button className="tb-return tb-nodrag" type="button" onClick={onReturnChat}>
-              <ChevronLeft size={15} />{dict.returnChat}
-            </button>
-          )}
           <span className="tb-sp" />
           <div className="tb-acts tb-home-acts">
             {onToggleRightSidebar ? (

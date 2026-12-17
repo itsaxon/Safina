@@ -17,25 +17,24 @@ Both audiences work as individuals on their own desktop (macOS or Windows). Safi
 
 ## Product Purpose
 
-Safina is a local-first desktop workbench and creation studio for the `pi` coding agent. It lets a user keep project chats and saved pi sessions in reach, organize work on a task board and schedules, inspect project files and Git changes, and then create images and videos through providers the user configures — all from one desktop app.
+Safina is a local-first desktop workbench and creation studio for the `pi` coding agent. It lets a user keep project chats and saved pi sessions in reach, inspect project files and Git changes, and then create images and videos through providers the user configures — all from one desktop app.
 
-Success is a complete local workflow: a user can carry project context from a chat or task through to a finished image or video deliverable while remaining in control of where projects, media, and credentials live. Safina does not require a Safina-hosted account or backend. "Local-first" does not mean offline: model inference and media generation use the user's own local `pi` setup and external providers, and those providers may receive prompts, references, and file contents.
+Success is a complete local workflow: a user can carry project context from a chat through to a finished image or video deliverable while remaining in control of where projects, media, and credentials live. Safina does not require a Safina-hosted account or backend. "Local-first" does not mean offline: model inference and media generation use the user's own local `pi` setup and external providers, and those providers may receive prompts, references, and file contents.
 
 ## Positioning
 
-The local-first desktop app that combines a `pi` workbench with an image and video creation studio. Safina runs pi for chat, tasks, and text planning — using the user's own `pi` CLI when available and its bundled official pi standalone runtime otherwise — while reusing the local pi sessions, models, and credentials. Projects, prompts, media, and outputs stay in the user's Safina profile, and media generation goes through the user's own image and video provider accounts.
+The local-first desktop app that combines a `pi` workbench with an image and video creation studio. Safina runs pi for chat and text planning — using the user's own `pi` CLI when available and its bundled official pi standalone runtime otherwise — while reusing the local pi sessions, models, and credentials. Projects, prompts, media, and outputs stay in the user's Safina profile, and media generation goes through the user's own image and video provider accounts.
 
 The combination is the differentiator: a neighboring chat client, standalone image/video generator, or IDE would have to add the other half of the workflow and the same local integration. Safina is explicitly not a hosted service, an account-based team product, or a replacement code editor/IDE.
 
 ## Operating Context
 
 - The product ships as a desktop application for macOS 12+ (Apple Silicon and Intel) and Windows 10/11 x64. The marketing site is a separate static site in `site/`.
-- Chat and task execution require a working pi runtime. Safina prefers a local `pi` CLI found on `PATH` or supplied through `PI_BIN`, and falls back to the official pi standalone runtime bundled with the app. A chat starts pi in the folder chosen for that conversation; the default workspace is the user's Documents folder, with new chats there stored under `Documents/YYYY-MM-DD/`. Project sessions live in the shared pi agent directory (`~/.pi/agent` by default, overrideable with `PI_CODING_AGENT_DIR`).
+- Chat requires a working pi runtime. Safina prefers a local `pi` CLI found on `PATH` or supplied through `PI_BIN`, and falls back to the official pi standalone runtime bundled with the app. A chat starts pi in the folder chosen for that conversation; the default workspace is the user's Documents folder, with new chats there stored under `Documents/YYYY-MM-DD/`. Project sessions live in the shared pi agent directory (`~/.pi/agent` by default, overrideable with `PI_CODING_AGENT_DIR`).
 - The pi agent supplies chat models and saved sessions from the shared pi agent directory. Safina can also store provider keys in Settings and injects them only into the pi processes it launches; it does not rewrite pi's login state.
-- Image generation uses Ark or an OpenAI-compatible image endpoint. Video generation uses Seedance, Wan, or MiniMax, configured separately. Provider keys are stored with OS encryption or supplied through environment variables.
+- Image generation uses Ark or an OpenAI-compatible image endpoint. Video generation uses Volcengine Ark, Alibaba Cloud Bailian, or Bailian Token Plan, configured separately. Provider keys are stored with OS encryption or supplied through environment variables.
 - Image studio and video studio data lives in the Safina Electron profile (`image-studio/`, `video-studio/`). The image gallery, original files, generated video takes, first frames and call history are local and are not part of the app package.
 - Video generation is single-shot and has no local timeline, storyboard or video export. Provider responses are saved as local MP4 files and can be copied out with the system save dialog.
-- Task schedules run on local time and fire only while Safina is running and the machine is awake. A missed recurring run fires once at the next startup; an interrupted run is marked interrupted. Scheduled runs time out after 30 minutes, with up to three concurrent scheduled runs.
 - Several features depend on network access and user-owned providers. Safina's own AI helpers (chat titles and suggested follow-ups) also go through pi. Cost figures in the UI are estimates; remote jobs may keep running and be billed after Safina stops polling.
 - Building from source needs Node.js 22.12+; that requirement does not apply to using a packaged build.
 
@@ -45,14 +44,13 @@ The combination is the differentiator: a neighboring chat client, standalone ima
 
 - Project and standalone chats backed by local `pi`: streaming replies, expandable thinking/tool work logs, message editing, branching, cloning, conversation export, image attachments, and turn navigation.
 - Workspace tools: `@` file references, read-only file previews, Git change inspection, and opening the current folder in the external editor or terminal. Preview limits are 512 KiB for text and 8 MiB for images.
-- Task board with five states (planned, todo, doing, review, done), acceptance checklists, feedback on reruns, and up to the last 10 runs per task. One-off, daily, and weekly schedules are supported.
-- Browse the models and thinking levels pi reports, search by name or ID, manage text-provider keys in Settings, and browse the pi package catalog.
+- Browse the models and thinking levels pi reports, search by name or ID, and manage text-provider keys in Settings.
 - Keyboard shortcuts for the main workflow, light/dark appearance, and a customizable compact sidebar.
 
 **Creation studio**
 
 - Image studio: generate from a prompt with up to four references; choose model, aspect ratio, resolution, and count; batch variations; compare and zoom; download originals; save to a searchable local gallery with tags, sorting, and favourites; reuse images as references, new generations, or chat attachments. A default image model and a per-run spend cap are configurable.
-- Video studio: a lightweight single-shot test bench for Seedance, Wan, and MiniMax. Pick a configured model, write a prompt, optionally add a first frame, choose aspect ratio, provider-specific resolution, duration, and sound, then track progress or cancel the local wait. Completed takes and failed attempts are kept in a local searchable call history. No project, episode, storyboard, timeline, or code-request UI.
+- Video studio: a lightweight single-shot test bench for Volcengine Ark, Alibaba Cloud Bailian, and Bailian Token Plan. Pick a configured model, write a prompt, optionally add a first frame, choose aspect ratio, provider-specific resolution, duration, and sound, then track progress or cancel the local wait. Completed takes and failed attempts are kept in a local searchable call history. No project, episode, storyboard, timeline, or code-request UI.
 
 **Constraints and boundaries**
 
@@ -73,9 +71,9 @@ The combination is the differentiator: a neighboring chat client, standalone ima
 ## Evidence on Hand
 
 - Product documentation: `README.md`, `docs/SAFINA-ZH.md`, `docs/ARCHITECTURE.md`, `docs/PI-INTEGRATION.md`, `docs/MODEL-THINKING.md`, `CONTRIBUTING.md`, `SECURITY.md`.
-- Real screenshots used on the site: `site/safina-home.png`, `site/safina-chat.png`, `site/safina-tasks.png`, `site/safina-create.png`, `site/safina-video.png`. According to `site/README.md`, these are captured from the UI regression fixtures with synthetic data; they demonstrate capability, not real customer usage.
+- Real screenshots used on the site: `site/safina-home.png`, `site/safina-chat.png`, `site/safina-create.png`, `site/safina-video.png`. According to `site/README.md`, these are captured from the UI regression fixtures with synthetic data; they demonstrate capability, not real customer usage.
 - Brand and design assets: `build/icon.png`, `build/icon.ico`, `src/renderer/assets/logo*.png`, `docs/design/assets/`.
-- Verification coverage: unit/integration suites under `tests/` cover pi RPC/session contracts, tasks, workspace safety, image media and video provider/storage pipelines; the Electron UI regression suite covers chat, sidebar, workbench, task board, image studio, and the single-shot video studio.
+- Verification coverage: unit/integration suites under `tests/` cover pi RPC/session contracts, workspace safety, image media and video provider/storage pipelines; the Electron UI regression suite covers chat, sidebar, workbench, image studio, and the single-shot video studio.
 - Design artifacts: `docs/design/` contains internal UI drafts, including an onboarding concept and preview images. These are not evidence of a shipped onboarding flow.
 - Absent evidence, not to be fabricated: user research, testimonials, case studies, press coverage, pricing, benchmarks, install counts, retention data, or real customer screenshots. There is no real-user content or customer logo set in the repository.
 
@@ -83,7 +81,7 @@ The combination is the differentiator: a neighboring chat client, standalone ima
 
 1. **Local-first ownership.** Keep the agent in the pi agent directory and its official runtime, projects and media in the local Safina profile, and keys under OS encryption or the environment. Do not introduce a hosted account or backend without an explicit product decision.
 2. **pi remains the agent layer.** Reuse pi's sessions, models, thinking levels, and credentials through supported integration points. Do not fork or silently change pi's behavior; improvements there belong upstream.
-3. **Two paths, one product.** Workbench work and creation studio work are continuous: project context, prompts, references, assets, and outputs should move between chats, tasks, image studio, and video studio without requiring a separate tool.
+3. **Two paths, one product.** Workbench work and creation studio work are continuous: project context, prompts, references, assets, and outputs should move between chats, image studio, and video studio without requiring a separate tool.
 4. **The user decides and pays.** Make provider choice, spend caps, external data sharing, and local file changes explicit. Keep the user's tools and accounts interoperable rather than trapping work in Safina.
 
 ## Accessibility & Inclusion

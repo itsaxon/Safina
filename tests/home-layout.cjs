@@ -109,7 +109,10 @@ async function verify() {
   try {
     await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
     await run('(' + installHelpers.toString() + ')()');
-    await until("$('.home > .home-center .home-avatar img.is-dark')?.naturalWidth && $('.home > .home-dock .mp-trigger')?.value && $('.proj-children .thread')");
+    await until("$('.home > .home-center .home-avatar img.is-dark')?.naturalWidth && $('.home > .home-dock .mp-trigger')?.value && $('.proj-row')");
+    // Projects start collapsed in the sidebar; expand the group before checking its thread.
+    await run("$('.proj-row').click()");
+    await until("$('.proj-children .thread')");
     await until("all('.chat-list .thread-title').some(node => node.textContent === '默认工作区对话')");
     assert.ok(await run("all('.chat-list .thread-title').some(node => node.textContent === '整理设计文档')"
       + " && all('.proj-name').every(node => node.textContent.trim() !== 'Documents')"),
@@ -220,8 +223,9 @@ async function verifyNoPi() {
     await page.insertText('保留草稿');
     await until("$('.home textarea').value === '保留草稿'");
     await run("$('.home-readiness-action').click()");
-    await until("$('.modal-settings') && $('.st-nav-item.active')?.textContent.includes('本地运行时')");
-    assert.equal(await run("$('.st-title')?.textContent"), '本地运行时');
+    await until("$('.modal-settings') && $('.st-nav-item.active')?.textContent.includes('通用')");
+    assert.equal(await run("$('.st-title')?.textContent"), '通用');
+    assert.equal(await run("!!$('#st-tab-runtime')"), false);
     await run("$('.st-close').click()");
     await until("!$('.modal-settings')");
     assert.equal(await run("$('.home textarea').value"), '保留草稿');

@@ -1,13 +1,16 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AlertCircle, Check, ChevronDown, ChevronRight, Download, ImagePlus, LoaderCircle, Plus, Search,
-  Settings2, Sparkles, Waves, X,
+  AlertCircle, Check, ChevronDown, ChevronRight, Download, Film, ImagePlus, Images, LoaderCircle,
+  PencilLine, Play, Plus, Search, Settings2, X,
 } from 'lucide-react';
 import type { KeyState } from '@shared/types';
 import { videoModels, type Ratio, type VideoProvider, type VideoTake } from '@shared/video';
-import { useAnchoredPopup } from '../Dropdown';
+import type { Dict } from '../../i18n';
 import { modKey } from '../../utils';
+import CollapsedSidebarControls from '../CollapsedSidebarControls';
+import { useAnchoredPopup } from '../Dropdown';
+import { ProviderLogo } from '../ProviderLogo';
 import VideoMonitor from './VideoMonitor';
 import { videoCopy, type VideoCopy } from './copy';
 import { useVideoStudio } from './useVideoStudio';
@@ -17,37 +20,32 @@ import {
 } from './model';
 import './VideoStudio.css';
 
-type ParamKey = 'ratio' | 'resolution' | 'duration' | 'audio';
-type ProviderKeyStatus = KeyState<VideoProvider>['providers'][VideoProvider] | undefined;
-type View = 'create' | 'records';
+type View = 'create' | 'gallery';
 type Filter = 'all' | 'done' | 'failed';
+type KeyStates = KeyState<VideoProvider>['providers'];
 
-const ratioShapes: Record<Ratio, [number, number]> = { '16:9': [18, 10], '9:16': [10, 18], '1:1': [14, 14] };
+const ratioShapes: Record<Ratio, [number, number]> = { '16:9': [16, 9], '9:16': [9, 16], '1:1': [12, 12] };
 
-function ProviderBadge({ provider }: { provider: VideoProvider }) {
-  if (provider === 'ark') {
-    return <span className="vc-badge ark" aria-hidden="true"><Sparkles size={14} /></span>;
-  }
-  if (provider === 'wan') {
-    return <span className="vc-badge wan" aria-hidden="true"><Waves size={14} /></span>;
-  }
-  return <span className="vc-badge minimax" aria-hidden="true"><span>M</span></span>;
+function keyTone(state: KeyStates[VideoProvider] | undefined): 'on' | 'off' | 'idle' {
+  if (state === 'stored' || state === 'environment') return 'on';
+  if (state === 'none' || state === 'unavailable') return 'off';
+  return 'idle';
 }
 
-function specLine(provider: VideoProvider, ratio: Ratio, resolution: string, duration: number) {
-  return `${videoModels[provider].name} · ${ratio} · ${resolutionLabel(resolution)} · ${duration}s`;
+function specLine(provider: VideoProvider, ratio: Ratio, resolution: string, duration: number, audio: boolean, copy: VideoCopy) {
+  return `${videoModels[provider].name} · ${ratio} · ${resolutionLabel(resolution)} · ${duration}s · ${audio ? copy.audioOn : copy.audioOff}`;
 }
 
-function ModelPicker({ provider, disabled, zh, copy, open, onOpenChange, onSelect, keyState }: {
-  provider: VideoProvider; disabled: boolean; zh: boolean; copy: VideoCopy; open: boolean;
-  onOpenChange(open: boolean): void; onSelect(provider: VideoProvider): void; keyState: ProviderKeyStatus;
+function ModelPicker({ provider, disabled, zh, copy, keys, open, onOpenChange, onSelect }: {
+  provider: VideoProvider; disabled: boolean; zh: boolean; copy: VideoCopy; keys: KeyStates | null;
+  open: boolean; onOpenChange(open: boolean): void; onSelect(provider: VideoProvider): void;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState<VideoProvider | null>(null);
   const active = Math.max(0, providers.indexOf(cursor ?? provider));
-  useAnchoredPopup(open, trigger, panel, () => onOpenChange(false), { minWidth: 300, maxHeight: 320 });
+  useAnchoredPopup(open, trigger, panel, () => onOpenChange(false), { minWidth: 280, maxHeight: 340, align: 'right' });
 
   useEffect(() => {
     if (!open) setCursor(null);
@@ -94,7 +92,8 @@ function ModelPicker({ provider, disabled, zh, copy, open, onOpenChange, onSelec
     }
   }
 
-  const dotStatus = keyState === 'stored' || keyState === 'environment' ? 'on' : keyState === 'unavailable' ? 'off' : keyState === 'none' ? 'off' : 'idle';
+  const triggerTone = keyTone(keys?.[provider]);
+  const triggerStatus = triggerTone === 'on' ? copy.connected : triggerTone === 'off' ? copy.noKey : copy.loadingKeys;
 
   return <>
     <button
@@ -102,12 +101,14 @@ function ModelPicker({ provider, disabled, zh, copy, open, onOpenChange, onSelec
       type="button"
       className="vc-model-trigger"
       data-vc="model"
+      data-provider={provider}
+      data-key={triggerTone}
       disabled={disabled}
       aria-haspopup="listbox"
       aria-expanded={open}
       aria-controls={open ? id : undefined}
       aria-activedescendant={open ? `${id}-${providers[active]}` : undefined}
-      title={copy.modelPickerTitle}
+      title={`${copy.modelPickerTitle} · ${providerName(provider, zh)} · ${triggerStatus}`}
       onBlur={() => { if (open) onOpenChange(false); }}
       onClick={() => {
         if (open) { onOpenChange(false); return; }
@@ -116,107 +117,129 @@ function ModelPicker({ provider, disabled, zh, copy, open, onOpenChange, onSelec
       }}
       onKeyDown={onKeyDown}
     >
-      <ProviderBadge provider={provider} />
-      <span className="vc-model-trigger-copy">
-        <span className="vc-model-name">{videoModels[provider].name}</span>
-        <span className="vc-model-provider">
-          <i data-status={dotStatus} aria-hidden="true" />
-          <span>{providerName(provider, zh)}</span>
-        </span>
-      </span>
+      <ProviderLogo providerId={provider} size={16} />
+      <span className="vc-model-name">{videoModels[provider].name}</span>
+      <i className="vc-key-dot" data-status={triggerTone} aria-hidden="true" />
       <ChevronDown className="vc-chevron" size={14} aria-hidden="true" />
     </button>
     {open && createPortal(
       <div ref={panel} id={id} className="vc-model-menu" role="listbox" aria-label={copy.modelPickerLabel}>
-        {providers.map(item => (
-          <div
+        {providers.map(item => {
+          const tone = keyTone(keys?.[item]);
+          return <div
             key={item}
             id={`${id}-${item}`}
             role="option"
             aria-selected={item === provider}
             data-vc-model={item}
+            data-key={tone}
             data-active={item === providers[active]}
             className="vc-model-option"
             onPointerMove={() => setCursor(item)}
             onMouseDown={event => event.preventDefault()}
             onClick={() => choose(item)}
           >
-            <ProviderBadge provider={item} />
+            <ProviderLogo providerId={item} size={18} />
             <span className="vc-model-option-copy">
               <span className="vc-model-option-name">{videoModels[item].name}</span>
               <span className="vc-model-option-meta">{providerName(item, zh)} · {videoModels[item].id}</span>
             </span>
+            <span className="vc-model-option-key" data-status={tone} aria-hidden="true" />
             {item === provider && <Check className="vc-model-check" size={14} aria-hidden="true" />}
-          </div>
-        ))}
+            <span className="vc-sr">{tone === 'on' ? copy.connected : tone === 'off' ? copy.noKey : copy.loadingKeys}</span>
+          </div>;
+        })}
       </div>,
       document.body,
     )}
   </>;
 }
 
-function SettingsPanel({ copy, provider, ratio, resolution, duration, audio, onRatio, onResolution, onDuration, onAudio, onClose }: {
-  copy: VideoCopy; provider: VideoProvider; ratio: Ratio; resolution: string; duration: number; audio: boolean;
-  onRatio(value: Ratio): void; onResolution(value: string): void;
-  onDuration(value: number): void; onAudio(value: boolean): void; onClose(): void;
+function FilmStrip({ copy, takes, activeId, busy, onOpen }: {
+  copy: VideoCopy; takes: VideoTake[]; activeId: string | null; busy: boolean; onOpen(id: string): void;
 }) {
-  return <div className="vc-settings" id="vc-settings-panel" data-vc="settings-panel" role="region" aria-label={copy.settingsTitle}>
-    <div className="vc-settings-head">
-      <span className="vc-settings-title">{copy.settingsTitle}</span>
-      <button type="button" className="vc-icon-btn small" data-vc="settings-close" onClick={onClose}
-        title={copy.settingsClose} aria-label={copy.settingsClose}><X size={13} aria-hidden="true" /></button>
-    </div>
-    <div className="vc-setting-group">
-      <span className="vc-setting-label">{copy.ratio}</span>
-      <div className="vc-ratio-row">
-        {ratios.map(value => {
-          const [width, height] = ratioShapes[value];
-          return <button type="button" key={value} className="vc-ratio-opt" data-vc-ratio={value}
-            aria-pressed={value === ratio} onClick={() => onRatio(value)}>
-            <i className="vc-ratio-shape" style={{ width, height }} aria-hidden="true" />
-            <span>{value}</span>
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!activeId) return;
+    const active = listRef.current?.querySelector<HTMLElement>('.vc-film-thumb[aria-pressed="true"]');
+    active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeId]);
+
+  return <aside className="vc-film" aria-label={copy.filmAria}>
+    {takes.length === 0 ? <p className="vc-film-empty">{copy.filmEmpty}</p> : (
+      <div ref={listRef} className="vc-film-list">
+        {takes.map(take => {
+          const done = take.status === 'done' && Boolean(take.file);
+          return <button
+            key={take.id}
+            type="button"
+            className={'vc-film-thumb' + (done ? '' : ' is-failed')}
+            data-vc-take={take.id}
+            aria-pressed={take.id === activeId}
+            aria-label={`${take.title} · ${take.ratio} · ${take.duration}s${done ? '' : ' · ' + copy.failed}`}
+            title={take.title}
+            disabled={busy}
+            onClick={() => { if (!busy) onOpen(take.id); }}
+          >
+            {done ? (
+              <video src={mediaUrl(take.file!.id)} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" />
+            ) : (
+              <span className="vc-film-fallback" aria-hidden="true"><AlertCircle size={16} /></span>
+            )}
+            <span className="vc-film-tag num">{take.duration}s</span>
           </button>;
         })}
       </div>
-    </div>
-    <div className="vc-settings-two">
-      <div className="vc-setting-group">
-        <span className="vc-setting-label">{copy.resolution}</span>
-        <div className="vc-seg-row">
-          {resolutionOptions(provider).map(value =>
-            <button type="button" key={value} className="vc-seg-opt" data-vc-resolution={value}
-              aria-pressed={value === resolution} onClick={() => onResolution(value)}>{resolutionLabel(value)}</button>)}
-        </div>
-      </div>
-      <div className="vc-setting-group">
-        <span className="vc-setting-label">{copy.duration}</span>
-        <div className="vc-seg-row">
-          {durations.map(value =>
-            <button type="button" key={value} className="vc-seg-opt" data-vc-duration={value}
-              aria-pressed={value === duration} onClick={() => onDuration(value)}>{value}s</button>)}
-        </div>
-      </div>
-    </div>
-    <div className="vc-setting-group">
-      <span className="vc-setting-label">{copy.audio}</span>
-      <div className="vc-seg-row">
-        <button type="button" className="vc-seg-opt" data-vc-audio="on" aria-pressed={audio} onClick={() => onAudio(true)}>{copy.audioOn}</button>
-        <button type="button" className="vc-seg-opt" data-vc-audio="off" aria-pressed={!audio} onClick={() => onAudio(false)}>{copy.audioOff}</button>
-      </div>
-    </div>
-  </div>;
+    )}
+  </aside>;
 }
 
-function VideoThumb({ take }: { take: VideoTake }) {
-  if (take.status !== 'done' || !take.file) {
-    return <span className="vc-thumb vc-thumb-missing"><AlertCircle size={16} aria-hidden="true" /></span>;
-  }
-  return <span className="vc-thumb">
-    <video src={mediaUrl(take.file.id)} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" />
-  </span>;
+function GalleryCard({ take, zh, copy, busy, onOpen }: {
+  take: VideoTake; zh: boolean; copy: VideoCopy; busy: boolean; onOpen(id: string): void;
+}) {
+  const done = take.status === 'done' && Boolean(take.file);
+  return <button
+    type="button"
+    className={'vc-card' + (done ? '' : ' is-failed')}
+    data-vc-record={take.id}
+    disabled={busy}
+    title={take.prompt}
+    aria-label={`${take.title} · ${done ? copy.done : copy.failed}`}
+    onClick={() => { if (!busy) onOpen(take.id); }}
+  >
+    <span className="vc-card-thumb">
+      {done ? (
+        <video src={mediaUrl(take.file!.id)} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" />
+      ) : (
+        <span className="vc-card-fallback" aria-hidden="true"><AlertCircle size={22} /></span>
+      )}
+      <span className="vc-card-duration num">{take.duration}s</span>
+      {done && <span className="vc-card-play" aria-hidden="true"><Play size={15} /></span>}
+    </span>
+    <span className="vc-card-body">
+      <span className="vc-card-headline">
+        <span className="vc-card-title">{take.title}</span>
+        {!done && <span className="vc-card-badge">{copy.failed}</span>}
+      </span>
+      {done ? (
+        <span className="vc-card-spec">
+          {videoModels[take.provider].name} · {take.ratio} · {resolutionLabel(take.resolution)} · {take.duration}s · {take.audio ? copy.audioOn : copy.audioOff}
+        </span>
+      ) : (
+        <span className="vc-card-error" title={take.error}>{take.error || copy.failedTitle}</span>
+      )}
+      <span className="vc-card-foot">
+        <span className={'vc-card-status ' + (done ? 'done' : 'failed')}><i aria-hidden="true" />{done ? copy.done : copy.failed}</span>
+        <span>{formatTakeTime(take.createdAt, zh)}</span>
+        <span className="num">{formatElapsed(take.elapsedMs)}</span>
+        {done && <span className="vc-card-open">{copy.openTake}<ChevronRight size={13} aria-hidden="true" /></span>}
+      </span>
+    </span>
+  </button>;
 }
 
-function RecordsView({ zh, copy, takes, busy, onOpen }: {
+function GalleryView({ zh, copy, takes, busy, onOpen }: {
   zh: boolean; copy: VideoCopy; takes: VideoTake[]; busy: boolean; onOpen(id: string): void;
 }) {
   const [query, setQuery] = useState('');
@@ -235,122 +258,80 @@ function RecordsView({ zh, copy, takes, busy, onOpen }: {
       providerName(take.provider, true), providerName(take.provider, false),
     ].join('\n').toLowerCase().includes(search);
   }), [takes, filter, search]);
+  const narrowed = Boolean(search) || filter !== 'all';
 
-  return <div className="vc-records">
-    <header className="vc-records-head">
-      <div>
-        <h2>{copy.recordsTitle}</h2>
-        <p>{copy.recordsSummary(counts.done, counts.failed)}</p>
-      </div>
+  function reset() {
+    setQuery('');
+    setFilter('all');
+  }
+
+  return <div className="vc-gallery">
+    <header className="vc-gallery-toolbar">
       <label className="vc-search">
-        <Search size={14} aria-hidden="true" />
+        <Search size={15} aria-hidden="true" />
         <span className="vc-sr">{copy.searchPlaceholder}</span>
         <input name="videoSearch" type="search" value={query} placeholder={copy.searchPlaceholder}
-          autoComplete="off" spellCheck={false} onChange={event => setQuery(event.target.value)} />
+          aria-label={copy.searchPlaceholder} autoComplete="off" spellCheck={false}
+          onChange={event => setQuery(event.target.value)} />
       </label>
+      <div className="vc-filters" role="group" aria-label={copy.galleryFiltersAria}>
+        {([
+          ['all', copy.filterAll, counts.all],
+          ['done', copy.filterDone, counts.done],
+          ['failed', copy.filterFailed, counts.failed],
+        ] as const).map(([value, label, count]) =>
+          <button key={value} type="button" className="vc-filter" data-vc-filter={value}
+            aria-pressed={filter === value} onClick={() => setFilter(value)}>
+            {label}<span className="num">{count}</span>
+          </button>)}
+      </div>
     </header>
-    <div className="vc-filters" role="group" aria-label={copy.recordsTitle}>
-      {([
-        ['all', copy.filterAll, counts.all],
-        ['done', copy.filterDone, counts.done],
-        ['failed', copy.filterFailed, counts.failed],
-      ] as const).map(([value, label, count]) =>
-        <button key={value} type="button" className="vc-filter" data-vc-filter={value}
-          aria-pressed={filter === value} onClick={() => setFilter(value)}>
-          {label}<span>{count}</span>
-        </button>)}
+    <div className="vc-gallery-meta">
+      {narrowed ? <>
+        <span role="status">{copy.resultCount(filtered.length)}</span>
+        <button type="button" className="vc-gallery-reset" onClick={reset}>{copy.resetFilters}</button>
+      </> : <span>{copy.recordsSummary(counts.done, counts.failed)}</span>}
     </div>
-    <div className="vc-record-table">
-      <div className="vc-record-header" aria-hidden="true">
-        <span>{copy.columnTask}</span><span>{copy.columnModel}</span><span>{copy.columnSpec}</span>
-        <span>{copy.columnStatus}</span><span>{copy.columnElapsed}</span><span>{copy.columnTime}</span>
+    {filtered.length > 0 ? (
+      <div className="vc-grid">
+        {filtered.map(take => <GalleryCard key={take.id} take={take} zh={zh} copy={copy} busy={busy} onOpen={onOpen} />)}
       </div>
-      <div className="vc-record-rows">
-        {filtered.map(take => {
-          const done = take.status === 'done';
-          const meta = done ? (take.taskId ?? take.id.slice(0, 13)) : (take.error ?? copy.failedTitle);
-          return <button key={take.id} type="button" className={'vc-record-row' + (done ? '' : ' is-failed')}
-            data-vc-record={take.id} disabled={busy} title={take.prompt}
-            onClick={() => { if (!busy) onOpen(take.id); }}>
-            <span className="vc-record-task">
-              <VideoThumb take={take} />
-              <span className="vc-record-copy">
-                <span className="vc-record-title">{take.title}</span>
-                <span className="vc-record-sub">{meta}</span>
-              </span>
-            </span>
-            <span className="vc-record-model">
-              <strong>{videoModels[take.provider].name}</strong><span>{providerName(take.provider, zh)}</span>
-            </span>
-            <span className="vc-record-spec">{`${take.ratio} · ${resolutionLabel(take.resolution)} · ${take.duration}s · ${take.audio ? copy.audioOn : copy.audioOff}`}</span>
-            <span className={'vc-record-status ' + (done ? 'done' : 'failed')}>
-              <i aria-hidden="true" />{done ? copy.done : copy.failed}
-            </span>
-            <span className="vc-record-mono">{formatElapsed(take.elapsedMs)}</span>
-            <span className="vc-record-time">{formatTakeTime(take.createdAt, zh)}</span>
-          </button>;
-        })}
+    ) : (
+      <div className="vc-gallery-empty">
+        <Film size={30} strokeWidth={1.4} aria-hidden="true" />
+        <h2>{takes.length ? copy.emptySearch : copy.recordsTitle}</h2>
+        {!takes.length && <p>{copy.emptyRecords}</p>}
+        {takes.length > 0 && <button type="button" className="vc-gallery-reset" onClick={reset}>{copy.resetFilters}</button>}
       </div>
-      {!filtered.length && <p className="vc-records-empty">{takes.length ? copy.emptySearch : copy.emptyRecords}</p>}
-    </div>
+    )}
   </div>;
 }
 
-function RecentTakes({ copy, takes, activeId, busy, onOpen, onAll }: {
-  copy: VideoCopy; takes: VideoTake[]; activeId: string | null; busy: boolean;
-  onOpen(id: string): void; onAll(): void;
-}) {
-  if (!takes.length) return null;
-  return <section className="vc-recent" aria-labelledby="vc-recent-title">
-    <div className="vc-recent-head">
-      <h2 id="vc-recent-title">{copy.recent}</h2>
-      <button type="button" className="vc-link" data-vc="all-records" onClick={onAll}>
-        {copy.allRecords}<ChevronRight size={13} aria-hidden="true" />
-      </button>
-    </div>
-    <div className="vc-filmstrip">
-      {takes.slice(0, 8).map(take => (
-        <button key={take.id} type="button" className={'vc-take' + (take.id === activeId ? ' is-active' : '')}
-          data-vc-take={take.id} disabled={busy} onClick={() => { if (!busy) onOpen(take.id); }}>
-          <span className="vc-take-thumb">
-            <VideoThumb take={take} />
-            <span className="vc-take-duration">{take.duration}s</span>
-          </span>
-          <span className="vc-take-copy">
-            <span className="vc-take-title">{take.title}</span>
-            <span className="vc-take-meta">{take.ratio} · {resolutionLabel(take.resolution)} · {take.audio ? copy.audioOn : copy.audioOff}</span>
-          </span>
-        </button>
-      ))}
-    </div>
-  </section>;
-}
-
-export default function VideoStudio({ visible, zh, openSettings }: {
+export default function VideoStudio({ visible, zh, openSettings, railOpen, dict, onToggleRail, onNewChat }: {
   visible: boolean; zh: boolean; openSettings(): void;
+  railOpen?: boolean; dict?: Dict; onToggleRail?(): void; onNewChat?(): void;
 }) {
   const studio = useRef<HTMLElement>(null);
   const copy = useMemo(() => videoCopy(zh), [zh]);
   const s = useVideoStudio(zh, visible);
   const [view, setView] = useState<View>('create');
   const [modelOpen, setModelOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSource, setSettingsSource] = useState<ParamKey | null>(null);
 
   const activeTake = s.activeTake;
   const takes = s.library?.takes ?? [];
-  const doneTakes = takes.filter(take => take.status === 'done');
   const providerLabel = providerName(s.composer.provider, zh);
   const keyReady = s.providerKeys === 'stored' || s.providerKeys === 'environment';
-  const status = s.job
-    ? { className: 'busy', label: copy.generating, title: copy.generatingTitle,
-      spec: specLine(s.composer.provider, s.composer.ratio, s.composer.resolution, s.composer.duration) }
+  const busy = Boolean(s.job);
+  const meta = s.job
+    ? { provider: s.job.provider, ratio: s.job.ratio, resolution: s.job.resolution, duration: s.job.duration, audio: s.job.audio }
     : activeTake
-      ? { className: activeTake.status, label: activeTake.status === 'done' ? copy.done : copy.failed,
-        title: activeTake.title,
-        spec: specLine(activeTake.provider, activeTake.ratio, activeTake.resolution, activeTake.duration) }
-      : { className: 'draft', label: copy.draft, title: copy.newTakeTitle,
-        spec: specLine(s.composer.provider, s.composer.ratio, s.composer.resolution, s.composer.duration) };
+      ? { provider: activeTake.provider, ratio: activeTake.ratio, resolution: activeTake.resolution, duration: activeTake.duration, audio: activeTake.audio }
+      : { provider: s.composer.provider, ratio: s.composer.ratio, resolution: s.composer.resolution, duration: s.composer.duration, audio: s.composer.audio };
+  const status = s.job
+    ? { className: 'busy', label: copy.generating }
+    : activeTake
+      ? { className: activeTake.status, label: activeTake.status === 'done' ? copy.done : copy.failed }
+      : { className: 'draft', label: copy.draft };
 
   let connection: { text: string; tone: 'on' | 'off' | 'idle' };
   if (!s.keys) {
@@ -373,26 +354,24 @@ export default function VideoStudio({ visible, zh, openSettings }: {
   }
 
   useEffect(() => {
-    if (!visible) {
-      setModelOpen(false);
-      setSettingsOpen(false);
-    }
+    if (!visible) setModelOpen(false);
   }, [visible]);
 
-  function closeMenus() {
-    setModelOpen(false);
-    setSettingsOpen(false);
-    setSettingsSource(null);
-  }
-
   function switchView(next: View) {
-    closeMenus();
+    setModelOpen(false);
     setView(next);
   }
 
-  function handleModelOpen(next: boolean) {
-    setModelOpen(next);
-    if (next) { setSettingsOpen(false); setSettingsSource(null); }
+  function handleTabsKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    const next: View = event.key === 'Home' ? 'create'
+      : event.key === 'End' ? 'gallery'
+        : view === 'create' ? 'gallery' : 'create';
+    switchView(next);
+    requestAnimationFrame(() => {
+      studio.current?.querySelector<HTMLButtonElement>(next === 'create' ? '[data-vc=tab-create]' : '[data-vc=tab-records]')?.focus();
+    });
   }
 
   function selectModel(next: VideoProvider) {
@@ -400,21 +379,9 @@ export default function VideoStudio({ visible, zh, openSettings }: {
     s.chooseProvider(next);
   }
 
-  function toggleSettings(key: ParamKey) {
-    if (s.job) return;
-    setModelOpen(false);
-    if (settingsOpen && settingsSource === key) {
-      setSettingsOpen(false);
-      setSettingsSource(null);
-      return;
-    }
-    setSettingsSource(key);
-    setSettingsOpen(true);
-  }
-
   function handleNewTake() {
     if (s.job) return;
-    closeMenus();
+    setModelOpen(false);
     s.newTake();
     requestAnimationFrame(() => studio.current?.querySelector<HTMLTextAreaElement>('.vc-prompt-input')?.focus());
   }
@@ -426,26 +393,25 @@ export default function VideoStudio({ visible, zh, openSettings }: {
 
   function handleOpenTake(id: string) {
     if (s.job) return;
-    closeMenus();
+    setModelOpen(false);
     s.openTake(id);
     setView('create');
   }
 
   function handleOpenSettings() {
-    closeMenus();
+    setModelOpen(false);
     openSettings();
   }
 
   function handleGenerate() {
     if (!s.canGenerate) return;
-    closeMenus();
+    setModelOpen(false);
     void s.startGeneration();
   }
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
-    if (event.key === 'Escape' && settingsOpen) {
-      setSettingsOpen(false);
-      setSettingsSource(null);
+    if (event.key === 'Escape' && modelOpen) {
+      setModelOpen(false);
       event.stopPropagation();
       return;
     }
@@ -458,146 +424,199 @@ export default function VideoStudio({ visible, zh, openSettings }: {
 
   const showBanner = Boolean(s.issue) && Boolean(s.library);
   const unavailable = !s.loading && !s.library;
+  const showCollapsedControls = railOpen === false && Boolean(dict) && Boolean(onToggleRail) && Boolean(onNewChat);
 
   return <section ref={studio} className="video-studio" hidden={!visible} aria-label={copy.ariaLabel}
     data-video-studio onKeyDown={handleKeyDown}>
-    <header className="vc-topbar">
-      <div className="vc-tabs" role="tablist" aria-label={copy.ariaLabel}>
-        <button type="button" id="vc-tab-create" role="tab" data-vc="tab-create"
+    <header className="media-header vc-header">
+      {showCollapsedControls && (
+        <CollapsedSidebarControls dict={dict!} onToggleRail={onToggleRail!} onNewChat={onNewChat!} />
+      )}
+      <div className="media-selector" role="tablist" aria-label={copy.ariaLabel} onKeyDown={handleTabsKeyDown}>
+        <button type="button" role="tab" id="vc-tab-create" data-vc="tab-create"
           aria-selected={view === 'create'} aria-controls="vc-panel-create"
-          disabled={!s.library} onClick={() => switchView('create')}>{copy.createTab}</button>
-        <button type="button" id="vc-tab-records" role="tab" data-vc="tab-records"
-          aria-selected={view === 'records'} aria-controls="vc-panel-records"
-          disabled={!s.library} onClick={() => switchView('records')}>
-          {copy.recordsTab}{s.library ? <span className="vc-tab-count">{takes.length}</span> : null}
+          tabIndex={view === 'create' ? 0 : -1} onClick={() => switchView('create')}>
+          <PencilLine size={14} aria-hidden="true" />{copy.createTab}
         </button>
-      </div>
-      <div className="vc-top-actions">
-        <button type="button" className="vc-connection" data-vc="connection" data-status={connection.tone}
-          title={copy.settingsHint} aria-label={connection.text} onClick={handleOpenSettings}>
-          <i aria-hidden="true" /><span>{connection.text}</span>
-        </button>
-        <button type="button" className="vc-icon-btn" data-vc="settings" onClick={handleOpenSettings}
-          title={copy.settingsButton} aria-label={copy.settingsButton}>
-          <Settings2 size={16} aria-hidden="true" />
+        <button type="button" role="tab" id="vc-tab-records" data-vc="tab-records"
+          aria-selected={view === 'gallery'} aria-controls="vc-panel-records"
+          tabIndex={view === 'gallery' ? 0 : -1} onClick={() => switchView('gallery')}>
+          <Images size={14} aria-hidden="true" />{copy.recordsTab}
         </button>
       </div>
     </header>
 
-    {showBanner && <div className="vc-banner is-error" role="alert">
-      <span>{s.issue}</span>
-      <button type="button" className="vc-banner-close" onClick={s.dismissIssue} title={copy.dismiss} aria-label={copy.dismiss}>
-        <X size={13} aria-hidden="true" />
-      </button>
-    </div>}
-    {s.saveIssue && s.library && <button type="button" className="vc-banner is-save" onClick={s.retrySave}>
-      {copy.saveFailed}
-    </button>}
+    {(showBanner || s.saveIssue) && (
+      <div className="vc-banners">
+        {showBanner && <div className="vc-banner is-error" role="alert">
+          <span>{s.issue}</span>
+          <button type="button" className="vc-banner-close" onClick={s.dismissIssue} title={copy.dismiss} aria-label={copy.dismiss}>
+            <X size={13} aria-hidden="true" />
+          </button>
+        </div>}
+        {s.saveIssue && s.library && <button type="button" className="vc-banner is-save" onClick={s.retrySave}>
+          {copy.saveFailed}
+        </button>}
+      </div>
+    )}
 
     <div className="vc-content">
       {s.loading ? <div className="vc-state" role="status">
         <LoaderCircle size={18} className="vc-spin" aria-hidden="true" /><span>{copy.loading}</span>
-      </div> : unavailable ? <div className="vc-state" role="alert">
-        <AlertCircle size={18} aria-hidden="true" /><span>{s.issue || copy.videoUnavailable}</span>
+      </div> : unavailable ? <div className="vc-state is-error" role="alert">
+        <AlertCircle size={20} aria-hidden="true" /><span>{s.issue || copy.videoUnavailable}</span>
       </div> : view === 'create' ? (
         <div className="vc-panel" id="vc-panel-create" role="tabpanel" aria-labelledby="vc-tab-create">
           <div className="vc-create">
-            <div className="vc-stage-col">
-              <header className="vc-stage-head">
-                <div className="vc-stage-heading">
-                  <span className={'vc-stage-status ' + status.className}><i aria-hidden="true" />{status.label}</span>
-                  <h2 className="vc-stage-title">{status.title}</h2>
-                  <span className="vc-stage-sub">{status.spec}</span>
+            <FilmStrip copy={copy} takes={takes} activeId={activeTake?.id ?? null} busy={busy} onOpen={handleOpenTake} />
+
+            <section className="vc-center">
+              <header className="vc-center-bar">
+                <div className="vc-meta-pill" title={specLine(meta.provider, meta.ratio, meta.resolution, meta.duration, meta.audio, copy)}>
+                  <span className="vc-meta-status" data-status={status.className}><i aria-hidden="true" />{status.label}</span>
+                  <span className="vc-meta-sep" aria-hidden="true">·</span>
+                  <ProviderLogo providerId={meta.provider} size={14} />
+                  <span className="vc-meta-model">{videoModels[meta.provider].name}</span>
+                  <span className="vc-meta-sep" aria-hidden="true">·</span>
+                  <span>{meta.ratio}</span>
+                  <span className="vc-meta-sep" aria-hidden="true">·</span>
+                  <span>{resolutionLabel(meta.resolution)}</span>
+                  <span className="vc-meta-sep" aria-hidden="true">·</span>
+                  <span>{meta.duration}s</span>
+                  <span className="vc-meta-sep" aria-hidden="true">·</span>
+                  <span>{meta.audio ? copy.audioOn : copy.audioOff}</span>
                 </div>
-                {activeTake && !s.job && <div className="vc-stage-actions">
-                  <button type="button" className="vc-ghost" data-vc="new" onClick={handleNewTake}>
-                    <Plus size={14} aria-hidden="true" />{copy.newAction}
-                  </button>
-                  {activeTake.status === 'done' && activeTake.file && <button type="button" className="vc-ghost" data-vc="download"
-                    onClick={() => void s.saveCopy(activeTake.file!.id, activeTake.title)}>
-                    <Download size={14} aria-hidden="true" />{copy.download}
-                  </button>}
-                </div>}
               </header>
               <VideoMonitor copy={copy} visible={visible} composer={s.composer} activeTake={activeTake} job={s.job}
                 onCancel={() => void s.stopGeneration()} onUseExample={handleExample} />
-              <RecentTakes copy={copy} takes={doneTakes} activeId={activeTake?.id ?? null} busy={Boolean(s.job)}
-                onOpen={handleOpenTake} onAll={() => switchView('records')} />
-            </div>
+              {activeTake?.status === 'done' && activeTake.file && !s.job && (
+                <div className="vc-canvas-actions">
+                  <button type="button" data-vc="download" onClick={() => void s.saveCopy(activeTake.file!.id, activeTake.title)}>
+                    <Download size={15} aria-hidden="true" /><span>{copy.download}</span>
+                  </button>
+                </div>
+              )}
+            </section>
 
-            <aside className="vc-inspector">
-              <div className="vc-inspector-body">
-                <ModelPicker provider={s.composer.provider} disabled={Boolean(s.job)} zh={zh} copy={copy}
-                  keyState={s.providerKeys} open={modelOpen} onOpenChange={handleModelOpen} onSelect={selectModel} />
-                {s.keys && !keyReady && <button type="button" className="vc-key-warning" data-vc="missing-key" onClick={handleOpenSettings}>
-                  <AlertCircle size={13} aria-hidden="true" />
-                  <span>{copy.keyMissing(providerLabel)}</span>
-                  <strong>{copy.goSettings}</strong>
-                </button>}
-
-                <div className="vc-prompt-field">
-                  <div className="vc-field-head">
-                    <label htmlFor="vc-prompt">{copy.prompt}</label>
-                    <span className={'vc-count' + (s.promptLength > s.limit ? ' is-over' : '')}>
-                      {s.promptLength} / {s.limit}
-                    </span>
-                  </div>
+            <aside className="vc-composer" aria-label={copy.composerAria}>
+              <div className="vc-bench-scroll">
+                <section className="vc-bench-card vc-prompt-card">
+                  <header className="vc-prompt-head">
+                    <label htmlFor="vc-prompt" className="vc-card-title">{copy.prompt}</label>
+                    <div className="vc-prompt-tools">
+                      <span className={'vc-count num' + (s.promptLength > s.limit ? ' is-over' : '')}>{s.promptLength} / {s.limit}</span>
+                      <button type="button" className="vc-text-btn" data-vc="new" disabled={busy} onClick={handleNewTake}>
+                        <Plus size={13} aria-hidden="true" />{copy.newAction}
+                      </button>
+                    </div>
+                  </header>
                   <textarea id="vc-prompt" name="videoPrompt" className="vc-prompt-input"
-                    value={s.composer.prompt} readOnly={Boolean(s.job)} spellCheck={false}
+                    value={s.composer.prompt} readOnly={busy} spellCheck={false}
                     placeholder={copy.promptPlaceholder} onChange={event => s.setPrompt(event.target.value)} />
-                </div>
-
-                <div className="vc-ref-field">
-                  <div className="vc-ref-box">
-                    <button type="button" className="vc-ref-tile" data-vc="reference" disabled={Boolean(s.job)}
-                      title={s.composer.reference ? copy.replaceReference : copy.addReference}
-                      aria-label={s.composer.reference ? copy.replaceReference : copy.addReference}
-                      onClick={() => void s.pickReference()}>
-                      {s.composer.reference ? <img src={mediaUrl(s.composer.reference.id)} alt="" /> : <ImagePlus size={15} aria-hidden="true" />}
-                    </button>
-                    {s.composer.reference && <button type="button" className="vc-ref-remove" data-vc="reference-remove"
-                      disabled={Boolean(s.job)} title={copy.removeReference} aria-label={copy.removeReference}
-                      onClick={s.removeReference}><X size={9} aria-hidden="true" /></button>}
-                  </div>
-                  <div className="vc-ref-copy">
-                    <span className="vc-ref-title">{copy.reference}<em>{s.composer.reference ? copy.referenceAdded : copy.referenceOptional}</em></span>
-                    <span className="vc-ref-hint" title={s.composer.reference?.name}>
-                      {s.composer.reference?.name ?? copy.referenceHint}
+                  <div className="vc-ref-bar">
+                    <div className="vc-ref-item">
+                      <button type="button" className={'vc-ref-tile' + (s.composer.reference ? '' : ' is-empty')}
+                        data-vc="reference" disabled={busy}
+                        title={s.composer.reference ? copy.replaceReference : copy.addReference}
+                        aria-label={s.composer.reference ? copy.replaceReference : copy.addReference}
+                        onClick={() => void s.pickReference()}>
+                        {s.composer.reference ? <img src={mediaUrl(s.composer.reference.id)} alt="" /> : <ImagePlus size={16} aria-hidden="true" />}
+                      </button>
+                      {s.composer.reference && <button type="button" className="vc-ref-remove" data-vc="reference-remove"
+                        disabled={busy} title={copy.removeReference} aria-label={copy.removeReference}
+                        onClick={s.removeReference}><X size={10} aria-hidden="true" /></button>}
+                    </div>
+                    <span className="vc-ref-copy">
+                      <span className="vc-ref-label">{copy.reference}<em>{s.composer.reference ? copy.referenceAdded : copy.referenceOptional}</em></span>
+                      <span className="vc-ref-hint" title={s.composer.reference?.name}>
+                        {s.composer.reference?.name ?? copy.referenceHint}
+                      </span>
                     </span>
+                    <span className="vc-ref-count num" aria-hidden="true">{s.composer.reference ? '1' : '0'}/1</span>
                   </div>
-                </div>
+                </section>
 
-                <div className="vc-param-grid" role="group">
-                  {([
-                    ['ratio', copy.ratio, s.composer.ratio],
-                    ['resolution', copy.resolution, resolutionLabel(s.composer.resolution)],
-                    ['duration', copy.duration, s.composer.duration + 's'],
-                    ['audio', copy.audio, s.composer.audio ? copy.audioOn : copy.audioOff],
-                  ] as const).map(([key, label, value]) => (
-                    <button type="button" key={key} className="vc-param" data-vc-param={key}
-                      disabled={Boolean(s.job)} aria-expanded={settingsOpen && settingsSource === key}
-                      aria-controls="vc-settings-panel" onClick={() => toggleSettings(key)}>
-                      <span>{label}</span><strong>{value}</strong>
+                <section className="vc-bench-card">
+                  <div className="vc-setting-row">
+                    <span className="vc-row-label">{copy.model}</span>
+                    <ModelPicker provider={s.composer.provider} disabled={busy} zh={zh} copy={copy}
+                      keys={s.keys?.providers ?? null} open={modelOpen} onOpenChange={setModelOpen} onSelect={selectModel} />
+                    <button type="button" className="vc-icon-btn" data-vc="settings" onClick={handleOpenSettings}
+                      title={copy.settingsButton} aria-label={copy.settingsButton}>
+                      <Settings2 size={16} aria-hidden="true" />
                     </button>
-                  ))}
-                </div>
+                  </div>
+                  {s.keys && !keyReady && (
+                    <button type="button" className="vc-key-warning" data-vc="missing-key" onClick={handleOpenSettings}>
+                      <AlertCircle size={13} aria-hidden="true" />
+                      <span>{copy.keyMissing(providerLabel)}</span>
+                      <strong>{copy.goSettings}</strong>
+                    </button>
+                  )}
+                </section>
 
-                {settingsOpen && <SettingsPanel copy={copy} provider={s.composer.provider} ratio={s.composer.ratio}
-                  resolution={s.composer.resolution} duration={s.composer.duration} audio={s.composer.audio}
-                  onRatio={s.setRatio} onResolution={s.setResolution} onDuration={s.setDuration} onAudio={s.setAudio}
-                  onClose={() => { setSettingsOpen(false); setSettingsSource(null); }} />}
+                <section className="vc-bench-card">
+                  <header className="vc-card-head"><span className="vc-card-title">{copy.ratio}</span></header>
+                  <div className="vc-ratio-grid" role="group" aria-label={copy.ratio}>
+                    {ratios.map(value => {
+                      const [width, height] = ratioShapes[value];
+                      return <button type="button" key={value} className="vc-ratio-opt" data-vc-ratio={value}
+                        aria-pressed={value === s.composer.ratio} disabled={busy} onClick={() => s.setRatio(value)}>
+                        <i className="vc-ratio-shape" style={{ width, height }} aria-hidden="true" />
+                        <span>{value}</span>
+                      </button>;
+                    })}
+                  </div>
+                </section>
+
+                <section className="vc-bench-card">
+                  <header className="vc-card-head"><span className="vc-card-title">{copy.specsTitle}</span></header>
+                  <div className="vc-setting-row">
+                    <span className="vc-row-label">{copy.resolution}</span>
+                    <div className="vc-segment" role="group" aria-label={copy.resolution}>
+                      {resolutionOptions(s.composer.provider).map(value =>
+                        <button type="button" key={value} data-vc-resolution={value}
+                          aria-pressed={value === s.composer.resolution} disabled={busy}
+                          onClick={() => s.setResolution(value)}>{resolutionLabel(value)}</button>)}
+                    </div>
+                  </div>
+                  <div className="vc-setting-row">
+                    <span className="vc-row-label">{copy.duration}</span>
+                    <div className="vc-segment" role="group" aria-label={copy.duration}>
+                      {durations.map(value =>
+                        <button type="button" key={value} data-vc-duration={value}
+                          aria-pressed={value === s.composer.duration} disabled={busy}
+                          onClick={() => s.setDuration(value)}>{value}s</button>)}
+                    </div>
+                  </div>
+                  <div className="vc-setting-row">
+                    <span className="vc-row-label">{copy.audio}</span>
+                    <div className="vc-segment" role="group" aria-label={copy.audio}>
+                      <button type="button" data-vc-audio="on" aria-pressed={s.composer.audio} disabled={busy}
+                        onClick={() => s.setAudio(true)}>{copy.audioOn}</button>
+                      <button type="button" data-vc-audio="off" aria-pressed={!s.composer.audio} disabled={busy}
+                        onClick={() => s.setAudio(false)}>{copy.audioOff}</button>
+                    </div>
+                  </div>
+                </section>
               </div>
 
-              <footer className="vc-inspector-foot">
-                <div className="vc-output">
-                  <span>{copy.output}</span>
-                  <strong>{resolutionLabel(s.composer.resolution)} · {s.composer.duration}s · {s.composer.audio ? copy.outputAudioOn : copy.outputAudioOff}</strong>
+              <footer className="vc-bench-footer">
+                <div className="vc-bench-info">
+                  <button type="button" className="vc-connection" data-vc="connection" data-status={connection.tone}
+                    title={copy.settingsHint} aria-label={connection.text} onClick={handleOpenSettings}>
+                    <i aria-hidden="true" /><span>{connection.text}</span>
+                  </button>
+                  <div className="vc-output">
+                    <span>{copy.output}</span>
+                    <strong>{resolutionLabel(s.composer.resolution)} · {s.composer.duration}s · {s.composer.audio ? copy.outputAudioOn : copy.outputAudioOff}</strong>
+                  </div>
                 </div>
                 <button type="button" className="vc-generate" data-vc="generate" disabled={!s.canGenerate}
-                  title={generateTitle} onClick={handleGenerate}>
+                  title={generateTitle} aria-keyshortcuts="Meta+Enter Control+Enter" onClick={handleGenerate}>
                   {s.job && <LoaderCircle size={14} className="vc-spin" aria-hidden="true" />}
                   <span>{s.job ? copy.generateBusy : copy.generate}</span>
-                  {!s.job && <kbd>{modKey('↵')}</kbd>}
+                  {!s.job && <kbd className="vc-shortcut">{modKey('↵')}</kbd>}
                 </button>
               </footer>
             </aside>
@@ -605,7 +624,7 @@ export default function VideoStudio({ visible, zh, openSettings }: {
         </div>
       ) : (
         <div className="vc-panel is-records" id="vc-panel-records" role="tabpanel" aria-labelledby="vc-tab-records">
-          <RecordsView zh={zh} copy={copy} takes={takes} busy={Boolean(s.job)} onOpen={handleOpenTake} />
+          <GalleryView zh={zh} copy={copy} takes={takes} busy={busy} onOpen={handleOpenTake} />
         </div>
       )}
     </div>

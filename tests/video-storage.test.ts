@@ -49,7 +49,11 @@ test('storage persists takes in order and rejects malformed libraries', async t 
   const { store, root } = await fixture(t);
   assert.deepEqual(await store.load(), { takes: [] });
 
-  const data: VideoLibrary = { takes: [take(), take({ provider: 'wan', resolution: '1080P', audio: false })] };
+  const data: VideoLibrary = { takes: [
+    take(),
+    take({ provider: 'wan', resolution: '1080P', audio: false }),
+    take({ provider: 'bailian-token-plan', resolution: '720P' }),
+  ] };
   const first = store.save(data);
   data.takes[0].title = '山谷的清晨';
   const latest = structuredClone(data);
@@ -92,6 +96,24 @@ test('storage persists takes in order and rejects malformed libraries', async t 
   failed.error = '内容审核未通过';
   await store.save({ takes: [failed, ...latest.takes] });
   assert.equal((await store.load()).takes[0].error, '内容审核未通过');
+});
+
+test('libraries from older versions skip removed MiniMax takes without losing the rest', async t => {
+  const { store } = await fixture(t);
+  const kept = take();
+  const removed = { ...take(), provider: 'minimax', resolution: '768P', title: '旧视频' };
+  // Even a partially malformed removed-provider record must not invalidate the
+  // whole library; the provider is gone, so nothing can be generated from it.
+  await fs.mkdir(path.dirname(store.index), { recursive: true });
+  await fs.writeFile(store.index, JSON.stringify({ takes: [removed, { provider: 'minimax', id: 'old' }, kept] }));
+  assert.deepEqual(await store.load(), { takes: [kept] });
+  // Saving only accepts the three current providers.
+  await assert.rejects(async () => store.save({ takes: [removed as unknown as VideoTake] }), /视频供应商/);
+  await store.save({ takes: [kept] });
+  assert.deepEqual((await store.load()).takes.map(item => item.id), [kept.id]);
+  // Unknown providers other than the removed MiniMax are still rejected.
+  await fs.writeFile(store.index, JSON.stringify({ takes: [{ ...kept, provider: 'unknown' }] }));
+  await assert.rejects(store.load(), /视频供应商/);
 });
 
 test('first-frame import copies only supported local images', async t => {

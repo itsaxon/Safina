@@ -2,27 +2,13 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import {
   ArrowLeft,
   Cpu,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  FileText,
-  Folder,
-  FolderOpen,
-  FolderPlus,
   Clapperboard,
-  Keyboard,
-  Loader2,
-  Package,
   Palette,
-  RefreshCw,
-  Save,
   Search,
   Sliders,
-  Terminal,
-  X,
 } from 'lucide-react';
 import type {
-  InstalledPackage,
+  MediaProvider,
   PiConfigPatch,
   PiConfigSnapshot,
 } from '@shared/types';
@@ -38,7 +24,6 @@ import { errorText, modelRef } from '../utils';
 import { findModel, selectedThinking } from '../model-catalog';
 import { Dropdown } from './Dropdown';
 import { ModelSelect } from './ModelSelect';
-import type { WorkspaceEntry } from './Sidebar';
 import { VideoPreferences } from './video/VideoPreferences';
 import { ImagePreferences } from './ModelSettings';
 import { TextProviderSettings } from './TextProviderSettings';
@@ -51,16 +36,10 @@ export type SettingsTab =
   | 'appearance'
   | 'models'
   | 'images'
-  | 'videos'
-  | 'instructions'
-  | 'workspaces'
-  | 'packages'
-  | 'shortcuts'
-  | 'runtime';
+  | 'videos';
 
 type SettingsModalProps = {
   open: boolean;
-  initialTab?: SettingsTab;
   themeMode: ThemeMode;
   appearance: Appearance;
   locale: Locale;
@@ -69,12 +48,9 @@ type SettingsModalProps = {
   globalModels: ModelMenuState;
   onLoadModels(): void;
   videoSettings?: boolean;
-  imageProvider?: 'openai' | 'ark';
+  imageProvider?: MediaProvider;
   onHistory(action: 'restore' | 'clear'): Promise<boolean>;
   onCredentialsChanged(): void;
-  workspaces: WorkspaceEntry[];
-  hiddenScopes: string[];
-  sessionCount: number;
   dict: Dict;
   onThemeChange(mode: ThemeMode): void;
   onAppearanceChange(next: Appearance): void;
@@ -82,11 +58,6 @@ type SettingsModalProps = {
   onPrefsChange(patch: Partial<AppPrefs>): void;
   onDefaultModelChange?(ref: string): void;
   onDefaultThinkingChange?(level?: string): void;
-  onToggleHiddenScope(key: string): void;
-  onShowAllScopes(): void;
-  onAddWorkspace(): void;
-  onRefreshSessions(): Promise<boolean>;
-  onOpenPackages(): void;
   onClose(): void;
 };
 
@@ -98,7 +69,6 @@ function defaultModelRef(config: PiConfigSnapshot | null): string {
 
 export default function SettingsModal({
   open,
-  initialTab,
   themeMode,
   appearance,
   locale,
@@ -110,9 +80,6 @@ export default function SettingsModal({
   videoSettings,
   onHistory,
   onCredentialsChanged,
-  workspaces,
-  hiddenScopes,
-  sessionCount,
   dict,
   onThemeChange,
   onAppearanceChange,
@@ -120,30 +87,18 @@ export default function SettingsModal({
   onPrefsChange,
   onDefaultModelChange,
   onDefaultThinkingChange,
-  onToggleHiddenScope,
-  onShowAllScopes,
-  onAddWorkspace,
-  onRefreshSessions,
-  onOpenPackages,
   onClose,
 }: SettingsModalProps) {
   const isZh = locale === 'zh';
   const backdrop = useRef<HTMLDivElement>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const [target, setTarget] = useState<string>();
-  const [deepLinkImage, setDeepLinkImage] = useState<'openai' | 'ark'>();
+  const [deepLinkImage, setDeepLinkImage] = useState<MediaProvider>();
   const [query, setQuery] = useState('');
   const [piConfig, setPiConfig] = useState<PiConfigSnapshot | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
   const [configRevision, setConfigRevision] = useState(0);
   const [savingConfig, setSavingConfig] = useState(false);
-  const [instructionsDraft, setInstructionsDraft] = useState<string | null>(null);
-  const [savingInstructions, setSavingInstructions] = useState(false);
-  const [installedPackages, setInstalledPackages] = useState<InstalledPackage[] | null>(null);
-  const [updatingPkgs, setUpdatingPkgs] = useState(false);
-  const [packageError, setPackageError] = useState(false);
-  const [packageRevision, setPackageRevision] = useState(0);
   const [statusNote, setStatusNote] = useState<{ message: string; error: boolean } | null>(null);
 
   const showToast = useCallback((message: string, error = false) => {
@@ -190,38 +145,17 @@ export default function SettingsModal({
 
   useLayoutEffect(() => {
     if (!open) return;
-    if (initialTab) {
-      setQuery('');
-      setTarget(undefined);
-      setActiveTab(initialTab);
-      return;
-    }
     if (imageProvider || videoSettings) {
       setQuery('');
       setActiveTab(videoSettings ? 'videos' : 'images');
     }
-  }, [open, imageProvider, videoSettings, initialTab]);
+  }, [open, imageProvider, videoSettings]);
 
   // A studio deep link opens the provider dialog once, not on every tab switch.
   useLayoutEffect(() => {
     if (!open) { setDeepLinkImage(undefined); return; }
     if (imageProvider) setDeepLinkImage(imageProvider);
   }, [open, imageProvider]);
-
-  // Loading packages can spawn pi. Defer it until needed and never reset an unsaved draft.
-  useEffect(() => {
-    if (!open || activeTab !== 'packages' || updatingPkgs) return;
-    let cancelled = false;
-    setInstalledPackages(null);
-    setPackageError(false);
-    const list = getPi().listInstalledPackages;
-    if (!list) { setPackageError(true); return; }
-    void list().then(
-      (pkgs) => { if (!cancelled) setInstalledPackages(pkgs.filter((p) => p.scope === 'user')); },
-      () => { if (!cancelled) setPackageError(true); },
-    );
-    return () => { cancelled = true; };
-  }, [open, activeTab, updatingPkgs, packageRevision]);
 
   useEffect(() => {
     if (!open) {
@@ -248,23 +182,9 @@ export default function SettingsModal({
     return () => document.removeEventListener('keydown', onKey);
   }, [open, onClose, query]);
 
-  const refreshLocalChats = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    try {
-      const ok = await onRefreshSessions();
-      if (ok) showToast(isZh ? '已刷新本地对话' : 'Local chats refreshed');
-      else showToast(isZh ? '无法刷新本地对话，请重试' : 'Could not refresh local chats. Please retry.', true);
-    } catch (error) {
-      showToast(errorText(error), true);
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
   const patchPiConfig = async (patch: PiConfigPatch) => {
     const api = getPi();
-    if (!api.updatePiConfig || !piConfig || savingConfig || savingInstructions) return;
+    if (!api.updatePiConfig || !piConfig || savingConfig) return;
     setSavingConfig(true);
     try {
       const next = await api.updatePiConfig(patch);
@@ -279,44 +199,6 @@ export default function SettingsModal({
     } finally {
       setSavingConfig(false);
     }
-  };
-
-  const handleSaveInstructions = async () => {
-    const api = getPi();
-    if (!api.saveGlobalInstructions || !piConfig || savingInstructions || savingConfig || instructionsDraft === null) return;
-    setSavingInstructions(true);
-    try {
-      await api.saveGlobalInstructions(instructionsDraft);
-      setPiConfig((cfg) => cfg && { ...cfg, globalInstructions: instructionsDraft });
-      setInstructionsDraft(current => current === instructionsDraft ? null : current);
-      showToast(isZh ? '全局指令已保存' : 'Global instructions saved');
-    } catch (error) {
-      showToast(errorText(error), true);
-    } finally {
-      setSavingInstructions(false);
-    }
-  };
-
-  const handleUpdatePackages = async () => {
-    const api = getPi();
-    if (typeof api.updatePackages !== 'function') return;
-    setUpdatingPkgs(true);
-    try {
-      const res = await api.updatePackages();
-      if (res.ok) {
-        showToast(dict.packagesUpdated);
-      } else {
-        showToast(res.error || dict.packagesUpdateError, true);
-      }
-    } catch (error) {
-      showToast(errorText(error), true);
-    } finally {
-      setUpdatingPkgs(false);
-    }
-  };
-
-  const openPath = (p?: string) => {
-    if (p) void getPi().openInExplorer?.(p).catch((error) => showToast(errorText(error), true));
   };
 
   const navItems = useMemo<
@@ -338,63 +220,28 @@ export default function SettingsModal({
         icon: Palette,
       },
       {
-        id: 'shortcuts',
-        group: isZh ? '应用' : 'Application',
-        label: dict.shortcuts,
-        keywords: 'shortcuts hotkeys slash file bash tab keyboard 快捷键 命令行',
-        icon: Keyboard,
-      },
-      {
         id: 'models',
-        group: isZh ? '模型与扩展' : 'Models & extensions',
+        group: isZh ? '模型' : 'Models',
         label: isZh ? '文本模型' : 'Text models',
         keywords: '文本 API 密钥 key models thinking slider default compact retry steering followup 模型 推理 思考 压缩 重试 补充指令 排队追问',
         icon: Cpu,
       },
       {
         id: 'images',
-        group: isZh ? '模型与扩展' : 'Models & extensions',
+        group: isZh ? '模型' : 'Models',
         label: isZh ? '图像模型' : 'Image models',
         keywords: 'images api keys budget history providers 图像创作 图片模型 密钥 费用 预算 历史 火山方舟 OpenAI',
         icon: ImageStudioIcon,
       },
       {
         id: 'videos',
-        group: isZh ? '模型与扩展' : 'Models & extensions',
+        group: isZh ? '模型' : 'Models',
         label: isZh ? '视频模型' : 'Video models',
-        keywords: '视频创作 视频生成 首帧 视频模型 video seedance wan minimax',
+        keywords: '视频创作 视频生成 首帧 视频模型 video seedance wan 火山方舟 阿里云百炼 百炼 token plan',
         icon: Clapperboard,
       },
-      {
-        id: 'instructions',
-        group: isZh ? '模型与扩展' : 'Models & extensions',
-        label: isZh ? '全局指令' : 'Instructions',
-        keywords: 'instructions agents.md system prompt rules 全局指令 提示词 规则',
-        icon: FileText,
-      },
-      {
-        id: 'packages',
-        group: isZh ? '模型与扩展' : 'Models & extensions',
-        label: dict.packages,
-        keywords: 'packages extensions skills themes prompts 扩展 市场 插件 技能',
-        icon: Package,
-      },
-      {
-        id: 'workspaces',
-        group: isZh ? '本地数据与系统' : 'Local data & system',
-        label: isZh ? '项目与对话' : 'Projects & chats',
-        keywords: 'projects folders chats storage rescan refresh local chats sessions 工作目录 项目 刷新本地对话 刷新本地会话 存储 扫描',
-        icon: Folder,
-      },
-      {
-        id: 'runtime',
-        group: isZh ? '本地数据与系统' : 'Local data & system',
-        label: dict.runtime,
-        keywords: 'runtime pi cli version binary path about 运行时 版本 路径 关于',
-        icon: Terminal,
-      },
     ],
-    [isZh, dict.packages, dict.shortcuts, dict.runtime],
+    [isZh],
   );
 
   const filteredNav = useMemo(() => searchSettings(navItems, query, isZh), [navItems, query, isZh]);
@@ -415,7 +262,6 @@ export default function SettingsModal({
 
   if (!open) return null;
 
-  const hiddenSet = new Set(hiddenScopes);
   const currentDefaultModel = defaultModelRef(piConfig);
   const currentThinking = piConfig?.defaultThinkingLevel ?? '';
   const selectedDefault = findModel(globalModels.items, currentDefaultModel);
@@ -428,11 +274,7 @@ export default function SettingsModal({
       : globalModels.status === 'ready' && currentDefaultModel && !selectedDefault
         ? (isZh ? '已保存的模型当前不可用' : 'Saved model unavailable')
         : '';
-  const configBusy = !piConfig || savingConfig || savingInstructions;
-  const settingsDisabled = configBusy || !getPi().updatePiConfig;
-  const hasDraft = instructionsDraft !== null && instructionsDraft !== piConfig?.globalInstructions;
-  const sendKey = prefs.sendKey === 'ctrl-enter' ? modKey('Enter') : 'Enter';
-  const alternateKey = prefs.sendKey === 'ctrl-enter' ? modKey('Alt+Enter') : 'Alt+Enter';
+  const settingsDisabled = !piConfig || savingConfig || !getPi().updatePiConfig;
 
   return (
     <div ref={backdrop} className="modal-backdrop st-window" role="presentation">
@@ -451,7 +293,6 @@ export default function SettingsModal({
             </button>
           </div>
           <div className="st-search">
-            <Search size={15} />
             <input
               type="text"
               value={query}
@@ -475,23 +316,9 @@ export default function SettingsModal({
                   backdrop.current?.querySelector<HTMLButtonElement>('.st-nav-item.active')?.focus();
                 }
               }}
-              placeholder={isZh ? '搜索设置…' : 'Search settings…'}
+              placeholder={isZh ? '搜索设置' : 'Search settings'}
               spellCheck={false}
             />
-            {!query && <kbd aria-hidden="true">{runtimeInfo?.platform === 'darwin' ? '⌘F' : 'Ctrl F'}</kbd>}
-            {query ? (
-              <button
-                type="button"
-                className="icon-btn sm"
-                onClick={() => {
-                  setQuery('');
-                  backdrop.current?.querySelector<HTMLInputElement>('.st-search input')?.focus();
-                }}
-                aria-label={dict.clearSearch}
-              >
-                <X size={11.5} />
-              </button>
-            ) : null}
           </div>
 
           <div
@@ -535,7 +362,6 @@ export default function SettingsModal({
                   >
                     <Icon size={16} />
                     <span>{item.label}</span>
-                    {item.id === 'instructions' && hasDraft && <i className="st-draft-dot" title={isZh ? '未保存' : 'Unsaved'} />}
                   </button>
                 </Fragment>
               );
@@ -576,7 +402,7 @@ export default function SettingsModal({
           )}
           <div className="st-scroll" key={activeTab} id="st-panel" role="tabpanel" hidden={!filteredNav.length}
             aria-labelledby={panelLabel}>
-            {configError && ['models', 'instructions', 'workspaces', 'runtime'].includes(activeTab) ? (
+            {configError && activeTab === 'models' ? (
               <div className="st-row" role="alert">
                 <span className="st-row-desc">{configError}</span>
                 <button type="button" className="tb-btn" onClick={() => setConfigRevision((n) => n + 1)}>
@@ -914,318 +740,6 @@ export default function SettingsModal({
               </div>
             ) : null}
 
-            {activeTab === 'instructions' ? (
-              <div className="st-pane">
-                <h2 className="st-title">{isZh ? '全局指令' : 'Global instructions'}</h2>
-                <p className="st-sub">
-                  {isZh ? '保存后对所有新对话生效。' : 'Applies to every new chat once saved.'}
-                </p>
-
-                <div data-setting="instructions" className="st-card st-editor-card">
-                  <div className="st-editor-head">
-                    <span className="mono">{piConfig?.agentsMdPath || '~/.pi/agent/AGENTS.md'}</span>
-                    {hasDraft && !savingInstructions && (
-                      <button type="button" className="st-discard" onClick={() => setInstructionsDraft(null)}>
-                        {isZh ? '还原' : 'Revert'}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="pkg-act-btn is-install"
-                      aria-keyshortcuts="Control+S Meta+S"
-                      title={runtimeInfo?.platform === 'darwin' ? '⌘S' : 'Ctrl+S'}
-                      disabled={configBusy || !hasDraft || !getPi().saveGlobalInstructions}
-                      onClick={() => void handleSaveInstructions()}
-                    >
-                      {savingInstructions ? (
-                        <Loader2 size={12} className="spin" />
-                      ) : (
-                        <Save size={12} />
-                      )}
-                      <span>{isZh ? '保存指令' : 'Save'}</span>
-                    </button>
-                  </div>
-                  <textarea
-                    className="st-instructions-area"
-                    rows={12}
-                    value={instructionsDraft ?? piConfig?.globalInstructions ?? ''}
-                    aria-label={isZh ? '全局指令' : 'Global instructions'}
-                    disabled={savingInstructions || !piConfig}
-                    onKeyDown={event => {
-                      if (event.nativeEvent.isComposing || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
-                      event.preventDefault();
-                      event.stopPropagation();
-                      if (hasDraft) void handleSaveInstructions();
-                    }}
-                    onChange={(e) => setInstructionsDraft(
-                      e.target.value === piConfig?.globalInstructions ? null : e.target.value,
-                    )}
-                    placeholder={isZh ? '写下你的回复偏好、编码规范或工作习惯…' : 'Add response preferences, coding conventions or work habits…'}
-                    spellCheck={false}
-                  />
-                </div>
-              </div>
-            ) : null}
-
-            {activeTab === 'workspaces' ? (
-              <div className="st-pane">
-                <h2 className="st-title">{isZh ? '项目与对话' : 'Projects & chats'}</h2>
-
-                <p className="st-sub">{isZh ? `${sessionCount} 个本地对话` : `${sessionCount} local chats`}</p>
-
-                <div className="st-card">
-                  <div data-setting="chats" className="st-row">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '项目对话存储目录' : 'Project chat storage directory'}</div>
-                      <div className="st-row-desc mono">{piConfig?.sessionsDir || '~/.pi/agent/sessions'}</div>
-                    </div>
-                    <div className="st-row-acts">
-                      <button
-                        type="button"
-                        className="pkg-act-btn is-install st-refresh"
-                        onClick={() => void refreshLocalChats()}
-                        disabled={refreshing}
-                      >
-                        <RefreshCw size={14} className={refreshing ? 'spin' : undefined} />
-                        <span>{dict.refreshSessions}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="pkg-act-btn is-remove"
-                        onClick={() => openPath(piConfig?.sessionsDir)}
-                        disabled={!piConfig?.sessionsDir}
-                      >
-                        <FolderOpen size={12} />
-                        <span>{isZh ? '打开目录' : 'Open'}</span>
-                      </button>
-                    </div>
-                  </div>
-                  <div className="st-row">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '默认工作区对话目录' : 'Default workspace chat directory'}</div>
-                      <div className="st-row-desc mono">{`${runtimeInfo?.defaultWorkspaceDir || 'Documents'}/YYYY-MM-DD`}</div>
-                    </div>
-                    <div className="st-row-acts">
-                      <button
-                        type="button"
-                        className="pkg-act-btn is-remove"
-                        onClick={() => openPath(runtimeInfo?.defaultWorkspaceDir)}
-                        disabled={!runtimeInfo?.defaultWorkspaceDir}
-                      >
-                        <FolderOpen size={12} />
-                        <span>{isZh ? '打开目录' : 'Open'}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="st-group-head" data-setting="projects">
-                  <span className="st-group-title">{isZh ? '项目工作目录' : 'Project working directories'}</span>
-                  <div className="st-row-acts">
-                    {hiddenScopes.length > 0 ? (
-                      <button type="button" className="scope-pop-link" onClick={onShowAllScopes}>
-                        {dict.showAllWorkspaces}
-                      </button>
-                    ) : null}
-                    <button type="button" className="pkg-act-btn is-remove" onClick={onAddWorkspace}>
-                      <FolderPlus size={12} />
-                      <span>{dict.newProject}</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="st-card">
-                  {workspaces.length === 0 ? (
-                    <div className="st-row">
-                      <div className="st-row-desc">{dict.noProjects}</div>
-                    </div>
-                  ) : (
-                    workspaces.map((ws) => {
-                      const isHidden = hiddenSet.has(ws.key);
-                      return (
-                        <div className="st-row" key={ws.key}>
-                          <div className="st-row-text">
-                            <div className="st-row-title">
-                              {ws.label}{' '}
-                              <span className="st-pill-cnt num">{ws.count}</span>
-                            </div>
-                            <div className="st-row-desc mono">{ws.cwd}</div>
-                          </div>
-                          <button
-                            type="button"
-                            className="pkg-act-btn is-remove"
-                            onClick={() => onToggleHiddenScope(ws.key)}
-                          >
-                            {isHidden ? <Eye size={12} /> : <EyeOff size={12} />}
-                            <span>{isHidden ? (isZh ? '显示' : 'Show') : isZh ? '隐藏' : 'Hide'}</span>
-                          </button>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            ) : null}
-
-            {activeTab === 'packages' ? (
-              <div className="st-pane">
-                <h2 className="st-title">{dict.packagesTitle}</h2>
-
-                <div className="st-card">
-                  <div data-setting="packages" className="st-row">
-                    <div className="st-row-text">
-                      <div className="st-row-title">
-                        {isZh ? '全局扩展包' : 'Global packages'}{' '}
-                        <span className="st-pill-cnt num">{installedPackages?.length ?? '—'}</span>
-                      </div>
-                      {packageError && <div className="st-row-desc st-model-warning" role="alert">
-                        {isZh ? '无法读取扩展包列表' : 'Could not load packages'}
-                        <button type="button" onClick={() => setPackageRevision(n => n + 1)}>{dict.retryLoad}</button>
-                      </div>}
-                    </div>
-                    <div className="st-row-acts">
-                      <button
-                        type="button"
-                        className="pkg-act-btn is-remove"
-                        disabled={updatingPkgs || !getPi().updatePackages}
-                        onClick={() => void handleUpdatePackages()}
-                      >
-                        {updatingPkgs ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />}
-                        <span>{updatingPkgs ? dict.packagesUpdating : dict.packagesUpdateAll}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="pkg-act-btn is-install"
-                        onClick={() => {
-                          onClose();
-                          onOpenPackages();
-                        }}
-                      >
-                        <Package size={12} />
-                        <span>{isZh ? '打开扩展市场' : 'Browse packages'}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {activeTab === 'shortcuts' ? (
-              <div className="st-pane">
-                <h2 className="st-title">{dict.shortcuts}</h2>
-
-                <div className="st-group-title">{isZh ? '导航与对话' : 'Navigation & chats'}</div>
-                <div className="st-card" data-setting="navigation">
-                  <div className="st-row">
-                    <span className="st-row-title">{dict.shortcutNew}</span>
-                    <kbd>{modKey('N')}</kbd>
-                  </div>
-                  <div className="st-row">
-                    <span className="st-row-title">{dict.shortcutSearch}</span>
-                    <kbd>{modKey('K')}</kbd>
-                  </div>
-                  <div className="st-row">
-                    <span className="st-row-title">{dict.shortcutSidebar}</span>
-                    <kbd>{modKey('B')}</kbd>
-                  </div>
-                  <div className="st-row">
-                    <span className="st-row-title">{isZh ? '打开设置' : 'Open settings'}</span>
-                    <kbd>{modKey(',')}</kbd>
-                  </div>
-                  <div className="st-row">
-                    <span className="st-row-title">{dict.shortcutAbort}</span>
-                    <kbd>Esc</kbd>
-                  </div>
-                </div>
-
-                <div className="st-group-title">{isZh ? '输入框操作' : 'Composer shortcuts'}</div>
-                <div className="st-card" data-setting="composer">
-                  <div className="st-row">
-                    <span className="st-row-title">{dict.send}</span>
-                    <kbd>{sendKey}</kbd>
-                  </div>
-                  <div className="st-row">
-                    <span className="st-row-title">{isZh ? '换行' : 'New line'}</span>
-                    <kbd>{prefs.sendKey === 'ctrl-enter' ? 'Enter' : 'Shift+Enter'}</kbd>
-                  </div>
-                  <div className="st-row">
-                    <span className="st-row-title">{dict.steerTitle}</span>
-                    <kbd>{prefs.runningSubmit === 'steer' ? sendKey : alternateKey}</kbd>
-                  </div>
-                  <div className="st-row">
-                    <span className="st-row-title">{dict.followUpTitle}</span>
-                    <kbd>{prefs.runningSubmit === 'follow-up' ? sendKey : alternateKey}</kbd>
-                  </div>
-                  <div className="st-row">
-                    <span className="st-row-title">{isZh ? '采纳建议' : 'Accept suggested follow-up'}</span>
-                    <kbd>Tab</kbd>
-                  </div>
-                  <div className="st-row">
-                    <span className="st-row-title">{isZh ? '打开命令与技能面板' : 'Slash commands & skills palette'}</span>
-                    <kbd>/</kbd>
-                  </div>
-                  <div className="st-row">
-                    <span className="st-row-title">{isZh ? '在已有对话中直接运行终端命令' : 'Run a shell command in an existing chat'}</span>
-                    <kbd>!cmd</kbd>
-                  </div>
-                  <div className="st-row">
-                    <span className="st-row-title">{isZh ? '粘贴截图或图片' : 'Paste screenshot or image file'}</span>
-                    <kbd>{modKey('V')}</kbd>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {activeTab === 'runtime' ? (
-              <div className="st-pane">
-                <h2 className="st-title">{dict.runtime}</h2>
-
-                <div className="st-card">
-                  <div data-setting="pi-source" className="st-row">
-                    <span className="st-row-title">{dict.piSource}</span>
-                    <span className="st-row-val">
-                      {runtimeInfo?.piSource === 'bundled'
-                        ? dict.piSourceBundled
-                        : runtimeInfo?.piSource === 'pi-bin'
-                          ? dict.piSourcePiBin
-                          : runtimeInfo?.piSource === 'local' || runtimeInfo?.piPath
-                            ? dict.piSourceLocal
-                            : dict.notDetected}
-                    </span>
-                  </div>
-                  <div data-setting="pi-version" className="st-row">
-                    <span className="st-row-title">{dict.piVersion}</span>
-                    <span className={runtimeInfo?.piVersion ? 'v-ok mono' : 'st-row-val mono'}>
-                      {runtimeInfo?.piVersion ? <span className="dot-ok" aria-hidden="true" /> : null}
-                      <span>{runtimeInfo?.piVersion || dict.notDetected}</span>
-                    </span>
-                  </div>
-                  <div data-setting="binary" className="st-row">
-                    <span className="st-row-title">{dict.piBinary}</span>
-                    <span className="st-row-val mono">{runtimeInfo?.piPath || dict.notDetected}</span>
-                  </div>
-                  <div data-setting="version" className="st-row">
-                    <span className="st-row-title">{dict.appVersion}</span>
-                    <span className="st-row-val mono">{runtimeInfo?.version || dict.notDetected}</span>
-                  </div>
-                  <div data-setting="agent" className="st-row">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? 'pi 配置目录' : 'pi config directory'}</div>
-                      <div className="st-row-desc mono">{piConfig?.agentDir || '~/.pi/agent'}</div>
-                    </div>
-                    <button
-                      type="button"
-                      className="pkg-act-btn is-remove"
-                      onClick={() => openPath(piConfig?.agentDir)}
-                      disabled={!piConfig?.agentDir}
-                    >
-                      <ExternalLink size={12} />
-                      <span>{isZh ? '打开目录' : 'Open'}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : null}
           </div>
         </section>
       </div>

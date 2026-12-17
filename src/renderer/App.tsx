@@ -7,6 +7,7 @@ import type {
   ExtensionUiRequest,
   ExtensionUiResponsePayload,
   GeneratedContentItem,
+  MediaProvider,
   PiCommandInfo,
   PiModelInfo,
   SessionEvent,
@@ -24,14 +25,12 @@ import { extractGeneratedFromTranscript } from './artifacts';
 import BranchTreeModal from './components/BranchTreeModal';
 import Composer from './components/Composer';
 import type { ComposerHandle } from './components/Composer';
-import { TaskBoard } from './components/TaskBoard';
 import { MediaStudio } from './components/MediaStudio';
 import ExtensionUiModal from './components/ExtensionUiModal';
 import HomeView from './components/HomeView';
 import type { PreviewSnippetPayload } from './components/Markdown';
-import PackagesModal from './components/PackagesModal';
 import RightSidebar from './components/RightSidebar';
-import SettingsModal, { type SettingsTab } from './components/SettingsModal';
+import SettingsModal from './components/SettingsModal';
 import Sidebar from './components/Sidebar';
 import type { WorkspaceEntry } from './components/Sidebar';
 import Titlebar from './components/Titlebar';
@@ -107,7 +106,7 @@ type BufferedDelta = {
 };
 
 type AppLocation = {
-  page: StudioPage | 'packages' | null;
+  page: StudioPage | null;
   sessionId: string | null;
 };
 
@@ -156,7 +155,7 @@ export default function App() {
   const [switchingModels, setSwitchingModels] = useState<string[]>([]);
   const [modelMenus, setModelMenus] = useState<Record<string, ModelMenuState>>({});
 
-  const [page, setPage] = useState<StudioPage | 'packages' | null>(null);
+  const [page, setPage] = useState<StudioPage | null>(null);
   const [galleryRequest, requestGallery] = useReducer((count: number) => count + 1, 0);
   const { currentDraft, setDraft, setText, updateDraft, removeImage, clearDraft, recoverDraft } =
     useChatDrafts(activeId);
@@ -169,11 +168,10 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>();
   const [videoLoaded, setVideoLoaded] = useState(false);
   const [videoSettings, setVideoSettings] = useState(false);
   const [mediaLoaded, setMediaLoaded] = useState(false);
-  const [mediaSettings, setMediaSettings] = useState<'ark' | 'openai'>();
+  const [mediaSettings, setMediaSettings] = useState<MediaProvider>();
   const [historyAction, setHistoryAction] = useState<{ id: number; action: 'restore' | 'clear' }>();
   const historyId = useRef(0);
   const manageHistory = useCallback((action: 'restore' | 'clear') => {
@@ -195,8 +193,10 @@ export default function App() {
   }, []);
   useEffect(() => {
     const handle = (event: Event) => {
-      setMediaSettings((event as CustomEvent).detail?.provider === 'openai' ? 'openai' : 'ark');
-      setSettingsInitialTab(undefined);
+      const provider = (event as CustomEvent<{ provider?: unknown }>).detail?.provider;
+      setMediaSettings(['ark', 'openai', 'bailian', 'bailian-token-plan'].includes(String(provider))
+        ? provider as MediaProvider
+        : undefined);
       setSettingsOpen(true);
     };
     window.addEventListener('safina:media-settings', handle);
@@ -485,15 +485,6 @@ export default function App() {
     });
   }, []);
 
-  const toggleHiddenScope = useCallback((key: string) => {
-    setHiddenScopes((prev) => {
-      const exists = prev.includes(key);
-      const next = exists ? prev.filter((item) => item !== key) : [...prev, key];
-      saveStringArray(HIDDEN_SCOPES_KEY, next, 128);
-      return next;
-    });
-  }, []);
-
   const removeProject = useCallback(async (workspace: WorkspaceEntry) => {
     const key = workspace.key;
     setSavedFolders((prev) => {
@@ -508,11 +499,6 @@ export default function App() {
       return next;
     });
     setHomeCwd((prev) => (prev && normalizeCwdKey(prev) === key ? null : prev));
-  }, []);
-
-  const showAllScopes = useCallback(() => {
-    setHiddenScopes([]);
-    saveStringArray(HIDDEN_SCOPES_KEY, [], 128);
   }, []);
 
   const nextLocalSeq = useCallback(() => {
@@ -1611,20 +1597,12 @@ export default function App() {
     setRailOpen(true);
     setSearchOpen(true);
   }, []);
-  const openSettings = useCallback((tab?: SettingsTab) => {
-    // Guard against click events being passed directly as the handler: the
-    // modal must never receive a SyntheticEvent as its initial tab.
-    setSettingsInitialTab(typeof tab === 'string' ? tab : undefined);
-    setSettingsOpen(true);
-  }, []);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => {
     setSettingsOpen(false);
-    setSettingsInitialTab(undefined);
     setMediaSettings(undefined);
     setVideoSettings(false);
   }, []);
-  const openPackages = useCallback(() => setPage('packages'), []);
-  const returnToChat = useCallback(() => setPage(null), []);
 
   const refreshDiff = useCallback(async (cwd?: string | null) => {
     if (!cwd) return;
@@ -1814,9 +1792,6 @@ export default function App() {
   const handleStudioCommand = useCallback(
     (name: string) => {
       switch (name) {
-        case 'packages':
-          setPage('packages');
-          break;
         case 'diff':
           setActiveContent(null);
           setDiffOpen((v) => !v);
@@ -1839,7 +1814,6 @@ export default function App() {
     },
     [compactSession, goNewChat, handleExport, handleOpenTree],
   );
-  const handleAddWorkspace = useCallback(() => void addWorkspace(), [addWorkspace]);
   const handleRenameSession = useCallback(
     (id: string, name: string) => void renameSession(id, name),
     [renameSession],
@@ -1915,24 +1889,6 @@ export default function App() {
     },
     [navigateTo],
   );
-
-  const openTaskSession = useCallback(async (id: string, file?: string) => {
-    const match = (session: SessionMeta) => session.id === id || Boolean(file && session.sessionFile &&
-      normalizeCwdKey(session.sessionFile) === normalizeCwdKey(file));
-    const existing = sessionsRef.current.find(match);
-    if (existing) return handleSelectSession(existing.id);
-    try {
-      const fresh = await getPi().listSessions?.() ?? [];
-      const target = fresh.find(match);
-      applySessionList(fresh);
-      if (target) return handleSelectSession(target.id);
-      setBanner({ level: 'warn', text: dictRef.current === MESSAGES.zh
-        ? '此任务的对话已不存在，仍可在任务中查看运行结果。'
-        : 'The chat is no longer available. You can still review the result in the task.' });
-    } catch (error) {
-      setBanner({ level: 'error', text: dictRef.current.errLoadSessions(errorText(error)) });
-    }
-  }, [applySessionList, handleSelectSession]);
 
   const handleOpenGenerated = useCallback(
     (item: GeneratedContentItem) => {
@@ -2277,18 +2233,15 @@ export default function App() {
           onToggleSearch={toggleSearch}
           onShowSearch={showSearch}
           onSearchChange={setSearchQuery}
-          onOpenPackages={openPackages}
           onOpenSettings={() => openSettings()}
         />
       ) : null}
 
       <main className="main">
-        {page !== 'media' ? (
+        {page !== 'media' && page !== 'video' ? (
           <Titlebar
             session={page ? null : activeSession}
             railOpen={railOpen}
-            pageTitle={page === 'video' ? dict.videoStudio : undefined}
-            onReturnChat={page && page !== 'video' ? returnToChat : undefined}
             rightSidebarOpen={rightSidebarVisible}
             dict={dict}
             onToggleRail={toggleRail}
@@ -2338,21 +2291,10 @@ export default function App() {
         )}
         {videoLoaded && <Suspense fallback={null}>
           <VideoStudio visible={page === 'video'} zh={locale === 'zh'}
-            openSettings={() => { setVideoSettings(true); setSettingsInitialTab(undefined); setSettingsOpen(true); }} />
+            railOpen={railOpen} dict={dict} onToggleRail={toggleRail} onNewChat={newInScope}
+            openSettings={() => { setVideoSettings(true); setSettingsOpen(true); }} />
         </Suspense>}
-        {page === 'media' || page === 'video' ? null : page === 'board' || page === 'schedule' ? (
-          <TaskBoard key={page} view={page} dict={dict}
-            projects={visibleWorkspaces.map(project => project.cwd)}
-            cwd={activeCwd || runtimeInfo?.defaultWorkspaceDir || runtimeInfo?.homeDir || ''} onOpenSession={openTaskSession} />
-        ) : page === 'packages' ? (
-          <PackagesModal
-            open
-            cwd={activeCwd}
-            dict={dict}
-            onClose={returnToChat}
-            onPackagesChanged={() => void loadCommands(activeIdRef.current, activeCwd)}
-          />
-        ) : activeSession ? (
+        {page === 'media' || page === 'video' ? null : activeSession ? (
           <div className="chat-workspace">
             <div className="chat-column">
               {loading ? (
@@ -2481,7 +2423,7 @@ export default function App() {
               onSelectCwd={setHomeCwd}
               onBrowseFolder={() => void browseFolder()}
               onOpenModels={() => void loadGlobalModels()}
-              onOpenRuntimeSettings={() => openSettings('runtime')}
+              onOpenSettings={() => openSettings()}
               onSelectModel={(model, effort) => setHomeChoice({ model, effort })}
               onSelectThinking={setHomeThinking}
               onRequestCommands={handleRequestCommands}
@@ -2509,7 +2451,6 @@ export default function App() {
       )}
       <SettingsModal
         open={settingsOpen}
-        initialTab={settingsInitialTab}
         imageProvider={mediaSettings}
         videoSettings={videoSettings}
         onHistory={manageHistory}
@@ -2524,22 +2465,14 @@ export default function App() {
         runtimeInfo={runtimeInfo}
         globalModels={globalModelMenu}
         onLoadModels={() => void loadGlobalModels()}
-        workspaces={workspaces}
-        hiddenScopes={hiddenScopes}
-        sessionCount={sessions.length}
         dict={dict}
         onThemeChange={setThemeMode}
         onLocaleChange={setLocale}
         onPrefsChange={updatePrefs}
         onDefaultModelChange={model => setHomeChoice({ model })}
         onDefaultThinkingChange={setHomeThinking}
-        onToggleHiddenScope={toggleHiddenScope}
-        onShowAllScopes={showAllScopes}
-        onAddWorkspace={handleAddWorkspace}
-        onRefreshSessions={refreshSessions}
         appearance={appearance}
         onAppearanceChange={setAppearance}
-        onOpenPackages={openPackages}
         onClose={closeSettings}
       />
 

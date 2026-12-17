@@ -432,7 +432,6 @@
 }
 .side-shortcuts :is(button:hover,button:focus-visible) { background: var(--bg-hover); }
 .side-shortcuts svg { color: var(--text-2); flex: none; }
-.tb-page-title { font-size: 13px; font-weight: var(--weight-medium); color: var(--text-2); }
 
 .side-sec {
   display: flex;

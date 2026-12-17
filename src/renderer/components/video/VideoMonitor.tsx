@@ -20,7 +20,7 @@ function ratioNumber(ratio: Ratio) {
   return width / height;
 }
 
-function clock(seconds: number) {
+export function clock(seconds: number) {
   const value = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
   return String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(Math.floor(value % 60)).padStart(2, '0');
 }
@@ -33,6 +33,11 @@ function phaseLabel(job: ActiveJob, copy: VideoCopy) {
   return copy.fetchingPhase;
 }
 
+/**
+ * The video canvas, preview and transport. Its surface mirrors the image
+ * creation canvas: an empty dotted board, a result framed at the chosen aspect,
+ * and in-place progress/failure states instead of a separate monitor chrome.
+ */
 export default function VideoMonitor({ copy, visible, composer, activeTake, job, onCancel, onUseExample }: Props) {
   const monitorRef = useRef<HTMLDivElement>(null);
   const monitorMainRef = useRef<HTMLDivElement>(null);
@@ -46,14 +51,21 @@ export default function VideoMonitor({ copy, visible, composer, activeTake, job,
   const [muted, setMuted] = useState(false);
   const [videoError, setVideoError] = useState(false);
 
-  const showTransport = activeTake?.status === 'done' && !job;
-  const hasVideo = activeTake?.status === 'done' && Boolean(activeTake.file);
-  const reference = activeTake?.reference ?? composer.reference;
-  const targetRatio: Ratio = job ? composer.ratio : activeTake ? activeTake.ratio : composer.ratio;
+  const hasVideo = activeTake?.status === 'done' && Boolean(activeTake.file) && !job;
+  const showTransport = hasVideo && activeTake?.status === 'done';
+  const showFailed = !job && activeTake?.status === 'failed';
+  const reference = job?.reference ?? activeTake?.reference ?? composer.reference;
+  const showDraft = !job && !hasVideo && !reference && !showFailed;
+  const showFrame = !showFailed && (Boolean(job) || hasVideo || Boolean(reference));
+  const targetRatio: Ratio = job ? job.ratio : activeTake ? activeTake.ratio : composer.ratio;
+  const mode = job ? 'generating' : activeTake?.status === 'failed' ? 'failed' : activeTake ? 'result' : 'draft';
 
   useLayoutEffect(() => {
     const main = monitorMainRef.current;
-    if (!main || !visible) { setFrameSize(null); return; }
+    if (!main || !visible || !showFrame) {
+      setFrameSize(current => current === null ? current : null);
+      return;
+    }
     const measure = () => {
       const width = main.clientWidth;
       const height = main.clientHeight;
@@ -72,7 +84,7 @@ export default function VideoMonitor({ copy, visible, composer, activeTake, job,
     const observer = new ResizeObserver(measure);
     observer.observe(main);
     return () => observer.disconnect();
-  }, [targetRatio, visible]);
+  }, [targetRatio, visible, showFrame, activeTake?.id]);
 
   useEffect(() => {
     setPlaying(false);
@@ -167,99 +179,102 @@ export default function VideoMonitor({ copy, visible, composer, activeTake, job,
     ? { width: frameSize.width + 'px', height: frameSize.height + 'px' }
     : { aspectRatio: targetRatio.replace(':', ' / '), width: '100%', height: 'auto' };
 
-  return <div ref={monitorRef} className="vc-monitor" data-mode={job ? 'generating' : activeTake?.status === 'failed' ? 'failed' : activeTake ? 'result' : 'draft'}>
-    <div className="vc-monitor-main" ref={monitorMainRef}>
-      <div className="vc-frame" style={frameStyle} role="group" aria-label={activeTake?.title ?? copy.newTakeTitle}>
-        {hasVideo && activeTake?.file ? (
-          <video
-            key={activeTake.file.id}
-            ref={videoRef}
-            className="vc-video"
-            src={mediaUrl(activeTake.file.id)}
-            playsInline
-            preload="metadata"
-            muted={muted}
-            onClick={togglePlayback}
-            onLoadedMetadata={event => updateDuration(event.currentTarget)}
-            onDurationChange={event => updateDuration(event.currentTarget)}
-            onTimeUpdate={event => setCurrentTime(event.currentTarget.currentTime)}
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onEnded={() => setPlaying(false)}
-            onError={() => { setPlaying(false); setVideoError(true); }}
-          />
-        ) : reference ? (
-          <img className="vc-reference-image" src={mediaUrl(reference.id)} alt="" />
-        ) : (
-          <div className="vc-frame-blank" aria-hidden="true" />
-        )}
+  return <div ref={monitorRef} className="vc-monitor" data-mode={mode}>
+    <div className={'vc-canvas' + (showDraft || showFailed ? ' is-empty' : '')} aria-busy={Boolean(job)}>
+      {showFrame && (
+        <div className="vc-monitor-main" ref={monitorMainRef}>
+          <div className="vc-frame" style={frameStyle} role="group" aria-label={activeTake?.title ?? copy.newTakeTitle}>
+            {hasVideo && activeTake?.file ? (
+              <video
+                key={activeTake.file.id}
+                ref={videoRef}
+                className="vc-video"
+                src={mediaUrl(activeTake.file.id)}
+                playsInline
+                preload="metadata"
+                muted={muted}
+                onClick={togglePlayback}
+                onLoadedMetadata={event => updateDuration(event.currentTarget)}
+                onDurationChange={event => updateDuration(event.currentTarget)}
+                onTimeUpdate={event => setCurrentTime(event.currentTarget.currentTime)}
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                onEnded={() => setPlaying(false)}
+                onError={() => { setPlaying(false); setVideoError(true); }}
+              />
+            ) : reference ? (
+              <img className="vc-reference-image" src={mediaUrl(reference.id)} alt="" />
+            ) : (
+              <div className="vc-frame-blank" aria-hidden="true" />
+            )}
 
-        {!hasVideo && !job && !activeTake && (
-          <div className="vc-draft-layer">
-            <div className="vc-draft-inner">
-              <span className="vc-draft-icon" aria-hidden="true"><Sparkles size={16} /></span>
-              <strong className="vc-draft-title">{copy.newTakeTitle}</strong>
-              <span className="vc-draft-note">{copy.draftNote}</span>
-              <div className="vc-draft-samples" aria-label={copy.examplesAria}>
-                {copy.examples.map(example => (
-                  <button key={example.label} type="button" className="vc-draft-sample" onClick={() => onUseExample(example.prompt)}>
-                    {example.label}
+            {!job && !hasVideo && reference && (
+              <span className="vc-frame-tag">{copy.reference}</span>
+            )}
+
+            {videoError && hasVideo && !job && (
+              <div className="vc-video-error" role="alert">
+                <AlertCircle size={16} aria-hidden="true" />{copy.videoError}
+              </div>
+            )}
+
+            {job && (
+              <div className="vc-generating-layer" aria-label={copy.generating}>
+                <span className="vc-generating-sheen" aria-hidden="true" />
+                <div className="vc-generating-center">
+                  <span className="vc-generating-label" role="status" aria-live="polite">{phaseLabel(job, copy)}</span>
+                  <strong className="vc-generating-percent num">{generatingPercent}%</strong>
+                </div>
+                <div className="vc-generating-controls">
+                  <div className="vc-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100}
+                    aria-valuenow={generatingPercent} aria-label={copy.generating}>
+                    <span style={{ width: generatingPercent + '%' }} />
+                  </div>
+                  <button type="button" className="vc-cancel" data-vc="cancel" disabled={job.canceling} onClick={onCancel}>
+                    {job.canceling ? copy.stopping : copy.cancel}
                   </button>
-                ))}
+                </div>
               </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showDraft && (
+        <div className="vc-draft-layer">
+          <div className="vc-draft-inner">
+            <span className="vc-draft-icon" aria-hidden="true"><Sparkles size={17} /></span>
+            <strong className="vc-draft-title">{copy.newTakeTitle}</strong>
+            <span className="vc-draft-note">{copy.draftNote}</span>
+            <div className="vc-draft-samples" role="group" aria-label={copy.examplesAria}>
+              {copy.examples.map(example => (
+                <button key={example.label} type="button" className="vc-draft-sample" onClick={() => onUseExample(example.prompt)}>
+                  {example.label}
+                </button>
+              ))}
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {activeTake?.status === 'failed' && !job && (
-          <div className="vc-failed-layer" role="alert">
-            <span className="vc-failed-icon" aria-hidden="true"><AlertCircle size={18} /></span>
-            <strong>{copy.failedTitle}</strong>
-            <p>{activeTake.error}</p>
-            <span className="vc-failed-note">{copy.failedNote}</span>
-          </div>
-        )}
-
-        {videoError && hasVideo && !job && (
-          <div className="vc-video-error" role="alert">
-            <AlertCircle size={16} aria-hidden="true" />{copy.videoError}
-          </div>
-        )}
-
-        {job && (
-          <div className="vc-generating-layer" aria-label={copy.generating}>
-            <span className="vc-scan" aria-hidden="true" />
-            <div className="vc-generating-center">
-              <span className="vc-generating-label" aria-live="polite">{phaseLabel(job, copy)}</span>
-              <strong className="vc-generating-percent">{generatingPercent}%</strong>
-            </div>
-            <div className="vc-generating-bottom">
-              <div className="vc-generating-track" role="progressbar" aria-valuemin={0} aria-valuemax={100}
-                aria-valuenow={generatingPercent} aria-label={copy.generating}>
-                <span style={{ width: generatingPercent + '%' }} />
-              </div>
-              <button type="button" className="vc-generating-cancel" data-vc="cancel" disabled={job.canceling} onClick={onCancel}>
-                {job.canceling ? copy.stopping : copy.cancel}
-              </button>
-            </div>
-          </div>
-        )}
-
-        <span className="vc-corner tl" aria-hidden="true" />
-        <span className="vc-corner tr" aria-hidden="true" />
-        <span className="vc-corner bl" aria-hidden="true" />
-        <span className="vc-corner br" aria-hidden="true" />
-      </div>
+      {showFailed && activeTake && (
+        <div className="vc-failed-layer" role="alert">
+          <span className="vc-failed-icon" aria-hidden="true"><AlertCircle size={20} /></span>
+          <strong className="vc-failed-title">{copy.failedTitle}</strong>
+          <p>{activeTake.error}</p>
+          <span className="vc-failed-note">{copy.failedNote}</span>
+        </div>
+      )}
     </div>
 
-    {showTransport && activeTake?.status === 'done' && (
+    {showTransport && activeTake && (
       <div className="vc-transport">
         <button type="button" className="vc-play" data-vc="play" onClick={togglePlayback} disabled={videoError}
           title={playing ? copy.pause : copy.play} aria-label={playing ? copy.pause : copy.play}>
           {playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
         </button>
-        <span className="vc-timecode">
-          <span>{clock(currentTime)}</span><span className="vc-time-total">/ {clock(duration || activeTake.duration)}</span>
+        <span className="vc-timecode num">
+          <span>{clock(currentTime)}</span><span className="vc-time-total"> / {clock(duration || activeTake.duration)}</span>
         </span>
         <div ref={scrubRef} className="vc-scrub" role="slider" tabIndex={0} aria-label={copy.playback}
           aria-valuemin={0} aria-valuemax={Math.round(duration || activeTake.duration)} aria-valuenow={Math.round(currentTime)}

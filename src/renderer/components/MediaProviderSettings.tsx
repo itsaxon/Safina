@@ -72,9 +72,10 @@ export function MediaProviderSettings({
     const state = statusOf(provider.id);
     return state === 'stored' || state === 'environment';
   };
-  const isConfigured = (provider: MediaProviderOption) => usable(provider) || preferred === provider.id;
-  const configured = providers.filter(isConfigured);
-  const builtins = providers.filter((provider) => !isConfigured(provider));
+  // A default/preferred model is only a preference. It never makes a provider
+  // configured: only a stored or environment credential does.
+  const configured = providers.filter(usable);
+  const builtins = providers.filter((provider) => !usable(provider));
   const query = filter.trim().toLowerCase();
   const matches = (provider: MediaProviderOption) =>
     `${provider.name} ${provider.id} ${provider.env ?? ''} ${provider.models

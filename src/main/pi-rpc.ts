@@ -347,16 +347,6 @@ function runPiCommand(
   });
 }
 
-export async function runPiCli(
-  args: string[],
-  options?: { cwd?: string; timeoutMs?: number; binaryPath?: string },
-): Promise<{ stdout: string; stderr: string }> {
-  const binaryPath = options?.binaryPath ?? resolvePiBinary();
-  const cwd = options?.cwd || defaultWorkspaceDir();
-  const timeoutMs = options?.timeoutMs ?? 120_000;
-  return runPiCommand(binaryPath, args, cwd, timeoutMs);
-}
-
 const versionCache = new Map<string, Promise<string | undefined>>();
 
 export function getPiVersion(binaryPath = resolvePiBinary()): Promise<string | undefined> {

@@ -3,14 +3,8 @@ import type { AppPrefs, PinnedEntry, SidebarConfig, SidebarNavItemId } from './u
 import { isRecord } from './utils';
 
 const VALID_NAV_ITEMS = DEFAULT_SIDEBAR_CONFIG.navOrder;
-const LEGACY_DEFAULT_NAV_ORDER: SidebarNavItemId[] = [
-  'board',
-  'schedule',
-  'media',
-  'video',
-  'packages',
-  'more',
-];
+const isSidebarNavItem = (value: unknown): value is SidebarNavItemId =>
+  typeof value === 'string' && (VALID_NAV_ITEMS as readonly string[]).includes(value);
 
 export const WORKSPACES_KEY = 'safina:workspaces';
 export const HIDDEN_SCOPES_KEY = 'safina:hidden-workspaces';
@@ -27,44 +21,25 @@ export function loadSidebarConfig(): SidebarConfig {
       const parsed: unknown = JSON.parse(raw);
       if (isRecord(parsed)) {
         const rawNavOrder = Array.isArray(parsed.navOrder)
-          ? parsed.navOrder.filter((s): s is SidebarNavItemId =>
-              VALID_NAV_ITEMS.includes(s as SidebarNavItemId),
-            )
+          ? parsed.navOrder.filter(isSidebarNavItem)
           : [];
         const visNav = isRecord(parsed.visibleNavItems) ? parsed.visibleNavItems : {};
         const visibleFlag = (id: SidebarNavItemId): boolean =>
           typeof visNav[id] === 'boolean'
             ? (visNav[id] as boolean)
             : DEFAULT_SIDEBAR_CONFIG.visibleNavItems[id];
-        const savedVisible: Record<SidebarNavItemId, boolean> = {
-          board: visibleFlag('board'),
-          schedule: visibleFlag('schedule'),
+        const visibleNavItems: Record<SidebarNavItemId, boolean> = {
           media: visibleFlag('media'),
           video: visibleFlag('video'),
-          packages: visibleFlag('packages'),
-          more: visibleFlag('more'),
+          more: true,
         };
-        const legacyDefault =
-          rawNavOrder.length === LEGACY_DEFAULT_NAV_ORDER.length &&
-          rawNavOrder.every((id, index) => id === LEGACY_DEFAULT_NAV_ORDER[index]) &&
-          savedVisible.board === false &&
-          savedVisible.schedule === false &&
-          savedVisible.media === true &&
-          savedVisible.video === false &&
-          savedVisible.packages === false &&
-          savedVisible.more === true;
-        if (legacyDefault) {
-          return {
-            ...DEFAULT_SIDEBAR_CONFIG,
-            navOrder: [...DEFAULT_SIDEBAR_CONFIG.navOrder],
-            visibleNavItems: { ...DEFAULT_SIDEBAR_CONFIG.visibleNavItems },
-          };
-        }
+        // Configs saved before the shortcuts were removed can still mention
+        // board/schedule/packages. Unsupported ids are dropped above; retained
+        // ids keep their order and visibility, and missing ones fall back to
+        // defaults. More stays a fixed entry at the end of the rail.
         const ordered = [
           ...new Set([...rawNavOrder, ...DEFAULT_SIDEBAR_CONFIG.navOrder]),
         ];
-        // More is a fixed entry at the end of the rail; hidden shortcuts belong
-        // in its menu instead of being individually configurable.
         const navOrder: SidebarNavItemId[] = [
           ...ordered.filter((id) => id !== 'more'),
           'more',
@@ -72,10 +47,7 @@ export function loadSidebarConfig(): SidebarConfig {
 
         return {
           navOrder,
-          visibleNavItems: {
-            ...savedVisible,
-            more: true,
-          },
+          visibleNavItems,
           includeGeneratedInRecents:
             typeof parsed.includeGeneratedInRecents === 'boolean'
               ? parsed.includeGeneratedInRecents

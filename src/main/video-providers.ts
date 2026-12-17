@@ -20,12 +20,18 @@ export class VideoProviderError extends Error {
 
 const MB = 1024 * 1024;
 const MAX_VIDEO = 512 * MB;
+// 阿里云百炼 and 阿里云百炼 Token Plan share the Wan video-synthesis API
+// shape, model id, limits and CDN hosts; only the endpoint and key differ.
+const dashscopeSpec = {
+  seconds: [2, 30], images: 10, side: [240, 8000], aspect: 8, hosts: ['aliyuncs.com', 'alicdn.com'],
+};
 const specs = {
   ark: { seconds: [4, 15], images: 9, side: [300, 6000], aspect: 2.5, hosts: ['volces.com', 'volccdn.com', 'byteimg.com'] },
-  wan: { seconds: [2, 30], images: 10, side: [240, 8000], aspect: 8, hosts: ['aliyuncs.com', 'alicdn.com'] },
-  minimax: { seconds: [4, 15], images: 9, side: [256, 5760], aspect: 2.5,
-    hosts: ['hailuoai.com', 'hailuoai.video', 'minimax.chat', 'minimax.cn', 'minimaxi.com', 'minimax.io'] },
-};
+  wan: dashscopeSpec,
+  'bailian-token-plan': dashscopeSpec,
+} as const;
+
+const dashscope = (provider: VideoProvider) => provider === 'wan' || provider === 'bailian-token-plan';
 
 function ensure(ok: unknown, message: string): asserts ok {
   if (!ok) throw new VideoProviderError(message);
@@ -43,15 +49,17 @@ function task(value: unknown): string {
 function routes(provider: VideoProvider, key: string) {
   ensure(Object.hasOwn(specs, provider), '不支持此视频供应商');
   ensure(typeof key === 'string' && /^[!-~]{1,4096}$/.test(key), '请在设置中配置视频 API 密钥');
+  if (provider === 'bailian-token-plan') {
+    // Same region as the image studio's Token Plan provider.
+    const base = 'https://token-plan.cn-beijing.maas.aliyuncs.com/api/v1';
+    return { create: base + '/services/aigc/video-generation/video-synthesis', query: base + '/tasks/' };
+  }
   if (provider === 'wan') {
     const workspace = process.env.DASHSCOPE_WORKSPACE_ID?.trim();
     ensure(!workspace || /^[a-zA-Z0-9-]{1,63}$/.test(workspace), '百炼业务空间 ID 无效');
     const host = workspace ? workspace + '.cn-beijing.maas.aliyuncs.com' : 'dashscope.aliyuncs.com';
     const base = 'https://' + host + '/api/v1';
     return { create: base + '/services/aigc/video-generation/video-synthesis', query: base + '/tasks/' };
-  }
-  if (provider === 'minimax') {
-    return { create: 'https://api.minimax.cn/v2/video_generation', query: 'https://api.minimax.cn/v2/query/video_generation/' };
   }
   const create = 'https://ark.cn-beijing.volces.com/api/v3/contents/generations/tasks';
   return { create, query: create + '/' };
@@ -96,7 +104,7 @@ async function payload(input: VideoRequest, signal: AbortSignal) {
   ensure(model === videoModels[provider].id, '视频模型与供应商不匹配');
   ensure(typeof input.prompt === 'string' && input.prompt.trim(), '请填写视频提示词');
   const prompt = input.prompt.trim();
-  const max = provider === 'minimax' ? 7000 : 20000;
+  const max = 20000;
   ensure(prompt.length <= 2 * max && [...prompt].length <= max, '视频提示词过长');
   ensure(['16:9', '9:16', '1:1'].includes(ratio) && typeof audio === 'boolean', '视频比例或声音设置无效');
   const [min, maxSeconds] = spec.seconds;
@@ -113,7 +121,7 @@ async function payload(input: VideoRequest, signal: AbortSignal) {
     ensure(typeof file === 'string' && path.isAbsolute(file) && !/^[\\/]{2}/.test(file), '请选择本地参考图');
     const stat = await fs.lstat(file).catch(() => null);
     ensure(stat && stat.isFile(), '找不到参考图，请重新导入');
-    const maxBytes = provider === 'wan' ? 20 * MB : 30 * MB;
+    const maxBytes = dashscope(provider) ? 20 * MB : 30 * MB;
     bytes += stat.size;
     ensure(stat.size > 0 && stat.size <= maxBytes && bytes <= 47 * MB, '参考图过大，请压缩后再试');
     const data = await fs.readFile(file, { signal }).catch(() => null);
@@ -122,7 +130,7 @@ async function payload(input: VideoRequest, signal: AbortSignal) {
     const info = imageInfo(data);
     ensure(info, '参考图仅支持 PNG、JPEG 和 WebP');
     const { width, height, type, alpha } = info;
-    ensure(provider !== 'wan' || !alpha, '万相不支持带透明通道的 PNG，请改用 JPEG 或 RGB 图片');
+    ensure(!dashscope(provider) || !alpha, '万相不支持带透明通道的 PNG，请改用 JPEG 或 RGB 图片');
     const [small, large] = spec.side;
     ensure(Math.min(width, height) >= small && Math.max(width, height) <= large,
       `参考图宽高需在 ${small}–${large} 像素之间`);
@@ -132,13 +140,12 @@ async function payload(input: VideoRequest, signal: AbortSignal) {
       url: `data:image/${type};base64,${data.toString('base64')}`,
     });
   }
-  if (provider === 'wan') {
+  if (dashscope(provider)) {
     return { model, input: { prompt, ...(n ? { media } : {}) }, parameters: { resolution, duration, ratio, audio } };
   }
-  const minimax = provider === 'minimax';
   return {
     model, duration, resolution, generate_audio: audio,
-    ratio: minimax && (mode === 'first' || mode === 'frames') ? 'adaptive' : ratio,
+    ratio,
     content: [{ type: 'text', text: prompt }, ...media.map(({ type: role, url }) => ({
       type: 'image_url', role, image_url: { url },
     }))],
@@ -222,7 +229,7 @@ export async function startVideo(input: VideoRequest, key: string, signal: Abort
 
 async function queryTask(input: VideoRequest, key: string, id: string, signal: AbortSignal) {
   const result = await api(routes(input.provider, key).query + task(id), key, signal);
-  const record = input.provider === 'wan' ? object(result.output) : object(result.task ?? result);
+  const record = dashscope(input.provider) ? object(result.output) : object(result.task ?? result);
   const returned = record.task_id ?? record.id;
   ensure(returned === undefined || returned === id, '视频服务返回了不同的任务 ID');
   const status = String(record.status ?? record.task_status).toLowerCase();
@@ -238,7 +245,7 @@ export async function cancelVideo(input: VideoRequest, key: string, taskId: stri
   const signal = AbortSignal.timeout(15_000);
   const { status } = await queryTask(input, key, taskId, signal);
   if (status !== 'queued' && status !== 'pending') return false;
-  if (input.provider === 'wan') {
+  if (dashscope(input.provider)) {
     await api(query + taskId + '/cancel', key, signal, 'POST');
     return true;
   }

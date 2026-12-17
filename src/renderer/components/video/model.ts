@@ -1,4 +1,4 @@
-import { resolutions, videoModels, type VideoProvider } from '@shared/video';
+import { resolutions, videoModels, videoProviderNames, type VideoProvider } from '@shared/video';
 
 export const VIDEO_PROVIDER_KEY = 'safina:video-provider';
 export const VIDEO_PROVIDER_EVENT = 'safina:video-provider';
@@ -23,9 +23,8 @@ export function rememberProvider(provider: VideoProvider): void {
 }
 
 export function providerName(provider: VideoProvider, zh: boolean): string {
-  if (provider === 'ark') return zh ? '火山方舟' : 'Volcengine';
-  if (provider === 'wan') return zh ? '阿里云百炼' : 'Alibaba Cloud';
-  return 'MiniMax';
+  const names = videoProviderNames[provider];
+  return zh ? names.zh : names.en;
 }
 
 export function resolutionOptions(provider: VideoProvider): string[] {
@@ -36,8 +35,8 @@ export function resolutionLabel(value: string): string {
   return value.toUpperCase();
 }
 
-export function promptLimit(provider: VideoProvider): number {
-  return provider === 'minimax' ? 7000 : 20000;
+export function promptLimit(_provider: VideoProvider): number {
+  return 20000;
 }
 
 export function deriveTitle(prompt: string, zh: boolean): string {

@@ -6,7 +6,7 @@ const en = process.argv.includes('--video-en');
 const homeDir = 'C:/Demo';
 const model = 'demo/deepseek-v4.1-flash';
 const image = { modelId: 'gpt-image-2.5-flare', tier: '1K', quality: 'low' };
-const keyStatus = { ark: 'stored', wan: 'stored', minimax: 'none' };
+const keyStatus = { ark: 'stored', wan: 'stored', 'bailian-token-plan': 'none' };
 const keys = providers => ({ encryptedStorage: true, providers });
 const read = (key, fallback) => JSON.parse(localStorage.getItem('fixture:' + key)) ?? fallback;
 const write = (key, value) => localStorage.setItem('fixture:' + key, JSON.stringify(value));
@@ -68,7 +68,7 @@ contextBridge.exposeInMainWorld('pi', {
   info: async () => ({ platform: 'win32', homeDir, piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0' }),
   listSessions: async () => [],
   listGlobalModels: async () => ({ model, models: [{ provider: 'demo', id: model.split('/')[1] }] }),
-  readPiConfig: async () => ({ globalInstructions: '', agentDir: homeDir, sessionsDir: homeDir }),
+  readPiConfig: async () => ({ agentDir: homeDir, sessionsDir: homeDir }),
   mediaSettings: async () => ({
     defaultProvider: 'openai', defaultModel: image.modelId, spend: { cny: 0, limitCny: 0 },
     providers: [{ id: 'openai', label: 'OpenAI', models: [{ id: image.modelId, label: 'GPT Image 2.5 Flare' }] }],

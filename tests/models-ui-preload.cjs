@@ -28,7 +28,6 @@ function update(sessionId, key, value) {
 localStorage.setItem('safina:theme', process.argv.includes('--models-light') ? 'light' : 'dark');
 contextBridge.exposeInMainWorld('pi', {
   info: async () => ({ platform: 'win32', homeDir: 'C:/Demo', piPath: 'C:/Demo/pi.cmd', piVersion: '0.42.0' }),
-  tasks: { list: async () => [], onChange: () => () => {} },
   listSessions: async () => [session],
   listGlobalModels: async () => {
     if (failRefresh) {

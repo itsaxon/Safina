@@ -243,15 +243,14 @@ const Composer = memo(
     }, [trigger?.kind, props.onRequestCommands]);
 
     const studioCommands = useMemo<PiCommandInfo[]>(() => {
+      if (isHomeCard) return [];
       const commands: PiCommandInfo[] = [
-        { name: 'packages', description: props.dict.packagesSubtitle, source: 'studio' },
         { name: 'diff', description: props.dict.diffTitle, source: 'studio' },
         { name: 'tree', description: props.dict.branchTreeTitle, source: 'studio' },
         { name: 'compact', description: props.dict.compactContext, source: 'studio' },
         { name: 'export', description: props.dict.exportMarkdown, source: 'studio' },
         { name: 'new', description: props.dict.newSession, source: 'studio' },
       ];
-      if (isHomeCard) return commands.filter((c) => c.name === 'packages');
       return commands.filter((c) => !(c.name === 'compact' && props.running));
     }, [props.dict, props.running, isHomeCard]);
 

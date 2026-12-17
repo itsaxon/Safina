@@ -6,7 +6,7 @@
 
 - **开箱可用**：用户安装 Safina 后，不需要另外安装 pi CLI，也不需要系统 Node.js。
 - **兼容本机 pi**：已经安装 pi 的用户继续优先使用自己的 `pi`，版本、登录状态、扩展和配置都不迁移。
-- **通信方式不变**：聊天、任务、标题和追问建议仍然通过 `pi --mode rpc` / `pi --print` 等 CLI 接口调用 pi；不改为 SDK 进程内集成。
+- **通信方式不变**：聊天、标题和追问建议仍然通过 `pi --mode rpc` / `pi --print` 等 CLI 接口调用 pi；不改为 SDK 进程内集成。
 - **数据目录不变**：本机 pi 和内置 pi 共用 pi 配置目录（默认 `~/.pi/agent`，可由 `PI_CODING_AGENT_DIR` 覆盖），会话、设置、凭据和扩展继续互通。
 - **只改运行时来源**：本次改动只决定“启动哪个 pi 可执行文件”，不改变 RPC 协议、渲染进程隔离、会话格式或模型目录的来源。
 
@@ -73,7 +73,7 @@ PI_BIN（显式指定）
 - 查找结果必须存在且可执行；Windows 检查文件，macOS/Linux 检查 `X_OK`。
 - `findBundledPiCatalog()` 使用同一组候选目录查 `provider-catalog.json`。
 
-`src/main/pi-rpc.ts` 的 `resolvePiRuntime()` 返回 `{ binaryPath, source }`，`source` 为 `pi-bin`、`local` 或 `bundled`。现有函数 `resolvePiBinary()` 保留，内部调用 `resolvePiRuntime().binaryPath`。所有已有调用者（RPC、print、列表模型、版本查询、任务等）不需要单独理解来源；它们仍拿到一个可执行路径并沿用现有启动方式。
+`src/main/pi-rpc.ts` 的 `resolvePiRuntime()` 返回 `{ binaryPath, source }`，`source` 为 `pi-bin`、`local` 或 `bundled`。现有函数 `resolvePiBinary()` 保留，内部调用 `resolvePiRuntime().binaryPath`。所有已有调用者（RPC、print、列表模型、版本查询等）不需要单独理解来源；它们仍拿到一个可执行路径并沿用现有启动方式。
 
 内置运行时是普通可执行文件，不是 `.cmd` 或 shell 脚本，因此 Windows 上直接 `spawn`，不需要 `cmd.exe` 包装。macOS 上从应用资源目录直接执行官方二进制。
 
@@ -139,12 +139,12 @@ pack / dist / dist:win / dist:mac / dist:mac:both
 - 可以在「设置 → 文本模型」保存 API 密钥，或配置环境变量。密钥仍由 `safeStorage` 加密，只注入 Safina 启动的 pi 子进程。
 - 界面不再把“安装 pi”作为必要条件；没有运行时（例如安装包损坏）时，首页显示“pi 运行时不可用”，并引导重新安装 Safina 或配置 `PI_BIN`。
 - **OAuth 登录仍然受限**：订阅账号登录需要交互式终端运行 `pi auth login <provider>`。只使用内置运行时、没有本机 `pi` 命令的用户只能使用支持 API 密钥的提供商。供应商设置页已提示这一点。若要支持无 pi 的订阅登录，需要另做应用内 OAuth 流程，并注意 pi 对 Google AI Ultra OAuth 客户端的品牌限制。
-- **pi 包/扩展安装**：依赖 npm 的 `pi install npm:...` 等操作在没有 Node/npm 的机器上可能失败；当前内置运行时只保证 chat/task 等核心功能。后续如有需要，可以打包 npm 或在 UI 中给出明确提示。
+- **pi 包/扩展**：Safina 不再提供扩展市场或安装/更新 pi 包的界面；需要时请使用本机 `pi` CLI 管理 pi 的扩展与配置。内置运行时只保证聊天与图像/视频创作等核心功能。
 
 ### 6.3 登录状态和版本
 
 - 用户有本机 pi 时，Safina 优先使用本机 pi；本机 pi 的版本和登录状态决定行为。
-- 内置 pi 版本随 Safina 版本更新，不自行执行 `pi update self`。Safina 的扩展管理功能仍按 pi 的包命令工作；不要对内置运行时执行自更新。
+- 内置 pi 版本随 Safina 版本更新，不自行执行 `pi update self`；不要对内置运行时执行自更新。
 - 两套 pi 可能版本不同，但共用会话文件格式（当前 pi v3）。升级 pi 时应按 `docs/PI-INTEGRATION.md` 的检查清单验证。
 
 ## 7. 测试与开发
@@ -170,8 +170,8 @@ npm run pi:prepare -- --platform darwin --arch arm64 --arch x64
 - `tests/pi-runtime.test.ts`：打包资源优先、开发缓存回退、`PI_BIN`/本机/内置的优先级、供应商快照解析、清单和快照版本一致。
 - `tests/pi-provider-catalog.test.ts`：本机 pi-ai 的供应商元数据读取（原有测试）。
 - `tests/home.test.ts`：旧的/新的 pi 失败文案都能映射为可操作的本地化提示。
-- `tests/home-layout.cjs`：无运行时时首页显示“pi 运行时不可用”并能打开“本地运行时”设置。
-- `tests/preferences-ui.cjs`：设置 → 本地运行时显示 pi 来源、版本和可执行文件路径（fixture 使用内置来源）。
+- `tests/home-layout.cjs`：无运行时时首页显示“pi 运行时不可用”并能打开设置。
+- `tests/preferences-ui.cjs`：设置只保留通用、外观、文本模型、图像模型、视频模型 5 类；搜索不再出现已移除的运行时入口。
 - 常规回归：`npm run typecheck`、`npm test`、`npm run test:ui`（视频界面组需要 FFmpeg）。
 
 ### 7.3 手工冒烟

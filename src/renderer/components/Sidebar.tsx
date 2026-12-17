@@ -19,9 +19,6 @@ import type { GeneratedContentItem, GeneratedContentKind, SessionMeta } from '@s
 import { MESSAGES, type Dict } from '../i18n';
 import { ImageStudioIcon } from './ImageStudioIcon';
 import {
-  BoardNavIcon,
-  MarketNavIcon,
-  ScheduleNavIcon,
   SlidersNavIcon,
   VideoNavIcon,
 } from './SidebarNavIcons';
@@ -133,9 +130,8 @@ type SidebarProps = {
   onToggleSearch(): void;
   onShowSearch(): void;
   onSearchChange(query: string): void;
-  page: StudioPage | 'packages' | null;
+  page: StudioPage | null;
   onOpenPage(page: StudioPage): void;
-  onOpenPackages(): void;
   onOpenSettings(): void;
 };
 
@@ -179,7 +175,6 @@ const Sidebar = memo(function Sidebar({
   onSearchChange,
   page,
   onOpenPage,
-  onOpenPackages,
   onOpenSettings,
 }: SidebarProps) {
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -496,21 +491,10 @@ const Sidebar = memo(function Sidebar({
 
   const navItemMeta = (id: SidebarNavItemId) => {
     switch (id) {
-      case 'board':
-        return { label: dict.taskBoard, icon: <BoardNavIcon />, active: page === id, onClick: () => onOpenPage(id) };
-      case 'schedule':
-        return { label: dict.schedules, icon: <ScheduleNavIcon />, active: page === id, onClick: () => onOpenPage(id) };
       case 'video':
         return { label: dict.videoStudio, icon: <VideoNavIcon />, active: page === id, onClick: () => onOpenPage(id) };
       case 'media':
         return { label: dict.mediaStudio, icon: <ImageStudioIcon size={16} />, active: page === id, onClick: () => onOpenPage(id) };
-      case 'packages':
-        return {
-          label: dict.packages,
-          icon: <MarketNavIcon />,
-          active: page === id,
-          onClick: onOpenPackages,
-        };
       case 'more':
         return {
           label: dict.navMore,

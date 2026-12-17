@@ -25,7 +25,7 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Include the chat/task/studio flow and any relevant setup (pi version, provider, ffmpeg).
+      description: Include the chat/studio flow and any relevant setup (pi version, provider, ffmpeg).
     validations:
       required: true
   - type: textarea
@@ -47,7 +47,6 @@ body:
       label: Area
       options:
         - Workbench / chats
-        - Task board / schedules
         - Image studio
         - Video studio
         - Settings / models

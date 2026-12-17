@@ -4,7 +4,9 @@ import { videoModels, type VideoProvider } from '@shared/video';
 import { getPi } from '../../api';
 import { Dropdown } from '../Dropdown';
 import { MediaProviderSettings, type MediaProviderOption } from '../MediaProviderSettings';
-import { rememberProvider, selectedProvider, providerName, providers, VIDEO_KEYS_EVENT } from './model';
+import {
+  rememberProvider, selectedProvider, providerName, providers, VIDEO_KEYS_EVENT, VIDEO_PROVIDER_EVENT,
+} from './model';
 
 export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string, error?: boolean): void }) {
   const [model, select] = useState<VideoProvider>(selectedProvider);
@@ -31,6 +33,24 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
     models: [{ id: videoModels[provider].id, label: videoModels[provider].name }],
   })), [zh]);
 
+  // Only a stored/environment key makes a provider usable. The preferred
+  // default is never evidence of a credential: an unconfigured preference is
+  // not shown as the default and the dropdown only offers configured models.
+  const usable = (provider: VideoProvider) => {
+    const state = keys?.providers[provider];
+    return state === 'stored' || state === 'environment';
+  };
+  const configured = providers.filter(usable);
+  const selectedDefault = configured.includes(model) ? model : undefined;
+
+  // The Studio can restore a configured provider after keys change; keep this
+  // view in sync with the same remembered selection.
+  useEffect(() => {
+    const sync = () => select(selectedProvider());
+    window.addEventListener(VIDEO_PROVIDER_EVENT, sync);
+    return () => window.removeEventListener(VIDEO_PROVIDER_EVENT, sync);
+  }, []);
+
   const saveKey = async (id: string, value: string | null) => {
     const api = getPi();
     if (!api.video?.keys) throw new Error();
@@ -56,7 +76,7 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
       keys={keys}
       keysFailed={keysFailed}
       onRetry={() => setRevision(n => n + 1)}
-      preferred={model}
+      preferred={selectedDefault}
       inputId="video-key-input"
       saveKey={saveKey}
     />
@@ -64,7 +84,13 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
     <div className="st-card"><div className="st-row" data-setting="video-model">
       <span className="st-row-title">{zh ? '默认模型' : 'Default model'}</span>
       <Dropdown className="st-select st-select-wide" name="defaultVideoModel" align="right" label={zh ? '视频模型' : 'Video model'}
-        options={providers.map(value => ({ value, label: videoModels[value].name }))} value={model}
+        disabled={!configured.length}
+        options={configured.map(value => ({
+          value,
+          label: `${videoModels[value].name} · ${providerName(value, zh)}`,
+        }))}
+        value={selectedDefault ?? ''}
+        placeholder={configured.length ? (zh ? '请选择' : 'Select') : (zh ? '未配置' : 'Not configured')}
         onChange={value => { select(value as VideoProvider); rememberProvider(value as VideoProvider); }} />
     </div></div>
   </div>;

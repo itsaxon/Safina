@@ -229,10 +229,8 @@ export type PiConfigSnapshot = {
   autoRetry: boolean;
   steeringMode: 'one-at-a-time' | 'all';
   followUpMode: 'one-at-a-time' | 'all';
-  globalInstructions: string;
   agentDir: string;
   sessionsDir: string;
-  agentsMdPath: string;
 };
 
 export type PiConfigPatch = {
@@ -243,53 +241,6 @@ export type PiConfigPatch = {
   autoRetry?: boolean;
   steeringMode?: 'one-at-a-time' | 'all';
   followUpMode?: 'one-at-a-time' | 'all';
-};
-
-/* ------------------------------------------------------------------ *
- * Packages (https://pi.dev/packages)
- * ------------------------------------------------------------------ */
-
-export type PackageResourceType = 'extension' | 'skill' | 'theme' | 'prompt' | 'package';
-
-export type PiCatalogPackage = {
-  name: string;
-  description: string;
-  author: string;
-  downloads: number;
-  downloadsLabel: string;
-  updatedLabel: string;
-  types: PackageResourceType[];
-  npmUrl: string;
-  repoUrl?: string;
-  catalogUrl: string;
-  installSpec: string;
-};
-
-export type PackageCatalogQuery = {
-  query?: string;
-  type?: '' | 'extension' | 'skill' | 'theme' | 'prompt';
-  sort?: 'downloads' | 'recent' | 'name';
-  page?: number;
-};
-
-export type PackageCatalogResult = {
-  items: PiCatalogPackage[];
-  page: number;
-  totalPages: number;
-  source: 'pi.dev' | 'npm';
-};
-
-export type InstalledPackage = {
-  source: string;
-  name: string;
-  scope: 'user' | 'project';
-  resolvedPath?: string;
-};
-
-export type PackageActionResult = {
-  ok: boolean;
-  output: string;
-  error?: string;
 };
 
 /* ------------------------------------------------------------------ *
@@ -447,7 +398,6 @@ export type PiApi = {
   deleteTextProvider(id: string): Promise<TextProviderCatalog>;
   mediaSettings(patch?: MediaSettingsPatch): Promise<MediaSettings>;
   mediaKeys(provider?: MediaProvider, key?: string | null): Promise<MediaKeyState>;
-  tasks: import('./tasks').TasksApi;
   previewWorkspaceFile(cwd: string, path: string): Promise<{kind: 'text' | 'image' | 'unsupported'; content: string}>;
   openWorkspaceFile(cwd: string, path: string): Promise<void>;
   openTerminal(cwd: string): Promise<void>;
@@ -546,32 +496,14 @@ export type PiApi = {
   /** Open a folder in the user's code editor (VS Code, Cursor, Windsurf, or custom CLI). */
   openInEditor(cwd: string, editorCmd?: string): Promise<void>;
 
-  /** Read local ~/.pi/agent/settings.json & AGENTS.md configuration. */
+  /** Read local ~/.pi/agent/settings.json configuration. */
   readPiConfig(): Promise<PiConfigSnapshot>;
 
   /** Persist partial updates to ~/.pi/agent/settings.json. */
   updatePiConfig(patch: PiConfigPatch): Promise<PiConfigSnapshot>;
 
-  /** Save global instructions to ~/.pi/agent/AGENTS.md. */
-  saveGlobalInstructions(content: string): Promise<void>;
-
   /** Open an external https URL in the default browser. */
   openExternal(url: string): Promise<void>;
-
-  /** Fetch packages from https://pi.dev/packages (with npm fallback). */
-  fetchPackageCatalog(query?: PackageCatalogQuery): Promise<PackageCatalogResult>;
-
-  /** List locally installed pi packages (user + project). */
-  listInstalledPackages(cwd?: string): Promise<InstalledPackage[]>;
-
-  /** Install a pi package (`npm:...`, `git:...`, or local path). */
-  installPackage(source: string, options?: { local?: boolean; cwd?: string }): Promise<PackageActionResult>;
-
-  /** Remove an installed pi package. */
-  removePackage(source: string, options?: { local?: boolean; cwd?: string }): Promise<PackageActionResult>;
-
-  /** Update all installed pi packages (`pi update --extensions`). */
-  updatePackages(): Promise<PackageActionResult>;
 
   /** Discoverable slash commands / skills / prompts for a session or workspace. */
   listCommands(sessionId?: string, cwd?: string): Promise<PiCommandInfo[]>;
@@ -670,13 +602,7 @@ export const CH = {
   openMediaFolder: 'pi:media:folder',
   readPiConfig: 'pi:config:read',
   updatePiConfig: 'pi:config:update',
-  saveGlobalInstructions: 'pi:config:save-instructions',
   openExternal: 'pi:shell:open-external',
-  packagesCatalog: 'pi:packages:catalog',
-  packagesInstalled: 'pi:packages:installed',
-  packagesInstall: 'pi:packages:install',
-  packagesRemove: 'pi:packages:remove',
-  packagesUpdate: 'pi:packages:update',
   listCommands: 'pi:session:commands',
   runBash: 'pi:session:bash',
   workspaceFiles: 'pi:workspace:files',

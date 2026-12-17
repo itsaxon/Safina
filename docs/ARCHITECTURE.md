@@ -16,14 +16,14 @@ credentials. A remote provider can receive prompts, attachments and file content
   only for http(s) URLs.
 - **Preload** (`src/preload/`): `window.pi` bridge built into one CommonJS file by
   `vite.preload.config.mts`. It only requires Electron and runs inside the sandbox.
-- **Main process** (`src/main/`): windows, IPC handlers, pi RPC processes, task scheduler,
-  persistence and the private studio protocols.
+- **Main process** (`src/main/`): windows, IPC handlers, pi RPC processes, persistence and
+  the private studio protocols.
 - **Image studio frames** (`resources/real-media/`): served from
   `safina-media://studio` in sandboxed iframes (`allow-same-origin allow-scripts
   allow-downloads`), with no preload bridge. Their IndexedDB data lives on that origin.
 - **Video files** are streamed over the private `safina-video://library/` protocol.
-- **Typed IPC**: channels live in `src/shared/types.ts`, `src/shared/tasks.ts` and
-  `src/shared/video.ts`. Every handler rejects calls that do not come from the main frame
+- **Typed IPC**: channels live in `src/shared/types.ts` and `src/shared/video.ts`.
+  Every handler rejects calls that do not come from the main frame
   of a desktop window. The renderer gets a Content-Security-Policy at build time
   (`vite.config.ts`) that blocks remote scripts, frames and connections; media and
   document frames must use the private protocols or local/data/blob sources.
@@ -73,17 +73,11 @@ The bundled runtime, its resolution order and its update process are documented 
 | Run a shell command or compact context | `bash`, `compact` |
 | Respond to an extension or export HTML | `extension_ui_response`, `export_html` |
 
-## Desktop tools, tasks and creation studio
+## Desktop tools and creation studio
 
 - **Workspace** (`src/main/workspace-tools.ts`): file discovery, read-only previews and
   Git changes. File previews validate the real path against the selected root, including
   directory junctions, and enforce limits of 512 KiB for text and 8 MiB for images.
-- **Task board and schedules** (`src/main/tasks.ts`): one scheduler per profile. Changes
-  to `tasks.json` are serialized and committed by writing a temporary file and replacing
-  the old version. Claiming a scheduled run advances the next due time in the same write.
-  A missed recurring schedule runs once at startup; an interrupted run stays interrupted.
-  Scheduled jobs create ordinary pi chats, do not auto-approve extensions, time out after
-  30 minutes and allow up to three concurrent runs.
 - **Text providers** (`src/main/text-credentials.ts`, `text-provider-config.ts`,
   `pi-provider-catalog.ts`): the Settings → Text models catalog is read from the installed
   `@earendil-works/pi-ai` package (`builtinProviders()` plus environment-key discovery),
@@ -112,8 +106,7 @@ The bundled runtime, its resolution order and its update process are documented 
 | Default-workspace sessions | `Documents/YYYY-MM-DD/` in the user's Documents folder (`SAFINA_DEFAULT_WORKSPACE` overrides it); local calendar day at creation |
 | Bundled pi runtime | app resources `pi-runtime/`; development cache `.pi-cache/runtime/<platform>-<arch>/pi/` |
 | Provider catalog snapshot | `resources/pi-runtime/provider-catalog.json`, copied into the bundled runtime |
-| Safina profile (task board, Chromium state) | Electron `userData` (`safina` directory; `~/Library/Application Support/safina` on macOS, `%APPDATA%\safina` on Windows) |
-| Task board | `<userData>/tasks.json` |
+| Safina profile (Chromium state) | Electron `userData` (`safina` directory; `~/Library/Application Support/safina` on macOS, `%APPDATA%\safina` on Windows) |
 | Image studio | `<userData>/image-studio/` |
 | Video studio | `<userData>/video-studio/` |
 | Text provider settings | `<userData>/text-models/` (`custom-providers.json`, generated `custom-providers.extension.cjs`) |
@@ -127,12 +120,10 @@ The bundled runtime, its resolution order and its update process are documented 
 | `src/main/pi-rpc.ts`, `src/main/session-utils.ts` | pi process launch, RPC traffic, parsing helpers |
 | `src/main/pi-runtime.ts` | Locates the bundled official pi runtime and provider catalog snapshot |
 | `src/main/session-manager.ts`, `src/main/session-store.ts` | Session state machine, saved sessions, branches and usage |
-| `src/main/tasks.ts`, `src/shared/tasks.ts`, `src/preload/tasks.ts` | Task scheduler, persistence and IPC |
 | `src/main/media.ts`, `resources/real-media/` | Isolated image creation and gallery, imports and provider adapters |
 | `src/main/video*.ts`, `src/shared/video.ts`, `src/preload/video.ts` | Single-shot video generation, provider adapters, local takes and media protocol |
 | `src/main/workspace-tools.ts` | File discovery, read-only preview and Git changes |
 | `src/main/key-store.ts`, `src/main/text-credentials.ts`, `src/main/text-provider-config.ts`, `src/main/pi-provider-catalog.ts` | Encrypted credentials, pi text provider catalog, custom API providers and pi environment injection |
-| `src/main/packages.ts` | pi package catalog and install/remove/update helpers |
 | `src/main/pi-thinking.ts` | pi extension correcting model thinking descriptors |
 | `src/renderer/App.tsx`, `state.ts`, `storage.ts`, `attachments.ts`, `transcript.ts` | UI orchestration, event merging, persisted preferences, attachments, turn grouping |
 | `src/renderer/styles/` | Ordered feature stylesheets imported by `main.tsx` |
@@ -168,11 +159,11 @@ The bundled runtime, its resolution order and its update process are documented 
   metadata check, oxlint, typecheck and unit/integration tests on Ubuntu; the built-renderer
   Electron UI regression suite runs on macOS with FFmpeg available for video fixtures.
 - `npm test` covers RPC/session contracts, pi model thinking, video/image pipelines,
-  workspace safety, tasks and storage. `npm run test:ui` runs the
+  workspace safety and storage. `npm run test:ui` runs the
   sandboxed preload smoke test plus the UI suites (`preload-smoke.cjs`, `ui.cjs`,
   `home-layout.cjs`, `activity-ui.cjs`, `sidebar-ui.cjs`, `thinking-ui.cjs`,
-  `preferences-ui.cjs`, `models-ui.cjs`, `workbench.cjs`, `tasks-ui.cjs`,
-  `media-ui.cjs`, `video-ui.cjs`).
+  `preferences-ui.cjs`, `models-ui.cjs`, `workbench.cjs`, `media-ui.cjs`,
+  `video-ui.cjs`).
 - `scripts/verify-release-version.mjs` checks that the tag, `package.json`,
   `package-lock.json` and the Chinese manual agree. `scripts/verify-release-artifacts.mjs`
   checks expected Windows executables or macOS DMGs and their minimum size.

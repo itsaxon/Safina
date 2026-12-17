@@ -388,9 +388,12 @@ async function verify(dark) {
       window.confirm = () => { throw Error('Native confirmation used'); };
       void 0;
     `);
-    await until("all('.thread').length === 4 && $('.side-rail-toggle') && $('.chat-create')");
+    await until("all('.thread').length >= 3 && $('.side-rail-toggle') && $('.chat-create') && $('.proj-row')");
+    // Projects start collapsed; expand the group so its thread is part of the feed.
+    await run("$('.proj-row').click()");
+    await until("all('.thread').length === 4 && $('.proj-children .thread')");
     await checkHome();
-    assert.equal(await run("all('.home canvas, .home-hero-fx').length"), 0);
+    assert.equal(await run("all('.home canvas:not(.home-click-ripple), .home-hero-fx').length"), 0);
     assert.equal(await run("getComputedStyle($('.home-avatar-wrap'), '::before').content"), 'none');
     await until("$('.home .mp-trigger .model-icon[data-brand=deepseek]')?.naturalWidth > 0");
     await run("$('.home .pill-plus-btn').click()");

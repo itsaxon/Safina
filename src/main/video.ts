@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, protocol, safeStorage } from 'elec
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
-  videoChannels as ch, resolutions, videoModels,
+  videoChannels as ch, resolutions, videoModels, videoProviderNames,
   type MovieRequest, type Ratio, type VideoApi, type VideoMode, type VideoProvider, type VideoResult,
 } from '../shared/video';
 import { KeyStore } from './key-store';
@@ -34,7 +34,7 @@ function parseRequest(value: unknown): MovieRequest {
   if (typeof provider !== 'string' || !Object.hasOwn(videoModels, provider)) throw Error('视频供应商不存在');
   const model = provider as VideoProvider;
   const prompt = data.prompt;
-  const max = model === 'minimax' ? 7000 : 20000;
+  const max = 20000;
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > max * 2 || [...prompt].length > max) {
     throw Error('请填写有效的视频提示词');
   }
@@ -58,9 +58,9 @@ function parseRequest(value: unknown): MovieRequest {
 export function registerVideo() {
   const root = path.join(app.getPath('userData'), 'video-studio');
   const storage = new VideoStorage(root);
-  const vault = new KeyStore<VideoProvider>(root, {
-    ark: videoModels.ark.env, wan: videoModels.wan.env, minimax: videoModels.minimax.env,
-  }, safeStorage);
+  const vault = new KeyStore<VideoProvider>(root, Object.fromEntries(
+    Object.entries(videoModels).map(([id, model]) => [id, model.env]),
+  ) as Record<VideoProvider, string>, safeStorage);
   let loaded: Promise<void> | undefined;
   const loadKeys = () => loaded ??= vault.load();
   const active = new Map<string, Active>();
@@ -117,7 +117,7 @@ export function registerVideo() {
     const task = (async (): Promise<VideoResult> => {
       await loadKeys();
       const key = vault.keys.get(request.provider) || process.env[model.env]?.trim();
-      if (!key) throw Error('请在设置中配置 ' + model.name + ' 的密钥');
+      if (!key) throw Error('请在设置中配置「' + videoProviderNames[request.provider].zh + '」的密钥');
       entry.key = key;
       if (entry.abort.signal.aborted) throw stopped();
       const references = await Promise.all(request.references.map(ref => storage.existing(ref, 'image')));

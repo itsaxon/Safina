@@ -6,7 +6,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   build: {
     outDir: 'dist/preload',
-    // Keep tsc-emitted preload helpers (tasks/video APIs) used by UI tests;
+    // Keep tsc-emitted preload helpers (video API) used by UI tests;
     // the shipped entry is the single-file bundle written last as index.js.
     emptyOutDir: false,
     target: 'node22',

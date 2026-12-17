@@ -127,16 +127,8 @@ export async function readPiConfigSnapshot(): Promise<PiConfigSnapshot> {
   const agentDir = resolveAgentDir();
   const sessionsDir = resolveSessionsRoot();
   const settingsPath = path.join(agentDir, 'settings.json');
-  const agentsMdPath = path.join(agentDir, 'AGENTS.md');
 
   const parsed = await readSettingsObject(settingsPath);
-
-  let globalInstructions = '';
-  try {
-    globalInstructions = await fs.promises.readFile(agentsMdPath, 'utf8');
-  } catch {
-    /* optional file */
-  }
 
   const compaction = isRecord(parsed.compaction) ? parsed.compaction : undefined;
   const retry = isRecord(parsed.retry) ? parsed.retry : undefined;
@@ -152,10 +144,8 @@ export async function readPiConfigSnapshot(): Promise<PiConfigSnapshot> {
     autoRetry,
     steeringMode: parsed.steeringMode === 'all' ? 'all' : 'one-at-a-time',
     followUpMode: parsed.followUpMode === 'all' ? 'all' : 'one-at-a-time',
-    globalInstructions,
     agentDir,
     sessionsDir,
-    agentsMdPath,
   };
 }
 
@@ -206,13 +196,6 @@ async function applyPiConfigPatch(patch: PiConfigPatch): Promise<PiConfigSnapsho
 
   await fs.promises.writeFile(settingsPath, `${JSON.stringify(current, null, 2)}\n`, 'utf8');
   return readPiConfigSnapshot();
-}
-
-export async function writeGlobalInstructions(content: string): Promise<void> {
-  const agentDir = resolveAgentDir();
-  await fs.promises.mkdir(agentDir, { recursive: true });
-  const agentsMdPath = path.join(agentDir, 'AGENTS.md');
-  await fs.promises.writeFile(agentsMdPath, content, 'utf8');
 }
 
 function parseContextWindow(raw: string | undefined): number | undefined {

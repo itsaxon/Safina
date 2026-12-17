@@ -18,27 +18,17 @@ import type {
   CreateSessionInput,
   ExtensionUiResponsePayload,
   ImageAttachment,
-  PackageCatalogQuery,
   PiApi,
   PiConfigPatch,
 } from '../shared/types';
 import { CH } from '../shared/types';
-import {
-  fetchPackageCatalog,
-  installPackage,
-  listInstalledPackages,
-  removePackage,
-  updatePackages,
-} from './packages';
 import { findOnPath, getPiVersion, resolvePiBinary, resolvePiRuntime } from './pi-rpc';
 import { SessionManager } from './session-manager';
 import {
   readPiConfigSnapshot,
   updatePiConfigFile,
-  writeGlobalInstructions,
 } from './session-store';
 import { getWorkspaceDiff, listWorkspaceFiles, previewWorkspaceFile, resolveWorkspaceFile } from './workspace-tools';
-import { registerTasks, type TaskController } from './tasks';
 import { registerTextCredentials } from './text-credentials';
 import { hasConfiguredQwenTokenPlanKey, qwenTokenPlanExtensionPath } from './qwen-token-plan-sync';
 import { registerMedia, registerMediaScheme } from './media';
@@ -48,7 +38,6 @@ import { defaultWorkspaceDir } from './default-workspace';
 
 registerMediaScheme();
 let video: ReturnType<typeof registerVideo> | undefined;
-let taskController: TaskController | undefined;
 let media: ReturnType<typeof registerMedia> | undefined;
 
 const isDev = process.env.SAFINA_DEV === '1';
@@ -56,7 +45,6 @@ const isDev = process.env.SAFINA_DEV === '1';
 type RuntimeInfo = Awaited<ReturnType<PiApi['info']>>;
 
 const sessionManager = new SessionManager((event) => {
-  taskController?.onSessionEvent(event);
   for (const win of BrowserWindow.getAllWindows()) {
     if (win.isDestroyed() || win.webContents.isDestroyed()) continue;
     try {
@@ -445,74 +433,12 @@ function registerIpc(): void {
     return next;
   });
 
-  handleIpc(CH.saveGlobalInstructions, async (_event, content: unknown) => {
-    if (typeof content !== 'string') throw new Error('instructions must be a string');
-    await writeGlobalInstructions(content);
-    void sessionManager.clearWarmPool();
-  });
-
   handleIpc(CH.openExternal, async (_event, url: unknown) => {
     const target = requiredString(url, 'url').trim();
     if (!/^https?:\/\//i.test(target)) {
       throw new Error('Only http(s) URLs can be opened externally');
     }
     await shell.openExternal(target);
-  });
-
-  handleIpc(CH.packagesCatalog, async (_event, query?: unknown) => {
-    const parsed: PackageCatalogQuery = isRecord(query)
-      ? {
-          query: typeof query.query === 'string' ? query.query : undefined,
-          type:
-            query.type === 'extension' ||
-            query.type === 'skill' ||
-            query.type === 'theme' ||
-            query.type === 'prompt' ||
-            query.type === ''
-              ? query.type
-              : undefined,
-          sort:
-            query.sort === 'downloads' || query.sort === 'recent' || query.sort === 'name'
-              ? query.sort
-              : undefined,
-          page: typeof query.page === 'number' ? query.page : undefined,
-        }
-      : {};
-    return fetchPackageCatalog(parsed);
-  });
-
-  handleIpc(CH.packagesInstalled, async (_event, cwd?: unknown) => {
-    return listInstalledPackages(typeof cwd === 'string' && cwd.trim() ? cwd.trim() : undefined);
-  });
-
-  handleIpc(CH.packagesInstall, async (_event, source: unknown, options?: unknown) => {
-    const opts = isRecord(options)
-      ? {
-          local: options.local === true,
-          cwd: typeof options.cwd === 'string' ? options.cwd : undefined,
-        }
-      : undefined;
-    const res = await installPackage(requiredString(source, 'package source'), opts);
-    if (res.ok) void sessionManager.clearWarmPool();
-    return res;
-  });
-
-  handleIpc(CH.packagesRemove, async (_event, source: unknown, options?: unknown) => {
-    const opts = isRecord(options)
-      ? {
-          local: options.local === true,
-          cwd: typeof options.cwd === 'string' ? options.cwd : undefined,
-        }
-      : undefined;
-    const res = await removePackage(requiredString(source, 'package source'), opts);
-    if (res.ok) void sessionManager.clearWarmPool();
-    return res;
-  });
-
-  handleIpc(CH.packagesUpdate, async () => {
-    const res = await updatePackages();
-    if (res.ok) void sessionManager.clearWarmPool();
-    return res;
   });
 
   handleIpc(CH.listCommands, async (_event, sessionId?: unknown, cwd?: unknown) => {
@@ -710,7 +636,7 @@ async function createWindow(): Promise<BrowserWindow> {
   };
 
   win.on('close', (event) => {
-    if (quitting || (!media?.busy() && !video?.busy() && !taskController?.running)) return;
+    if (quitting || (!media?.busy() && !video?.busy())) return;
     const zh = app.getLocale().startsWith('zh');
     const choice = dialog.showMessageBoxSync(win, {
       type: 'warning',
@@ -774,7 +700,6 @@ if (primary) app
     registerIpc();
     media = registerMedia();
     video = registerVideo();
-    taskController = registerTasks(sessionManager);
     await createWindow();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
@@ -791,7 +716,7 @@ app.on('before-quit', (event) => {
   if (quitting || !primary) return;
   event.preventDefault();
   quitting = true;
-  void Promise.all([taskController?.close(), media?.flush(), video?.close()])
+  void Promise.all([media?.flush(), video?.close()])
     .catch(() => console.error('Failed to flush outstanding work'))
     .then(() => sessionManager.closeAll())
     .finally(() => app.quit());

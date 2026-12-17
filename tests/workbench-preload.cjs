@@ -33,7 +33,7 @@ contextBridge.exposeInMainWorld('pi', {
   listGlobalModels: async () => ({ model, models, thinking: 'high' }),
   listModels: async () => models,
   listSessions: async () => [session],
-  readPiConfig: async () => ({ globalInstructions: '', agentDir: cwd, sessionsDir: cwd }),
+  readPiConfig: async () => ({ agentDir: cwd, sessionsDir: cwd }),
   onEvent: () => () => {},
   getTranscript: async () => transcript,
   getStats: async () => ({ tokens: { total: 120 }, contextUsage: { percent: 1 } }),

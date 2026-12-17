@@ -35,7 +35,7 @@ type HomeViewProps = {
   onBrowseFolder(): void;
   onDismissWorkspace?(): void;
   onOpenModels(): void;
-  onOpenRuntimeSettings(): void;
+  onOpenSettings(): void;
   onSelectModel(model: string, effort?: string): void;
   onSelectThinking(level: string): void;
   onRequestCommands?(): void;
@@ -66,7 +66,7 @@ export default function HomeView({
   onBrowseFolder,
   onDismissWorkspace,
   onOpenModels,
-  onOpenRuntimeSettings,
+  onOpenSettings,
   onSelectModel,
   onSelectThinking,
   onRequestCommands,
@@ -137,7 +137,7 @@ export default function HomeView({
                 <strong>{dict.piMissingTitle}</strong>
                 <span>{dict.piMissingBody}</span>
               </div>
-              <button type="button" className="home-readiness-action" onClick={onOpenRuntimeSettings}>
+              <button type="button" className="home-readiness-action" onClick={onOpenSettings}>
                 {dict.openSettings}
               </button>
             </div>

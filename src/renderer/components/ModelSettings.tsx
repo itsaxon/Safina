@@ -104,6 +104,18 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
     value: JSON.stringify([provider.id, model.id]), label: model.label, detail: provider.label,
     defaultProvider: provider.id, defaultModel: model.id,
   }))) ?? [];
+  // Only providers with a stored/environment key can back the default model.
+  // A saved default on an unconfigured provider falls back to Automatic.
+  const usable = (providerId?: string) => {
+    if (!providerId) return false;
+    const state = keys?.providers[providerId as MediaProvider];
+    return state === 'stored' || state === 'environment';
+  };
+  const configuredOptions = options.filter(option => usable(option.defaultProvider));
+  const defaultDefault = settings?.defaultProvider && settings?.defaultModel
+    && usable(settings.defaultProvider)
+    ? JSON.stringify([settings.defaultProvider, settings.defaultModel])
+    : '';
   const auto = zh ? '自动' : 'Automatic';
   const trimmedBudget = budget.trim();
   const parsedBalance = trimmedBudget === '' ? null : Number(trimmedBudget);
@@ -142,11 +154,11 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
       <div className="st-row" data-setting="image-model">
         <span className="st-row-title">{zh ? '默认模型' : 'Default model'}</span>
         <Dropdown className="st-select st-select-wide" name="defaultImageModel" align="right" minWidth={320}
-          label={zh ? '默认模型' : 'Default model'} disabled={pending || !settings}
-          value={settings?.defaultModel ? JSON.stringify([settings.defaultProvider, settings.defaultModel]) : ''}
-          options={[{ value: '', label: auto }, ...options]}
+          label={zh ? '默认模型' : 'Default model'} disabled={pending || !settings || !keys}
+          value={defaultDefault}
+          options={[{ value: '', label: auto }, ...configuredOptions]}
           onChange={value => {
-            const model = options.find(option => option.value === value);
+            const model = configuredOptions.find(option => option.value === value);
             void save({ defaultProvider: model?.defaultProvider ?? '', defaultModel: model?.defaultModel ?? '' });
           }} />
       </div>

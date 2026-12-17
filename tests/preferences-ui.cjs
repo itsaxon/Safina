@@ -33,7 +33,6 @@ async function verify() {
   await store.updatePiConfigFile({ defaultProvider: 'openai', defaultModel: 'alpha', defaultThinkingLevel: 'high' });
   ipcMain.handle('pref:config', () => store.readPiConfigSnapshot());
   ipcMain.handle('pref:update', (_, patch) => store.updatePiConfigFile(patch));
-  ipcMain.handle('pref:save', (_, text) => store.writeGlobalInstructions(text));
   const folder = join(profile, 'keys');
   const providerCatalog = [
     { id: 'openai', name: 'OpenAI', envVars: ['OPENAI_API_KEY'], oauth: true, modelCount: 3 },
@@ -92,7 +91,8 @@ async function verify() {
       window.colored = (selector, key) => getComputedStyle($(selector))[key];
       void 0;
     `);
-    await until("all('.thread').length === 4 && !!$('.home .send-btn')");
+    // Projects start collapsed, so only the standalone chats are in the DOM.
+    await until("all('.thread').length >= 3 && !!$('.home .send-btn')");
   };
   const settings = async () => {
     await run("$('.side-foot-settings').click()");
@@ -124,25 +124,58 @@ async function verify() {
     const original = await run("colored('.home .send-btn', 'backgroundColor')");
     await settings();
     await checkLayout();
-    // Opening Settings from the sidebar must preserve the last active tab. A
-    // click event leaking into the initial-tab prop would reset it to General.
+    const headerAlignment = await run(`(() => {
+      const app = $('.app');
+      const centerY = (selector) => {
+        const rect = $(selector).getBoundingClientRect();
+        return Math.round(rect.top + rect.height / 2);
+      };
+      const read = () => ({
+        back: centerY('.st-close'),
+        toolbar: centerY('.side-rail-toggle'),
+        rowHeight: Math.round($('.st-nav-top').getBoundingClientRect().height),
+      });
+      const win = read();
+      app.classList.add('platform-mac');
+      const mac = read();
+      app.classList.add('is-fullscreen');
+      const fullscreen = read();
+      app.classList.remove('platform-mac', 'is-fullscreen');
+      return { win, mac, fullscreen };
+    })()`);
+    assert.equal(headerAlignment.mac.back, headerAlignment.mac.toolbar,
+      'The macOS settings Back button shares the traffic-light toolbar center line: '
+        + JSON.stringify(headerAlignment));
+    assert.deepEqual(headerAlignment.mac, { back: 23, toolbar: 23, rowHeight: 44 });
+    assert.deepEqual(headerAlignment.win, { back: 32, toolbar: 23, rowHeight: 54 },
+      'Windows keeps its original settings header geometry');
+    assert.deepEqual(headerAlignment.fullscreen, { back: 32, toolbar: 23, rowHeight: 54 });
+    const settingsSearch = await run(`(() => {
+      const box = $('.st-search');
+      const input = box.querySelector('input');
+      return {
+        radius: getComputedStyle(box).borderRadius,
+        placeholder: input.getAttribute('placeholder'),
+        hints: box.querySelectorAll('kbd').length,
+        icons: box.querySelectorAll('svg').length,
+        tabs: all('.st-nav-item').map(item => item.id),
+      };
+    })()`);
+    assert.equal(settingsSearch.radius, '10px', 'Settings search shares the 10px input radius');
+    assert.equal(settingsSearch.placeholder, '搜索设置');
+    assert.equal(settingsSearch.hints, 0, 'The search box no longer shows a shortcut hint');
+    assert.equal(settingsSearch.icons, 0, 'The search box keeps text input only');
+    assert.deepEqual(settingsSearch.tabs, [
+      'st-tab-general', 'st-tab-appearance', 'st-tab-models', 'st-tab-images', 'st-tab-videos',
+    ]);
+    assert.equal(await run("['shortcuts', 'instructions', 'packages', 'workspaces', 'runtime'].every(id => !$('#st-tab-' + id))"), true);
+    // Opening Settings from the sidebar preserves the last active tab.
     await run("$('.st-close').click()");
     await until("!$('.modal-settings') && !$('.main').inert && !$('.side-wrap').inert");
     await run("$('.side-foot-settings').click()");
     await until("!!$('.modal-settings')");
     await wait(200);
     assert.equal(await run("$('.st-nav-item.active')?.id"), 'st-tab-appearance');
-    await run("$('#st-tab-runtime').click()");
-    await until("!!$('[data-setting=pi-source]')");
-    const runtime = await run(`(() => ({
-      source: $('[data-setting=pi-source] .st-row-val')?.textContent,
-      version: $('[data-setting=pi-version] .st-row-val, [data-setting=pi-version] .v-ok')?.textContent.trim(),
-      binary: $('[data-setting=binary] .st-row-val')?.textContent,
-    }))()`);
-    assert.equal(runtime.source, '内置（随 Safina 提供）');
-    assert.equal(runtime.version, '1.10.0');
-    assert.ok(runtime.binary.endsWith('pi-runtime/pi.exe'), JSON.stringify(runtime));
-    await snap('settings-runtime');
     await run("$('#st-tab-general').click()");
     await until("!!$('[name=editor]')");
     assert.equal(await run("!!$('.st-window select, .st-window datalist')"), false);
@@ -160,13 +193,7 @@ async function verify() {
     await run("press('Enter')");
     await until("!$('.ui-select-pop') && $('[name=editor]').value === 'cursor'");
 
-    await run("$('#st-tab-instructions').click()");
-    await until("!!$('.st-instructions-area:not(:disabled)')");
-    await run("setInput('.st-instructions-area', '保留未保存的草稿')");
-    await until("!!$('#st-tab-instructions .st-draft-dot')");
-    await run("$('.st-discard').click()");
-    await until("$('.st-instructions-area').value === '' && !$('.st-draft-dot')");
-    await run("setInput('.st-instructions-area', '保留未保存的草稿')");
+    assert.equal(await run("!!$('.st-instructions-area') || !!$('#st-tab-instructions')"), false);
     await run("$('#st-tab-models').click()");
     await until("$('[name=defaultThinking]')?.value === 'high'");
     await until("!!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--default')");
@@ -305,23 +332,20 @@ async function verify() {
     await run("setInput('.mp-search input', 'openai')");
     await until("all('.mp-card').length === 1 && $('.mp-card')?.dataset.provider === 'openai'");
     await run("setInput('.mp-search input', '')");
-    await until("all('.mp-card').length === 2");
+    await until("all('.mp-card').length === 4");
     await run("$('[name=defaultImageModel]').click()");
-    await until("all('.ui-select-option').length > 2");
-    const weights = await run("all('.ui-select-option').map(item => getComputedStyle(item).fontWeight)");
-    assert.equal(new Set(weights).size, 1);
-    const model = await run("$('.ui-select-option:nth-child(2)').dataset.value");
-    await run("$('.ui-select-option:nth-child(2)').click()");
-    await until("$('[name=defaultImageModel]').value === " + JSON.stringify(model) + " && !!$('.mp-configured .mp-card[data-provider=ark] .mp-badge--default')");
-    await run("setInput('#image-limit','35.75')");
-    await until("!!$('#image-limit').form.querySelector('button:enabled')");
-    await run("$('#image-limit').form.requestSubmit()");
+    await until("all('.ui-select-option').length === 1 && $('.ui-select-option').textContent === '自动'");
+    await run("$('.ui-select-option').click()");
+    await until("!$('.ui-select-pop')");
+    await run("setInput('#openai-balance','35.75')");
+    await until("!!$('#openai-balance').form.querySelector('button:enabled')");
+    await run("$('#openai-balance').form.requestSubmit()");
     await until("pi.mediaSettings().then(s => s.spend.limitCny === 35.75)");
-    await until("!!$('#image-limit:not(:disabled)')");
-    await run("setInput('#image-limit','11.117')");
-    await until("!!$('#budget-note[role=alert]') && !!$('#image-limit').form.querySelector('[type=submit]:disabled')");
+    await until("!!$('#openai-balance:not(:disabled)')");
+    await run("setInput('#openai-balance','-1')");
+    await until("!!$('#balance-note[role=alert]') && !!$('#openai-balance').form.querySelector('[type=submit]:disabled')");
     await run("press('Escape')");
-    await until("$('#image-limit')?.value === '35.75' && !$('#budget-note')");
+    await until("$('#openai-balance')?.value === '35.75' && !$('#balance-note')");
     await run("$('.mp-builtin-grid .mp-card[data-provider=openai] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('OpenAI')");
     await until("!!$('.mp-static-value .mp-brand-logo.mp-brand-logo--mask') && all('.mp-model-note--list .mp-model-item').length === 5");
@@ -333,6 +357,13 @@ async function verify() {
     await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--enabled')?.textContent.includes('已启用')");
     assert.ok(existsSync(join(profile, 'images', 'openai.enc')));
     assert.equal(readFileSync(join(profile, 'images', 'openai.enc')).includes('offline-image-key'), false);
+    await run("$('[name=defaultImageModel]').click()");
+    await until("all('.ui-select-option').length > 2");
+    const weights = await run("all('.ui-select-option').map(item => getComputedStyle(item).fontWeight)");
+    assert.equal(new Set(weights).size, 1);
+    const model = await run("$('.ui-select-option:nth-child(2)').dataset.value");
+    await run("$('.ui-select-option:nth-child(2)').click()");
+    await until("$('[name=defaultImageModel]').value === " + JSON.stringify(model) + " && !!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--default')");
     await run("$('.mp-configured .mp-card[data-provider=openai] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('.image-key-editor [name=remove]')");
     await run("$('.image-key-editor [name=remove]').click()");
@@ -341,18 +372,13 @@ async function verify() {
     await until("!$('.model-provider-modal') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]')");
     assert.equal(existsSync(join(profile, 'images', 'openai.enc')), false);
     await run("$('#st-tab-general').click()");
-    await until("!$('#image-limit')");
+    await until("!$('#openai-balance')");
     await run("$('#st-tab-images').click()");
-    await until("$('#image-limit')?.value === '35.75'");
-    assert.equal(await run("$('[name=defaultImageModel]').value"), model);
+    await until("$('#openai-balance')?.value === '35.75'");
+    assert.equal(await run("$('[name=defaultImageModel]').value"), '',
+      'A default model pointing at a removed key is shown as Automatic');
     await snap('settings-images');
-    await run("$('#st-tab-instructions').click()");
-    await until("$('.st-instructions-area')?.value === '保留未保存的草稿'");
-    await run(`$('.st-instructions-area').dispatchEvent(new KeyboardEvent('keydown',{
-      key: 's', ctrlKey: true, cancelable: true, bubbles: true
-    }))`);
-    await until("!$('.st-draft-dot') && $('.st-toast')?.textContent.includes('指令已保存')");
-    assert.equal(readFileSync(join(agent, 'AGENTS.md'), 'utf8'), '保留未保存的草稿');
+    assert.equal(await run("!!$('#st-tab-instructions') || !!$('.st-instructions-area')"), false);
 
     await run("$('#st-tab-appearance').click()");
     await until("!!$('.st-preset-trigger')");
@@ -420,17 +446,15 @@ async function verify() {
     await until("all('.st-nav-item').length === 3 && !!$('[data-setting=model][data-match]')");
     await snap('settings-search');
     await run("press('ArrowDown'); press('ArrowDown')");
-    await until("!!$('[data-setting=image-model][data-match]') && !!$('#image-limit:not(:disabled)')");
-    assert.equal(await run("$('#image-limit').value"), '35.75');
-    assert.equal(await run("$('[name=defaultImageModel]').value"), model);
-    await run("setInput('.st-search input', '费用 上限')");
-    await until("all('.st-nav-item').length === 1 && !!$('[data-setting=budget][data-match]')");
+    await until("!!$('[data-setting=image-model][data-match]') && !!$('#openai-balance:not(:disabled)')");
+    assert.equal(await run("$('#openai-balance').value"), '35.75');
+    assert.equal(await run("$('[name=defaultImageModel]').value"), '');
+    await run("setInput('.st-search input', '余额')");
+    await until("all('.st-nav-item').length === 1 && !!$('[data-setting=openai-balance][data-match]')");
     await run("press('Enter')");
-    await until("document.activeElement === $('#image-limit')");
+    await until("document.activeElement === $('#openai-balance')");
     await run("press('Escape')");
-    await until("all('.st-nav-item').length === 10 && !$('.st-window [data-match]')");
-    await run("$('#st-tab-instructions').click()");
-    await until("$('.st-instructions-area')?.value === '保留未保存的草稿' && !$('.st-draft-dot')");
+    await until("all('.st-nav-item').length === 5 && !$('.st-window [data-match]')");
     await run("$('#st-tab-models').click()");
     await until("$('[name=defaultModel]')?.value === 'qwen/beta' && $('[name=defaultThinking]')?.value === 'low'");
     await run("$('#st-tab-appearance').click()");
@@ -452,7 +476,7 @@ async function verify() {
     await run("press('Escape')");
     await until("!$('.model-provider-modal')");
     await run("setInput('.st-search input', '')");
-    await until("all('.st-nav-item').length === 10");
+    await until("all('.st-nav-item').length === 5");
     await run("$('#st-tab-images').click()");
     await until("!!$('.mp-pane[data-media-kind=image]') && !!$('.mp-card[data-provider=ark]') && !!$('.mp-card[data-provider=openai]') && !!$('[name=defaultImageModel]:not(:disabled)')");
     await run("$('.st-scroll').scrollTop = 0");
@@ -464,11 +488,15 @@ async function verify() {
     await run("press('Escape')");
     await until("!$('.model-provider-modal')");
     await run("$('#st-tab-videos').click()");
-    await until("!!$('.mp-pane[data-media-kind=video]') && !!$('.mp-card[data-provider=ark]') && !!$('.mp-card[data-provider=minimax]') && !!$('[name=defaultVideoModel]')");
+    await until("!!$('.mp-pane[data-media-kind=video]') && !!$('.mp-card[data-provider=bailian-token-plan]') && all('.mp-card').length === 3 && !!$('[name=defaultVideoModel]')");
+    assert.deepEqual(await run("all('.mp-card').map(card => card.dataset.provider).sort()"),
+      ['ark', 'bailian-token-plan', 'wan']);
+    assert.equal(await run("$('.mp-configured .mp-card[data-provider=ark] .mp-badge--default')?.textContent"), '默认');
+    assert.equal(await run("$('.mp-configured .mp-card[data-provider=wan] .mp-badge--enabled')?.textContent.trim()"), '已启用');
     await checkLayout();
     await snap('settings-videos-light-narrow');
-    await run("$('.mp-card[data-provider=minimax] .mp-edit-btn').click()");
-    await until("!!$('.model-provider-modal') && !!$('#video-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('MiniMax')");
+    await run("$('.mp-builtin-grid .mp-card[data-provider=bailian-token-plan] .mp-edit-btn').click()");
+    await until("!!$('.model-provider-modal') && !!$('#video-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('阿里云百炼 Token Plan')");
     await snap('settings-video-dialog-light-narrow');
     await run("press('Escape')");
     await until("!$('.model-provider-modal')");
@@ -478,31 +506,31 @@ async function verify() {
     await until("document.documentElement.dataset.theme === 'dark'");
     await run("$('#st-tab-models').click()");
     await until("$('[name=defaultModel]')?.value === 'qwen/beta'");
-    await run("setInput('.st-search input', '刷新本地会话')");
-    await until("all('.st-nav-item').length === 1 && !!$('.st-refresh')");
-    await checkLayout();
-    await run("$('.st-refresh').click()");
-    await until("$('.st-toast')?.textContent.includes('已刷新')");
-    assert.equal(await run("all('.thread').length"), 4);
+    await run("setInput('.st-search input', '本地运行时')");
+    await until("!!$('.st-no-results')");
+    await run("press('Escape')");
+    await until("!$('.st-no-results') && all('.st-nav-item').length === 5");
     await run("setInput('.st-search input', 'no such preference')");
     await until("!!$('.st-no-results')");
     await run("press('Escape')");
-    await until("!$('.st-no-results') && all('.st-nav-item').length === 10");
+    await until("!$('.st-no-results') && all('.st-nav-item').length === 5");
     await run("press('Escape')");
     await until("!$('.modal-settings') && !$('.main').inert");
     await run("document.dispatchEvent(new KeyboardEvent('keydown',{key:',',code:'Comma',ctrlKey:true,bubbles:true,cancelable:true}))");
     await until("!!$('.modal-settings') && document.activeElement === $('.st-search input')");
-    await run("$('#st-tab-shortcuts').click()");
-    await until("all('.st-row kbd').some(key => ['Ctrl+,', '⌘,'].includes(key.textContent))");
+    assert.equal(await run("$('.st-search input').getAttribute('placeholder')"), '搜索设置');
+    assert.equal(await run("all('.st-search kbd, .st-search svg').length"), 0);
     await run("$('#st-tab-appearance').click()");
     await until("!!$('[data-setting=language]')");
     await run("all('[data-setting=language] button')[1].click()");
     await until("$('.st-search input').getAttribute('aria-label') === 'Search settings'");
+    assert.equal(await run("$('.st-search input').getAttribute('placeholder')"), 'Search settings');
+    assert.equal(await run("all('.st-search kbd, .st-search svg').length"), 0);
     await run("setInput('.st-search input', 'completion notifications')");
     await until("!!$('[data-setting=notify][data-match]')");
     await checkLayout();
     await run("press('Escape')");
-    await until("all('.st-nav-item').length === 10");
+    await until("all('.st-nav-item').length === 5");
     await run("press('Escape')");
     await until("!$('.modal-settings') && !$('.main').inert");
     assert.deepEqual(errors, []);
@@ -513,6 +541,6 @@ async function verify() {
 }
 
 app.whenReady().then(verify).then(() => {
-  console.log('Settings, palettes, restart persistence, and local chat refresh passed');
+  console.log('Settings, palettes, search and restart persistence passed');
   app.exit(0);
 }).catch((error) => { console.error(error); app.exit(1); });

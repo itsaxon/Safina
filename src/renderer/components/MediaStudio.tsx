@@ -98,7 +98,7 @@ export function MediaStudio({
         if (fromGallery) setCount(Number(event.data.count) || 0);
         else setReady(true);
       } else if (type === 'studio:settings' && !fromGallery && visible) {
-        const provider = event.data.provider === 'openai' ? 'openai' : 'ark';
+        const provider = typeof event.data.provider === 'string' ? event.data.provider : undefined;
         window.dispatchEvent(new CustomEvent('safina:media-settings', { detail: { provider } }));
       } else if (type === 'studio:history-result' && !fromGallery) {
         const request = history.current;

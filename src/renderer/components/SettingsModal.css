@@ -18,7 +18,7 @@
 :root[data-preset] .switch-input:checked,
 :root[data-preset] .tree-row.is-active .tree-dot.role-user { background: var(--cta-bg); }
 :root[data-preset] .switch-input:checked::after { background: var(--cta-ink); }
-:root[data-preset] :is(.pkg-act-btn.is-install, .pkg-chip.active, .diff-review-btn) {
+:root[data-preset] :is(.pkg-act-btn.is-install, .diff-review-btn) {
   color: var(--cta-ink);
   background: var(--cta-bg);
   border-color: var(--cta-bg);
@@ -63,7 +63,11 @@
   display: flex;
   align-items: center;
 }
-.platform-mac:not(.is-fullscreen) .st-nav-top { padding-left: 78px; }
+.platform-mac:not(.is-fullscreen) .st-nav-top {
+  min-height: var(--header-h);
+  margin-bottom: 20px;
+  padding: 2px 12px 0 78px;
+}
 .st-window .st-close {
   position: static;
   display: inline-flex;
@@ -86,35 +90,19 @@
   flex: none;
   padding: 0 12px;
   height: 35px;
-  gap: 8px;
   margin-bottom: 18px;
   border-color: var(--border-med);
+  border-radius: 10px;
   background: transparent;
 }
 .st-window .st-search:focus-within { border-color: var(--border-strong); }
 .st-window .st-search input { font-size: 13px; }
 .st-window .st-search input::placeholder { color: var(--text-3); }
-.st-window .st-search kbd {
-  font: 11px var(--font-ui);
-  color: var(--text-3);
-  padding: 0;
-  background: none;
-  border: none;
-  box-shadow: none;
-}
-.st-search:focus-within kbd { display: none; }
 .st-window .st-nav-item span {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.st-draft-dot {
-  margin-left: auto;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--run);
 }
 .st-window [data-setting] { scroll-margin: 28px; }
 .st-window [data-setting][data-match] {
@@ -131,7 +119,6 @@
   pointer-events: none;
   z-index: -1;
 }
-.st-window .st-editor-card[data-match] { border-color: var(--run); }
 .st-window .st-discard, .st-window .st-model-warning button {
   color: var(--run);
   font-size: 12.5px;
@@ -142,7 +129,6 @@
 }
 .st-window .st-discard:hover, .st-window .st-model-warning button:hover { background: var(--run-soft); }
 .st-window .st-model-warning { color: var(--text-2); }
-.st-editor-head > .mono { flex: 1; min-width: 0; }
 .st-window .st-ratio {
   margin-left: 9px;
   color: var(--text-3);
@@ -193,11 +179,8 @@
 }
 .st-window .st-scroll > [role=alert] { color: var(--err); margin-bottom: 12px; }
 .st-window .st-title { font-size: 25px; font-weight: var(--weight-semibold); letter-spacing: -.025em; line-height: 1.35; }
-.st-window .st-sub { margin: 6px 0 30px; color: var(--text-2); font-size: 14px; }
-.st-window .st-group-head,
 .st-window .st-group-title { margin: 30px 0 12px; font-size: 14px; font-weight: var(--weight-semibold); }
-.st-window .st-group-head .st-group-title { margin: 0; }
-.st-window .st-card:not(.st-editor-card) {
+.st-window .st-card {
   background: none;
   border: 0;
   border-top: 1px solid var(--border-med);
@@ -208,7 +191,6 @@
 .st-window .st-row-title { font-size: 14px; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .st-window .st-row-desc { font-size: 13px; line-height: 1.5; color: var(--text-3); overflow-wrap: anywhere; }
 .st-window .st-row-desc.mono { font-size: 12px; }
-.st-window .st-row-val { max-width: 60%; }
 .st-window .st-select { flex: none; width: 178px; }
 .st-window .st-preset-trigger { padding-left: 6px; }
 .st-window .st-select-wide { width: auto; min-width: 178px; max-width: min(50%, 350px); }
@@ -221,12 +203,8 @@
   background: var(--bg-hover);
   border-color: var(--border-strong);
 }
-.st-window .st-editor-head { overflow-wrap: anywhere; }
-.st-window .st-editor-card:focus-within { border-color: var(--run); }
-.st-window .st-instructions-area { min-height: max(260px, 48vh); font-size: 13px; }
 .st-window .icon-btn:disabled { opacity: .4; }
-.st-window .st-group-head, .st-window .st-row-acts { flex-wrap: wrap; gap: 8px; }
-.st-window .st-row-acts { max-width: 65%; justify-content: flex-end; }
+.st-window .st-row-acts { flex-wrap: wrap; gap: 8px; max-width: 65%; justify-content: flex-end; }
 
 /* Color-mode thumbnails use the chosen preset and each mode's own overrides. */
 .st-window .st-theme-grid { gap: 12px; }
@@ -316,8 +294,6 @@
   .st-window .st-theme-grid { gap: 10px; }
   .st-window .st-preview { width: 73px; }
   .st-window .st-group-title { margin-top: 22px; }
-  .st-window .st-sub { margin-bottom: 22px; }
-  .st-window .st-group-head .st-group-title { margin: 0; }
 }
 @media (max-height: 670px) {
   .st-window .st-nav-heading:not(:first-child) { margin-top: 12px; }

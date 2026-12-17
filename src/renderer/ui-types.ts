@@ -63,8 +63,8 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
 };
 
 export type SidebarSectionId = 'nav' | 'pinned' | 'projects' | 'sessions';
-export type StudioPage = 'board' | 'schedule' | 'media' | 'video';
-export type SidebarNavItemId = 'packages' | 'more' | StudioPage;
+export type StudioPage = 'media' | 'video';
+export type SidebarNavItemId = 'more' | StudioPage;
 export type RecentsFilter = 'all' | 'chats' | 'generated';
 
 export type SidebarConfig = {
@@ -74,13 +74,10 @@ export type SidebarConfig = {
 };
 
 export const DEFAULT_SIDEBAR_CONFIG: SidebarConfig = {
-  navOrder: ['media', 'video', 'schedule', 'board', 'packages', 'more'],
+  navOrder: ['media', 'video', 'more'],
   visibleNavItems: {
-    board: false,
-    schedule: false,
     media: true,
     video: false,
-    packages: false,
     more: true,
   },
   includeGeneratedInRecents: true,

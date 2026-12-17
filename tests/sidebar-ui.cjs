@@ -127,7 +127,7 @@ async function verify() {
     await click('[data-page=more]');
     await until("document.activeElement.dataset.action === 'video'");
     assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"),
-      ['视频创作', '定时任务', '任务看板', '扩展市场', '自定义边栏']);
+      ['视频创作', '自定义边栏']);
     const menuIcons = await run(`(() => {
       const read = action => {
         const svg = $('.sidebar-menu [data-action="' + action + '"] svg');
@@ -139,8 +139,7 @@ async function verify() {
         };
       };
       return {
-        video: read('video'), schedule: read('schedule'), board: read('board'),
-        packages: read('packages'), customize: read('customize'),
+        video: read('video'), customize: read('customize'),
       };
     })()`);
     const iconBase = '16|16|0 0 24 24|none|currentColor|1.5';
@@ -148,20 +147,6 @@ async function verify() {
       video: { base: iconBase, shapes: [
         'rect:height=14,rx=2.5,width=18,x=3,y=5',
         'path:d=M10.2 9.2 15 12l-4.8 2.8V9.2Z',
-      ] },
-      schedule: { base: iconBase, shapes: [
-        'circle:cx=12,cy=12,r=8.5',
-        'path:d=M12 7.5v4.5l3 1.8',
-      ] },
-      board: { base: iconBase, shapes: [
-        'rect:height=16,rx=1.5,width=6,x=4.5,y=4',
-        'rect:height=10.5,rx=1.5,width=6,x=13.5,y=9.5',
-      ] },
-      packages: { base: iconBase, shapes: [
-        'rect:height=6,rx=1.5,width=6,x=4,y=4',
-        'rect:height=6,rx=1.5,width=6,x=4,y=14',
-        'rect:height=6,rx=1.5,width=6,x=14,y=14',
-        'rect:height=5.5,rx=1.2,transform=rotate(45 17 7),width=5.5,x=14.25,y=4.25',
       ] },
       customize: { base: iconBase, shapes: [
         'path:d=M4 8.5h3',
@@ -207,14 +192,9 @@ async function verify() {
     assert.deepEqual(customize.sections, ['pinned', 'hidden']);
     assert.deepEqual(customize.labels, ['常驻侧边栏', '收起至「更多」']);
     assert.deepEqual(customize.pinned, [{ label: '图像创作', pressed: 'true' }]);
-    assert.deepEqual(customize.hidden, [
-      { label: '视频创作', pressed: 'false' },
-      { label: '定时任务', pressed: 'false' },
-      { label: '任务看板', pressed: 'false' },
-      { label: '扩展市场', pressed: 'false' },
-    ]);
-    assert.equal(customize.pins, 5);
-    assert.equal(customize.grips, 5);
+    assert.deepEqual(customize.hidden, [{ label: '视频创作', pressed: 'false' }]);
+    assert.equal(customize.pins, 2);
+    assert.equal(customize.grips, 2);
     assert.equal(customize.checkboxes, 0);
     assert.equal(customize.more, false);
     assert.deepEqual(customize.rowBackgrounds, ['rgba(0, 0, 0, 0)']);
@@ -233,9 +213,9 @@ async function verify() {
 
     // Unpinning and pinning use the same persisted order.
     await run("$('.sc-section[data-section=pinned] .sc-row[data-nav=media] .sc-pin').click()");
-    await until("all('.sc-section[data-section=pinned] .sc-row').length === 0 && all('.sc-section[data-section=hidden] .sc-row').map(row => row.dataset.nav).join(',') === 'video,schedule,board,packages,media'");
+    await until("all('.sc-section[data-section=pinned] .sc-row').length === 0 && all('.sc-section[data-section=hidden] .sc-row').map(row => row.dataset.nav).join(',') === 'video,media'");
     await run("$('.sc-section[data-section=hidden] .sc-row[data-nav=media] .sc-pin').click()");
-    await until("all('.sc-section[data-section=pinned] .sc-row').map(row => row.dataset.nav).join(',') === 'media' && all('.sc-section[data-section=hidden] .sc-row').map(row => row.dataset.nav).join(',') === 'video,schedule,board,packages'");
+    await until("all('.sc-section[data-section=pinned] .sc-row').map(row => row.dataset.nav).join(',') === 'media' && all('.sc-section[data-section=hidden] .sc-row').map(row => row.dataset.nav).join(',') === 'video'");
 
     // Dragging a hidden shortcut into the pinned section pins it too.
     await run(`(() => {
@@ -248,7 +228,7 @@ async function verify() {
       list.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer, clientY }));
       list.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer, clientY }));
     })()`);
-    await until("all('.sc-section[data-section=pinned] .sc-row').map(row => row.dataset.nav).join(',') === 'media,video' && all('.sc-section[data-section=hidden] .sc-row').map(row => row.dataset.nav).join(',') === 'schedule,board,packages'");
+    await until("all('.sc-section[data-section=pinned] .sc-row').map(row => row.dataset.nav).join(',') === 'media,video' && all('.sc-section[data-section=hidden] .sc-row').length === 0");
     await run("press('Escape')");
     await until("!$('.side-custom-pop') && document.activeElement.dataset.page === 'more'");
     await load();
@@ -612,6 +592,21 @@ async function verify() {
     assert.equal(collapsed.mac.paddingLeft, '91px', 'macOS reserves room for the window controls');
     assert.equal(collapsed.fullscreen.paddingLeft, '20px');
     assert.equal(collapsed.win.paddingLeft, '20px', 'Windows matches fullscreen macOS');
+
+    // Old configs that still mention removed shortcuts load safely; retained
+    // choices survive and More only shows what is left.
+    await run(`localStorage.setItem('safina:sidebar-config-v3', JSON.stringify({
+      navOrder: ['board', 'schedule', 'media', 'video', 'packages', 'more'],
+      visibleNavItems: { board: false, schedule: false, media: true, video: true, packages: false, more: true },
+      includeGeneratedInRecents: true,
+    }))`);
+    await load();
+    assert.deepEqual(await run("all('.side-nav-row').map(el => el.dataset.page)"),
+      ['media', 'video', 'more'], 'Removed shortcuts are pruned from saved nav config');
+    await click('[data-page=more]');
+    await until("document.activeElement.dataset.action === 'customize'");
+    assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"),
+      ['自定义边栏'], 'More still opens the sidebar organizer with every shortcut pinned');
     assert.deepEqual(errors, []);
   } finally {
     win.destroy();

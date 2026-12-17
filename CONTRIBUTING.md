@@ -7,8 +7,8 @@ requests are welcome.
 
 Safina is a local-first **pi workbench and creation studio** for macOS and Windows:
 
-- Workbench: project chats and pi sessions, workspace previews/diffs, model and thinking
-  controls, task board and schedules, pi packages.
+- Workbench: project chats and pi sessions, workspace previews/diffs, and model and
+  thinking controls.
 - Creation studio: local image generation/gallery and single-shot video generation with
   a searchable local take history.
 
@@ -41,7 +41,7 @@ changing `src/main` or `src/preload`.
 
 - The renderer is sandboxed. `src/preload/index.ts` is bundled into one CommonJS file by
   `vite.preload.config.mts` and must only `require('electron')` and local source modules.
-- New IPC channels go in `src/shared/types.ts` (or `tasks.ts` / `video.ts`), with a
+- New IPC channels go in `src/shared/types.ts` (or `video.ts`), with a
   validated handler in the main process. Never bypass `handleIpc` or accept calls from a
   non-main frame. Do not expose raw Node or filesystem APIs to the renderer.
 - `src/renderer/App.tsx` orchestrates state; put persistence in `storage.ts`, attachment
@@ -62,7 +62,7 @@ changing `src/main` or `src/preload`.
   changes.
 - UI tests: `tests/ui.cjs`, `home-layout.cjs`, `activity-ui.cjs`, `sidebar-ui.cjs`,
   `thinking-ui.cjs`, `preferences-ui.cjs`, `models-ui.cjs`, `workbench.cjs`,
-  `tasks-ui.cjs`, `media-ui.cjs`, `video-ui.cjs`, and `preload-smoke.cjs`. They load
+  `media-ui.cjs`, `video-ui.cjs`, and `preload-smoke.cjs`. They load
   the production build with a fake preload bridge; screenshots go to
   `.test-build/ui/`. Use the existing `run`/`until` helpers and avoid asserting layout
   immediately after a state change — wait for the rendered condition.

@@ -13,23 +13,18 @@ Safina is a local-first desktop **workbench and creation studio** for the [pi co
 - Start chats in a project folder or reopen saved pi sessions from the sidebar. Branch, edit a message, clone and export conversations.
 - Read replies while they stream, expand the work log, attach images, and jump between turns.
 - Preview project files, inspect Git changes and open the folder in your editor or terminal.
-- Run work on a five-column task board with acceptance checklists, or schedule one-off, daily and weekly pi runs. Keep Safina running for on-time execution.
-- Browse the models and thinking levels pi reports, manage provider keys for pi in Settings, and browse the pi package catalog.
+- Browse the models and thinking levels pi reports and manage provider keys for pi in Settings.
 - Use light/dark themes and a compact, customizable sidebar. `⌘N`/`Ctrl+N` starts a chat, `⌘K`/`Ctrl+K` searches, `⌘B`/`Ctrl+B` toggles the sidebar, and `Esc` stops a running reply.
 
 **Creation studio**
 
 - **Images:** generate from a prompt and up to four references, batch variations, compare and zoom results, keep a local gallery with favourites, select and delete several images at once, and attach images to chats.
-- **Videos:** choose Seedance, Wan or MiniMax, write a prompt, optionally add a first frame, and generate one lightweight take at a time. Adjust aspect ratio, resolution, duration and sound, cancel a running local wait, and search the local call history for finished takes or failed attempts. No provider-specific code, storyboard or timeline is required; save a copy of any finished clip.
+- **Videos:** choose Volcengine Ark, Alibaba Cloud Bailian or Bailian Token Plan, write a prompt, optionally add a first frame, and generate one lightweight take at a time. Adjust aspect ratio, resolution, duration and sound, cancel a running local wait, and search the local call history for finished takes or failed attempts. No provider-specific code, storyboard or timeline is required; save a copy of any finished clip.
 - Image and video keys are stored with the operating system's encryption (or read from environment variables). Image jobs support a default model and a per-run spend cap; video providers are configured separately.
 
-| Chat | Task board |
-|---|---|
-| ![Safina chat](site/safina-chat.png) | ![Safina task board](site/safina-tasks.png) |
-
-| Image studio | Video studio |
-|---|---|
-| ![Safina image studio](site/safina-create.png) | ![Safina video studio](site/safina-video.png) |
+| Chat | Image studio | Video studio |
+|---|---|---|
+| ![Safina chat](site/safina-chat.png) | ![Safina image studio](site/safina-create.png) | ![Safina video studio](site/safina-video.png) |
 
 ## Requirements
 
@@ -37,7 +32,7 @@ Safina is a local-first desktop **workbench and creation studio** for the [pi co
 - No separate pi installation is required: Safina bundles the official pi standalone runtime. A local `pi` CLI on `PATH` is used first when present; `PI_BIN` overrides discovery.
 - Node.js 22.12+ only when building from source
 
-Chat models, credentials and project sessions live in the pi agent directory (`~/.pi/agent`), shared by the bundled and local runtimes. The default workspace is the user's Documents folder; new chats created there are stored under `Documents/YYYY-MM-DD/` by their local creation date, while still appearing together in the sidebar's Chats list. Without a local pi, add model API keys in Settings → Text models; subscription sign-in through `pi auth login` requires a local pi CLI. Image and video providers are separate: image generation uses Ark or an OpenAI-compatible image endpoint, and video generation supports Seedance, Wan and MiniMax. A provider may receive your prompts, references and file contents. App titles and suggested follow-ups are also generated through pi.
+Chat models, credentials and project sessions live in the pi agent directory (`~/.pi/agent`), shared by the bundled and local runtimes. The default workspace is the user's Documents folder; new chats created there are stored under `Documents/YYYY-MM-DD/` by their local creation date, while still appearing together in the sidebar's Chats list. Without a local pi, add model API keys in Settings → Text models; subscription sign-in through `pi auth login` requires a local pi CLI. Image and video providers are separate: image generation supports Volcengine Ark, OpenAI, Alibaba Cloud Bailian and Bailian Token Plan, and video generation supports Volcengine Ark, Alibaba Cloud Bailian and Bailian Token Plan. A provider may receive your prompts, references and file contents. App titles and suggested follow-ups are also generated through pi.
 
 ## Install
 

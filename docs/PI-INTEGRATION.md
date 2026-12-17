@@ -16,9 +16,8 @@ maintenance steps live in [EMBEDDED-PI.md](EMBEDDED-PI.md).
 | Installed `@earendil-works/pi-ai` package | Built-in text provider catalog (ids, display names, auth env vars, model counts) shown in Settings → Text models | `src/main/pi-provider-catalog.ts` |
 | Bundled official pi standalone runtime | Fallback pi executable when no local pi is found; also supplies the model/provider catalog snapshot for that pinned release | `build/pi-runtime.json`, `scripts/prepare-pi-runtime.mjs`, `src/main/pi-runtime.ts`, `resources/pi-runtime/` |
 | Provider catalog snapshot | Built-in provider metadata when the local pi package cannot be imported (for example with only the bundled runtime) | `resources/pi-runtime/provider-catalog.json`, `scripts/update-pi-provider-catalog.mjs` |
-| Session and settings files | Listing saved sessions (including `Documents/YYYY-MM-DD` for default-workspace chats), reading branches/metadata, root settings and instructions | `src/main/session-store.ts` |
+| Session and settings files | Listing saved sessions (including `Documents/YYYY-MM-DD` for default-workspace chats), reading branches/metadata and root settings | `src/main/session-store.ts` |
 | `--extension` | Correcting selected model thinking-level descriptors before a session starts; registering Safina-local custom API providers at launch | `src/main/pi-thinking.ts`, generated `<userData>/text-models/custom-providers.extension.cjs` |
-| pi package commands | Browse/install/remove/update pi packages and skills | `src/main/packages.ts` |
 
 RPC command types used by the client include `get_state`, `get_available_models`,
 `get_session_stats`, `get_commands`, `prompt`, `steer`, `follow_up`, `clear_queue`,
@@ -86,8 +85,8 @@ The most relevant suites are:
 - `tests/pi-runtime.test.ts` — bundled runtime resolution precedence, provider catalog
   snapshot loading and the checked-in catalog/manifest version match.
 - `tests/preferences-ui.cjs` — Settings → Text models provider cards, encrypted keys,
-  custom provider create/edit/delete and reload behavior; also checks the runtime source
-  row in Settings → Local runtime.
+  custom provider create/edit/delete and reload behavior, plus the settings tab set and
+  search.
 - `tests/pi-thinking-native.cjs` — runs the packaged extension against a synthetic pi RPC
   provider and checks descriptors using the native extension loader.
 - `tests/video-writer.test.ts` — `pi --print` planning prompts and model forwarding.
@@ -104,6 +103,6 @@ The most relevant suites are:
 5. Check Settings → Text models with both a local pi and a machine without one: the
    provider list should come from the local pi-ai package first and the bundled snapshot
    otherwise. Custom API providers should appear after relaunching pi.
-6. Check the desktop screens: model picker, extension UI, task board run, and a live
-   streaming chat. Repeat at least the model lookup with the local pi hidden to exercise
-   the bundled runtime.
+6. Check the desktop screens: model picker, extension UI, and a live streaming chat.
+   Repeat at least the model lookup with the local pi hidden to exercise the bundled
+   runtime.

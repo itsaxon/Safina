@@ -19,7 +19,7 @@
     "dev": "concurrently -k \"vite\" \"npm:dev:electron\"",
     "dev:electron": "node scripts/brand-dev-electron.cjs && npm run build:main && npm run build:preload && wait-on tcp:5273 && cross-env SAFINA_DEV=1 electron .",
     "test": "tsc -p tsconfig.tests.json && node --test \".test-build/tests/*.test.js\" tests/media.test.cjs tests/gallery-archive.test.cjs",
-    "test:ui": "npm run build && electron tests/preload-smoke.cjs && electron tests/ui.cjs && electron tests/home-layout.cjs && electron tests/activity-ui.cjs && electron tests/sidebar-ui.cjs && electron tests/thinking-ui.cjs && electron tests/preferences-ui.cjs && electron tests/models-ui.cjs && electron tests/workbench.cjs && electron tests/tasks-ui.cjs && electron tests/media-ui.cjs && electron tests/video-ui.cjs",
+    "test:ui": "npm run build && electron tests/preload-smoke.cjs && electron tests/ui.cjs && electron tests/home-layout.cjs && electron tests/activity-ui.cjs && electron tests/sidebar-ui.cjs && electron tests/thinking-ui.cjs && electron tests/preferences-ui.cjs && electron tests/models-ui.cjs && electron tests/workbench.cjs && electron tests/media-ui.cjs && electron tests/video-ui.cjs",
     "build": "npm run build:renderer && npm run build:main && npm run build:preload",
     "build:renderer": "vite build",
     "build:main": "tsc -p tsconfig.main.json",

@@ -8,7 +8,7 @@ const id = 'qwen3-coder-plus';
 const model = provider + '/' + id;
 const files = [
   'HomeView', 'Composer', 'Sidebar', 'RightSidebar', 'Titlebar', 'Dropdown',
-  'ModelSelect', 'TaskBoard', 'TaskBoardEditor', 'PackagesModal', 'SettingsModal', 'ThemeSettings',
+  'ModelSelect', 'SettingsModal', 'ThemeSettings',
 ].map(base => {
   const dir = 'src/renderer/components';
   const name = base + '.tsx';

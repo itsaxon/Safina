@@ -1,14 +1,24 @@
 import type { KeyState } from './types';
 
+// `wan` is the historical internal id for 阿里云百炼 and is kept so existing
+// takes stay readable; 阿里云百炼 Token Plan shares the Wan model over a
+// separate endpoint and credential.
 export const videoModels = {
   ark: { name: 'Seedance 2.0', id: 'doubao-seedance-2-0-260128', env: 'ARK_API_KEY' },
   wan: { name: 'Wan 3.0', id: 'wan3.0-video', env: 'DASHSCOPE_API_KEY' },
-  minimax: { name: 'MiniMax H3', id: 'MiniMax-H3', env: 'MINIMAX_API_KEY' },
+  'bailian-token-plan': { name: 'Wan 3.0', id: 'wan3.0-video', env: 'BAILIAN_TOKEN_PLAN_API_KEY' },
 } as const;
 export type VideoProvider = keyof typeof videoModels;
+export const videoProviderNames: Record<VideoProvider, { zh: string; en: string }> = {
+  ark: { zh: '火山方舟', en: 'Volcengine Ark' },
+  wan: { zh: '阿里云百炼', en: 'Alibaba Cloud Bailian' },
+  'bailian-token-plan': { zh: '阿里云百炼 Token Plan', en: 'Bailian Token Plan' },
+};
 // Provider spelling is significant on the wire.
 export const resolutions: Record<VideoProvider, readonly string[]> = {
-  ark: ['720p', '480p', '1080p'], wan: ['720P', '480P', '1080P'], minimax: ['768P', '2K'],
+  ark: ['720p', '480p', '1080p'],
+  wan: ['720P', '480P', '1080P'],
+  'bailian-token-plan': ['720P', '480P', '1080P'],
 };
 export type Ratio = '16:9' | '9:16' | '1:1';
 export type VideoMode = 'text' | 'first' | 'frames' | 'reference';

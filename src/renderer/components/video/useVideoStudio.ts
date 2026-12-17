@@ -8,7 +8,7 @@ import { getPi } from '../../api';
 import { videoCopy } from './copy';
 import {
   VIDEO_KEYS_EVENT, VIDEO_PROVIDER_EVENT, deriveTitle, promptLimit,
-  rememberProvider, resolutionOptions, selectedProvider,
+  providers, rememberProvider, resolutionOptions, selectedProvider,
 } from './model';
 
 export type VideoComposer = {
@@ -38,8 +38,14 @@ export type ActiveJob = {
 
 const emptyKeys: KeyState<VideoProvider> = {
   encryptedStorage: false,
-  providers: { ark: 'none', wan: 'none', minimax: 'none' },
+  providers: { ark: 'none', wan: 'none', 'bailian-token-plan': 'none' },
 };
+
+type ProviderKeyStatus = KeyState<VideoProvider>['providers'][VideoProvider];
+const isKeyReady = (state: ProviderKeyStatus | undefined) => state === 'stored' || state === 'environment';
+const sameKeys = (a: KeyState<VideoProvider>, b: KeyState<VideoProvider>) =>
+  a.encryptedStorage === b.encryptedStorage
+  && providers.every(provider => a.providers[provider] === b.providers[provider]);
 
 function message(error: unknown) {
   return String(error instanceof Error ? error.message : error)
@@ -88,6 +94,7 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
   const libraryRef = useRef<VideoLibrary | null>(null);
   const composerRef = useRef(composer);
   const jobRef = useRef<ActiveJob | null>(null);
+  const keysRef = useRef<KeyState<VideoProvider> | null>(null);
   const zhRef = useRef(zh);
   const aliveRef = useRef(true);
   const revisionRef = useRef(0);
@@ -102,9 +109,25 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
     applyComposer(change(composerRef.current));
   }, [applyComposer]);
 
+  // If the selected provider no longer has a key while another provider does,
+  // fall back to the first usable one instead of leaving a stale selection.
+  const reconcileProvider = useCallback((state: KeyState<VideoProvider>) => {
+    if (jobRef.current) return;
+    const current = composerRef.current;
+    if (isKeyReady(state.providers[current.provider])) return;
+    const fallback = providers.find(provider => isKeyReady(state.providers[provider]));
+    if (!fallback) return;
+    applyComposer({ ...current, provider: fallback, resolution: resolver(fallback, current.resolution) });
+    rememberProvider(fallback);
+  }, [applyComposer]);
+
   const applyKeys = useCallback((next: KeyState<VideoProvider>) => {
+    const previous = keysRef.current;
+    keysRef.current = next;
     setKeys(next);
-  }, []);
+    if (previous && sameKeys(previous, next)) return;
+    reconcileProvider(next);
+  }, [reconcileProvider]);
 
   const applyJob = useCallback((next: ActiveJob | null) => {
     jobRef.current = next;
@@ -174,6 +197,7 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
       } else {
         applyComposer(blankComposer());
       }
+      if (keysRef.current) reconcileProvider(keysRef.current);
       setLoading(false);
     }, error => {
       if (disposed) return;
@@ -198,7 +222,7 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
       aliveRef.current = false;
       unsubscribe();
     };
-  }, [applyActive, applyComposer, applyJob, applyKeys, applyLibrary]);
+  }, [applyActive, applyComposer, applyJob, applyKeys, applyLibrary, reconcileProvider]);
 
   useEffect(() => {
     if (!visible) return;
@@ -391,7 +415,7 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
   const activeTake = library?.takes.find(take => take.id === activeId) ?? null;
   const limit = promptLimit(composer.provider);
   const providerKeys = keys?.providers[composer.provider];
-  const keyReady = providerKeys === 'stored' || providerKeys === 'environment';
+  const keyReady = isKeyReady(providerKeys);
   const promptLength = [...composer.prompt].length;
   const canGenerate = Boolean(library) && !job && keyReady && promptLength > 0 && promptLength <= limit;
 

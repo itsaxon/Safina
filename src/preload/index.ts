@@ -3,7 +3,6 @@ import type {
   CreateSessionInput,
   ExtensionUiResponsePayload,
   ImageAttachment,
-  PackageCatalogQuery,
   PiApi,
   PiConfigPatch,
   SessionEvent,
@@ -13,11 +12,9 @@ import type {
 import { CH } from '../shared/types';
 
 import { video } from './video';
-import { createTasksApi } from './tasks';
 
 const api: PiApi = {
   video,
-  tasks: createTasksApi(),
   previewWorkspaceFile: (cwd, file) => ipcRenderer.invoke(CH.previewWorkspaceFile, cwd, file),
   openWorkspaceFile: (cwd, file) => ipcRenderer.invoke(CH.openWorkspaceFile, cwd, file),
   openTerminal: (cwd) => ipcRenderer.invoke(CH.openTerminal, cwd),
@@ -70,15 +67,7 @@ const api: PiApi = {
   openInEditor: (cwd: string, editorCmd?: string) => ipcRenderer.invoke(CH.openEditor, cwd, editorCmd),
   readPiConfig: () => ipcRenderer.invoke(CH.readPiConfig),
   updatePiConfig: (patch: PiConfigPatch) => ipcRenderer.invoke(CH.updatePiConfig, patch),
-  saveGlobalInstructions: (content: string) => ipcRenderer.invoke(CH.saveGlobalInstructions, content),
   openExternal: (url: string) => ipcRenderer.invoke(CH.openExternal, url),
-  fetchPackageCatalog: (query?: PackageCatalogQuery) => ipcRenderer.invoke(CH.packagesCatalog, query),
-  listInstalledPackages: (cwd?: string) => ipcRenderer.invoke(CH.packagesInstalled, cwd),
-  installPackage: (source: string, options?: { local?: boolean; cwd?: string }) =>
-    ipcRenderer.invoke(CH.packagesInstall, source, options),
-  removePackage: (source: string, options?: { local?: boolean; cwd?: string }) =>
-    ipcRenderer.invoke(CH.packagesRemove, source, options),
-  updatePackages: () => ipcRenderer.invoke(CH.packagesUpdate),
   listCommands: (sessionId?: string, cwd?: string) => ipcRenderer.invoke(CH.listCommands, sessionId, cwd),
   runBash: (sessionId: string, command: string) => ipcRenderer.invoke(CH.runBash, sessionId, command),
   listWorkspaceFiles: (cwd: string) => ipcRenderer.invoke(CH.workspaceFiles, cwd),

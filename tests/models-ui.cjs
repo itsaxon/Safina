@@ -132,7 +132,7 @@ async function verify(light) {
     assert.equal(await run('document.documentElement.dataset.theme'), light ? 'light' : 'dark');
     assert.equal(await run("all('.mp-picker button').length"), 1);
     assert.equal(await run("$('.mp-trigger .mp-current-effort').dataset.value"), 'high');
-    await until("$('.mp-trigger [data-brand=openai]')?.naturalWidth > 0");
+    await until("!!$('.mp-trigger .model-icon--mask[data-brand=openai]') && getComputedStyle($('.mp-trigger .model-icon--mask')).maskImage !== 'none'");
     await run("$('.mp-trigger').click()");
     await until("document.activeElement === $('.mp-search input') && all('.mp-option').length === 41");
     assert.deepEqual(await run("all('.mp-provider').map(b => b.dataset.provider)"), ['openai', 'qwen-token-plan-individual-cn']);
@@ -247,39 +247,6 @@ async function verify(light) {
     await until("innerWidth > 720 && innerWidth < 770");
     await wait(180);
 
-    // A modal task editor lives in the top layer. Its model list must remain interactive.
-    if (await run("!!$('.side-nav-row[data-page=board]')")) {
-      await run("$('.side-nav-row[data-page=board]').click()");
-    } else {
-      await run("$('.side-nav-row[data-page=more]').click()");
-      await until("!!$('.sidebar-menu [data-action=board]')");
-      await run("$('.sidebar-menu [data-action=board]').click()");
-    }
-    await until("$('.task-new:not(:disabled)')");
-    await run("$('.task-new').click()");
-    await until("$('.task-dialog[open] .task-model-options summary')");
-    await run("$('.task-model-options summary').click()");
-    await until("$('[name=model]')?.value === '' && $('[name=thinking]')?.disabled");
-    await run("$('[name=model]').scrollIntoView({block:'center'}); $('[name=model]').click()");
-    await until("all('.task-dialog .mp-option').length === 41");
-    assert.ok(await run("(() => { const el = $('.mp-option'); const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left+10, r.top+10)); })()"));
-    await snap('models-task');
-    await press('Enter');
-    await until("$('[name=model]').value === 'openai/gpt-test' && !$('[name=thinking]').disabled");
-    await run("$('[name=thinking]').click()");
-    await until("$('.ui-select-option[data-value=low]')");
-    await run("$('.ui-select-option[data-value=low]').click()");
-    await until("$('[name=thinking]').value === 'low'");
-    await run("$('[name=model]').click()");
-    await until("document.activeElement === $('.mp-search input')");
-    await press('ArrowRight');
-    await until("all('.mp-option').length === 13");
-    await press('Enter');
-    await until("$('[name=model]').value.endsWith('/qwen-plus') && $('[name=thinking]').value === ''");
-    await run("$('[name=model]').click()");
-    await until("$('.mp-default')");
-    await run("$('.mp-default').click()");
-    await until("$('[name=model]').value === '' && $('[name=thinking]').disabled");
     assert.deepEqual(errors, []);
   } finally {
     win.destroy();
