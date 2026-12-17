@@ -16,7 +16,7 @@
  * support for them. `count` runs as independent n=1 requests so the server owns
  * each image's bytes.
  */
-import { LIMITS, unitPriceForSize } from '../config.mjs';
+import { LIMITS, openaiUnitPriceUsd, unitPriceForSize } from '../config.mjs';
 import {
   ApiError, decodeBase64, fetchBuffer, fetchJson, imageDimensions, joinUrl,
   mapLimit, parseDataUrl, redact, roundCny, seedForIndex, sleep, sniffImageMime,
@@ -114,6 +114,12 @@ function extForMime(mime) {
   return 'png';
 }
 
+function mimeForFormat(format) {
+  if (format === 'jpeg' || format === 'jpg') return 'image/jpeg';
+  if (format === 'webp') return 'image/webp';
+  return 'image/png';
+}
+
 export async function generateOpenAi({ provider, model, params, ctx }) {
   const {
     prompt, negative, width, height, count, seed,
@@ -123,6 +129,16 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
   const endpoint = joinUrl(provider.baseUrl, hasRefs ? '/images/edits' : '/images/generations');
   const isGptImage = /^gpt-image-/i.test(model.id);
   const quality = isGptImage ? (params.quality || defaultGptImageQuality(model.id)) : null;
+  const outputFormat = isGptImage ? (params.outputFormat || 'jpeg') : null;
+  const complexity = isGptImage && params.complexity && params.complexity !== 'default'
+    ? params.complexity
+    : null;
+  const background = isGptImage && params.background ? params.background : null;
+  const moderation = isGptImage ? (params.moderation || 'low') : null;
+  const inputFidelity = isGptImage && hasRefs && params.inputFidelity && params.inputFidelity !== 'default'
+    ? params.inputFidelity
+    : null;
+  const sizeValue = params.size === 'auto' ? 'auto' : `${width}x${height}`;
   const name = providerName(provider);
   const indices = Array.from({ length: count }, (_, i) => i);
   let completed = 0;
@@ -136,11 +152,14 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
       form.append('model', model.id);
       form.append('prompt', prompt);
       form.append('n', '1');
-      form.append('size', `${width}x${height}`);
+      form.append('size', sizeValue);
       if (isGptImage) {
-        form.append('output_format', 'png');
+        form.append('output_format', outputFormat);
         form.append('quality', quality);
-        form.append('moderation', 'low');
+        form.append('moderation', moderation);
+        if (complexity) form.append('complexity', complexity);
+        if (background) form.append('background', background);
+        if (inputFidelity) form.append('input_fidelity', inputFidelity);
       } else {
         form.append('response_format', 'b64_json');
       }
@@ -157,13 +176,15 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
         model: model.id,
         prompt,
         n: 1,
-        size: `${width}x${height}`,
+        size: sizeValue,
       };
       if (isGptImage) {
         // GPT Image models always return b64_json and reject legacy response_format.
-        body.output_format = 'png';
+        body.output_format = outputFormat;
         body.quality = quality;
-        body.moderation = 'low';
+        body.moderation = moderation;
+        if (complexity) body.complexity = complexity;
+        if (background) body.background = background;
       } else {
         body.response_format = 'b64_json';
       }
@@ -178,6 +199,7 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
     if (!data.length) {
       throw new ApiError('PROVIDER_ERROR', `${name} 没有返回图片数据。`, 502);
     }
+    const fallbackMime = mimeForFormat(outputFormat);
     const images = [];
     for (const item of data) {
       let buffer = null;
@@ -189,7 +211,7 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
           mime = dataUrl.mime;
         } else {
           buffer = decodeBase64(item.b64_json);
-          mime = 'image/png';
+          mime = fallbackMime;
         }
       } else if (typeof item?.url === 'string' && item.url) {
         const downloaded = await fetchBuffer(item.url, {
@@ -206,8 +228,8 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
         }
       }
       if (!buffer) continue;
-      mime = sniffImageMime(buffer) || mime || 'image/png';
-      const size = imageDimensions(buffer) || { width, height };
+      mime = sniffImageMime(buffer) || mime || fallbackMime;
+      const size = imageDimensions(buffer) || { width: width || 1024, height: height || 1024 };
       images.push({ buffer, mime, width: size.width, height: size.height });
     }
     if (!images.length) {
@@ -219,10 +241,14 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
   });
 
   const images = batches.flatMap((batch) => batch.images).slice(0, count);
-  const unit = unitPriceForSize(provider, model, { width, height });
+  const actualW = images[0]?.width || width;
+  const actualH = images[0]?.height || height;
+  const unit = unitPriceForSize(provider, model, { width: actualW, height: actualH }, quality);
+  const unitUsd = openaiUnitPriceUsd(model.id, actualW, actualH, quality);
   return {
     images,
     usage: mergeUsage(batches.map((batch) => batch.usage)),
     costCny: unit === null || unit === undefined ? null : roundCny(unit * images.length),
+    costUsd: unitUsd === null ? null : Math.round(unitUsd * images.length * 1000) / 1000,
   };
 }

@@ -39,7 +39,7 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
     void read().then(result => {
       if (current) {
         setSettings(result);
-        setBudget(String(result.spend.limitCny));
+        setBudget(result.spend.openaiBalanceUsd == null ? '' : String(result.spend.openaiBalanceUsd));
       }
     }, () => { if (current) setFailed(true); });
     return () => { current = false; };
@@ -63,7 +63,9 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
     try {
       const next = await getPi().mediaSettings?.(patch);
       if (!next) throw new Error();
-      if ('limitCny' in patch) setBudget(String(next.spend.limitCny));
+      if ('openaiBalanceUsd' in patch) {
+        setBudget(next.spend.openaiBalanceUsd == null ? '' : String(next.spend.openaiBalanceUsd));
+      }
       setSettings(next);
       reload();
       toast(zh ? '已保存' : 'Saved');
@@ -103,13 +105,13 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
     defaultProvider: provider.id, defaultModel: model.id,
   }))) ?? [];
   const auto = zh ? '自动' : 'Automatic';
-  const amount = Number(budget);
-  const invalid = !!settings && (!budget.trim() || !Number.isFinite(amount) || amount < 0 || amount > 100000
-    || Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-8);
-  const changed = !!settings && !invalid && amount !== settings.spend.limitCny;
-  const limitNote = invalid ? (zh ? '请输入 0–100000 的金额，最多两位小数' : 'Use 0–100,000, with up to two decimal places')
-    : settings && amount <= settings.spend.cny
-      ? (zh ? '达到上限后暂停生成' : 'Generation pauses at the limit') : '';
+  const trimmedBudget = budget.trim();
+  const parsedBalance = trimmedBudget === '' ? null : Number(trimmedBudget);
+  const invalid = !!settings && parsedBalance !== null
+    && (!Number.isFinite(parsedBalance) || parsedBalance < 0 || parsedBalance > 1_000_000
+      || Math.abs(parsedBalance * 1000 - Math.round(parsedBalance * 1000)) > 1e-8);
+  const changed = !!settings && !invalid && parsedBalance !== settings.spend.openaiBalanceUsd;
+  const limitNote = invalid ? (zh ? '请输入 0–1000000 的美元金额' : 'Use 0–1,000,000 USD') : '';
 
   return <div className="st-pane">
     <MediaProviderSettings
@@ -148,23 +150,23 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
             void save({ defaultProvider: model?.defaultProvider ?? '', defaultModel: model?.defaultModel ?? '' });
           }} />
       </div>
-      <form className="st-row key-editor" data-setting="budget" noValidate onSubmit={event => {
+      <form className="st-row key-editor" data-setting="openai-balance" noValidate onSubmit={event => {
         event.preventDefault();
-        if (changed) void save({ limitCny: amount });
+        if (changed) void save({ openaiBalanceUsd: parsedBalance });
       }}>
         <div className="st-row-text">
-          <label className="st-row-title" htmlFor="image-limit">{zh ? '单次运行费用上限' : 'Spend limit per launch'}</label>
-          {limitNote && <div className="st-row-desc" id="budget-note" role={invalid ? 'alert' : 'status'}>{limitNote}</div>}
+          <label className="st-row-title" htmlFor="openai-balance">{zh ? 'OpenAI 美元余额' : 'OpenAI USD balance'}</label>
+          {limitNote && <div className="st-row-desc" id="balance-note" role="alert">{limitNote}</div>}
         </div>
         <div className="model-controls">
-          {settings && <span className="num">{zh ? '已用' : 'Used'} ¥{settings.spend.cny.toFixed(2)}</span>}
-          <label className="model-budget"><span>¥</span><input type="number" id="image-limit" value={budget} min="0" max="100000"
-            step="0.01" required disabled={!settings || pending} onChange={e => setBudget(e.target.value)}
-            aria-invalid={invalid} aria-describedby={limitNote ? 'budget-note' : undefined}
+          {settings && <span className="num">{zh ? '已用' : 'Used'} ${settings.spend.openaiUsedUsd.toFixed(2)}</span>}
+          <label className="model-budget"><span>$</span><input type="number" id="openai-balance" value={budget} min="0" max="1000000"
+            step="0.01" placeholder={zh ? '未设置' : 'Not set'} disabled={!settings || pending} onChange={e => setBudget(e.target.value)}
+            aria-invalid={invalid} aria-describedby={limitNote ? 'balance-note' : undefined}
             onKeyDown={e => {
               if (e.key === 'Escape' && settings && (invalid || changed)) {
                 e.preventDefault();
-                setBudget(String(settings.spend.limitCny));
+                setBudget(settings.spend.openaiBalanceUsd == null ? '' : String(settings.spend.openaiBalanceUsd));
               }
             }} /></label>
           <button type="submit" disabled={pending || !changed}>

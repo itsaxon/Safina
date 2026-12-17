@@ -138,6 +138,14 @@
                 <span class="row-label" data-i18n="genTier"></span>
                 <div id="gen-tier" class="segment" role="group" data-i18n-attr="aria-label:genTier"></div>
               </div>
+              <div class="setting-row" id="gen-custom-size-row" hidden>
+                <span class="row-label" data-i18n="genCustomSize"></span>
+                <div class="custom-size-inputs">
+                  <input id="gen-custom-width" type="number" min="256" max="3840" step="16" value="1024" data-i18n-attr="aria-label:genWidth">
+                  <span class="custom-size-sep" aria-hidden="true">×</span>
+                  <input id="gen-custom-height" type="number" min="256" max="3840" step="16" value="1024" data-i18n-attr="aria-label:genHeight">
+                </div>
+              </div>
               <div class="setting-row">
                 <span class="row-label" data-i18n="genCountRow"></span>
                 <div id="gen-count-seg" class="segment" role="group" data-i18n-attr="aria-label:genCount">
@@ -152,7 +160,7 @@
               </div>
             </section>
 
-            <details class="bench-card advanced-card" id="gen-advanced-toggle">
+            <details class="bench-card advanced-card" id="gen-advanced-toggle" open>
               <summary>
                 <span class="summary-text">
                   <span class="card-title" data-i18n="genAdvanced"></span>
@@ -165,6 +173,26 @@
                   <span class="row-label" data-i18n="genQuality"></span>
                   <div id="gen-quality" class="segment segment-quality" role="group" data-i18n-attr="aria-label:genQuality"></div>
                 </div>
+                <div class="setting-row" id="gen-complexity-row" hidden>
+                  <span class="row-label" data-i18n="genComplexity"></span>
+                  <div id="gen-complexity" class="segment segment-quality" role="group" data-i18n-attr="aria-label:genComplexity"></div>
+                </div>
+                <div class="setting-row" id="gen-output-format-row" hidden>
+                  <span class="row-label" data-i18n="genOutputFormat"></span>
+                  <div id="gen-output-format" class="segment segment-quality" role="group" data-i18n-attr="aria-label:genOutputFormat"></div>
+                </div>
+                <div class="setting-row" id="gen-background-row" hidden>
+                  <span class="row-label" data-i18n="genBackground"></span>
+                  <div id="gen-background" class="segment segment-quality" role="group" data-i18n-attr="aria-label:genBackground"></div>
+                </div>
+                <div class="setting-row" id="gen-moderation-row" hidden>
+                  <span class="row-label" data-i18n="genModeration"></span>
+                  <div id="gen-moderation" class="segment segment-quality" role="group" data-i18n-attr="aria-label:genModeration"></div>
+                </div>
+                <div class="setting-row" id="gen-input-fidelity-row" hidden>
+                  <span class="row-label" data-i18n="genInputFidelity"></span>
+                  <div id="gen-input-fidelity" class="segment segment-quality" role="group" data-i18n-attr="aria-label:genInputFidelity"></div>
+                </div>
                 <p id="gen-advanced-hint" hidden data-i18n="genAdvancedHint"></p>
               </div>
             </details>
@@ -176,7 +204,19 @@
                 <span class="gen-status__item"><span data-i18n="genStatusRun"></span><b data-gen-status="run"></b></span>
                 <span class="gen-status__item"><span data-i18n="genStatusQueue"></span><b data-gen-status="queue"></b></span>
               </div>
-              <div class="gen-cost"><span data-i18n="genEstCost"></span> <b id="gen-cost-total"></b></div>
+              <div class="bench-metrics">
+                <div class="gen-balance-card" id="gen-openai-balance" hidden>
+                  <svg class="metric-icon metric-icon-wallet" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg>
+                  <span class="metric-label" data-i18n="genBalance"></span>
+                  <b class="metric-value" id="gen-openai-balance-val"></b>
+                  <span class="metric-used-pill"><span class="metric-used-dot" aria-hidden="true"></span><span data-i18n="genUsed"></span> <span id="gen-openai-used-val"></span></span>
+                </div>
+                <div class="gen-cost gen-cost-card">
+                  <svg class="metric-icon metric-icon-bolt" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  <span class="metric-label" data-i18n="genEstCost"></span>
+                  <b class="metric-cost-pill" id="gen-cost-total"></b>
+                </div>
+              </div>
             </div>
             <button id="gen-submit" class="primary" aria-keyshortcuts="Control+Enter Meta+Enter">
               <span data-i18n="genSubmitNow"></span>

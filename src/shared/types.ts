@@ -428,12 +428,14 @@ export type TextProviderCatalog = {
   encryptedStorage: boolean;
   error?: string;
 };
-export type MediaSettingsPatch = { defaultProvider: string; defaultModel: string } | { limitCny: number };
+export type MediaSettingsPatch =
+  | { defaultProvider: string; defaultModel: string }
+  | { openaiBalanceUsd: number | null };
 export type MediaSettings = {
   defaultProvider?: string;
   defaultModel?: string;
   providers: Array<{ id: string; label: string; models: Array<{ id: string; label: string }> }>;
-  spend: { cny: number; limitCny: number };
+  spend: { cny: number; limitCny: number; openaiBalanceUsd: number | null; openaiUsedUsd: number };
 };
 
 export type PiApi = {

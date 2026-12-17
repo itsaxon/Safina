@@ -2116,10 +2116,24 @@ export class SessionManager {
     try {
       await rpc.start();
       // get_state resolves the effective default even without a settings file.
-      const [state, models] = await Promise.all([
+      const [state, models, settings] = await Promise.all([
         startupState(rpc),
         availableModels(rpc),
+        readPiSettingsDefaults(),
       ]);
+      const configured = settings.model
+        ? models.find((m) => (settings.provider ? m.provider === settings.provider : true)
+            && (m.id === settings.model || m.name === settings.model))
+        : undefined;
+      if (configured) {
+        const ref = `${configured.provider}/${configured.id}`;
+        const modelSettings = await readPiSettingsDefaults(ref);
+        return buildPiDefaults({
+          provider: configured.provider,
+          model: configured.id,
+          thinking: modelSettings.thinking ?? state.thinking,
+        }, models);
+      }
       return buildPiDefaults(state, models);
     } catch {
       if (this.catalog?.rpc !== rpc) throw new Error('Model lookup cancelled');

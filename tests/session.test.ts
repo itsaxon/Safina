@@ -154,6 +154,28 @@ test('global catalog uses ephemeral pi defaults, preserves providers and refresh
   assert.equal(close.mock.callCount(), 2);
 });
 
+test('global catalog honors configured defaultProvider and defaultModel over pi fallback state', async t => {
+  const { root } = await fixture(t);
+  const openaiModel = { provider: 'openai', id: 'gpt-5', reasoning: true };
+  const customModel = { provider: 'qwen-token-plan-individual-cn', id: 'qwen3.5-plus', reasoning: true };
+  await fs.writeFile(path.join(root, 'settings.json'), JSON.stringify({
+    defaultProvider: customModel.provider,
+    defaultModel: customModel.id,
+    defaultThinkingLevel: 'high',
+  }));
+  t.mock.method(PiRpc.prototype, 'start', async () => {});
+  t.mock.method(PiRpc.prototype, 'close', async () => {});
+  t.mock.method(PiRpc.prototype, 'send', async (command: RpcCommand) => {
+    if (command.type === 'get_state') return { model: openaiModel, thinkingLevel: 'medium' };
+    return { models: [openaiModel, customModel] };
+  });
+  const manager = new SessionManager(() => {});
+  const defaults = await manager.listGlobalModels();
+  assert.equal(defaults.provider, customModel.provider);
+  assert.equal(defaults.model, `${customModel.provider}/${customModel.id}`);
+  assert.equal(defaults.thinking, 'high');
+});
+
 test('selecting a model uses the provider plus full id and reports the effective thinking level', async t => {
   const { file } = await fixture(t);
   const models = ['first', 'second'].map(provider => ({ provider, id: 'org/model', reasoning: true }));

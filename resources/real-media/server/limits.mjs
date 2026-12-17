@@ -43,12 +43,22 @@ const spend = {
   cny: 0,
   reservedCny: 0,
   limitCny: LIMITS.defaultSpendLimitCny,
+  openaiBalanceUsd: null,
+  openaiUsedUsd: 0,
 };
+
+function roundUsd(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return Math.round(n * 1000) / 1000;
+}
 
 export function getSpend() {
   return {
     cny: roundCny(spend.cny) ?? 0,
     limitCny: roundCny(spend.limitCny) ?? 0,
+    openaiBalanceUsd: spend.openaiBalanceUsd === null ? null : (roundUsd(spend.openaiBalanceUsd) ?? 0),
+    openaiUsedUsd: roundUsd(spend.openaiUsedUsd) ?? 0,
   };
 }
 
@@ -61,32 +71,41 @@ export function setSpendLimit(limitCny) {
   return getSpend();
 }
 
+export function setOpenAiBalanceUsd(balanceUsd) {
+  if (balanceUsd === null || balanceUsd === undefined || balanceUsd === '') {
+    spend.openaiBalanceUsd = null;
+    return getSpend();
+  }
+  const value = Number(balanceUsd);
+  if (!Number.isFinite(value) || value < 0 || value > 1_000_000) {
+    throw new ApiError('BAD_REQUEST', 'openaiBalanceUsd 必须是 0–1000000 之间的数字', 400);
+  }
+  spend.openaiBalanceUsd = roundUsd(value);
+  return getSpend();
+}
+
+export function setOpenAiUsedUsd(usedUsd) {
+  const value = Number(usedUsd);
+  spend.openaiUsedUsd = Number.isFinite(value) && value >= 0 ? (roundUsd(value) ?? 0) : 0;
+  return getSpend();
+}
+
+export function addOpenAiUsedUsd(deltaUsd) {
+  const value = Number(deltaUsd);
+  if (Number.isFinite(value) && value > 0) {
+    spend.openaiUsedUsd = roundUsd(spend.openaiUsedUsd + value) ?? spend.openaiUsedUsd;
+  }
+  return getSpend();
+}
+
 /**
- * Reserves the estimate before the job starts so parallel jobs cannot all slip
- * under the limit. `null` means the provider has no CNY price (a custom
- * provider without one): it cannot be estimated, but a session that already
- * reached the limit is still blocked.
+ * Spend limit enforcement has been removed; keep reservation tracking as a
+ * lightweight no-op guard for callers.
  */
 export function reserveSpend(estimate) {
-  const limit = spend.limitCny;
-  if (spend.cny >= limit - 1e-9) {
-    throw new ApiError(
-      'SPEND_LIMIT',
-      `本次会话已花费 ¥${(roundCny(spend.cny) ?? 0).toFixed(2)}，达到上限 ¥${limit.toFixed(2)}；请在设置中调整上限`,
-      402,
-    );
-  }
   const reserve = typeof estimate === 'number' && Number.isFinite(estimate) && estimate > 0
     ? estimate
     : 0;
-  if (reserve > 0 && spend.cny + spend.reservedCny + reserve > limit + 1e-9) {
-    const remaining = Math.max(0, limit - spend.cny - spend.reservedCny);
-    throw new ApiError(
-      'SPEND_LIMIT',
-      `本次预计 ¥${reserve.toFixed(2)} 将超过会话上限，剩余约 ¥${remaining.toFixed(2)}；请降低张数/尺寸或调整上限`,
-      402,
-    );
-  }
   spend.reservedCny += reserve;
   return reserve;
 }
@@ -103,4 +122,6 @@ export function resetSpendForTests() {
   spend.cny = 0;
   spend.reservedCny = 0;
   spend.limitCny = LIMITS.defaultSpendLimitCny;
+  spend.openaiBalanceUsd = null;
+  spend.openaiUsedUsd = 0;
 }

@@ -52,7 +52,7 @@ async function checkRecovery({ root, jobId }) {
   const prefs = await json('/api/providers');
   assert.equal(prefs.defaultProvider, params.providerId);
   assert.equal(prefs.defaultModel, params.modelId);
-  assert.equal(prefs.spend.limitCny, 35.75);
+  assert.equal(prefs.spend.openaiBalanceUsd, 35.75);
   const job = await json('/api/jobs/' + jobId);
   assert.equal(job.state, 'succeeded');
   await image(job.images[0].url, 'image/png', png);
@@ -193,24 +193,24 @@ if (workerData?.mediaRecovery) {
     const start = async (extra = {}) => (await json('/api/generate', { ...params, ...extra }, 202)).jobId;
     const finish = id => poll(() => json('/api/jobs/' + id), job => ['succeeded', 'failed'].includes(job.state));
 
-    await t.test('only the desktop bridge can set a valid image model and durable spend cap', async () => {
+    await t.test('only the desktop bridge can set a valid image model and durable OpenAI USD balance', async () => {
       const pref = { defaultProvider: params.providerId, defaultModel: params.modelId };
       assert.throws(() => studio.settings({ ...pref, defaultModel: 'unknown' }));
       assert.throws(() => studio.settings({ ...pref, secret: 'not a preference' }));
-      assert.throws(() => studio.settings({ ...pref, limitCny: 1 }));
-      for (const limitCny of [null, NaN, Infinity, -1, 100001, '50']) {
-        assert.throws(() => studio.settings({ limitCny }));
+      assert.throws(() => studio.settings({ ...pref, openaiBalanceUsd: 1 }));
+      for (const openaiBalanceUsd of [NaN, Infinity, -1, 1000001, '50']) {
+        assert.throws(() => studio.settings({ openaiBalanceUsd }));
       }
       assert.equal(studio.settings(pref).defaultModel, params.modelId);
       assert.equal(studio.settings({defaultModel:'', defaultProvider:''}).defaultModel, undefined);
       studio.settings(pref);
-      const result = studio.settings({ limitCny: 35.75 });
+      const result = studio.settings({ openaiBalanceUsd: 35.75 });
       assert.equal(result.defaultModel, params.modelId);
-      assert.equal(result.spend.limitCny, 35.75);
+      assert.equal(result.spend.openaiBalanceUsd, 35.75);
       assert.equal(result.providers.some(p => 'envVar' in p || 'baseUrl' in p), false);
       const blocked = await request('/api/session/spend', {method:'POST', body:'{"limitCny":10000}'});
       assert.equal(blocked.status, 403);
-      assert.equal((await json('/api/providers')).spend.limitCny, 35.75);
+      assert.equal((await json('/api/providers')).spend.openaiBalanceUsd, 35.75);
     });
 
     await t.test('provider discovery and invalid input never send a request', async () => {
@@ -264,6 +264,116 @@ if (workerData?.mediaRecovery) {
       assert.deepEqual(Buffer.from(await call.body.image.arrayBuffer()), png);
       const { images } = await poll(() => json('/api/history'), data => data.images.some(i => i.jobId === id));
       assert.equal(images.find(i => i.jobId === id).hadReferences, true);
+    });
+
+    await t.test('openai gpt-image-2.6 forwards complexity, outputFormat, background, moderation, auto size and inputFidelity', async () => {
+      const { pathToFileURL } = require('node:url');
+      const { generateOpenAi } = await import(pathToFileURL(path.join(__dirname, '../resources/real-media/server/adapters/openai.mjs')));
+      const sent = [];
+      const prevFetch = global.fetch;
+      global.fetch = async (url, init = {}) => {
+        const isForm = typeof FormData !== 'undefined' && init.body instanceof FormData;
+        const body = isForm ? Object.fromEntries(init.body.entries()) : JSON.parse(String(init.body || '{}'));
+        sent.push({ url: String(url), body });
+        return new Response(JSON.stringify({ data: [{ b64_json: png.toString('base64') }] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      };
+      try {
+        const provider = { id: 'openai', label: 'OpenAI', baseUrl, envVar: 'OPENAI_API_KEY', protocol: 'openai-images' };
+        const model = { id: 'gpt-image-2.6-sunburst', label: 'GPT Image 2.6 Sunburst', sizes: [] };
+        const ctx = { apiKey: 'test-key', signal: new AbortController().signal, requestTimeoutMs: 5000, setProgress() {}, throwIfCancelled() {} };
+
+        await generateOpenAi({
+          provider,
+          model,
+          params: {
+            prompt: 'a sunlit studio',
+            size: 'auto',
+            width: null,
+            height: null,
+            count: 1,
+            quality: 'xhigh',
+            complexity: 'high',
+            outputFormat: 'webp',
+            background: 'transparent',
+            moderation: 'auto',
+            inputFidelity: 'high',
+            images: [],
+            seed: null,
+          },
+          ctx,
+        });
+        assert.equal(sent[0].url, baseUrl + '/images/generations');
+        assert.equal(sent[0].body.size, 'auto');
+        assert.equal(sent[0].body.quality, 'xhigh');
+        assert.equal(sent[0].body.complexity, 'high');
+        assert.equal(sent[0].body.output_format, 'webp');
+        assert.equal(sent[0].body.background, 'transparent');
+        assert.equal(sent[0].body.moderation, 'auto');
+        assert.equal(sent[0].body.input_fidelity, undefined);
+
+        await generateOpenAi({
+          provider,
+          model,
+          params: {
+            prompt: 'edit lighting',
+            size: null,
+            width: 1024,
+            height: 1024,
+            count: 1,
+            quality: 'high',
+            complexity: 'default',
+            outputFormat: 'jpeg',
+            background: 'opaque',
+            moderation: 'low',
+            inputFidelity: 'high',
+            images: [{ buffer: png, mime: 'image/png' }],
+            seed: null,
+          },
+          ctx,
+        });
+        assert.equal(sent[1].url, baseUrl + '/images/edits');
+        assert.equal(sent[1].body.size, '1024x1024');
+        assert.equal(sent[1].body.complexity, undefined);
+        assert.equal(sent[1].body.output_format, 'jpeg');
+        assert.equal(sent[1].body.background, 'opaque');
+        assert.equal(sent[1].body.moderation, 'low');
+        assert.equal(sent[1].body.input_fidelity, 'high');
+      } finally {
+        global.fetch = prevFetch;
+      }
+
+      const bad = await json('/api/generate', {
+        providerId: 'openai',
+        modelId: 'gpt-image-2.6-sunburst',
+        prompt: 'invalid combo',
+        size: 'auto',
+        background: 'transparent',
+        outputFormat: 'jpeg',
+      }, 400);
+      assert.equal(bad.error.code, 'BAD_REQUEST');
+
+      const badCustom = await json('/api/generate', {
+        providerId: 'openai',
+        modelId: 'gpt-image-2.6-sunburst',
+        prompt: 'not multiple of 16',
+        width: 1000,
+        height: 1000,
+      }, 400);
+      assert.equal(badCustom.error.code, 'BAD_REQUEST');
+
+      // Valid custom size (1280x720: both multiples of 16, ratio 16:9, 921600 px) passes size validation
+      // and reaches the key check (KEY_MISSING when OPENAI_API_KEY is unset in this isolated test).
+      const validCustom = await json('/api/generate', {
+        providerId: 'openai',
+        modelId: 'gpt-image-2.6-sunburst',
+        prompt: 'valid custom size',
+        width: 1280,
+        height: 720,
+      }, 400);
+      assert.equal(validCustom.error.code, 'KEY_MISSING');
     });
 
     await t.test('provider rejection and cancellation preserve previous history', async () => {

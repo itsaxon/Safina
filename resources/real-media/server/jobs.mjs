@@ -8,6 +8,7 @@ import { LIMITS } from './config.mjs';
 import { adapterFor } from './adapters/index.mjs';
 import { ApiError, clampProgress } from './util.mjs';
 import { reserveSpend, settleSpend } from './limits.mjs';
+import { recordOpenAiSpend } from './preferences.mjs';
 import { findStoredJob, persistJobImages } from './output-store.mjs';
 import { addArchivedWorks, finishGalleryWrites, getSyncedWorks } from './gallery.mjs';
 
@@ -115,12 +116,16 @@ async function runJob(item) {
     job.images = result.images;
     totalImageBytes += jobImageBytes(job);
     job.costCny = result.costCny ?? null;
+    job.costUsd = result.costUsd ?? null;
     job.usage = result.usage ?? null;
     job.state = 'succeeded';
     job.progress = 1;
     job.finishedAt = Date.now();
     job.error = null;
     settleReservation(job, job.costCny);
+    if (typeof job.costUsd === 'number' && job.costUsd > 0) {
+      recordOpenAiSpend(job.costUsd);
+    }
     // Keep the provider queue moving while originals and gallery entries are
     // saved. Neither storage failure changes the successful provider result.
     job.persisting = true;

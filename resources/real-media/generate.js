@@ -108,13 +108,29 @@
     negativeHint: 'gen-negative-hint',
     ratio: 'gen-ratio',
     tier: 'gen-tier',
+    customSizeRow: 'gen-custom-size-row',
+    customWidth: 'gen-custom-width',
+    customHeight: 'gen-custom-height',
     quality: 'gen-quality',
     qualityRow: 'gen-quality-row',
+    complexity: 'gen-complexity',
+    complexityRow: 'gen-complexity-row',
+    outputFormat: 'gen-output-format',
+    outputFormatRow: 'gen-output-format-row',
+    background: 'gen-background',
+    backgroundRow: 'gen-background-row',
+    moderation: 'gen-moderation',
+    moderationRow: 'gen-moderation-row',
+    inputFidelity: 'gen-input-fidelity',
+    inputFidelityRow: 'gen-input-fidelity-row',
     advancedSummary: 'gen-advanced-summary',
     count: 'gen-count',
     countMinus: 'gen-count-minus',
     countPlus: 'gen-count-plus',
     costTotal: 'gen-cost-total',
+    openaiBalance: 'gen-openai-balance',
+    openaiBalanceVal: 'gen-openai-balance-val',
+    openaiUsedVal: 'gen-openai-used-val',
     submit: 'gen-submit',
     composer: 'gen-composer',
     advancedToggle: 'gen-advanced-toggle',
@@ -256,11 +272,12 @@
     return text;
   }
 
-  function money(value) {
+  function money(value, currency = 'CNY') {
     const num = Number(value);
     if (!Number.isFinite(num)) return '—';
     const rounded = Math.round(num * 1000) / 1000;
-    return `¥${rounded.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })}`;
+    const symbol = currency === 'USD' ? '$' : '¥';
+    return `${symbol}${rounded.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })}`;
   }
 
   function duration(ms) {
@@ -305,8 +322,26 @@
       label: String(model.label || id),
       async: !!model.async,
       supportsNegative: !!model.supportsNegative,
+      supportsAutoSize: !!model.supportsAutoSize,
+      customSize: model.customSize && typeof model.customSize === 'object' ? { ...model.customSize } : null,
       qualities: Array.isArray(model.qualities) ? model.qualities.map(String).filter(Boolean) : [],
       defaultQuality: model.defaultQuality ? String(model.defaultQuality) : null,
+      complexities: Array.isArray(model.complexities) ? model.complexities.map(String).filter(Boolean) : [],
+      defaultComplexity: model.defaultComplexity ? String(model.defaultComplexity) : null,
+      outputFormats: Array.isArray(model.outputFormats) ? model.outputFormats.map(String).filter(Boolean) : [],
+      defaultOutputFormat: model.defaultOutputFormat ? String(model.defaultOutputFormat) : null,
+      backgrounds: Array.isArray(model.backgrounds) ? model.backgrounds.map(String).filter(Boolean) : [],
+      defaultBackground: model.defaultBackground ? String(model.defaultBackground) : null,
+      moderations: Array.isArray(model.moderations) ? model.moderations.map(String).filter(Boolean) : [],
+      defaultModeration: model.defaultModeration ? String(model.defaultModeration) : null,
+      inputFidelities: Array.isArray(model.inputFidelities) ? model.inputFidelities.map(String).filter(Boolean) : [],
+      defaultInputFidelity: model.defaultInputFidelity ? String(model.defaultInputFidelity) : null,
+      priceByQualityCny: model.priceByQualityCny && typeof model.priceByQualityCny === 'object'
+        ? { ...model.priceByQualityCny }
+        : null,
+      priceByQualityUsd: model.priceByQualityUsd && typeof model.priceByQualityUsd === 'object'
+        ? { ...model.priceByQualityUsd }
+        : null,
       sizes: (Array.isArray(model.sizes) ? model.sizes : []).map(normalizeSize).filter(Boolean),
       unitPriceCny: model.unitPriceCny == null || !Number.isFinite(Number(model.unitPriceCny))
         ? null
@@ -455,17 +490,25 @@
 
     const state = {
       providers: [],
+      spend: null,
       providersLoading: false,
       providerId: null,
       modelId: null,
       ratio: prefs.ratio || null,
       tier: prefs.tier || null,
       quality: prefs.quality || null,
+      complexity: prefs.complexity || null,
+      outputFormat: prefs.outputFormat || null,
+      background: prefs.background || null,
+      moderation: prefs.moderation || null,
+      inputFidelity: prefs.inputFidelity || null,
       width: null,
       height: null,
+      customWidth: Math.round(Number(prefs.customWidth)) || 1024,
+      customHeight: Math.round(Number(prefs.customHeight)) || 1024,
       count: clamp(Math.round(Number(prefs.count)) || 1, 1, COUNT_MAX),
       refImages: [],
-      advancedOpen: false,
+      advancedOpen: true,
       selectedKey: null,
       zoom: 1,
       zoomKey: null,
@@ -541,8 +584,20 @@
       return activeCount() >= MAX_ACTIVE_JOBS;
     }
 
-    function unitPriceForSelection(model, width, height) {
+    function unitPriceForSelection(model, width, height, quality) {
       if (!model) return null;
+      const table = model.priceByQualityUsd || model.priceByQualityCny;
+      if (table) {
+        const q = String(quality || model.defaultQuality || 'high').toLowerCase();
+        const base = table[q] ?? table.high;
+        if (base != null && Number.isFinite(Number(base))) {
+          const w = Number(width);
+          const h = Number(height);
+          const pixels = w > 0 && h > 0 ? w * h : 1024 * 1024;
+          const scale = Math.max(0.5, pixels / (1024 * 1024));
+          return Math.round(Number(base) * scale * 1000) / 1000;
+        }
+      }
       const size = model.sizes.find((item) => (
         item.width === Number(width) && item.height === Number(height)
       ));
@@ -558,7 +613,14 @@
         const data = {
           ratio: state.ratio,
           tier: state.tier,
+          customWidth: state.customWidth,
+          customHeight: state.customHeight,
           quality: state.quality || prefs.quality || null,
+          complexity: state.complexity || prefs.complexity || null,
+          outputFormat: state.outputFormat || prefs.outputFormat || null,
+          background: state.background || prefs.background || null,
+          moderation: state.moderation || prefs.moderation || null,
+          inputFidelity: state.inputFidelity || prefs.inputFidelity || null,
           count: state.count,
         };
         Object.assign(prefs, data);
@@ -566,13 +628,40 @@
       } catch (_) { /* private mode */ }
     }
 
+    function isAutoSize(model = currentModel()) {
+      return !!(model && model.supportsAutoSize && state.ratio === 'auto');
+    }
+
+    function isCustomSize(model = currentModel()) {
+      return !!(model && model.customSize && state.ratio === 'custom');
+    }
+
+    function isValidCustomSize(model, width, height) {
+      const c = model && model.customSize;
+      if (!c || !Number.isInteger(width) || !Number.isInteger(height)) return false;
+      const pixels = width * height;
+      const ratio = width / height;
+      return width % c.step === 0
+        && height % c.step === 0
+        && width <= c.maxEdge
+        && height <= c.maxEdge
+        && pixels >= c.minPixels
+        && pixels <= c.maxPixels
+        && ratio >= c.minRatio - 1e-6
+        && ratio <= c.maxRatio + 1e-6;
+    }
+
     function updateSubmit() {
       if (!els.submit) return;
       const model = currentModel();
+      const autoSize = isAutoSize(model);
+      const customSize = isCustomSize(model);
+      const sizeInvalid = !autoSize && (
+        !state.width || !state.height || (customSize && !isValidCustomSize(model, state.width, state.height))
+      );
       els.submit.disabled = state.providersLoading || !els.prompt.value.trim() || !currentProvider()
         || !model
-        || !state.width
-        || !state.height
+        || sizeInvalid
         || atCapacity();
       els.submit.setAttribute('aria-busy', String(activeCount() > 0));
       els.submit.dataset.atCapacity = String(atCapacity());
@@ -826,7 +915,7 @@
     }
 
     function closeOtherChips(except) {
-      [els.modelChip, els.ratioChip, els.tier, els.quality, els.advancedToggle].forEach((el) => {
+      [els.modelChip, els.ratioChip, els.tier, els.quality].forEach((el) => {
         if (el && el !== except) closeChip(el);
       });
     }
@@ -853,16 +942,30 @@
       }
     }
 
+    function renderBalance() {
+      if (!els.openaiBalance || !els.openaiBalanceVal) return;
+      const spend = state.spend;
+      const hasBalance = spend && spend.openaiBalanceUsd != null && Number.isFinite(Number(spend.openaiBalanceUsd));
+      els.openaiBalance.hidden = !hasBalance;
+      if (!hasBalance) return;
+      const used = Number.isFinite(Number(spend.openaiUsedUsd)) ? Number(spend.openaiUsedUsd) : 0;
+      const balance = Number(spend.openaiBalanceUsd);
+      setText(els.openaiBalanceVal, money(balance, 'USD'));
+      if (els.openaiUsedVal) setText(els.openaiUsedVal, money(used, 'USD'));
+    }
+
     function renderCost() {
+      renderBalance();
       const model = currentModel();
-      const unit = unitPriceForSelection(model, state.width, state.height);
+      const unit = unitPriceForSelection(model, state.width, state.height, state.quality);
       const unknown = unit == null;
       els.costTotal.closest('.gen-cost').classList.toggle('is-unknown', unknown);
       if (unknown) {
         setText(els.costTotal, tx('genCostUnknown'));
         return;
       }
-      setText(els.costTotal, money(Number(unit) * state.count));
+      const currency = model && model.priceByQualityUsd ? 'USD' : 'CNY';
+      setText(els.costTotal, money(Number(unit) * state.count, currency));
     }
 
     function unique(values) {
@@ -877,20 +980,24 @@
 
     function renderRatios(container, values) {
       const options = values.map(value => {
+        if (value === 'auto') return { value, order: -1, aspect: 1, label: 'Auto' };
+        if (value === 'custom') return { value, order: 1, aspect: 1, label: 'Custom' };
         const [w, h] = value.split(':').map(Number);
-        return { value, aspect: w > 0 && h > 0 ? w / h : 1 };
-      }).sort((a, b) => a.aspect - b.aspect);
+        return { value, order: 0, aspect: w > 0 && h > 0 ? w / h : 1, label: value };
+      }).sort((a, b) => a.order - b.order || a.aspect - b.aspect);
       const focused = container.contains(document.activeElement) ? document.activeElement : null;
       const buttons = new Map($$('button[data-ratio]', container).map(button => [button.dataset.ratio, button]));
-      options.forEach(({ value, aspect }, index) => {
+      options.forEach(({ value, aspect, label }, index) => {
         let button = buttons.get(value);
         if (!button) {
           button = document.createElement('button');
           button.type = 'button';
           button.dataset.ratio = value;
-          button.textContent = value;
+          button.textContent = label;
           button.style.setProperty('--shape-width', Math.max(8, Math.min(16, 16 * aspect)) + 'px');
           button.style.setProperty('--shape-height', Math.max(8, Math.min(16, 16 / aspect)) + 'px');
+        } else if (button.textContent !== label) {
+          button.textContent = label;
         }
         button.setAttribute('aria-pressed', String(value === state.ratio));
         buttons.delete(value);
@@ -936,36 +1043,115 @@
       });
     }
 
-    function renderQualityChoice(model) {
-      if (!els.quality) return;
-      const qualities = model && Array.isArray(model.qualities) ? model.qualities : [];
-      if (!qualities.length) {
-        els.quality.hidden = true;
-        els.quality.textContent = '';
-        if (els.qualityRow) els.qualityRow.hidden = true;
-        if (els.advancedHint) els.advancedHint.hidden = false;
-        setText(els.advancedSummary, '');
-        state.quality = null;
-        return;
+    function optionLabel(value, kind) {
+      if (kind === 'outputFormat') return String(value).toUpperCase();
+      if (kind === 'quality') return String(value).toUpperCase();
+      const map = {
+        auto: 'genOptAuto',
+        default: 'genOptDefault',
+        low: 'genOptLow',
+        medium: 'genOptMedium',
+        high: 'genOptHigh',
+        xhigh: 'genOptXhigh',
+        max: 'genOptMax',
+        transparent: 'genOptTransparent',
+        opaque: 'genOptOpaque',
+      };
+      return map[value] ? tx(map[value]) : String(value).toUpperCase();
+    }
+
+    function renderOptionRow({
+      container, row, options, stateKey, defaultValue, dataAttr, kind,
+    }) {
+      if (!container) return false;
+      const list = Array.isArray(options) ? options : [];
+      if (!list.length) {
+        container.hidden = true;
+        container.textContent = '';
+        if (row) row.hidden = true;
+        state[stateKey] = null;
+        return false;
       }
-      els.quality.hidden = false;
-      if (els.qualityRow) els.qualityRow.hidden = false;
-      if (els.advancedHint) els.advancedHint.hidden = true;
-      if (!qualities.includes(state.quality)) {
-        if (qualities.includes(prefs.quality)) state.quality = prefs.quality;
-        else if (model.defaultQuality && qualities.includes(model.defaultQuality)) state.quality = model.defaultQuality;
-        else state.quality = qualities[0];
+      container.hidden = false;
+      if (row) row.hidden = false;
+      if (!list.includes(state[stateKey])) {
+        if (list.includes(prefs[stateKey])) state[stateKey] = prefs[stateKey];
+        else if (defaultValue && list.includes(defaultValue)) state[stateKey] = defaultValue;
+        else state[stateKey] = list[0];
       }
-      els.quality.textContent = '';
-      qualities.forEach((value) => {
+      container.textContent = '';
+      list.forEach((value) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.setAttribute('data-quality', value);
+        btn.setAttribute(dataAttr, value);
         btn.className = 'gen-pick__opt';
-        btn.setAttribute('aria-pressed', String(value === state.quality));
-        btn.textContent = value.toUpperCase();
-        els.quality.appendChild(btn);
+        btn.setAttribute('aria-pressed', String(value === state[stateKey]));
+        btn.textContent = optionLabel(value, kind);
+        container.appendChild(btn);
       });
+      return true;
+    }
+
+    function renderAdvancedChoices(model) {
+      if (state.background === 'transparent' && state.outputFormat === 'jpeg') {
+        state.outputFormat = 'png';
+      }
+      const hasQuality = renderOptionRow({
+        container: els.quality,
+        row: els.qualityRow,
+        options: model && model.qualities,
+        stateKey: 'quality',
+        defaultValue: model && model.defaultQuality,
+        dataAttr: 'data-quality',
+        kind: 'quality',
+      });
+      const hasComplexity = renderOptionRow({
+        container: els.complexity,
+        row: els.complexityRow,
+        options: model && model.complexities,
+        stateKey: 'complexity',
+        defaultValue: model && model.defaultComplexity,
+        dataAttr: 'data-complexity',
+        kind: 'complexity',
+      });
+      const hasFormat = renderOptionRow({
+        container: els.outputFormat,
+        row: els.outputFormatRow,
+        options: model && model.outputFormats,
+        stateKey: 'outputFormat',
+        defaultValue: model && model.defaultOutputFormat,
+        dataAttr: 'data-output-format',
+        kind: 'outputFormat',
+      });
+      const hasBackground = renderOptionRow({
+        container: els.background,
+        row: els.backgroundRow,
+        options: model && model.backgrounds,
+        stateKey: 'background',
+        defaultValue: model && model.defaultBackground,
+        dataAttr: 'data-background',
+        kind: 'background',
+      });
+      const hasModeration = renderOptionRow({
+        container: els.moderation,
+        row: els.moderationRow,
+        options: model && model.moderations,
+        stateKey: 'moderation',
+        defaultValue: model && model.defaultModeration,
+        dataAttr: 'data-moderation',
+        kind: 'moderation',
+      });
+      const hasFidelity = renderOptionRow({
+        container: els.inputFidelity,
+        row: els.inputFidelityRow,
+        options: model && model.inputFidelities,
+        stateKey: 'inputFidelity',
+        defaultValue: model && model.defaultInputFidelity,
+        dataAttr: 'data-input-fidelity',
+        kind: 'inputFidelity',
+      });
+      const hasAny = hasQuality || hasComplexity || hasFormat || hasBackground || hasModeration || hasFidelity;
+      if (els.advancedHint) els.advancedHint.hidden = hasAny;
       setText(els.advancedSummary, '');
     }
 
@@ -973,16 +1159,45 @@
       const model = currentModel();
       const sizes = model ? model.sizes : [];
       const ratios = unique(sizes.map((size) => size.ratio));
+      if (model && model.supportsAutoSize && !ratios.includes('auto')) {
+        ratios.push('auto');
+      }
+      if (model && model.customSize && !ratios.includes('custom')) {
+        ratios.push('custom');
+      }
       if (!ratios.includes(state.ratio)) {
         state.ratio = ratios.includes(prefs.ratio) ? prefs.ratio : (ratios[0] || state.ratio || '9:16');
       }
-      const tiers = unique(sizes.filter((size) => size.ratio === state.ratio).map((size) => size.tier));
-      if (!tiers.includes(state.tier)) {
+      const autoSize = isAutoSize(model);
+      const customSize = isCustomSize(model);
+      const tiers = (autoSize || customSize)
+        ? []
+        : unique(sizes.filter((size) => size.ratio === state.ratio).map((size) => size.tier));
+      if (!autoSize && !customSize && !tiers.includes(state.tier)) {
         state.tier = tiers.includes(prefs.tier) ? prefs.tier : (tiers[0] || state.tier || '2K');
       }
       fillChoices(els.ratio, 'data-ratio', ratios);
       fillChoices(els.tier, 'data-tier', tiers);
-      renderQualityChoice(model);
+      if (els.tier && els.tier.closest) {
+        const tierRow = els.tier.closest('.setting-row');
+        if (tierRow) tierRow.hidden = autoSize || customSize;
+      }
+      if (els.customSizeRow) {
+        els.customSizeRow.hidden = !customSize;
+      }
+      if (customSize && model && model.customSize) {
+        if (els.customWidth) {
+          els.customWidth.step = String(model.customSize.step);
+          els.customWidth.max = String(model.customSize.maxEdge);
+          if (document.activeElement !== els.customWidth) els.customWidth.value = String(state.customWidth);
+        }
+        if (els.customHeight) {
+          els.customHeight.step = String(model.customSize.step);
+          els.customHeight.max = String(model.customSize.maxEdge);
+          if (document.activeElement !== els.customHeight) els.customHeight.value = String(state.customHeight);
+        }
+      }
+      renderAdvancedChoices(model);
       updateSize();
     }
 
@@ -1000,13 +1215,18 @@
 
     function updateSize() {
       const model = currentModel();
-      const sizes = model ? model.sizes : [];
-      const exact = sizes.find((size) => size.ratio === state.ratio && size.tier === state.tier);
-      const fallback = sizes.find((size) => size.ratio === state.ratio);
-      const size = exact || fallback || null;
-      state.width = size ? size.width : null;
-      state.height = size ? size.height : null;
-      if (size && size.tier !== state.tier) state.tier = size.tier;
+      if (isCustomSize(model)) {
+        state.width = Number.isInteger(state.customWidth) ? state.customWidth : null;
+        state.height = Number.isInteger(state.customHeight) ? state.customHeight : null;
+      } else {
+        const sizes = model ? model.sizes : [];
+        const exact = sizes.find((size) => size.ratio === state.ratio && size.tier === state.tier);
+        const fallback = sizes.find((size) => size.ratio === state.ratio);
+        const size = exact || fallback || null;
+        state.width = size ? size.width : null;
+        state.height = size ? size.height : null;
+        if (size && size.tier !== state.tier) state.tier = size.tier;
+      }
       updateTierLabels();
       updateMetaBar();
       renderCost();
@@ -1014,8 +1234,8 @@
     }
 
     function updateMetaBar() {
-      if (els.meta) els.meta.hidden = filmItems().length === 0;
       const item = !state.jobs.length && !state.failures.length ? selectedItem() : null;
+      if (els.meta) els.meta.hidden = !item;
       if (item) {
         const providerId = item.providerId || (item.payload && item.payload.providerId) || state.providerId;
         renderProviderLogo(els.barLogo, els.barIcon, providerId);
@@ -1184,7 +1404,9 @@
           ? await api('/api/providers/reload', { method: 'POST' })
           : await api('/api/providers');
         if (!mounted || providerVersion !== version) return;
+        state.spend = data && data.spend ? data.spend : state.spend;
         applyProviders(data);
+        renderBalance();
       } catch (err) {
         if (!mounted || providerVersion !== version) return;
         if (!options.quiet) toast(errText(err?.code || 'PROVIDER_ERROR'), true);
@@ -1797,6 +2019,9 @@
         Object.entries(works).forEach(([key, id]) => {
           if (id != null) state.synced[key] = String(id);
         });
+        if (Array.isArray(data?.deletedKeys) && data.deletedKeys.length) {
+          pruneHistoryByKeys(new Set(data.deletedKeys.map(String)), new Set());
+        }
         refreshSyncButtons();
       } catch (_) { /* an older server without the route: leave buttons unsynced */ }
     }
@@ -2236,6 +2461,7 @@
         job.job = data || {};
         if (job.job.state === 'succeeded') {
           finishJob(job, job.job);
+          void loadProviders({ quiet: true });
           if (job.canceling) toast(I18N.lang === 'zh' ? '图片已生成，已保留结果。' : 'Generation finished before cancellation. The image was kept.');
           return;
         }
@@ -2329,7 +2555,8 @@
       const model = currentModel();
       if (!provider || !model || !els.prompt) return null;
       const prompt = els.prompt.value.trim();
-      if (!prompt || !state.width || !state.height) return null;
+      const autoSize = isAutoSize(model);
+      if (!prompt || (!autoSize && (!state.width || !state.height))) return null;
       if (els.count) {
         const typed = parseInt(els.count.value, 10);
         if (Number.isFinite(typed)) state.count = clamp(typed, 1, COUNT_MAX);
@@ -2339,15 +2566,34 @@
         providerId: provider.id,
         modelId: model.id,
         prompt,
-        width: state.width,
-        height: state.height,
         count: state.count,
       };
+      if (autoSize) {
+        payload.size = 'auto';
+      } else {
+        payload.width = state.width;
+        payload.height = state.height;
+      }
       if (model.supportsNegative && els.negative && els.negative.value.trim()) {
         payload.negative = els.negative.value.trim();
       }
       if (Array.isArray(model.qualities) && model.qualities.length && state.quality) {
         payload.quality = state.quality;
+      }
+      if (Array.isArray(model.complexities) && model.complexities.length && state.complexity) {
+        payload.complexity = state.complexity;
+      }
+      if (Array.isArray(model.outputFormats) && model.outputFormats.length && state.outputFormat) {
+        payload.outputFormat = state.outputFormat;
+      }
+      if (Array.isArray(model.backgrounds) && model.backgrounds.length && state.background) {
+        payload.background = state.background;
+      }
+      if (Array.isArray(model.moderations) && model.moderations.length && state.moderation) {
+        payload.moderation = state.moderation;
+      }
+      if (Array.isArray(model.inputFidelities) && model.inputFidelities.length && state.inputFidelity) {
+        payload.inputFidelity = state.inputFidelity;
       }
       if (state.refImages.length) {
         payload.images = state.refImages.map((ref) => ref.dataUrl);
@@ -2969,18 +3215,70 @@
           setAdvanced(!!els.advancedToggle.open);
         }
       });
-      [els.modelChip, els.ratioChip, els.tier, els.quality, els.advancedToggle].forEach(bindChipDismiss);
+      [els.modelChip, els.ratioChip, els.tier, els.quality].forEach(bindChipDismiss);
       on(document, 'pointerdown', (event) => {
         const target = event.target;
-        [els.modelChip, els.ratioChip, els.tier, els.quality, els.advancedToggle].forEach((el) => {
+        [els.modelChip, els.ratioChip, els.tier, els.quality].forEach((el) => {
           if (el && el.tagName === 'DETAILS' && el.open && !el.contains(target)) closeChip(el);
         });
-        if (els.advancedToggle && els.advancedToggle.tagName !== 'DETAILS' && state.advancedOpen) {
-          const inside = els.advancedToggle.contains(target)
-            || (els.advancedPanel && els.advancedPanel.contains(target));
-          if (!inside) setAdvanced(false);
-        }
       }, true);
+      function pruneHistoryByKeys(keySet, workIdSet) {
+        if (!keySet.size && !workIdSet.size) return;
+        const matches = (item) => {
+          if (!item) return false;
+          const rk = recordKeyFor(item);
+          const jk = item.jobId != null && item.index != null ? `${item.jobId}:${item.index}` : null;
+          const ik = item.jobId != null && item.imageIndex != null ? `${item.jobId}:${item.imageIndex}` : null;
+          return keySet.has(String(item.id))
+            || (rk && keySet.has(String(rk)))
+            || (jk && keySet.has(jk))
+            || (ik && keySet.has(ik))
+            || (item.workId != null && workIdSet.has(String(item.workId)));
+        };
+        const removedIds = [];
+        const beforeHistory = state.history.length;
+        state.history = state.history.filter((item) => {
+          if (matches(item)) {
+            if (item.id != null) removedIds.push(item.id);
+            return false;
+          }
+          return true;
+        });
+        const beforeResults = state.results.length;
+        state.results = state.results.filter((item) => {
+          if (matches(item)) {
+            if (item.id != null) removedIds.push(item.id);
+            if (item.url) { try { URL.revokeObjectURL(item.url); } catch (_) { /* ignore */ } }
+            if (item.thumbUrl) { try { URL.revokeObjectURL(item.thumbUrl); } catch (_) { /* ignore */ } }
+            return false;
+          }
+          return true;
+        });
+        if (removedIds.length) {
+          void historyWrite((store) => {
+            for (const id of removedIds) store.delete(id);
+          }).catch(() => {});
+        }
+        if (state.history.length !== beforeHistory || state.results.length !== beforeResults) {
+          if (!state.results.length) selectStoredBatch();
+          renderSheet();
+          updateMetaBar();
+        }
+      }
+
+      if (typeof BroadcastChannel !== 'undefined') {
+        try {
+          const syncChannel = new BroadcastChannel('realmedia-sync');
+          syncChannel.onmessage = (event) => {
+            const msg = event && event.data;
+            if (!msg || msg.type !== 'gallery-deleted') return;
+            const keySet = new Set(Array.isArray(msg.keys) ? msg.keys.map(String) : []);
+            const workIdSet = new Set(Array.isArray(msg.workIds) ? msg.workIds.map(String) : []);
+            pruneHistoryByKeys(keySet, workIdSet);
+          };
+          cleanups.push(() => syncChannel.close());
+        } catch (_) { /* ignore */ }
+      }
       on(els.newSession, 'click', (event) => {
         event.preventDefault();
         newSession();
@@ -3001,6 +3299,18 @@
         savePrefs();
         if (els.tier && els.tier.tagName === 'DETAILS') els.tier.open = false;
       });
+      on(els.customWidth, 'input', () => {
+        const val = parseInt(els.customWidth.value, 10);
+        state.customWidth = Number.isFinite(val) ? val : null;
+        updateSize();
+        savePrefs();
+      });
+      on(els.customHeight, 'input', () => {
+        const val = parseInt(els.customHeight.value, 10);
+        state.customHeight = Number.isFinite(val) ? val : null;
+        updateSize();
+        savePrefs();
+      });
       on(els.quality, 'click', (event) => {
         const btn = event.target.closest && event.target.closest('[data-quality]');
         if (!btn || btn.disabled) return;
@@ -3008,6 +3318,47 @@
         renderChoices();
         savePrefs();
         if (els.quality && els.quality.tagName === 'DETAILS') els.quality.open = false;
+      });
+      on(els.complexity, 'click', (event) => {
+        const btn = event.target.closest && event.target.closest('[data-complexity]');
+        if (!btn || btn.disabled) return;
+        state.complexity = btn.dataset.complexity;
+        renderChoices();
+        savePrefs();
+      });
+      on(els.outputFormat, 'click', (event) => {
+        const btn = event.target.closest && event.target.closest('[data-output-format]');
+        if (!btn || btn.disabled) return;
+        state.outputFormat = btn.dataset.outputFormat;
+        if (state.outputFormat === 'jpeg' && state.background === 'transparent') {
+          state.background = 'auto';
+        }
+        renderChoices();
+        savePrefs();
+      });
+      on(els.background, 'click', (event) => {
+        const btn = event.target.closest && event.target.closest('[data-background]');
+        if (!btn || btn.disabled) return;
+        state.background = btn.dataset.background;
+        if (state.background === 'transparent' && state.outputFormat === 'jpeg') {
+          state.outputFormat = 'png';
+        }
+        renderChoices();
+        savePrefs();
+      });
+      on(els.moderation, 'click', (event) => {
+        const btn = event.target.closest && event.target.closest('[data-moderation]');
+        if (!btn || btn.disabled) return;
+        state.moderation = btn.dataset.moderation;
+        renderChoices();
+        savePrefs();
+      });
+      on(els.inputFidelity, 'click', (event) => {
+        const btn = event.target.closest && event.target.closest('[data-input-fidelity]');
+        if (!btn || btn.disabled) return;
+        state.inputFidelity = btn.dataset.inputFidelity;
+        renderChoices();
+        savePrefs();
       });
       on(els.count, 'change', () => {
         state.count = clamp(Math.round(Number(els.count.value)) || 1, 1, COUNT_MAX);

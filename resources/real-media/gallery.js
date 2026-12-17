@@ -260,6 +260,38 @@
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.error?.message || '');
+      const removedKeys = Array.isArray(data?.removedSourceKeys) ? data.removedSourceKeys : [];
+      if ('indexedDB' in window && (removedKeys.length || ids.length)) {
+        try {
+          const req = indexedDB.open('realmedia-generate', 1);
+          req.onsuccess = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains('history')) { db.close(); return; }
+            const txDb = db.transaction('history', 'readwrite');
+            const store = txDb.objectStore('history');
+            const keySet = new Set(removedKeys);
+            const idSet = new Set(ids.map(String));
+            const allReq = store.getAll();
+            allReq.onsuccess = () => {
+              for (const row of allReq.result || []) {
+                const rowKey = row && row.jobId != null && row.index != null ? `${row.jobId}:${row.index}` : String(row && row.id);
+                if (keySet.has(String(row && row.id)) || keySet.has(rowKey) || (row && row.workId != null && idSet.has(String(row.workId)))) {
+                  store.delete(row.id);
+                }
+              }
+            };
+            txDb.oncomplete = () => db.close();
+            txDb.onabort = () => db.close();
+          };
+        } catch (_) { /* ignore */ }
+      }
+      if (typeof BroadcastChannel !== 'undefined') {
+        try {
+          const ch = new BroadcastChannel('realmedia-sync');
+          ch.postMessage({ type: 'gallery-deleted', keys: removedKeys, workIds: ids });
+          ch.close();
+        } catch (_) { /* ignore */ }
+      }
       for (const id of ids) {
         library.delete(id);
         const position = works.findIndex(work => work.id === id);

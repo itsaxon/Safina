@@ -231,6 +231,21 @@ export async function listStoredImages() {
   }).sort((a, b) => b.createdAt - a.createdAt || a.jobId.localeCompare(b.jobId) || a.index - b.index);
 }
 
+export async function deleteStoredImage(jobId, index) {
+  if (!JOB_ID_RE.test(String(jobId || '')) || !Number.isInteger(index) || index < 0) return false;
+  const dirs = await outputDirectories();
+  let removed = false;
+  for (const dir of dirs) {
+    const metaPath = join(dir, `${jobId}-${index}.json`);
+    const record = await readStoredMeta(dir, jobId, index);
+    if (record && record.path) {
+      try { await fsp.unlink(record.path); removed = true; } catch (_) { /* already gone */ }
+    }
+    try { await fsp.unlink(metaPath); removed = true; } catch (_) { /* already gone */ }
+  }
+  return removed;
+}
+
 /** Exposed for tests/tools; not used by the HTTP routes. */
 export function ensureOutputDir() {
   mkdirSync(outputRoot(), { recursive: true });

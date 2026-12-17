@@ -137,9 +137,13 @@ test('local gallery recovers archived originals once and retains manual entries'
     path.join(root, auto.image),
   ];
   for (const file of firstFiles) assert.equal(await exists(file), true, file);
-  assert.deepEqual(await json('api/gallery/delete', { ids: [first.id, auto.id] }), { removed: 2, total: 3 });
+  assert.deepEqual(await json('api/gallery/delete', { ids: [first.id, auto.id] }), {
+    removed: 2,
+    total: 3,
+    removedSourceKeys: [id + ':0', id + ':1'],
+  });
   for (const file of firstFiles) assert.equal(await exists(file), false, file);
-  assert.equal(await exists(path.join(dir, id + '-0.png')), true, 'the generated archive stays intact');
+  assert.equal(await exists(path.join(dir, id + '-0.png')), false, 'the generated archive is removed with the gallery work');
   assert.equal((await gallery()).length, 3);
   assert.equal((await json('api/gallery/synced')).total, 3);
   assert.deepEqual(JSON.parse(await fs.readFile(path.join(root, 'gallery-deleted.json'), 'utf8')),
@@ -164,11 +168,8 @@ test('local gallery recovers archived originals once and retains manual entries'
   });
   assert.equal(child, '3');
 
-  // Explicitly saving the remaining archived original brings it back.
-  const restored = await manual(0);
-  assert.equal(restored.created, true);
-  assert.equal(restored.total, 4);
-  assert.equal(await exists(path.join(root, restored.work.image)), true);
-  assert.deepEqual(JSON.parse(await fs.readFile(path.join(root, 'gallery-deleted.json'), 'utf8')).keys, [id + ':1']);
+  // Deleted gallery works also remove their generated archive originals.
+  const afterHistory = await json('api/history');
+  assert.equal(afterHistory.images.some(item => item.jobId === id && (item.index === 0 || item.index === 1)), false);
   assert.equal(network.mock.callCount(), 0);
 });

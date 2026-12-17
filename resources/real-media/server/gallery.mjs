@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { LIMITS, PROJECT_ROOT } from './config.mjs';
-import { findStoredImage, listStoredRecords, outputDateDir } from './output-store.mjs';
+import { deleteStoredImage, findStoredImage, listStoredRecords, outputDateDir } from './output-store.mjs';
 import {
   ApiError, imageDimensions, parseDataUrl, sniffImageMime,
 } from './util.mjs';
@@ -308,6 +308,9 @@ function buildWork(workId, job, index, paths) {
   if (elapsedMs > 0) params.Time = `${(elapsedMs / 1000).toFixed(1)}s`;
   if (unitCost != null && unitCost >= 0) params.Cost = `¥${unitCost.toFixed(2)}`;
   const date = new Date(Number(job.createdAt) || Date.now());
+  const validDate = Number.isFinite(date.getTime()) ? date : new Date();
+  const pad2 = (n) => String(n).padStart(2, '0');
+  params.Created = `${validDate.getFullYear()}-${pad2(validDate.getMonth() + 1)}-${pad2(validDate.getDate())} ${pad2(validDate.getHours())}:${pad2(validDate.getMinutes())}:${pad2(validDate.getSeconds())}`;
   const imagePath = `media/prompt/images/${basename(paths.image)}`;
   const thumbPath = paths.thumb ? `media/prompt/thumbs/${basename(paths.thumb)}` : imagePath;
   return {
@@ -320,7 +323,7 @@ function buildWork(workId, job, index, paths) {
     prompt: typeof job.prompt === 'string' ? job.prompt : '',
     negative: typeof job.negative === 'string' ? job.negative : '',
     tags: [],
-    date: outputDateDir(Number.isFinite(date.getTime()) ? date : undefined),
+    date: outputDateDir(validDate),
     params,
     avif: false,
     shots: [{
@@ -616,11 +619,17 @@ export function deleteGalleryWorks(body) {
 
     const deleted = readDeleted();
     let markDeleted = false;
+    const removedSourceKeys = [];
+    const removedSources = [];
     for (const work of removed) {
       const key = sourceKey(work?.source);
-      if (validSourceKey(key) && !deleted.has(key)) {
-        deleted.add(key);
-        markDeleted = true;
+      if (validSourceKey(key)) {
+        removedSourceKeys.push(key);
+        removedSources.push({ jobId: String(work.source.jobId), index: Number(work.source.index) });
+        if (!deleted.has(key)) {
+          deleted.add(key);
+          markDeleted = true;
+        }
       }
     }
 
@@ -649,12 +658,19 @@ export function deleteGalleryWorks(body) {
         if (error.code !== 'ENOENT') console.warn('[gallery] 无法删除作品文件', error.code);
       }
     }
-    return { removed: removed.length, total: remaining.length };
+    for (const src of removedSources) {
+      try { await deleteStoredImage(src.jobId, src.index); } catch (_) { /* non-fatal */ }
+    }
+    return { removed: removed.length, total: remaining.length, removedSourceKeys };
   });
 }
 
 /** GET /api/gallery/synced → { works: { "jobId:index": workId }, total } */
 export async function getSyncedWorks() {
   const works = await loadGallery();
-  return { works: Object.fromEntries(sourceIndex(works)), total: works.length };
+  return {
+    works: Object.fromEntries(sourceIndex(works)),
+    total: works.length,
+    deletedKeys: [...readDeleted()],
+  };
 }

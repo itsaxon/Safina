@@ -125,6 +125,22 @@ function parseReferenceImages(raw) {
   return images;
 }
 
+function parseEnumOption(raw, fieldName, allowed, fallback, modelLabel, optionLabel) {
+  if (!Array.isArray(allowed) || !allowed.length) return null;
+  if (raw !== undefined && raw !== null && raw !== '') {
+    const requested = requiredString(raw, fieldName, 32).toLowerCase();
+    if (!allowed.includes(requested)) {
+      throw new ApiError(
+        'BAD_REQUEST',
+        `${modelLabel} 不支持${optionLabel} ${requested}；可选：${allowed.join(' / ')}`,
+        400,
+      );
+    }
+    return requested;
+  }
+  return fallback || allowed[0];
+}
+
 async function handleGenerate(req, res, ip) {
   const body = await readJsonBody(req, LIMITS.generateBodyBytes);
   const providerId = requiredString(body.providerId, 'providerId', 64);
@@ -136,40 +152,61 @@ async function handleGenerate(req, res, ip) {
   if (model.supportsNegative && body.negative !== undefined && body.negative !== null && body.negative !== '') {
     negative = requiredString(body.negative, 'negative', LIMITS.maxNegativeChars);
   }
-  const width = integerInRange(body.width, 'width', LIMITS.minSide, LIMITS.maxSide);
-  const height = integerInRange(body.height, 'height', LIMITS.minSide, LIMITS.maxSide);
+  const autoSize = model.supportsAutoSize
+    && typeof body.size === 'string'
+    && body.size.trim().toLowerCase() === 'auto';
+  const width = autoSize ? null : integerInRange(body.width, 'width', LIMITS.minSide, LIMITS.maxSide);
+  const height = autoSize ? null : integerInRange(body.height, 'height', LIMITS.minSide, LIMITS.maxSide);
   const count = body.count === undefined
     ? 1
     : integerInRange(body.count, 'count', 1, LIMITS.maxImages);
   const refImages = parseReferenceImages(body.images);
 
-  const allowedQualities = Array.isArray(model.qualities) ? model.qualities : [];
-  let quality = null;
-  if (allowedQualities.length) {
-    if (body.quality !== undefined && body.quality !== null && body.quality !== '') {
-      const requested = requiredString(body.quality, 'quality', 32).toLowerCase();
-      if (!allowedQualities.includes(requested)) {
+  const quality = parseEnumOption(body.quality, 'quality', model.qualities, model.defaultQuality, model.label, '质量档位');
+  const complexity = parseEnumOption(body.complexity, 'complexity', model.complexities, model.defaultComplexity, model.label, '复杂度');
+  const outputFormat = parseEnumOption(body.outputFormat, 'outputFormat', model.outputFormats, model.defaultOutputFormat, model.label, '输出格式');
+  const background = parseEnumOption(body.background, 'background', model.backgrounds, model.defaultBackground, model.label, '背景');
+  const moderation = parseEnumOption(body.moderation, 'moderation', model.moderations, model.defaultModeration, model.label, '审核级别');
+  const inputFidelity = parseEnumOption(body.inputFidelity, 'inputFidelity', model.inputFidelities, model.defaultInputFidelity, model.label, '参考保真度');
+
+  if (background === 'transparent' && outputFormat === 'jpeg') {
+    throw new ApiError(
+      'BAD_REQUEST',
+      '透明背景仅支持 PNG 或 WebP 输出格式，不支持 JPEG。',
+      400,
+    );
+  }
+
+  if (!autoSize && model.sizes.length && !model.sizes.some((s) => s.width === width && s.height === height)) {
+    const custom = model.customSize;
+    if (custom) {
+      const pixels = width * height;
+      const ratio = width / height;
+      const validCustom = width % custom.step === 0
+        && height % custom.step === 0
+        && width <= custom.maxEdge
+        && height <= custom.maxEdge
+        && pixels >= custom.minPixels
+        && pixels <= custom.maxPixels
+        && ratio >= custom.minRatio - 1e-6
+        && ratio <= custom.maxRatio + 1e-6;
+      if (!validCustom) {
         throw new ApiError(
           'BAD_REQUEST',
-          `${model.label} 不支持质量档位 ${requested}；可选：${allowedQualities.join(' / ')}`,
+          `${model.label} 自定义尺寸 ${width}×${height} 不符合规则：宽高需为 ${custom.step} 的倍数、单边不超过 ${custom.maxEdge}、比例在 1:3–3:1 之间、总像素在 ${custom.minPixels}–${custom.maxPixels} 之间。`,
           400,
         );
       }
-      quality = requested;
     } else {
-      quality = model.defaultQuality || allowedQualities[0];
+      const examples = model.sizes.slice(0, 4)
+        .map((s) => `${s.width}×${s.height}`)
+        .join('、');
+      throw new ApiError(
+        'BAD_REQUEST',
+        `${model.label} 不支持 ${width}×${height}；可用尺寸如 ${examples} 等，请从模型尺寸列表中选择。`,
+        400,
+      );
     }
-  }
-
-  if (model.sizes.length && !model.sizes.some((s) => s.width === width && s.height === height)) {
-    const examples = model.sizes.slice(0, 4)
-      .map((s) => `${s.width}×${s.height}`)
-      .join('、');
-    throw new ApiError(
-      'BAD_REQUEST',
-      `${model.label} 不支持 ${width}×${height}；可用尺寸如 ${examples} 等，请从模型尺寸列表中选择。`,
-      400,
-    );
   }
 
   // Seed is intentionally not accepted from the client anymore. When the
@@ -204,14 +241,20 @@ async function handleGenerate(req, res, ip) {
   const params = {
     prompt,
     negative: model.supportsNegative ? negative : null,
+    size: autoSize ? 'auto' : null,
     width,
     height,
     count,
     quality,
+    complexity,
+    outputFormat,
+    background,
+    moderation,
+    inputFidelity,
     images: refImages,
     seed: model.supportsSeed ? seed : null,
   };
-  const estimatedCost = estimateCost(provider, model, width, height, count);
+  const estimatedCost = estimateCost(provider, model, width, height, count, quality);
   const apiKey = apiKeyFor(provider);
   const jobId = enqueueJob({
     provider,

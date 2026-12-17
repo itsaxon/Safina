@@ -172,18 +172,58 @@ function model(id, label, sizesList, {
   async = false,
   supportsNegative = false,
   supportsSeed = false,
+  supportsAutoSize = false,
+  customSize = null,
   unitPriceCny = null,
   qualities = [],
   defaultQuality = null,
+  complexities = [],
+  defaultComplexity = null,
+  outputFormats = [],
+  defaultOutputFormat = null,
+  backgrounds = [],
+  defaultBackground = null,
+  moderations = [],
+  defaultModeration = null,
+  inputFidelities = [],
+  defaultInputFidelity = null,
 } = {}) {
   return {
-    id, label, async, supportsNegative, supportsSeed,
+    id, label, async, supportsNegative, supportsSeed, supportsAutoSize, customSize,
     sizes: sizesList, unitPriceCny, qualities, defaultQuality,
+    complexities, defaultComplexity, outputFormats, defaultOutputFormat,
+    backgrounds, defaultBackground, moderations, defaultModeration,
+    inputFidelities, defaultInputFidelity,
   };
 }
 
 const GPT_IMAGE_25_QUALITIES = ['max', 'xhigh', 'high', 'medium', 'low', 'auto'];
 const GPT_IMAGE_20_QUALITIES = ['high', 'medium', 'low', 'auto'];
+const GPT_IMAGE_26_COMPLEXITIES = ['default', 'low', 'medium', 'high'];
+const GPT_IMAGE_OUTPUT_FORMATS = ['png', 'jpeg', 'webp'];
+const GPT_IMAGE_BACKGROUNDS = ['auto', 'transparent', 'opaque'];
+const GPT_IMAGE_MODERATIONS = ['auto', 'low'];
+const GPT_IMAGE_INPUT_FIDELITIES = ['default', 'low', 'high'];
+
+const GPT_IMAGE_COMMON_OPTIONS = {
+  supportsAutoSize: true,
+  customSize: {
+    step: 16,
+    maxEdge: 3840,
+    minPixels: 655_360,
+    maxPixels: 8_294_400,
+    minRatio: 1 / 3,
+    maxRatio: 3,
+  },
+  outputFormats: GPT_IMAGE_OUTPUT_FORMATS,
+  defaultOutputFormat: 'jpeg',
+  backgrounds: GPT_IMAGE_BACKGROUNDS,
+  defaultBackground: 'auto',
+  moderations: GPT_IMAGE_MODERATIONS,
+  defaultModeration: 'low',
+  inputFidelities: GPT_IMAGE_INPUT_FIDELITIES,
+  defaultInputFidelity: 'default',
+};
 
 // Unit prices are the default (2K) reference published by Ark on 2026-12-03.
 // GET /api/providers also exposes sizes[].unitPriceCny derived by
@@ -228,22 +268,31 @@ function builtinProviders() {
       editable: false,
       models: [
         model('gpt-image-2.6-sunburst', 'GPT Image 2.6 Sunburst', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          ...GPT_IMAGE_COMMON_OPTIONS,
           qualities: GPT_IMAGE_25_QUALITIES,
           defaultQuality: 'high',
+          complexities: GPT_IMAGE_26_COMPLEXITIES,
+          defaultComplexity: 'default',
         }),
         model('gpt-image-2.6-flare', 'GPT Image 2.6 Flare', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          ...GPT_IMAGE_COMMON_OPTIONS,
           qualities: GPT_IMAGE_25_QUALITIES,
           defaultQuality: 'high',
+          complexities: GPT_IMAGE_26_COMPLEXITIES,
+          defaultComplexity: 'default',
         }),
         model('gpt-image-2.5-sunburst', 'GPT Image 2.5 Sunburst', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          ...GPT_IMAGE_COMMON_OPTIONS,
           qualities: GPT_IMAGE_25_QUALITIES,
           defaultQuality: 'high',
         }),
         model('gpt-image-2.5-flare', 'GPT Image 2.5 Flare', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          ...GPT_IMAGE_COMMON_OPTIONS,
           qualities: GPT_IMAGE_25_QUALITIES,
           defaultQuality: 'high',
         }),
         model('gpt-image-2', 'GPT Image 2', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          ...GPT_IMAGE_COMMON_OPTIONS,
           qualities: GPT_IMAGE_20_QUALITIES,
           defaultQuality: 'high',
         }),
@@ -640,14 +689,32 @@ export function publicProviders() {
       async: m.async,
       supportsNegative: m.supportsNegative,
       supportsSeed: m.supportsSeed,
+      supportsAutoSize: !!m.supportsAutoSize,
+      customSize: m.customSize ? { ...m.customSize } : null,
       qualities: Array.isArray(m.qualities) ? m.qualities.slice() : [],
       defaultQuality: m.defaultQuality || null,
+      complexities: Array.isArray(m.complexities) ? m.complexities.slice() : [],
+      defaultComplexity: m.defaultComplexity || null,
+      outputFormats: Array.isArray(m.outputFormats) ? m.outputFormats.slice() : [],
+      defaultOutputFormat: m.defaultOutputFormat || null,
+      backgrounds: Array.isArray(m.backgrounds) ? m.backgrounds.slice() : [],
+      defaultBackground: m.defaultBackground || null,
+      moderations: Array.isArray(m.moderations) ? m.moderations.slice() : [],
+      defaultModeration: m.defaultModeration || null,
+      inputFidelities: Array.isArray(m.inputFidelities) ? m.inputFidelities.slice() : [],
+      defaultInputFidelity: m.defaultInputFidelity || null,
+      priceByQualityCny: provider.protocol === 'openai-images' && /^gpt-image-/i.test(m.id)
+        ? openaiQualityBaseCny()
+        : null,
+      priceByQualityUsd: provider.protocol === 'openai-images' && /^gpt-image-/i.test(m.id)
+        ? { ...OPENAI_GPT_IMAGE_BASE_USD }
+        : null,
       sizes: m.sizes.map((s) => ({
         ratio: s.ratio,
         tier: s.tier,
         width: s.width,
         height: s.height,
-        unitPriceCny: unitPriceForSize(provider, m, s),
+        unitPriceCny: unitPriceForSize(provider, m, s, m.defaultQuality),
       })),
       unitPriceCny: m.unitPriceCny,
     })),
@@ -694,16 +761,53 @@ function sizeForPricing(model, sizeOrDimensions) {
   return match || sizeOrDimensions;
 }
 
+// OpenAI GPT Image 2 / 2.5 / 2.6 token-based pricing estimates (USD/image at 1024x1024,
+// converted to CNY at 7.2; scales proportionally with pixel count for 1.5K/2K/4K/custom).
+const OPENAI_USD_TO_CNY = 7.2;
+const OPENAI_BASE_PIXELS = 1024 * 1024;
+const OPENAI_GPT_IMAGE_BASE_USD = {
+  low: 0.025,
+  medium: 0.044,
+  high: 0.053,
+  xhigh: 0.094,
+  max: 0.211,
+  auto: 0.053,
+};
+
+function openaiQualityBaseCny() {
+  const out = {};
+  for (const [k, usd] of Object.entries(OPENAI_GPT_IMAGE_BASE_USD)) {
+    out[k] = roundCny(usd * OPENAI_USD_TO_CNY);
+  }
+  return out;
+}
+
+export function openaiUnitPriceUsd(modelId, width, height, quality) {
+  if (!/^gpt-image-/i.test(String(modelId || ''))) return null;
+  const q = String(quality || 'high').toLowerCase();
+  const baseUsd = OPENAI_GPT_IMAGE_BASE_USD[q] ?? OPENAI_GPT_IMAGE_BASE_USD.high;
+  const w = Number(width);
+  const h = Number(height);
+  const pixels = w > 0 && h > 0 ? w * h : OPENAI_BASE_PIXELS;
+  const scale = Math.max(0.5, pixels / OPENAI_BASE_PIXELS);
+  return Math.round(baseUsd * scale * 1000) / 1000;
+}
+
+export function openaiUnitPrice(modelId, width, height, quality) {
+  const usd = openaiUnitPriceUsd(modelId, width, height, quality);
+  return usd === null ? null : roundCny(usd * OPENAI_USD_TO_CNY);
+}
+
 /**
  * The single source of truth for a tier price. Precedence:
  *   1. explicit sizes[].unitPriceCny (including explicit null = no price)
- *   2. verified Ark pixel-tier rule
+ *   2. verified Ark pixel-tier rule / OpenAI GPT Image quality+pixel estimate
  *   3. models[].unitPriceCny as the default reference
  *   4. null (custom provider with no published CNY price)
  * GET /api/providers, POST /api/generate estimates and job costCny all call
  * this with the same size, so the three cannot disagree.
  */
-export function unitPriceForSize(provider, model, sizeOrDimensions) {
+export function unitPriceForSize(provider, model, sizeOrDimensions, quality = null) {
   const size = sizeForPricing(model, sizeOrDimensions);
   if (!size) return null;
   if (Object.prototype.hasOwnProperty.call(size, 'unitPriceCny')) {
@@ -712,6 +816,10 @@ export function unitPriceForSize(provider, model, sizeOrDimensions) {
   if (provider?.protocol === 'ark-images') {
     const ark = arkUnitPrice(model.id, size.width, size.height);
     if (ark !== null) return ark;
+  }
+  if (provider?.protocol === 'openai-images') {
+    const oai = openaiUnitPrice(model.id, size.width, size.height, quality || model.defaultQuality);
+    if (oai !== null) return oai;
   }
   if (model.unitPriceCny === null || model.unitPriceCny === undefined) return null;
   return model.unitPriceCny;
@@ -722,8 +830,8 @@ export function unitPriceForSize(provider, model, sizeOrDimensions) {
  * (a custom provider whose catalogue omits one). The estimate is used for
  * the session spend guard and as the job's costCny before/after success.
  */
-export function estimateCost(provider, model, width, height, count) {
-  const unit = unitPriceForSize(provider, model, { width, height });
+export function estimateCost(provider, model, width, height, count, quality = null) {
+  const unit = unitPriceForSize(provider, model, { width, height }, quality);
   if (unit === null || unit === undefined) return null;
   return roundCny(unit * count);
 }
