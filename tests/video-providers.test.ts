@@ -59,9 +59,9 @@ test('the video studio exposes only Volcengine Ark, Bailian and Bailian Token Pl
   assert.deepEqual(Object.keys(videoProviderNames), ['ark', 'wan', 'bailian-token-plan']);
   assert.equal(videoModels.ark.env, 'ARK_API_KEY');
   assert.equal(videoModels.wan.env, 'DASHSCOPE_API_KEY');
-  assert.equal(videoModels['bailian-token-plan'].env, 'BAILIAN_TOKEN_PLAN_API_KEY');
-  assert.equal(videoModels.wan.id, 'wan3.0-video');
-  assert.equal(videoModels['bailian-token-plan'].id, 'wan3.0-video');
+  assert.equal(videoModels['bailian-token-plan'].env, 'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY');
+  assert.equal(videoModels.wan.id, 'happywan');
+  assert.equal(videoModels['bailian-token-plan'].id, 'happywan');
   assert.deepEqual(resolutions['bailian-token-plan'], ['720P', '480P', '1080P']);
   assert.equal(videoProviderNames['bailian-token-plan'].zh, '阿里云百炼 Token Plan');
   assert.equal(videoProviderNames.wan.zh, '阿里云百炼');
@@ -106,8 +106,8 @@ test('text requests use the documented models, service routes, audio and ratios'
   assert.equal(new Headers(calls[2].init.headers).get('X-DashScope-Async'), 'enable');
   const content = [{ type: 'text', text: 'Test' }];
   const dashscopeBody = (resolution: string) => ({
-    model: 'wan3.0-video', input: { prompt: 'Test' },
-    parameters: { duration: 5, resolution, ratio: '16:9', audio: false },
+    model: 'happywan', input: { prompt: 'Test' },
+    parameters: { reference_task_type: 'auto', duration: 5, resolution, ratio: '16:9', audio: false },
   });
   assert.deepEqual(calls.map(c => JSON.parse(String(c.init.body))), [
     { model: 'doubao-seedance-2-0-260128', content, duration: 5, resolution: '720p', ratio: '16:9', generate_audio: false },

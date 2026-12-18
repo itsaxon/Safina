@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { AlertCircle, Maximize2, Pause, Play, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { AlertCircle, Maximize2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import type { Ratio, VideoTake } from '@shared/video';
 import type { VideoCopy } from './copy';
 import { mediaUrl } from './model';
@@ -12,10 +12,10 @@ type Props = {
   activeTake: VideoTake | null;
   job: ActiveJob | null;
   onCancel(): void;
-  onUseExample(prompt: string): void;
 };
 
 function ratioNumber(ratio: Ratio) {
+  if (ratio === 'adaptive') return 16 / 9;
   const [width, height] = ratio.split(':').map(Number);
   return width / height;
 }
@@ -25,12 +25,9 @@ export function clock(seconds: number) {
   return String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(Math.floor(value % 60)).padStart(2, '0');
 }
 
-function phaseLabel(job: ActiveJob, copy: VideoCopy) {
-  if (job.canceling) return copy.stoppingPhase;
-  if (job.percent < 4) return copy.creatingPhase;
-  if (job.percent < 35) return copy.queuedPhase;
-  if (job.percent < 85) return copy.generatingPhase;
-  return copy.fetchingPhase;
+export function elapsedClock(seconds: number) {
+  const value = Math.max(0, Number.isFinite(seconds) ? Math.floor(seconds) : 0);
+  return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0');
 }
 
 /**
@@ -38,7 +35,7 @@ function phaseLabel(job: ActiveJob, copy: VideoCopy) {
  * creation canvas: an empty dotted board, a result framed at the chosen aspect,
  * and in-place progress/failure states instead of a separate monitor chrome.
  */
-export default function VideoMonitor({ copy, visible, composer, activeTake, job, onCancel, onUseExample }: Props) {
+export default function VideoMonitor({ copy, visible, composer, activeTake, job, onCancel }: Props) {
   const monitorRef = useRef<HTMLDivElement>(null);
   const monitorMainRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -50,6 +47,15 @@ export default function VideoMonitor({ copy, visible, composer, activeTake, job,
   const [currentTime, setCurrentTime] = useState(0);
   const [muted, setMuted] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  useEffect(() => {
+    if (!job) { setElapsedSec(0); return; }
+    const tick = () => setElapsedSec(Math.max(0, Math.floor((Date.now() - job.startedAt) / 1000)));
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [job?.id, job?.startedAt]);
 
   const hasVideo = activeTake?.status === 'done' && Boolean(activeTake.file) && !job;
   const showTransport = hasVideo && activeTake?.status === 'done';
@@ -174,7 +180,6 @@ export default function VideoMonitor({ copy, visible, composer, activeTake, job,
   }
 
   const progress = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
-  const generatingPercent = Math.max(0, Math.min(100, Math.round(job?.percent ?? 0)));
   const frameStyle = frameSize
     ? { width: frameSize.width + 'px', height: frameSize.height + 'px' }
     : { aspectRatio: targetRatio.replace(':', ' / '), width: '100%', height: 'auto' };
@@ -221,38 +226,17 @@ export default function VideoMonitor({ copy, visible, composer, activeTake, job,
             {job && (
               <div className="vc-generating-layer" aria-label={copy.generating}>
                 <span className="vc-generating-sheen" aria-hidden="true" />
-                <div className="vc-generating-center">
-                  <span className="vc-generating-label" role="status" aria-live="polite">{phaseLabel(job, copy)}</span>
-                  <strong className="vc-generating-percent num">{generatingPercent}%</strong>
-                </div>
                 <div className="vc-generating-controls">
-                  <div className="vc-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100}
-                    aria-valuenow={generatingPercent} aria-label={copy.generating}>
-                    <span style={{ width: generatingPercent + '%' }} />
-                  </div>
+                  <span className="vc-generating-status" role="status" aria-live="polite">
+                    {job.canceling ? copy.stopping : copy.generating}
+                  </span>
+                  <span className="vc-generating-timer num">{elapsedClock(elapsedSec)}</span>
                   <button type="button" className="vc-cancel" data-vc="cancel" disabled={job.canceling} onClick={onCancel}>
                     {job.canceling ? copy.stopping : copy.cancel}
                   </button>
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
-
-      {showDraft && (
-        <div className="vc-draft-layer">
-          <div className="vc-draft-inner">
-            <span className="vc-draft-icon" aria-hidden="true"><Sparkles size={17} /></span>
-            <strong className="vc-draft-title">{copy.newTakeTitle}</strong>
-            <span className="vc-draft-note">{copy.draftNote}</span>
-            <div className="vc-draft-samples" role="group" aria-label={copy.examplesAria}>
-              {copy.examples.map(example => (
-                <button key={example.label} type="button" className="vc-draft-sample" onClick={() => onUseExample(example.prompt)}>
-                  {example.label}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
       )}

@@ -2,12 +2,13 @@ import { app, BrowserWindow, dialog, ipcMain, protocol, safeStorage } from 'elec
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
-  videoChannels as ch, resolutions, videoModels, videoProviderNames,
+  isValidVideoModel, ratiosByProvider, videoChannels as ch, resolutions, videoModels, videoProviderNames,
   type MovieRequest, type Ratio, type VideoApi, type VideoMode, type VideoProvider, type VideoResult,
+  type VideoWorkspaceState,
 } from '../shared/video';
 import { KeyStore } from './key-store';
-import { imageFileExtensions, newFile, VideoStorage } from './video-storage';
-import { cancelVideo, startVideo, waitVideo, type VideoRequest } from './video-providers';
+import { imageFileExtensions, mediaFileExtensions, newFile, VideoStorage } from './video-storage';
+import { cancelVideo, normalizeWorkspaceId, startVideo, waitVideo, type VideoRequest } from './video-providers';
 
 type Active = {
   abort: AbortController;
@@ -38,19 +39,26 @@ function parseRequest(value: unknown): MovieRequest {
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > max * 2 || [...prompt].length > max) {
     throw Error('请填写有效的视频提示词');
   }
-  if (typeof data.ratio !== 'string' || !['16:9', '9:16', '1:1'].includes(data.ratio)) throw Error('视频比例无效');
+  if (typeof data.ratio !== 'string' || !ratiosByProvider[model].includes(data.ratio as Ratio)) throw Error('视频比例无效');
   if (!Number.isInteger(data.duration)) throw Error('视频时长无效');
   if (typeof data.audio !== 'boolean') throw Error('声音设置无效');
-  if (data.mode !== 'text' && data.mode !== 'first') throw Error('视频模式无效');
+  if (data.mode !== 'text' && data.mode !== 'first' && data.mode !== 'reference') throw Error('视频模式无效');
   const references = data.references;
-  if (!Array.isArray(references) || references.length !== (data.mode === 'first' ? 1 : 0) ||
-    references.some(item => typeof item !== 'string')) throw Error('参考图数量与模式不匹配');
+  if (!Array.isArray(references)
+    || (data.mode === 'text' && references.length !== 0)
+    || (data.mode === 'first' && references.length !== 1)
+    || (data.mode === 'reference' && (references.length < 1 || references.length > 70))
+    || references.some(item => typeof item !== 'string')) throw Error('参考媒体数量与模式不匹配');
   const resolution = data.resolution ?? resolutions[model][0];
   if (typeof resolution !== 'string' || !resolutions[model].includes(resolution)) {
     throw Error('此视频模型不支持选择的分辨率');
   }
+  const modelId = data.model === undefined ? videoModels[model].id : data.model;
+  if (typeof modelId !== 'string' || !isValidVideoModel(model, modelId)) {
+    throw Error('视频模型与供应商不匹配');
+  }
   return {
-    provider: model, ratio: data.ratio as Ratio, duration: data.duration as number, prompt: prompt.trim(),
+    provider: model, model: modelId, ratio: data.ratio as Ratio, duration: data.duration as number, prompt: prompt.trim(),
     references: references as string[], mode: data.mode as VideoMode, audio: data.audio, resolution,
   };
 }
@@ -66,10 +74,65 @@ export function registerVideo() {
   const active = new Map<string, Active>();
   protocol.handle('safina-video', req => storage.response(req));
 
-  function handle<K extends Exclude<keyof VideoApi, 'onProgress'>>(key: K,
+  function handle<K extends Exclude<keyof VideoApi, 'onProgress' | 'workspace' | 'pickMedia'>>(key: K,
     handler: (win: BrowserWindow, ...args: Parameters<VideoApi[K]>) => ReturnType<VideoApi[K]>) {
     ipcMain.handle(ch[key], (event, ...args: Parameters<VideoApi[K]>) => handler(mainWindow(event), ...args));
   }
+
+  const workspaceFile = path.join(root, 'workspace.json');
+  let storedWorkspace: string | undefined;
+  const loadWorkspace = async (): Promise<string> => {
+    if (storedWorkspace !== undefined) return storedWorkspace;
+    try {
+      const parsed = JSON.parse(await fs.readFile(workspaceFile, 'utf8')) as { workspaceId?: unknown };
+      storedWorkspace = typeof parsed?.workspaceId === 'string' ? normalizeWorkspaceId(parsed.workspaceId) : '';
+    } catch {
+      storedWorkspace = '';
+    }
+    return storedWorkspace;
+  };
+  const workspaceState = async (): Promise<VideoWorkspaceState> => {
+    const stored = await loadWorkspace();
+    const env = normalizeWorkspaceId(process.env.DASHSCOPE_WORKSPACE_ID);
+    return { stored, env, effective: stored || env };
+  };
+
+  ipcMain.handle(ch.workspace, async (event, value?: unknown): Promise<VideoWorkspaceState> => {
+    mainWindow(event);
+    if (value !== undefined) {
+      if (value === null || value === '') {
+        storedWorkspace = '';
+        await fs.rm(workspaceFile, { force: true }).catch(() => undefined);
+      } else if (typeof value === 'string') {
+        const normalized = normalizeWorkspaceId(value);
+        if (normalized && !/^[a-zA-Z0-9-]{1,63}$/.test(normalized)) {
+          throw Error('百炼业务空间 ID 格式无效');
+        }
+        storedWorkspace = normalized;
+        await fs.mkdir(root, { recursive: true });
+        if (normalized) await fs.writeFile(workspaceFile, JSON.stringify({ workspaceId: normalized }, null, 2));
+        else await fs.rm(workspaceFile, { force: true }).catch(() => undefined);
+      } else {
+        throw Error('百炼业务空间 ID 格式无效');
+      }
+    }
+    return workspaceState();
+  });
+
+  ipcMain.handle(ch.pickMedia, async (event) => {
+    const win = mainWindow(event);
+    const picked = await dialog.showOpenDialog(win, {
+      title: '选择参考媒体',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: '参考媒体（图片/视频/音频）', extensions: mediaFileExtensions }],
+    });
+    if (picked.canceled || !picked.filePaths.length) return null;
+    const imported = [];
+    for (const filePath of picked.filePaths.slice(0, 70)) {
+      imported.push(await storage.importMedia(filePath));
+    }
+    return imported;
+  });
 
   handle('keys', async (_, provider, value) => {
     await loadKeys();
@@ -122,10 +185,11 @@ export function registerVideo() {
       if (entry.abort.signal.aborted) throw stopped();
       const references = await Promise.all(request.references.map(ref => storage.existing(ref, 'image')));
       if (entry.abort.signal.aborted) throw stopped();
+      const ws = request.provider === 'wan' ? (await workspaceState()).effective : undefined;
       const providerRequest: VideoRequest = {
         provider: request.provider, prompt: request.prompt, ratio: request.ratio, audio: request.audio,
         mode: request.mode, duration: request.duration, resolution: request.resolution,
-        model: model.id, references,
+        model: request.model ?? model.id, references, ...(ws ? { workspaceId: ws } : {}),
       };
       entry.providerRequest = providerRequest;
       const file = newFile(request.prompt.slice(0, 40), 'mp4');

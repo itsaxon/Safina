@@ -230,13 +230,12 @@ async function verify(en) {
     assert.ok(Math.abs(layout.film.top - layout.composer.top) < 2 && Math.abs(layout.center.top - layout.composer.top) < 2,
       'columns share a top edge');
 
-    assert.ok(await run("!!$('.vc-draft-layer') && all('.vc-draft-sample').length === 3"), 'draft empty state with examples');
+    assert.ok(await run("$('.vc-monitor').dataset.mode === 'draft' && !$('.vc-draft-layer') && !$('.vc-meta-pill')"), 'clean draft empty canvas without overlays');
     assert.ok(await run("$('.vc-film-empty') && $('.vc-prompt-input').getBoundingClientRect().height >= 190"), 'long prompt field');
     assert.equal(await run("all('.vc-bench-card').length"), 4, 'prompt, model, ratio and specs cards');
     assert.equal(await run("$('[data-vc=generate]').disabled"), true);
     assert.equal(await run("$('[data-vc=tab-records]').disabled"), false);
-    assert.equal(await run("$('.vc-meta-status').dataset.status"), 'draft');
-    assert.ok(await run("$('.vc-output').innerText.includes('720P') && $('.vc-connection').dataset.status === 'on'"), 'output spec and key state in footer');
+    assert.ok(await run("!!$('.vc-cost-card') && $('.vc-cost-pill').innerText.includes('¥')"), 'estimated cost pill in footer');
     await snap(en ? 'empty-dark' : 'empty');
 
     // Collapsing the sidebar moves the same sidebar/new-chat controls into the
@@ -256,7 +255,7 @@ async function verify(en) {
     const initialProvider = await run("$('[data-vc=model]').dataset.provider");
     assert.ok(initialProvider, 'model trigger exposes its provider id');
     await click('[data-vc=model]');
-    await until("all('.vc-model-option').length === 3");
+    await until("all('.vc-model-option').length === 3 && !!$('[data-vc-model=\"bailian-token-plan\"][data-vc-model-id=\"happywan\"]')");
     assert.equal(await run("all('.vc-model-option .mp-brand-logo').length"), 3, 'provider logos in the menu');
     assert.ok(await run("all('.vc-model-option').some(o => o.dataset.key === 'on') && all('.vc-model-option').some(o => o.dataset.key === 'off')"));
     await snap(en ? 'models-dark' : 'models');
@@ -272,7 +271,7 @@ async function verify(en) {
     await click('.st-close');
     await until("!$('.modal-settings')");
     await click('[data-vc=model]');
-    await until("all('.vc-model-option').length === 3");
+    await until("all('.vc-model-option').length === 3 && !!$('[data-vc-model=\"bailian-token-plan\"][data-vc-model-id=\"happywan\"]')");
     await click(modelOption(initialProvider));
     await until("!$('[data-vc=missing-key]') && $('[data-vc=model]').dataset.provider === " + JSON.stringify(initialProvider));
 
@@ -292,11 +291,8 @@ async function verify(en) {
     await click('[data-vc-duration="8"]');
     await click('[data-vc-audio="off"]');
     await until("$('[data-vc-duration=\"8\"]').getAttribute('aria-pressed') === 'true' && $('[data-vc-audio=off]').getAttribute('aria-pressed') === 'true' && $('[data-vc-resolution=\"" + resolution + "\"]').getAttribute('aria-pressed') === 'true'");
-    const metaText = await run("$('.vc-meta-pill').innerText");
-    assert.ok(metaText.includes('9:16') && metaText.includes(resolution.toUpperCase()) && metaText.includes('8s'), 'meta pill follows the composer');
-    assert.ok(metaText.includes(en ? 'Muted' : '静音'));
     assert.equal(await run("!!$('.vc-settings')"), false, 'video parameters are inline, not a settings popover');
-    assert.ok(await run("$('.vc-output').innerText.includes('8s') && $('.vc-output').innerText.includes(" + JSON.stringify(en ? 'Muted' : '静音') + ")"));
+    assert.ok(await run("!!$('.vc-cost-pill') && $('.vc-cost-pill').innerText.trim().length > 0"));
 
     // Hold the provider job to inspect the progress state and queued request.
     await run("localStorage.setItem('fixture:hold', 'movie')");
@@ -304,7 +300,7 @@ async function verify(en) {
     await until("$('.vc-generating-layer') && $('[data-vc=cancel]')");
     assert.equal(await run("$('[data-vc=generate]').disabled"), true);
     assert.equal(await run("$('.vc-prompt-input').readOnly"), true);
-    assert.equal(await run("$('.vc-meta-status').dataset.status"), 'busy');
+    assert.equal(await run("$('.vc-monitor').dataset.mode"), 'generating');
     const motion = await run("(() => { const s = $('.vc-generating-sheen'); if (!s) return null; const st = getComputedStyle(s); return { name: st.animationName, duration: parseFloat(st.animationDuration) }; })()");
     assert.ok(motion && motion.name !== 'none' && motion.duration > 0, 'progress keeps a visible ambient animation');
     const queued = await run('jobs().at(-1)');
@@ -315,7 +311,7 @@ async function verify(en) {
     assert.equal(await run("localStorage.getItem('fixture:hold')"), 'movie');
     await snap(en ? 'generating-dark' : 'generating');
     await run("localStorage.removeItem('fixture:hold')");
-    await until("!$('.vc-generating-layer') && $('.vc-video') && $('.vc-meta-status').dataset.status === 'done'");
+    await until("!$('.vc-generating-layer') && $('.vc-video') && $('.vc-monitor').dataset.mode === 'result'");
     await previewFrame();
     const title = en ? 'Winds over the ridge' : '山脊上的风';
     await until('$(".vc-frame").getAttribute("aria-label") === ' + JSON.stringify(title));
@@ -358,7 +354,7 @@ async function verify(en) {
     await click('[data-vc=generate]');
     await until("$('.vc-failed-layer') && $('.vc-failed-layer').innerText.includes('内容审核未通过')");
     assert.equal(await run("$('[data-vc=download]')"), null);
-    assert.equal(await run("$('.vc-meta-status').dataset.status"), 'failed');
+    assert.equal(await run("$('.vc-monitor').dataset.mode"), 'failed');
     assert.equal(await run('lib().takes.length'), 2);
     assert.equal(await run('lib().takes[0].status'), 'failed');
     assert.equal(await run('lib().takes[0].file'), undefined);
@@ -367,9 +363,9 @@ async function verify(en) {
 
     // New take resets only the composer.
     await click('[data-vc=new]');
-    await until("$('.vc-draft-layer') && $('.vc-prompt-input').value === ''");
+    await until("$('.vc-monitor').dataset.mode === 'draft' && $('.vc-prompt-input').value === ''");
     assert.ok(await run("$('[data-vc=generate]').disabled"));
-    await click('.vc-draft-sample');
+    await fill('[name=videoPrompt]', '银河横跨雪山山脊，镜头沿山脊缓慢上摇。');
     await until("$('.vc-prompt-input').value.length > 5 && !$('[data-vc=generate]').disabled");
 
     // Cancelling a held provider job leaves the draft and history untouched.
@@ -378,14 +374,14 @@ async function verify(en) {
     await click('[data-vc=generate]');
     await until("$('.vc-generating-layer') && $('[data-vc=cancel]')");
     await click('[data-vc=cancel]');
-    await until("!$('.vc-generating-layer') && $('.vc-draft-layer')");
+    await until("!$('.vc-generating-layer') && $('.vc-monitor').dataset.mode === 'draft'");
     assert.equal(await run('lib().takes.length'), 2);
     assert.ok(await run('jobs().length') > jobsBeforeCancel);
     assert.equal(await run("$('[data-vc=generate]').disabled"), false);
     await run("localStorage.removeItem('fixture:hold')");
 
     // The footer key state opens video model settings directly.
-    await click('[data-vc=connection]');
+    await click('[data-vc=settings]');
     await until("$('#st-tab-videos')?.getAttribute('aria-selected') === 'true'");
     await until("!!$('.mp-pane[data-media-kind=video]')");
     assert.equal(await run("!!$('.st-instructions-area')"), false);
@@ -432,9 +428,8 @@ async function verify(en) {
     win.setContentSize(960, 640);
     await until("Math.abs(innerWidth - 960) <= 2 && Math.abs(innerHeight - 640) <= 2");
     await until("$('.vc-create') && $('.vc-composer')");
-    const narrow = await run("({ main: $('.main').clientWidth, film: getComputedStyle($('.vc-film')).display, bar: getComputedStyle($('.vc-center-bar')).display, center: rect('.vc-center'), composer: rect('.vc-composer'), create: getComputedStyle($('.vc-create')).display })");
+    const narrow = await run("({ main: $('.main').clientWidth, film: getComputedStyle($('.vc-film')).display, center: rect('.vc-center'), composer: rect('.vc-composer'), create: getComputedStyle($('.vc-create')).display })");
     if (narrow.main <= 900) assert.equal(narrow.film, 'none', 'filmstrip hides on narrow columns');
-    if (narrow.main <= 760) assert.equal(narrow.bar, 'none', 'meta bar hides on narrow columns');
     if (narrow.main > 640) {
       assert.ok(narrow.center.right <= narrow.composer.left + 1 && Math.abs(narrow.center.top - narrow.composer.top) < 2,
         'canvas and composer stay side by side');
@@ -461,12 +456,12 @@ async function verify(en) {
       win.setContentSize(1440, 940);
       await until("Math.abs(innerWidth - 1440) <= 2 && Math.abs(innerHeight - 940) <= 2");
       await click('[data-vc=new]');
-      await until("$('.vc-draft-layer')");
+      await until("$('.vc-monitor').dataset.mode === 'draft'");
       await fill('[name=videoPrompt]', '清晨薄雾贴着湖面，木屋倒影轻晃，镜头缓慢前推。');
       await click('[data-vc=reference]');
       await until("$('.vc-ref-tile img')?.naturalWidth > 0");
       await click('[data-vc=generate]');
-      await until("!$('.vc-generating-layer') && $('.vc-video') && $('.vc-meta-status').dataset.status === 'done'");
+      await until("!$('.vc-generating-layer') && $('.vc-video') && $('.vc-monitor').dataset.mode === 'result'");
       await previewFrame();
       await snap('poster');
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { KeyState } from '@shared/types';
-import { videoModels, type VideoProvider } from '@shared/video';
+import { videoModels, type VideoProvider, type VideoWorkspaceState } from '@shared/video';
 import { getPi } from '../../api';
 import { Dropdown } from '../Dropdown';
 import { MediaProviderSettings, type MediaProviderOption } from '../MediaProviderSettings';
@@ -13,6 +13,9 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
   const [keys, setKeys] = useState<KeyState<VideoProvider>>();
   const [keysFailed, setKeysFailed] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [workspace, setWorkspace] = useState<VideoWorkspaceState>({ stored: '', env: '', effective: '' });
+  const [workspaceDraft, setWorkspaceDraft] = useState('');
+  const [workspaceSaving, setWorkspaceSaving] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -22,6 +25,14 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
     void api.video.keys().then(
       result => { if (current) setKeys(result); },
       () => { if (current) setKeysFailed(true); },
+    );
+    void api.video.workspace?.().then(
+      result => {
+        if (!current) return;
+        setWorkspace(result);
+        setWorkspaceDraft(result.stored);
+      },
+      () => undefined,
     );
     return () => { current = false; };
   }, [revision]);
@@ -61,6 +72,23 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
     return next;
   };
 
+  const saveWorkspace = async (nextValue: string | null) => {
+    const api = getPi();
+    if (!api.video?.workspace || workspaceSaving) return;
+    setWorkspaceSaving(true);
+    try {
+      const next = await api.video.workspace(nextValue);
+      setWorkspace(next);
+      setWorkspaceDraft(next.stored);
+      toast(next.stored ? (zh ? '已保存百炼业务空间' : 'Workspace saved') : (zh ? '已清除手动配置' : 'Workspace cleared'));
+    } catch (error) {
+      const msg = error instanceof Error ? error.message.replace(/^Error invoking remote method .*?: (?:Error: )?/, '') : '';
+      toast(msg || (zh ? '保存失败' : 'Save failed'), true);
+    } finally {
+      setWorkspaceSaving(false);
+    }
+  };
+
   return <div className="st-pane">
     <MediaProviderSettings
       zh={zh}
@@ -92,6 +120,37 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
         value={selectedDefault ?? ''}
         placeholder={configured.length ? (zh ? '请选择' : 'Select') : (zh ? '未配置' : 'Not configured')}
         onChange={value => { select(value as VideoProvider); rememberProvider(value as VideoProvider); }} />
+    </div>
+    <div className="st-row" data-setting="bailian-workspace">
+      <div className="st-row-copy">
+        <span className="st-row-title">{zh ? '百炼业务空间' : 'Bailian Workspace'}</span>
+        <span className="st-row-sub">
+          {workspace.effective
+            ? `${workspace.effective}.cn-beijing.maas.aliyuncs.com`
+            : (zh ? '按量付费需填写业务空间 ID 或专属域名（可识别 DASHSCOPE_WORKSPACE_ID）' : 'Workspace ID or host (reads DASHSCOPE_WORKSPACE_ID)')}
+        </span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <input
+          type="text"
+          name="bailianWorkspace"
+          className="st-input"
+          style={{ width: 210 }}
+          value={workspaceDraft}
+          disabled={workspaceSaving}
+          placeholder={workspace.env || (zh ? '例如 llm-xxxx' : 'e.g. llm-xxxx')}
+          aria-label={zh ? '百炼业务空间 ID' : 'Bailian Workspace ID'}
+          onChange={event => setWorkspaceDraft(event.target.value)}
+        />
+        <button
+          type="button"
+          className="st-btn"
+          disabled={workspaceSaving || workspaceDraft.trim() === workspace.stored}
+          onClick={() => void saveWorkspace(workspaceDraft.trim() || null)}
+        >
+          {zh ? '保存' : 'Save'}
+        </button>
+      </div>
     </div></div>
   </div>;
 }

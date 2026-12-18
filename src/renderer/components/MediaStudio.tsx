@@ -123,6 +123,13 @@ export function MediaStudio({
         setPanel('generate');
         if (ready) generate.current?.contentWindow?.postMessage({ type: 'studio:apply', detail }, ORIGIN);
         else pending.current.push({ type: 'studio:apply', detail });
+      } else if (visible && isGallery && fromGallery && type === 'studio:reveal' && typeof event.data.file === 'string'
+        && /^\/?media\/prompt\/(?:thumbs\/(?:sm\/)?|images\/)[\w-]+\.(?:webp|jpg|jpeg|png)$/i.test(event.data.file)) {
+        const file = event.data.file;
+        void (async () => {
+          const ok = await getPi().revealMediaFile?.(file).then(() => true, () => false);
+          gallery.current?.contentWindow?.postMessage({ type: 'studio:reveal-result', ok: ok === true }, ORIGIN);
+        })();
       } else if (visible && fromGallery === isGallery && type === 'studio:attach' && blob instanceof Blob
         && /^image\/(jpeg|png|webp)$/.test(blob.type) && blob.size && blob.size <= 15 * 1024 * 1024) {
         const file = new File([blob], 'Safina.' + blob.type.split('/')[1], { type: blob.type });
@@ -164,7 +171,7 @@ export function MediaStudio({
     frame.postMessage({ type: 'studio:history', id: requestId, action }, ORIGIN);
   }, [requestId, action, ready]);
 
-  const galleryTitle = zh ? '图库' : 'Gallery';
+  const galleryTitle = zh ? '作品库' : 'Library';
   const createTitle = zh ? '创作台' : 'Create';
 
   return (

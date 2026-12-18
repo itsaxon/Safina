@@ -1,24 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyState } from '@shared/types';
 import {
-  MAX_VIDEO_TAKES, type MovieRequest, type Ratio, type VideoFile, type VideoLibrary, type VideoProgress,
-  type VideoProvider, type VideoTake, type VideoResult,
+  isValidVideoModel, MAX_VIDEO_TAKES, videoModels, type MovieRequest, type Ratio, type VideoFile, type VideoLibrary,
+  type VideoProgress, type VideoProvider, type VideoTake, type VideoResult,
 } from '@shared/video';
 import { getPi } from '../../api';
 import { videoCopy } from './copy';
 import {
-  VIDEO_KEYS_EVENT, VIDEO_PROVIDER_EVENT, deriveTitle, promptLimit,
-  providers, rememberProvider, resolutionOptions, selectedProvider,
+  VIDEO_KEYS_EVENT, VIDEO_PROVIDER_EVENT, deriveTitle, isHappyWan, promptLimit,
+  providers, ratioOptions, rememberModel, rememberProvider, resolutionOptions, selectedModel, selectedProvider,
 } from './model';
 
 export type VideoComposer = {
   provider: VideoProvider;
+  model: string;
   prompt: string;
   ratio: Ratio;
   resolution: string;
   duration: number;
   audio: boolean;
   reference: VideoFile | null;
+  references: VideoFile[];
 };
 
 export type ActiveJob = {
@@ -29,11 +31,13 @@ export type ActiveJob = {
   taskId?: string;
   prompt: string;
   provider: VideoProvider;
+  model: string;
   ratio: Ratio;
   resolution: string;
   duration: number;
   audio: boolean;
   reference: VideoFile | null;
+  references: VideoFile[];
 };
 
 const emptyKeys: KeyState<VideoProvider> = {
@@ -57,27 +61,55 @@ function resolver(provider: VideoProvider, current: string) {
   return options.includes(current) ? current : options[0];
 }
 
-function blankComposer(provider: VideoProvider = selectedProvider()): VideoComposer {
-  return { provider, prompt: '', ratio: '16:9', resolution: resolutionOptions(provider)[0], duration: 5, audio: true, reference: null };
+function resolveRatio(provider: VideoProvider, current: Ratio): Ratio {
+  const options = ratioOptions(provider);
+  return options.includes(current) ? current : options[0];
+}
+
+function resolveDuration(provider: VideoProvider, current: number): number {
+  if (isHappyWan(provider)) {
+    if (current === -1) return -1;
+    return Math.min(45, Math.max(2, Math.round(current)));
+  }
+  return current === 5 || current === 8 || current === 10 ? current : 5;
+}
+
+function blankComposer(provider: VideoProvider = selectedProvider(), model = selectedModel(provider)): VideoComposer {
+  return {
+    provider,
+    model: isValidVideoModel(provider, model) ? model : videoModels[provider].id,
+    prompt: '',
+    ratio: '16:9',
+    resolution: resolutionOptions(provider)[0],
+    duration: 5,
+    audio: true,
+    reference: null,
+    references: [],
+  };
 }
 
 function fromTake(take: VideoTake): VideoComposer {
+  const model = take.model && isValidVideoModel(take.provider, take.model) ? take.model : videoModels[take.provider].id;
+  const refs = take.references?.length ? take.references : (take.reference ? [take.reference] : []);
   return {
     provider: take.provider,
+    model,
     prompt: take.prompt,
     ratio: take.ratio,
     resolution: take.resolution,
     duration: take.duration,
     audio: take.audio,
-    reference: take.reference ?? null,
+    reference: refs[0] ?? null,
+    references: refs,
   };
 }
 
 function snapshotJob(composer: VideoComposer, id: string): ActiveJob {
+  const refs = composer.references.length ? composer.references : (composer.reference ? [composer.reference] : []);
   return {
     id, startedAt: Date.now(), percent: 0, canceling: false, prompt: composer.prompt.trim(),
-    provider: composer.provider, ratio: composer.ratio, resolution: composer.resolution,
-    duration: composer.duration, audio: composer.audio, reference: composer.reference,
+    provider: composer.provider, model: composer.model, ratio: composer.ratio, resolution: composer.resolution,
+    duration: composer.duration, audio: composer.audio, reference: refs[0] ?? null, references: refs,
   };
 }
 
@@ -117,7 +149,14 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
     if (isKeyReady(state.providers[current.provider])) return;
     const fallback = providers.find(provider => isKeyReady(state.providers[provider]));
     if (!fallback) return;
-    applyComposer({ ...current, provider: fallback, resolution: resolver(fallback, current.resolution) });
+    applyComposer({
+      ...current,
+      provider: fallback,
+      model: videoModels[fallback].id,
+      ratio: resolveRatio(fallback, current.ratio),
+      resolution: resolver(fallback, current.resolution),
+      duration: resolveDuration(fallback, current.duration),
+    });
     rememberProvider(fallback);
   }, [applyComposer]);
 
@@ -246,13 +285,22 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
     };
   }, [applyComposer, refreshKeys]);
 
-  const chooseProvider = useCallback((provider: VideoProvider) => {
+  const chooseProvider = useCallback((provider: VideoProvider, model?: string) => {
     if (jobRef.current) return;
     const current = composerRef.current;
-    if (current.provider !== provider) {
-      applyComposer({ ...current, provider, resolution: resolver(provider, current.resolution) });
+    const nextModel = model && isValidVideoModel(provider, model) ? model : videoModels[provider].id;
+    if (current.provider !== provider || current.model !== nextModel) {
+      applyComposer({
+        ...current,
+        provider,
+        model: nextModel,
+        ratio: resolveRatio(provider, current.ratio),
+        resolution: resolver(provider, current.resolution),
+        duration: resolveDuration(provider, current.duration),
+      });
     }
     rememberProvider(provider);
+    rememberModel(nextModel);
   }, [applyComposer]);
 
   const setPrompt = useCallback((prompt: string) => {
@@ -280,16 +328,32 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
     const client = getPi().video;
     if (!client) { setIssue(videoCopy(zhRef.current).videoUnavailable); return; }
     try {
+      if (isHappyWan(composerRef.current.provider) && client.pickMedia) {
+        const files = await client.pickMedia();
+        if (files && files.length) {
+          commitComposer(current => {
+            const merged = [...current.references, ...files].slice(0, 70);
+            return { ...current, references: merged, reference: merged[0] ?? null };
+          });
+        }
+        return;
+      }
       const file = await client.pickImage();
-      if (file) commitComposer(current => ({ ...current, reference: file }));
+      if (file) commitComposer(current => ({ ...current, reference: file, references: [file] }));
     } catch (error) {
       setIssue(message(error));
     }
   }, [commitComposer]);
 
-  const removeReference = useCallback(() => {
+  const removeReference = useCallback((index?: number) => {
     if (jobRef.current) return;
-    commitComposer(current => ({ ...current, reference: null }));
+    commitComposer(current => {
+      if (typeof index === 'number') {
+        const next = current.references.filter((_, i) => i !== index);
+        return { ...current, references: next, reference: next[0] ?? null };
+      }
+      return { ...current, reference: null, references: [] };
+    });
   }, [commitComposer]);
 
   const newTake = useCallback(() => {
@@ -323,10 +387,13 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
     const activeJob = snapshotJob(current, id);
     applyJob(activeJob);
     setIssue('');
+    const refs = isHappyWan(current.provider)
+      ? current.references
+      : (current.reference ? [current.reference] : []);
     const input: MovieRequest = {
-      provider: current.provider, prompt, ratio: current.ratio, duration: current.duration, audio: current.audio,
-      references: current.reference ? [current.reference.id] : [],
-      mode: current.reference ? 'first' : 'text',
+      provider: current.provider, model: current.model, prompt, ratio: current.ratio, duration: current.duration, audio: current.audio,
+      references: refs.map(item => item.id),
+      mode: refs.length ? (isHappyWan(current.provider) ? 'reference' : 'first') : 'text',
       resolution: current.resolution,
     };
     try {
@@ -340,12 +407,14 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
         title: deriveTitle(finishedJob.prompt, zhRef.current),
         prompt: finishedJob.prompt,
         provider: finishedJob.provider,
+        model: finishedJob.model,
         ratio: finishedJob.ratio,
         resolution: finishedJob.resolution,
         duration: finishedJob.duration,
         audio: finishedJob.audio,
         elapsedMs: Date.now() - finishedJob.startedAt,
         ...(finishedJob.reference ? { reference: finishedJob.reference } : {}),
+        ...(finishedJob.references.length ? { references: finishedJob.references } : {}),
         file: result.file,
         ...(result.taskId ? { taskId: result.taskId } : {}),
       };
@@ -365,12 +434,14 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
         title: deriveTitle(liveJob.prompt, zhRef.current),
         prompt: liveJob.prompt,
         provider: liveJob.provider,
+        model: liveJob.model,
         ratio: liveJob.ratio,
         resolution: liveJob.resolution,
         duration: liveJob.duration,
         audio: liveJob.audio,
         elapsedMs: Date.now() - liveJob.startedAt,
         ...(liveJob.reference ? { reference: liveJob.reference } : {}),
+        ...(liveJob.references.length ? { references: liveJob.references } : {}),
         ...(liveJob.taskId ? { taskId: liveJob.taskId } : {}),
         error: message(error).slice(0, 1000),
       };

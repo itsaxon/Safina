@@ -1,11 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AlertCircle, Check, ChevronDown, ChevronRight, Download, Film, ImagePlus, Images, LoaderCircle,
-  PencilLine, Play, Plus, Search, Settings2, X,
+  AlertCircle, Check, ChevronDown, ChevronRight, Download, Film, ImagePlus, LoaderCircle,
+  Music, PencilLine, Play, Plus, Search, Settings2, X, Zap,
 } from 'lucide-react';
 import type { KeyState } from '@shared/types';
-import { videoModels, type Ratio, type VideoProvider, type VideoTake } from '@shared/video';
+import {
+  videoModelCatalog, videoModelName, videoModels,
+  type Ratio, type VideoModelOption, type VideoProvider, type VideoTake,
+} from '@shared/video';
 import type { Dict } from '../../i18n';
 import { modKey } from '../../utils';
 import CollapsedSidebarControls from '../CollapsedSidebarControls';
@@ -15,8 +18,8 @@ import VideoMonitor from './VideoMonitor';
 import { videoCopy, type VideoCopy } from './copy';
 import { useVideoStudio } from './useVideoStudio';
 import {
-  durations, formatElapsed, formatTakeTime, mediaUrl, providers, providerName, ratios,
-  resolutionLabel, resolutionOptions,
+  durations, estimateVideoCost, formatElapsed, formatTakeTime, isHappyWan, mediaUrl, providerName,
+  ratioOptions, resolutionLabel, resolutionOptions,
 } from './model';
 import './VideoStudio.css';
 
@@ -24,7 +27,15 @@ type View = 'create' | 'gallery';
 type Filter = 'all' | 'done' | 'failed';
 type KeyStates = KeyState<VideoProvider>['providers'];
 
-const ratioShapes: Record<Ratio, [number, number]> = { '16:9': [16, 9], '9:16': [9, 16], '1:1': [12, 12] };
+const ratioShapes: Record<Ratio, [number, number]> = {
+  adaptive: [13, 10],
+  '21:9': [16, 7],
+  '16:9': [14, 8],
+  '4:3': [13, 10],
+  '1:1': [12, 12],
+  '3:4': [10, 13],
+  '9:16': [8, 14],
+};
 
 function keyTone(state: KeyStates[VideoProvider] | undefined): 'on' | 'off' | 'idle' {
   if (state === 'stored' || state === 'environment') return 'on';
@@ -32,28 +43,26 @@ function keyTone(state: KeyStates[VideoProvider] | undefined): 'on' | 'off' | 'i
   return 'idle';
 }
 
-function specLine(provider: VideoProvider, ratio: Ratio, resolution: string, duration: number, audio: boolean, copy: VideoCopy) {
-  return `${videoModels[provider].name} · ${ratio} · ${resolutionLabel(resolution)} · ${duration}s · ${audio ? copy.audioOn : copy.audioOff}`;
-}
-
-function ModelPicker({ provider, disabled, zh, copy, keys, open, onOpenChange, onSelect }: {
-  provider: VideoProvider; disabled: boolean; zh: boolean; copy: VideoCopy; keys: KeyStates | null;
-  open: boolean; onOpenChange(open: boolean): void; onSelect(provider: VideoProvider): void;
+function ModelPicker({ provider, model, disabled, zh, copy, keys, open, onOpenChange, onSelect }: {
+  provider: VideoProvider; model: string; disabled: boolean; zh: boolean; copy: VideoCopy; keys: KeyStates | null;
+  open: boolean; onOpenChange(open: boolean): void; onSelect(provider: VideoProvider, model: string): void;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const [cursor, setCursor] = useState<VideoProvider | null>(null);
-  const active = Math.max(0, providers.indexOf(cursor ?? provider));
+  const currentKey = `${provider}:${model}`;
+  const [cursor, setCursor] = useState<string | null>(null);
+  const activeKey = cursor ?? currentKey;
+  const active = Math.max(0, videoModelCatalog.findIndex(item => `${item.provider}:${item.id}` === activeKey));
   useAnchoredPopup(open, trigger, panel, () => onOpenChange(false), { minWidth: 280, maxHeight: 340, align: 'right' });
 
   useEffect(() => {
     if (!open) setCursor(null);
   }, [open]);
 
-  function choose(next: VideoProvider) {
+  function choose(item: VideoModelOption) {
     onOpenChange(false);
-    if (next !== provider) onSelect(next);
+    if (item.provider !== provider || item.id !== model) onSelect(item.provider, item.id);
   }
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
@@ -69,9 +78,10 @@ function ModelPicker({ provider, disabled, zh, copy, keys, open, onOpenChange, o
     if (key === 'ArrowDown' || key === 'ArrowUp') {
       const step = key === 'ArrowDown' ? 1 : -1;
       const index = open
-        ? (active + step + providers.length) % providers.length
-        : Math.max(0, providers.indexOf(provider));
-      setCursor(providers[index]);
+        ? (active + step + videoModelCatalog.length) % videoModelCatalog.length
+        : Math.max(0, videoModelCatalog.findIndex(item => `${item.provider}:${item.id}` === currentKey));
+      const next = videoModelCatalog[index];
+      setCursor(`${next.provider}:${next.id}`);
       if (!open) onOpenChange(true);
       event.preventDefault();
       event.stopPropagation();
@@ -80,11 +90,11 @@ function ModelPicker({ provider, disabled, zh, copy, keys, open, onOpenChange, o
     if (key === 'Enter' || key === ' ') {
       if (event.repeat) return;
       if (open) {
-        const next = providers[active];
+        const next = videoModelCatalog[active] ?? videoModelCatalog[0];
         onOpenChange(false);
-        if (next !== provider) onSelect(next);
+        if (next.provider !== provider || next.id !== model) onSelect(next.provider, next.id);
       } else {
-        setCursor(provider);
+        setCursor(currentKey);
         onOpenChange(true);
       }
       event.preventDefault();
@@ -102,50 +112,53 @@ function ModelPicker({ provider, disabled, zh, copy, keys, open, onOpenChange, o
       className="vc-model-trigger"
       data-vc="model"
       data-provider={provider}
+      data-model={model}
       data-key={triggerTone}
       disabled={disabled}
       aria-haspopup="listbox"
       aria-expanded={open}
       aria-controls={open ? id : undefined}
-      aria-activedescendant={open ? `${id}-${providers[active]}` : undefined}
+      aria-activedescendant={open ? `${id}-${active}` : undefined}
       title={`${copy.modelPickerTitle} · ${providerName(provider, zh)} · ${triggerStatus}`}
       onBlur={() => { if (open) onOpenChange(false); }}
       onClick={() => {
         if (open) { onOpenChange(false); return; }
-        setCursor(provider);
+        setCursor(currentKey);
         onOpenChange(true);
       }}
       onKeyDown={onKeyDown}
     >
       <ProviderLogo providerId={provider} size={16} />
-      <span className="vc-model-name">{videoModels[provider].name}</span>
-      <i className="vc-key-dot" data-status={triggerTone} aria-hidden="true" />
+      <span className="vc-model-name">{videoModelName(provider, model)}</span>
       <ChevronDown className="vc-chevron" size={14} aria-hidden="true" />
     </button>
     {open && createPortal(
       <div ref={panel} id={id} className="vc-model-menu" role="listbox" aria-label={copy.modelPickerLabel}>
-        {providers.map(item => {
-          const tone = keyTone(keys?.[item]);
+        {videoModelCatalog.map((item, idx) => {
+          const itemKey = `${item.provider}:${item.id}`;
+          const selected = item.provider === provider && item.id === model;
+          const tone = keyTone(keys?.[item.provider]);
           return <div
-            key={item}
-            id={`${id}-${item}`}
+            key={itemKey}
+            id={`${id}-${idx}`}
             role="option"
-            aria-selected={item === provider}
-            data-vc-model={item}
+            aria-selected={selected}
+            data-vc-model={item.provider}
+            data-vc-model-id={item.id}
             data-key={tone}
-            data-active={item === providers[active]}
+            data-active={idx === active}
             className="vc-model-option"
-            onPointerMove={() => setCursor(item)}
+            onPointerMove={() => setCursor(itemKey)}
             onMouseDown={event => event.preventDefault()}
             onClick={() => choose(item)}
           >
-            <ProviderLogo providerId={item} size={18} />
+            <ProviderLogo providerId={item.provider} size={18} />
             <span className="vc-model-option-copy">
-              <span className="vc-model-option-name">{videoModels[item].name}</span>
-              <span className="vc-model-option-meta">{providerName(item, zh)} · {videoModels[item].id}</span>
+              <span className="vc-model-option-name">{item.name}</span>
+              <span className="vc-model-option-meta">{providerName(item.provider, zh)} · {item.id}</span>
             </span>
             <span className="vc-model-option-key" data-status={tone} aria-hidden="true" />
-            {item === provider && <Check className="vc-model-check" size={14} aria-hidden="true" />}
+            {selected && <Check className="vc-model-check" size={14} aria-hidden="true" />}
             <span className="vc-sr">{tone === 'on' ? copy.connected : tone === 'off' ? copy.noKey : copy.loadingKeys}</span>
           </div>;
         })}
@@ -224,7 +237,7 @@ function GalleryCard({ take, zh, copy, busy, onOpen }: {
       </span>
       {done ? (
         <span className="vc-card-spec">
-          {videoModels[take.provider].name} · {take.ratio} · {resolutionLabel(take.resolution)} · {take.duration}s · {take.audio ? copy.audioOn : copy.audioOff}
+          {videoModelName(take.provider, take.model)} · {take.ratio} · {resolutionLabel(take.resolution)} · {take.duration}s · {take.audio ? copy.audioOn : copy.audioOff}
         </span>
       ) : (
         <span className="vc-card-error" title={take.error}>{take.error || copy.failedTitle}</span>
@@ -322,29 +335,13 @@ export default function VideoStudio({ visible, zh, openSettings, railOpen, dict,
   const providerLabel = providerName(s.composer.provider, zh);
   const keyReady = s.providerKeys === 'stored' || s.providerKeys === 'environment';
   const busy = Boolean(s.job);
-  const meta = s.job
-    ? { provider: s.job.provider, ratio: s.job.ratio, resolution: s.job.resolution, duration: s.job.duration, audio: s.job.audio }
-    : activeTake
-      ? { provider: activeTake.provider, ratio: activeTake.ratio, resolution: activeTake.resolution, duration: activeTake.duration, audio: activeTake.audio }
-      : { provider: s.composer.provider, ratio: s.composer.ratio, resolution: s.composer.resolution, duration: s.composer.duration, audio: s.composer.audio };
-  const status = s.job
-    ? { className: 'busy', label: copy.generating }
-    : activeTake
-      ? { className: activeTake.status, label: activeTake.status === 'done' ? copy.done : copy.failed }
-      : { className: 'draft', label: copy.draft };
-
-  let connection: { text: string; tone: 'on' | 'off' | 'idle' };
-  if (!s.keys) {
-    connection = { text: copy.loadingKeys, tone: 'idle' };
-  } else if (s.providerKeys === 'stored') {
-    connection = { text: `${copy.storedKey} · ${providerLabel} ${copy.connected}`, tone: 'on' };
-  } else if (s.providerKeys === 'environment') {
-    connection = { text: `${copy.environmentKey} · ${providerLabel} ${copy.connected}`, tone: 'on' };
-  } else if (s.providerKeys === 'unavailable') {
-    connection = { text: `${providerLabel} ${copy.unavailableKey}`, tone: 'off' };
-  } else {
-    connection = { text: `${copy.noKey} · ${providerLabel} · ${copy.clickToSetup}`, tone: 'off' };
-  }
+  const estimatedCost = estimateVideoCost(
+    s.composer.provider,
+    s.composer.resolution,
+    s.composer.duration,
+    s.composer.audio,
+    zh,
+  );
 
   let generateTitle: string | undefined;
   if (!s.job) {
@@ -374,20 +371,15 @@ export default function VideoStudio({ visible, zh, openSettings, railOpen, dict,
     });
   }
 
-  function selectModel(next: VideoProvider) {
+  function selectModel(next: VideoProvider, nextModel: string) {
     setModelOpen(false);
-    s.chooseProvider(next);
+    s.chooseProvider(next, nextModel);
   }
 
   function handleNewTake() {
     if (s.job) return;
     setModelOpen(false);
     s.newTake();
-    requestAnimationFrame(() => studio.current?.querySelector<HTMLTextAreaElement>('.vc-prompt-input')?.focus());
-  }
-
-  function handleExample(prompt: string) {
-    s.setPrompt(prompt);
     requestAnimationFrame(() => studio.current?.querySelector<HTMLTextAreaElement>('.vc-prompt-input')?.focus());
   }
 
@@ -441,7 +433,13 @@ export default function VideoStudio({ visible, zh, openSettings, railOpen, dict,
         <button type="button" role="tab" id="vc-tab-records" data-vc="tab-records"
           aria-selected={view === 'gallery'} aria-controls="vc-panel-records"
           tabIndex={view === 'gallery' ? 0 : -1} onClick={() => switchView('gallery')}>
-          <Images size={14} aria-hidden="true" />{copy.recordsTab}
+          <svg width="15" height="15" viewBox="2 3 20 18" fill="none" stroke="currentColor" strokeWidth="1.9"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 6a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z" />
+            <path d="M3 9h18" />
+            <polygon points="10.2 11.8 15.6 14.5 10.2 17.2 10.2 11.8" />
+          </svg>
+          {copy.recordsTab}
         </button>
       </div>
     </header>
@@ -471,24 +469,8 @@ export default function VideoStudio({ visible, zh, openSettings, railOpen, dict,
             <FilmStrip copy={copy} takes={takes} activeId={activeTake?.id ?? null} busy={busy} onOpen={handleOpenTake} />
 
             <section className="vc-center">
-              <header className="vc-center-bar">
-                <div className="vc-meta-pill" title={specLine(meta.provider, meta.ratio, meta.resolution, meta.duration, meta.audio, copy)}>
-                  <span className="vc-meta-status" data-status={status.className}><i aria-hidden="true" />{status.label}</span>
-                  <span className="vc-meta-sep" aria-hidden="true">·</span>
-                  <ProviderLogo providerId={meta.provider} size={14} />
-                  <span className="vc-meta-model">{videoModels[meta.provider].name}</span>
-                  <span className="vc-meta-sep" aria-hidden="true">·</span>
-                  <span>{meta.ratio}</span>
-                  <span className="vc-meta-sep" aria-hidden="true">·</span>
-                  <span>{resolutionLabel(meta.resolution)}</span>
-                  <span className="vc-meta-sep" aria-hidden="true">·</span>
-                  <span>{meta.duration}s</span>
-                  <span className="vc-meta-sep" aria-hidden="true">·</span>
-                  <span>{meta.audio ? copy.audioOn : copy.audioOff}</span>
-                </div>
-              </header>
               <VideoMonitor copy={copy} visible={visible} composer={s.composer} activeTake={activeTake} job={s.job}
-                onCancel={() => void s.stopGeneration()} onUseExample={handleExample} />
+                onCancel={() => void s.stopGeneration()} />
               {activeTake?.status === 'done' && activeTake.file && !s.job && (
                 <div className="vc-canvas-actions">
                   <button type="button" data-vc="download" onClick={() => void s.saveCopy(activeTake.file!.id, activeTake.title)}>
@@ -514,32 +496,67 @@ export default function VideoStudio({ visible, zh, openSettings, railOpen, dict,
                     value={s.composer.prompt} readOnly={busy} spellCheck={false}
                     placeholder={copy.promptPlaceholder} onChange={event => s.setPrompt(event.target.value)} />
                   <div className="vc-ref-bar">
-                    <div className="vc-ref-item">
-                      <button type="button" className={'vc-ref-tile' + (s.composer.reference ? '' : ' is-empty')}
-                        data-vc="reference" disabled={busy}
-                        title={s.composer.reference ? copy.replaceReference : copy.addReference}
-                        aria-label={s.composer.reference ? copy.replaceReference : copy.addReference}
-                        onClick={() => void s.pickReference()}>
-                        {s.composer.reference ? <img src={mediaUrl(s.composer.reference.id)} alt="" /> : <ImagePlus size={16} aria-hidden="true" />}
-                      </button>
-                      {s.composer.reference && <button type="button" className="vc-ref-remove" data-vc="reference-remove"
-                        disabled={busy} title={copy.removeReference} aria-label={copy.removeReference}
-                        onClick={s.removeReference}><X size={10} aria-hidden="true" /></button>}
-                    </div>
-                    <span className="vc-ref-copy">
-                      <span className="vc-ref-label">{copy.reference}<em>{s.composer.reference ? copy.referenceAdded : copy.referenceOptional}</em></span>
-                      <span className="vc-ref-hint" title={s.composer.reference?.name}>
-                        {s.composer.reference?.name ?? copy.referenceHint}
+                    {isHappyWan(s.composer.provider) ? <>
+                      <div className="vc-ref-strip">
+                        <button type="button" className="vc-ref-tile is-empty"
+                          data-vc="reference" disabled={busy || s.composer.references.length >= 70}
+                          title={copy.referenceMediaTip}
+                          aria-label={copy.referenceAll}
+                          onClick={() => void s.pickReference()}>
+                          <Plus size={16} aria-hidden="true" />
+                        </button>
+                        {s.composer.references.length === 0 ? (
+                          <span className="vc-ref-copy">
+                            <span className="vc-ref-label">{copy.referenceAll}</span>
+                          </span>
+                        ) : s.composer.references.map((item, idx) => (
+                          <div className="vc-ref-item" key={`${item.id}-${idx}`} title={item.name}>
+                            <span className="vc-ref-tile">
+                              {item.kind === 'image' ? (
+                                <img src={mediaUrl(item.id)} alt="" />
+                              ) : item.kind === 'video' ? (
+                                <Film size={16} aria-hidden="true" />
+                              ) : (
+                                <Music size={16} aria-hidden="true" />
+                              )}
+                            </span>
+                            <button type="button" className="vc-ref-remove" data-vc="reference-remove"
+                              disabled={busy} title={copy.removeReference} aria-label={copy.removeReference}
+                              onClick={() => s.removeReference(idx)}><X size={10} aria-hidden="true" /></button>
+                          </div>
+                        ))}
+                      </div>
+                      <span className="vc-ref-count num" aria-hidden="true">{s.composer.references.length}/70</span>
+                    </> : <>
+                      <div className="vc-ref-item">
+                        <button type="button" className={'vc-ref-tile' + (s.composer.reference ? '' : ' is-empty')}
+                          data-vc="reference" disabled={busy}
+                          title={s.composer.reference ? copy.replaceReference : copy.addReference}
+                          aria-label={s.composer.reference ? copy.replaceReference : copy.addReference}
+                          onClick={() => void s.pickReference()}>
+                          {s.composer.reference ? <img src={mediaUrl(s.composer.reference.id)} alt="" /> : <ImagePlus size={16} aria-hidden="true" />}
+                        </button>
+                        {s.composer.reference && <button type="button" className="vc-ref-remove" data-vc="reference-remove"
+                          disabled={busy} title={copy.removeReference} aria-label={copy.removeReference}
+                          onClick={() => s.removeReference()}><X size={10} aria-hidden="true" /></button>}
+                      </div>
+                      <span className="vc-ref-copy">
+                        <span className="vc-ref-label">{copy.reference}</span>
+                        {s.composer.reference && (
+                          <span className="vc-ref-hint" title={s.composer.reference.name}>
+                            {s.composer.reference.name}
+                          </span>
+                        )}
                       </span>
-                    </span>
-                    <span className="vc-ref-count num" aria-hidden="true">{s.composer.reference ? '1' : '0'}/1</span>
+                      <span className="vc-ref-count num" aria-hidden="true">{s.composer.reference ? '1' : '0'}/1</span>
+                    </>}
                   </div>
                 </section>
 
                 <section className="vc-bench-card">
                   <div className="vc-setting-row">
-                    <span className="vc-row-label">{copy.model}</span>
-                    <ModelPicker provider={s.composer.provider} disabled={busy} zh={zh} copy={copy}
+                    <span className="vc-card-title">{copy.model}</span>
+                    <ModelPicker provider={s.composer.provider} model={s.composer.model} disabled={busy} zh={zh} copy={copy}
                       keys={s.keys?.providers ?? null} open={modelOpen} onOpenChange={setModelOpen} onSelect={selectModel} />
                     <button type="button" className="vc-icon-btn" data-vc="settings" onClick={handleOpenSettings}
                       title={copy.settingsButton} aria-label={copy.settingsButton}>
@@ -558,12 +575,12 @@ export default function VideoStudio({ visible, zh, openSettings, railOpen, dict,
                 <section className="vc-bench-card">
                   <header className="vc-card-head"><span className="vc-card-title">{copy.ratio}</span></header>
                   <div className="vc-ratio-grid" role="group" aria-label={copy.ratio}>
-                    {ratios.map(value => {
+                    {ratioOptions(s.composer.provider).map(value => {
                       const [width, height] = ratioShapes[value];
                       return <button type="button" key={value} className="vc-ratio-opt" data-vc-ratio={value}
                         aria-pressed={value === s.composer.ratio} disabled={busy} onClick={() => s.setRatio(value)}>
                         <i className="vc-ratio-shape" style={{ width, height }} aria-hidden="true" />
-                        <span>{value}</span>
+                        <span>{value === 'adaptive' ? copy.ratioAdaptive : value}</span>
                       </button>;
                     })}
                   </div>
@@ -580,15 +597,52 @@ export default function VideoStudio({ visible, zh, openSettings, railOpen, dict,
                           onClick={() => s.setResolution(value)}>{resolutionLabel(value)}</button>)}
                     </div>
                   </div>
-                  <div className="vc-setting-row">
-                    <span className="vc-row-label">{copy.duration}</span>
-                    <div className="vc-segment" role="group" aria-label={copy.duration}>
-                      {durations.map(value =>
-                        <button type="button" key={value} data-vc-duration={value}
-                          aria-pressed={value === s.composer.duration} disabled={busy}
-                          onClick={() => s.setDuration(value)}>{value}s</button>)}
+                  {isHappyWan(s.composer.provider) ? <>
+                    <div className="vc-setting-row">
+                      <span className="vc-row-label">{copy.durationMode}</span>
+                      <div className="vc-segment" role="group" aria-label={copy.durationMode}>
+                        <button type="button" data-vc-duration-mode="smart" aria-pressed={s.composer.duration === -1}
+                          disabled={busy} onClick={() => s.setDuration(-1)}>{copy.durationSmart}</button>
+                        <button type="button" data-vc-duration-mode="custom" aria-pressed={s.composer.duration > 0}
+                          disabled={busy} onClick={() => { if (s.composer.duration < 0) s.setDuration(5); }}>{copy.durationCustom}</button>
+                      </div>
                     </div>
-                  </div>
+                    {s.composer.duration > 0 && (
+                      <div className="vc-setting-row vc-slider-row">
+                        <span className="vc-row-label">{copy.duration}</span>
+                        <div className="vc-duration-slider">
+                          <div className="vc-slider-track-row">
+                            <input
+                              type="range"
+                              className="vc-range"
+                              data-vc="duration-range"
+                              min={2}
+                              max={45}
+                              step={1}
+                              value={s.composer.duration}
+                              disabled={busy}
+                              aria-label={copy.duration}
+                              onChange={event => s.setDuration(Number(event.target.value))}
+                            />
+                            <span className="vc-range-val num">{s.composer.duration}s</span>
+                          </div>
+                          <div className="vc-range-ticks num" aria-hidden="true">
+                            <span>2s</span><span>15s</span><span>30s</span><span>45s</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </> : (
+                    <div className="vc-setting-row">
+                      <span className="vc-row-label">{copy.duration}</span>
+                      <div className="vc-segment" role="group" aria-label={copy.duration}>
+                        {durations.map(value =>
+                          <button type="button" key={value} data-vc-duration={value}
+                            aria-pressed={value === s.composer.duration} disabled={busy}
+                            onClick={() => s.setDuration(value)}>{value}s</button>)}
+                      </div>
+                    </div>
+                  )}
                   <div className="vc-setting-row">
                     <span className="vc-row-label">{copy.audio}</span>
                     <div className="vc-segment" role="group" aria-label={copy.audio}>
@@ -603,13 +657,10 @@ export default function VideoStudio({ visible, zh, openSettings, railOpen, dict,
 
               <footer className="vc-bench-footer">
                 <div className="vc-bench-info">
-                  <button type="button" className="vc-connection" data-vc="connection" data-status={connection.tone}
-                    title={copy.settingsHint} aria-label={connection.text} onClick={handleOpenSettings}>
-                    <i aria-hidden="true" /><span>{connection.text}</span>
-                  </button>
-                  <div className="vc-output">
-                    <span>{copy.output}</span>
-                    <strong>{resolutionLabel(s.composer.resolution)} · {s.composer.duration}s · {s.composer.audio ? copy.outputAudioOn : copy.outputAudioOff}</strong>
+                  <div className="vc-cost-card" data-vc="cost">
+                    <Zap size={14} className="vc-cost-icon" aria-hidden="true" />
+                    <span className="vc-cost-label">{copy.estCost}</span>
+                    <b className="vc-cost-pill num">{estimatedCost}</b>
                   </div>
                 </div>
                 <button type="button" className="vc-generate" data-vc="generate" disabled={!s.canGenerate}

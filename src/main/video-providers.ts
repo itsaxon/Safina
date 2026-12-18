@@ -3,12 +3,12 @@ import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { resolutions, videoModels, type MovieRequest, type VideoMode, type VideoProvider } from '../shared/video';
+import { isValidVideoModel, ratiosByProvider, resolutions, type MovieRequest, type VideoMode, type VideoProvider } from '../shared/video';
 
 // The caller resolves authorized media IDs to local paths only for submission.
 // Retrieving an existing task never reopens inputs or submits a second job.
 export type VideoRequest = Omit<MovieRequest, 'mode' | 'audio'> & {
-  model: string; mode?: VideoMode; audio?: boolean;
+  model: string; mode?: VideoMode; audio?: boolean; workspaceId?: string;
 };
 
 export class VideoProviderError extends Error {
@@ -20,13 +20,13 @@ export class VideoProviderError extends Error {
 
 const MB = 1024 * 1024;
 const MAX_VIDEO = 512 * MB;
-// 阿里云百炼 and 阿里云百炼 Token Plan share the Wan video-synthesis API
-// shape, model id, limits and CDN hosts; only the endpoint and key differ.
+// 阿里云百炼 and 阿里云百炼 Token Plan both serve HappyWan over the DashScope
+// video-synthesis API; only the endpoint and credential differ.
 const dashscopeSpec = {
-  seconds: [2, 30], images: 10, side: [240, 8000], aspect: 8, hosts: ['aliyuncs.com', 'alicdn.com'],
+  seconds: [2, 45], images: 50, videos: 10, audios: 10, maxMedia: 70, side: [240, 8000], aspect: 8, hosts: ['aliyuncs.com', 'alicdn.com'],
 };
 const specs = {
-  ark: { seconds: [4, 15], images: 9, side: [300, 6000], aspect: 2.5, hosts: ['volces.com', 'volccdn.com', 'byteimg.com'] },
+  ark: { seconds: [4, 15], images: 9, videos: 0, audios: 0, maxMedia: 9, side: [300, 6000], aspect: 2.5, hosts: ['volces.com', 'volccdn.com', 'byteimg.com'] },
   wan: dashscopeSpec,
   'bailian-token-plan': dashscopeSpec,
 } as const;
@@ -46,7 +46,17 @@ function task(value: unknown): string {
   return value;
 }
 
-function routes(provider: VideoProvider, key: string) {
+export function normalizeWorkspaceId(raw: string | undefined): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return '';
+  const stripped = trimmed
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/.*$/, '')
+    .replace(/\.cn-beijing\.maas\.aliyuncs\.com$/i, '');
+  return stripped;
+}
+
+function routes(provider: VideoProvider, key: string, workspaceOverride?: string) {
   ensure(Object.hasOwn(specs, provider), '不支持此视频供应商');
   ensure(typeof key === 'string' && /^[!-~]{1,4096}$/.test(key), '请在设置中配置视频 API 密钥');
   if (provider === 'bailian-token-plan') {
@@ -55,7 +65,7 @@ function routes(provider: VideoProvider, key: string) {
     return { create: base + '/services/aigc/video-generation/video-synthesis', query: base + '/tasks/' };
   }
   if (provider === 'wan') {
-    const workspace = process.env.DASHSCOPE_WORKSPACE_ID?.trim();
+    const workspace = normalizeWorkspaceId(workspaceOverride || process.env.DASHSCOPE_WORKSPACE_ID);
     ensure(!workspace || /^[a-zA-Z0-9-]{1,63}$/.test(workspace), '百炼业务空间 ID 无效');
     const host = workspace ? workspace + '.cn-beijing.maas.aliyuncs.com' : 'dashscope.aliyuncs.com';
     const base = 'https://' + host + '/api/v1';
@@ -101,26 +111,57 @@ async function payload(input: VideoRequest, signal: AbortSignal) {
   const spec = specs[provider];
   const resolution = input.resolution ?? resolutions[provider][0];
   ensure(resolutions[provider].includes(resolution), '此视频模型不支持选择的分辨率');
-  ensure(model === videoModels[provider].id, '视频模型与供应商不匹配');
+  ensure(isValidVideoModel(provider, model), '视频模型与供应商不匹配');
   ensure(typeof input.prompt === 'string' && input.prompt.trim(), '请填写视频提示词');
   const prompt = input.prompt.trim();
   const max = 20000;
   ensure(prompt.length <= 2 * max && [...prompt].length <= max, '视频提示词过长');
-  ensure(['16:9', '9:16', '1:1'].includes(ratio) && typeof audio === 'boolean', '视频比例或声音设置无效');
+  ensure(ratiosByProvider[provider].includes(ratio) && typeof audio === 'boolean', '视频比例或声音设置无效');
   const [min, maxSeconds] = spec.seconds;
-  ensure(Number.isInteger(duration) && duration >= min && duration <= maxSeconds, `视频时长应为 ${min}–${maxSeconds} 秒`);
+  const smartDuration = dashscope(provider) && duration === -1;
+  ensure(smartDuration || (Number.isInteger(duration) && duration >= min && duration <= maxSeconds),
+    `视频时长应为 ${min}–${maxSeconds} 秒`);
   ensure(Array.isArray(references), '参考图列表无效');
   const n = references.length;
   const mode = input.mode ?? (n === 0 ? 'text' : n === 1 ? 'first' : 'reference');
   ensure((mode === 'text' && n === 0) || (mode === 'first' && n === 1) || (mode === 'frames' && n === 2)
-    || (mode === 'reference' && n > 0 && n <= spec.images), '图片数量与生成模式不匹配');
+    || (mode === 'reference' && n > 0 && n <= spec.maxMedia), '参考媒体数量与生成模式不匹配');
   const media = [];
   let bytes = 0;
+  let imageCount = 0;
+  let videoCount = 0;
+  let audioCount = 0;
+  const videoMimes: Record<string, string> = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime' };
+  const audioMimes: Record<string, string> = { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac' };
   for (const [i, file] of references.entries()) {
     if (signal.aborted) throw aborted();
-    ensure(typeof file === 'string' && path.isAbsolute(file) && !/^[\\/]{2}/.test(file), '请选择本地参考图');
+    ensure(typeof file === 'string' && path.isAbsolute(file) && !/^[\\/]{2}/.test(file), '请选择本地参考媒体');
     const stat = await fs.lstat(file).catch(() => null);
-    ensure(stat && stat.isFile(), '找不到参考图，请重新导入');
+    ensure(stat && stat.isFile(), '找不到参考媒体，请重新导入');
+    const ext = path.extname(file).toLowerCase();
+    const isVid = dashscope(provider) && Object.hasOwn(videoMimes, ext);
+    const isAud = dashscope(provider) && Object.hasOwn(audioMimes, ext);
+    if (isVid || isAud) {
+      if (isVid) {
+        videoCount++;
+        ensure(videoCount <= spec.videos, `参考视频最多 ${spec.videos} 段`);
+      } else {
+        audioCount++;
+        ensure(audioCount <= spec.audios, `参考音频最多 ${spec.audios} 段`);
+      }
+      const maxMediaBytes = isVid ? 100 * MB : 30 * MB;
+      ensure(stat.size > 0 && stat.size <= maxMediaBytes, '参考媒体过大，请压缩后再试');
+      const data = await fs.readFile(file, { signal }).catch(() => null);
+      if (signal.aborted) throw aborted();
+      ensure(data && data.length === stat.size, '参考媒体读取失败，请重新导入');
+      media.push({
+        type: isVid ? 'reference_video' : 'reference_audio',
+        url: `data:${isVid ? videoMimes[ext] : audioMimes[ext]};base64,${data.toString('base64')}`,
+      });
+      continue;
+    }
+    imageCount++;
+    ensure(imageCount <= spec.images, `参考图最多 ${spec.images} 张`);
     const maxBytes = dashscope(provider) ? 20 * MB : 30 * MB;
     bytes += stat.size;
     ensure(stat.size > 0 && stat.size <= maxBytes && bytes <= 47 * MB, '参考图过大，请压缩后再试');
@@ -141,7 +182,11 @@ async function payload(input: VideoRequest, signal: AbortSignal) {
     });
   }
   if (dashscope(provider)) {
-    return { model, input: { prompt, ...(n ? { media } : {}) }, parameters: { resolution, duration, ratio, audio } };
+    return {
+      model,
+      input: { prompt, ...(n ? { media } : {}) },
+      parameters: { reference_task_type: 'auto', resolution, duration, ratio, audio },
+    };
   }
   return {
     model, duration, resolution, generate_audio: audio,
@@ -221,14 +266,14 @@ async function api(url: string, key: string, signal: AbortSignal, method = 'GET'
 
 export async function startVideo(input: VideoRequest, key: string, signal: AbortSignal): Promise<string> {
   if (signal.aborted) throw aborted();
-  const { create } = routes(input.provider, key);
+  const { create } = routes(input.provider, key, input.workspaceId);
   // Never retry a billable creation request. Persist the ID before polling.
   const result = await api(create, key, signal, 'POST', await payload(input, signal));
   return task(result.id ?? result.task_id ?? object(result.output).task_id);
 }
 
 async function queryTask(input: VideoRequest, key: string, id: string, signal: AbortSignal) {
-  const result = await api(routes(input.provider, key).query + task(id), key, signal);
+  const result = await api(routes(input.provider, key, input.workspaceId).query + task(id), key, signal);
   const record = dashscope(input.provider) ? object(result.output) : object(result.task ?? result);
   const returned = record.task_id ?? record.id;
   ensure(returned === undefined || returned === id, '视频服务返回了不同的任务 ID');
@@ -241,7 +286,7 @@ async function queryTask(input: VideoRequest, key: string, id: string, signal: A
 // AbortSignal stops local work (including during shutdown). Only explicit user
 // cancellation should call this. The DELETE APIs also delete finished records.
 export async function cancelVideo(input: VideoRequest, key: string, taskId: string): Promise<boolean> {
-  const { create, query } = routes(input.provider, key);
+  const { create, query } = routes(input.provider, key, input.workspaceId);
   const signal = AbortSignal.timeout(15_000);
   const { status } = await queryTask(input, key, taskId, signal);
   if (status !== 'queued' && status !== 'pending') return false;

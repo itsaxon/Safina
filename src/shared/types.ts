@@ -403,6 +403,7 @@ export type PiApi = {
   openTerminal(cwd: string): Promise<void>;
   importMedia(kind: 'gallery' | 'images'): Promise<{ imported: number; skipped: number } | null>;
   openMediaFolder(): Promise<void>;
+  revealMediaFile(file: string): Promise<void>;
   /** App/runtime info for the titlebar. */
   info(): Promise<{
     version: string;
@@ -600,6 +601,7 @@ export const CH = {
   mediaKeys: 'pi:media:keys',
   importMedia: 'pi:media:import',
   openMediaFolder: 'pi:media:folder',
+  revealMediaFile: 'pi:media:reveal',
   readPiConfig: 'pi:config:read',
   updatePiConfig: 'pi:config:update',
   openExternal: 'pi:shell:open-external',

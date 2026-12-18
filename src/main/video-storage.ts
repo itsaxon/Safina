@@ -10,9 +10,11 @@ import {
 const mime: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
   mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
+  mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac',
 };
 const imageExtensions = Object.keys(mime).filter(ext => mime[ext].startsWith('image/'));
-const ratios = new Set<Ratio>(['16:9', '9:16', '1:1']);
+export const mediaFileExtensions = Object.keys(mime);
+const ratios = new Set<Ratio>(['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16']);
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const extension = (file: string) => path.extname(file).slice(1).toLowerCase();
 
@@ -172,6 +174,21 @@ export class VideoStorage {
     const file = this.file(id, kind);
     if (!(await fs.lstat(file)).isFile()) throw Error('素材不可用');
     return file;
+  }
+  async importMedia(source: string) {
+    await this.ready();
+    if (typeof source !== 'string' || !path.isAbsolute(source)) throw Error('请选择本地参考媒体');
+    const ext = extension(source);
+    if (!Object.hasOwn(mime, ext)) throw Error('参考媒体仅支持图片（PNG/JPEG/WebP）、视频（MP4/MOV/WebM）或音频（MP3/WAV/M4A/AAC）');
+    if (!(await fs.stat(source)).isFile()) throw Error('请选择本地参考媒体');
+    const item = newFile(path.basename(source), ext);
+    try {
+      await fs.copyFile(source, this.file(item.id), fs.constants.COPYFILE_EXCL);
+    } catch {
+      await fs.rm(this.file(item.id), { force: true }).catch(() => undefined);
+      throw Error('导入参考媒体失败');
+    }
+    return item;
   }
   async importImage(source: string) {
     await this.ready();

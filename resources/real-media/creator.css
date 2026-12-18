@@ -383,7 +383,7 @@ header h2 { margin-right:auto; }
   box-shadow:0 1px 2px #10101808;
 }
 .card-head { display:flex; align-items:center; gap:8px; margin-bottom:12px; min-width:0; }
-.card-title { font-size:14px; font-weight:var(--weight-semibold); color:var(--ink); line-height:1.4; }
+.card-title { font-size:13px; font-weight:var(--weight-medium); color:var(--ink); line-height:1.4; }
 .prompt-editor { cursor:text; position:relative; transition:border-color 120ms ease, background 120ms ease; display:flex; flex-direction:column; gap:10px; }
 .prompt-editor.is-dragover { border-color:var(--accent); background:var(--accent-soft); }
 .prompt-head {

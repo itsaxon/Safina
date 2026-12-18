@@ -69,7 +69,7 @@ test('storage persists takes in order and rejects malformed libraries', async t 
     { takes: 'nope' },
     { takes: [valid, valid] },
     { takes: [{ ...valid, provider: 'unknown' }] },
-    { takes: [{ ...valid, ratio: '21:9' }] },
+    { takes: [{ ...valid, ratio: '5:4' }] },
     { takes: [{ ...valid, resolution: '1080P' }] },
     { takes: [{ ...valid, duration: 1 }] },
     { takes: [{ ...valid, duration: 5.5 }] },

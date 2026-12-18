@@ -27,6 +27,7 @@ const api: PiApi = {
   mediaKeys: (provider, key) => ipcRenderer.invoke(CH.mediaKeys, provider, key),
   importMedia: (kind) => ipcRenderer.invoke(CH.importMedia, kind),
   openMediaFolder: () => ipcRenderer.invoke(CH.openMediaFolder),
+  revealMediaFile: (file) => ipcRenderer.invoke(CH.revealMediaFile, file),
   info: () => ipcRenderer.invoke(CH.info),
   onWindowState: (listener: (state: WindowState) => void) => {
     const handler = (_event: unknown, payload: WindowState): void => listener(payload);

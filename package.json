@@ -95,6 +95,10 @@
       "signAndEditExecutable": false,
       "extraResources": [
         {
+          "from": "build/icon.ico",
+          "to": "icon.ico"
+        },
+        {
           "from": ".pi-cache/runtime/win32-${arch}/pi",
           "to": "pi-runtime"
         },

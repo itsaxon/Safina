@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, safeStorage, shell } from 'electron';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { CH, type MediaSettings, type MediaProvider } from '../shared/types';
 import { KeyStore } from './key-store';
@@ -32,7 +33,7 @@ export function registerMedia(resources = path.join(app.isPackaged ? process.res
     ark: 'ARK_API_KEY',
     openai: 'OPENAI_API_KEY',
     bailian: 'DASHSCOPE_API_KEY',
-    'bailian-token-plan': 'BAILIAN_TOKEN_PLAN_API_KEY',
+    'bailian-token-plan': 'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY',
   }, safeStorage);
   let current: Studio | undefined;
   let studio: Promise<Studio> | undefined;
@@ -69,6 +70,23 @@ export function registerMedia(resources = path.join(app.isPackaged ? process.res
     await getStudio();
     const error = await shell.openPath(storage);
     if (error) throw new Error(error);
+  });
+  ipcMain.handle(CH.revealMediaFile, async (event, file: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame || typeof file !== 'string') {
+      throw new Error('Invalid media request');
+    }
+    const relName = file.replace(/^\/+/, '');
+    if (!/^media\/prompt\/(?:thumbs\/(?:sm\/)?|images\/)[\w-]+\.(?:webp|jpg|jpeg|png)$/i.test(relName)) {
+      throw new Error('Invalid media path');
+    }
+    await getStudio();
+    const realRoot = await fs.realpath(storage);
+    const realTarget = await fs.realpath(path.join(storage, relName));
+    const rel = path.relative(realRoot, realTarget);
+    if (path.isAbsolute(rel) || rel.startsWith('..')) {
+      throw new Error('Invalid media path');
+    }
+    shell.showItemInFolder(realTarget);
   });
   ipcMain.handle(CH.importMedia, async (event, kind: unknown) => {
     const win = BrowserWindow.fromWebContents(event.sender);

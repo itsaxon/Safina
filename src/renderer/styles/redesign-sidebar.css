@@ -478,6 +478,7 @@
 
 /* Flat Minimalist Thread & Generated Rows */
 .thread {
+  position: relative;
   height: 28px;
   padding: 0 8px 0 9px;
   border-radius: 8px;
@@ -518,13 +519,16 @@
 
 /* Running light: minimalist neutral dot with expanding pulse ring. */
 .thread-run-dot {
-  position: relative;
+  position: absolute;
+  left: -11px;
+  top: 50%;
+  transform: translateY(-50%);
   isolation: isolate;
-  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 9999px;
   background: #27272a;
+  pointer-events: none;
 }
 
 [data-theme='dark'] .thread-run-dot {

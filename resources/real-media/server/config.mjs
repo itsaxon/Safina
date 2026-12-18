@@ -333,7 +333,7 @@ function builtinProviders() {
       id: 'bailian-token-plan',
       label: '阿里云百炼 Token Plan',
       billing: 'metered',
-      envVar: 'BAILIAN_TOKEN_PLAN_API_KEY',
+      envVar: 'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY',
       protocol: 'dashscope-multimodal-images',
       baseUrl: 'https://token-plan.cn-beijing.maas.aliyuncs.com/api/v1',
       editable: false,

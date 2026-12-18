@@ -556,6 +556,12 @@ function appIconPath(): string | undefined {
     ...(process.platform === 'darwin' && !app.isPackaged
       ? [path.join(__dirname, '../../build/icon-mac.png')]
       : []),
+    ...(process.platform === 'win32'
+      ? [
+          path.join(process.resourcesPath ?? '', 'icon.ico'),
+          path.join(__dirname, '../../build/icon.ico'),
+        ]
+      : []),
     path.join(process.resourcesPath ?? '', 'icon.png'),
     path.join(__dirname, '../../build/icon.png'),
   ];
@@ -583,10 +589,13 @@ function applyDevDockIcon(): void {
   }
 }
 
+const winAppUserModelId = app.isPackaged ? 'dev.itsaxon.safina' : 'dev.itsaxon.safina.dev';
+
 async function createWindow(): Promise<BrowserWindow> {
   const isMac = process.platform === 'darwin';
+  const iconPath = appIconPath();
   const win = new BrowserWindow({
-    icon: appIconPath(),
+    icon: iconPath,
     title: 'Safina',
     width: 1320,
     height: 860,
@@ -614,6 +623,14 @@ async function createWindow(): Promise<BrowserWindow> {
       sandbox: true,
     },
   });
+
+  if (process.platform === 'win32' && !app.isPackaged && iconPath?.toLowerCase().endsWith('.ico')) {
+    win.setAppDetails({
+      appId: winAppUserModelId,
+      appIconPath: iconPath,
+      appIconIndex: 0,
+    });
+  }
 
   // Never navigate the privileged desktop window to an agent-supplied page.
   win.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -665,7 +682,7 @@ async function createWindow(): Promise<BrowserWindow> {
 }
 
 if (process.platform === 'win32') {
-  app.setAppUserModelId('dev.itsaxon.safina');
+  app.setAppUserModelId(winAppUserModelId);
 }
 
 // One scheduler owns a profile. A second launch brings the current window forward.

@@ -1,5 +1,5 @@
 // Electron smoke test of the shipped private protocol, UI and library importer.
-const { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeImage } = require('electron');
+const { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, shell } = require('electron');
 const { resolve, join } = require('node:path');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
@@ -749,11 +749,41 @@ async function verify() {
   await until("document.querySelectorAll('#grid .card').length === 4 && document.querySelector('#select-bar').hidden", '#prompt');
   assert.equal(await sub('#generate', "fetch('/api/gallery/synced').then(r => r.json()).then(d => d.total)"), 4);
 
+  // Right-click context menu: show in folder & single delete.
+  const revealedPaths = [];
+  shell.showItemInFolder = (fullPath) => { revealedPaths.push(fullPath); };
+  await sub('#prompt', `(() => {
+    const card = document.querySelector('#grid .card');
+    const r = card.getBoundingClientRect();
+    card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 20 }));
+  })()`);
+  await until("!document.querySelector('#card-menu').hidden", '#prompt');
+  assert.ok((await sub('#prompt', "document.querySelector('#card-menu [data-action=reveal]').textContent")).includes('在文件夹中展示'));
+  assert.ok((await sub('#prompt', "document.querySelector('#card-menu [data-action=delete]').textContent")).includes('删除'));
+  await sub('#prompt', "document.querySelector('#card-menu [data-action=reveal]').click()");
+  await until("document.querySelector('#card-menu').hidden", '#prompt');
+  for (let n = 0; n < 40 && revealedPaths.length === 0; n++) await sleep(50);
+  assert.equal(revealedPaths.length, 1);
+  assert.ok(revealedPaths[0].startsWith(join(profile, 'library')));
+  assert.ok(fs.existsSync(revealedPaths[0]));
+
+  await sub('#prompt', `(() => {
+    const card = document.querySelector('#grid .card');
+    const r = card.getBoundingClientRect();
+    card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 20 }));
+  })()`);
+  await until("!document.querySelector('#card-menu').hidden", '#prompt');
+  await sub('#prompt', "document.querySelector('#card-menu [data-action=delete]').click()");
+  await until("document.querySelector('#delete-dialog').open", '#prompt');
+  assert.ok((await sub('#prompt', "document.querySelector('#delete-title').textContent")).includes('删除这张图片'));
+  await sub('#prompt', "document.querySelector('#delete-confirm').click()");
+  await until("document.querySelectorAll('#grid .card').length === 3", '#prompt');
+
   // Removing every remaining work switches the gallery back to its empty state.
   await sub('#prompt', "document.querySelector('#select').click()");
   await until("!document.querySelector('#select-bar').hidden", '#prompt');
   await sub('#prompt', "document.querySelector('#select-all').click()");
-  await until("document.querySelectorAll('#grid .card.is-selected').length === 4", '#prompt');
+  await until("document.querySelectorAll('#grid .card.is-selected').length === 3", '#prompt');
   await sub('#prompt', "document.querySelector('#select-delete').click()");
   await until("document.querySelector('#delete-dialog').open", '#prompt');
   await sub('#prompt', "document.querySelector('#delete-confirm').click()");

@@ -5,10 +5,23 @@ import type { KeyState } from './types';
 // separate endpoint and credential.
 export const videoModels = {
   ark: { name: 'Seedance 2.0', id: 'doubao-seedance-2-0-260128', env: 'ARK_API_KEY' },
-  wan: { name: 'Wan 3.0', id: 'wan3.0-video', env: 'DASHSCOPE_API_KEY' },
-  'bailian-token-plan': { name: 'Wan 3.0', id: 'wan3.0-video', env: 'BAILIAN_TOKEN_PLAN_API_KEY' },
+  wan: { name: 'HappyWan', id: 'happywan', env: 'DASHSCOPE_API_KEY' },
+  'bailian-token-plan': { name: 'HappyWan', id: 'happywan', env: 'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY' },
 } as const;
 export type VideoProvider = keyof typeof videoModels;
+export type VideoModelOption = { provider: VideoProvider; id: string; name: string };
+export const videoModelCatalog: readonly VideoModelOption[] = [
+  { provider: 'ark', id: 'doubao-seedance-2-0-260128', name: 'Seedance 2.0' },
+  { provider: 'wan', id: 'happywan', name: 'HappyWan' },
+  { provider: 'bailian-token-plan', id: 'happywan', name: 'HappyWan' },
+];
+export function isValidVideoModel(provider: VideoProvider, model: string): boolean {
+  return videoModelCatalog.some(entry => entry.provider === provider && entry.id === model);
+}
+export function videoModelName(provider: VideoProvider, model?: string): string {
+  const hit = model ? videoModelCatalog.find(entry => entry.provider === provider && entry.id === model) : undefined;
+  return hit?.name ?? videoModels[provider].name;
+}
 export const videoProviderNames: Record<VideoProvider, { zh: string; en: string }> = {
   ark: { zh: '火山方舟', en: 'Volcengine Ark' },
   wan: { zh: '阿里云百炼', en: 'Alibaba Cloud Bailian' },
@@ -20,15 +33,21 @@ export const resolutions: Record<VideoProvider, readonly string[]> = {
   wan: ['720P', '480P', '1080P'],
   'bailian-token-plan': ['720P', '480P', '1080P'],
 };
-export type Ratio = '16:9' | '9:16' | '1:1';
+export type Ratio = 'adaptive' | '21:9' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
+export const ratiosByProvider: Record<VideoProvider, readonly Ratio[]> = {
+  ark: ['16:9', '9:16', '1:1'],
+  wan: ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
+  'bailian-token-plan': ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
+};
+export type VideoWorkspaceState = { stored: string; env: string; effective: string };
 export type VideoMode = 'text' | 'first' | 'frames' | 'reference';
 export type MovieRequest = {
-  provider: VideoProvider; ratio: Ratio; duration: number; prompt: string;
+  provider: VideoProvider; model?: string; ratio: Ratio; duration: number; prompt: string;
   references: string[]; mode: VideoMode; audio: boolean; resolution?: string;
 };
 
 // Files are addressed by opaque local IDs. No absolute paths or keys leave the main process.
-export type VideoFile = { id: string; name: string; kind: 'image' | 'video'; created: number };
+export type VideoFile = { id: string; name: string; kind: 'image' | 'video' | 'audio'; created: number };
 export type VideoTake = {
   id: string;
   createdAt: number;
@@ -36,12 +55,14 @@ export type VideoTake = {
   title: string;
   prompt: string;
   provider: VideoProvider;
+  model?: string;
   ratio: Ratio;
   resolution: string;
   duration: number;
   audio: boolean;
   elapsedMs: number;
   reference?: VideoFile;
+  references?: VideoFile[];
   file?: VideoFile;
   taskId?: string;
   error?: string;
@@ -55,14 +76,16 @@ export type VideoApi = {
   load(): Promise<VideoLibrary>;
   save(library: VideoLibrary): Promise<void>;
   keys(provider?: VideoProvider, value?: string | null): Promise<KeyState<VideoProvider>>;
+  workspace?(value?: string | null): Promise<VideoWorkspaceState>;
   pickImage(): Promise<VideoFile | null>;
+  pickMedia?(): Promise<VideoFile[] | null>;
   saveCopy(id: string, name?: string): Promise<string | null>;
   generate(id: string, input: MovieRequest): Promise<VideoResult>;
   cancel(id: string): Promise<void>;
   onProgress(listener: (event: VideoProgress) => void): () => void;
 };
 export const videoChannels = {
-  load: 'video:load', save: 'video:save', keys: 'video:keys', pickImage: 'video:pick-image',
-  saveCopy: 'video:save-copy', generate: 'video:generate',
+  load: 'video:load', save: 'video:save', keys: 'video:keys', workspace: 'video:workspace', pickImage: 'video:pick-image',
+  pickMedia: 'video:pick-media', saveCopy: 'video:save-copy', generate: 'video:generate',
   cancel: 'video:cancel', progress: 'video:progress',
 } as const;

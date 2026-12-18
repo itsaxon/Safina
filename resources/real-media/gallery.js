@@ -32,6 +32,7 @@
     select: ['选择', 'Select'], deselect: ['取消选择', 'Deselect'],
     selectAll: ['全选', 'Select all'], selectNone: ['取消全选', 'Deselect all'],
     delete: ['删除', 'Delete'], deleteFailed: ['删除失败，请检查本机存储。', 'Could not delete. Check local storage.'],
+    reveal: ['在文件夹中展示', 'Show in folder'], revealFailed: ['找不到本地图片文件。', 'Could not locate the image file.'],
     storageError: ['本机存储不可用，更改仅本次有效。', 'Local storage unavailable. Changes will last for this visit only.'],
     copy: ['复制提示词', 'Copy prompt'], copyNegative: ['复制反向提示词', 'Copy negative prompt'],
     copied: ['已复制', 'Copied'], copyFailed: ['复制失败，请选中文字后手动复制。', 'Could not copy. Select the text and copy it manually.'],
@@ -77,6 +78,7 @@
     select: 'M4 4h16v16H4zM8 12l3 3 5-6',
     check: 'm5 12 4.5 4.5L19 7',
     trash: 'M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v6M14 11v6',
+    folder: 'M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-7l-2-2H5a2 2 0 0 0-2 2Z',
   };
   function icon(element, key) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -157,10 +159,13 @@
   const selectAllButton = $('#select-all');
   const selectDeleteButton = $('#select-delete');
   const deleteDialog = $('#delete-dialog');
+  const cardMenu = $('#card-menu');
   const toolbarSearch = $('#toolbar .search');
   const toolbarFilters = $('#toolbar .filters');
   let selectionMode = false;
   let selectedIds = new Set();
+  let pendingDeleteIds = [];
+  let menuWork = null;
   let deleting = false;
   $('#age-cancel').onclick = () => age.close('cancel');
   $('#age-confirm').onclick = () => age.close('ok');
@@ -186,6 +191,7 @@
     syncPicker(category, tag);
   }
   function deleteTitle(count) {
+    if (!selectionMode && count === 1) return zh ? '删除这张图片？' : 'Delete this image?';
     return zh ? `删除选中的 ${count} 张图片？` : `Delete ${count} selected ${count === 1 ? 'image' : 'images'}?`;
   }
   function paintCard(item) {
@@ -217,7 +223,7 @@
     $('#select-cancel').disabled = deleting;
     $('#delete-confirm').disabled = deleting;
     $('#delete-cancel').disabled = deleting;
-    if (deleteDialog.open) $('#delete-title').textContent = deleteTitle(count);
+    if (deleteDialog.open) $('#delete-title').textContent = deleteTitle(pendingDeleteIds.length || count);
   }
   function setSelectionMode(on) {
     if (selectionMode === on) return;
@@ -240,16 +246,34 @@
     if (item) paintCard(item);
     updateSelection();
   }
-  function openDeleteDialog() {
-    if (!selectedIds.size || deleting) return;
-    $('#delete-title').textContent = deleteTitle(selectedIds.size);
+  function closeCardMenu() {
+    if (!cardMenu || cardMenu.hidden) return;
+    cardMenu.hidden = true;
+    menuWork = null;
+  }
+  function openCardMenu(work, x, y) {
+    if (!cardMenu || deleting || selectionMode) return;
+    menuWork = work;
+    cardMenu.hidden = false;
+    const rect = cardMenu.getBoundingClientRect();
+    const pad = 8;
+    const left = clamp(x, pad, Math.max(pad, window.innerWidth - rect.width - pad));
+    const top = clamp(y, pad, Math.max(pad, window.innerHeight - rect.height - pad));
+    cardMenu.style.left = left + 'px';
+    cardMenu.style.top = top + 'px';
+  }
+  function openDeleteDialog(ids = [...selectedIds]) {
+    if (!ids.length || deleting) return;
+    pendingDeleteIds = [...ids];
+    $('#delete-title').textContent = deleteTitle(pendingDeleteIds.length);
     $('#delete-confirm').disabled = false;
     $('#delete-cancel').disabled = false;
     deleteDialog.showModal();
   }
   async function deleteSelected() {
-    if (deleting || !selectedIds.size) return;
-    const ids = [...selectedIds];
+    if (deleting || !pendingDeleteIds.length) return;
+    const ids = [...pendingDeleteIds];
+    const fromSelection = selectionMode;
     deleting = true;
     updateSelection();
     try {
@@ -297,18 +321,22 @@
         const position = works.findIndex(work => work.id === id);
         if (position >= 0) works.splice(position, 1);
         favorites.delete(id);
+        selectedIds.delete(id);
       }
       save(favoritesKey, JSON.stringify([...favorites]));
       collectTags();
       refreshCategories();
       deleting = false;
+      pendingDeleteIds = [];
       deleteDialog.close('ok');
-      setSelectionMode(false);
+      if (fromSelection) setSelectionMode(false);
+      else updateGrid(false);
       updateSelection();
       toast(zh ? `已删除 ${ids.length} 张图片` : `Deleted ${ids.length} ${ids.length === 1 ? 'image' : 'images'}`);
       post({ type: 'studio:gallery', count: works.length, ids });
     } catch {
       deleting = false;
+      pendingDeleteIds = [];
       if (deleteDialog.open) deleteDialog.close('cancel');
       updateSelection();
       toast(t('deleteFailed'));
@@ -423,6 +451,11 @@
     like.onclick = () => toggleFavorite(work);
     caption.append(like);
     item.append(button, caption);
+    item.oncontextmenu = event => {
+      if (selectionMode || deleting) return;
+      event.preventDefault();
+      openCardMenu(work, event.clientX, event.clientY);
+    };
     if (selectionMode) paintCard(item);
     return item;
   }
@@ -506,13 +539,33 @@
     paintCards();
     updateSelection();
   };
-  selectDeleteButton.onclick = openDeleteDialog;
-  $('#delete-cancel').onclick = () => { if (!deleting) deleteDialog.close('cancel'); };
+  selectDeleteButton.onclick = () => openDeleteDialog();
+  $('#delete-cancel').onclick = () => { if (!deleting) { pendingDeleteIds = []; deleteDialog.close('cancel'); } };
   $('#delete-confirm').onclick = () => void deleteSelected();
   deleteDialog.addEventListener('cancel', event => {
     if (deleting) event.preventDefault();
-    else deleteDialog.close('cancel');
+    else { pendingDeleteIds = []; deleteDialog.close('cancel'); }
   });
+  if (cardMenu) {
+    cardMenu.onclick = event => {
+      const actionBtn = event.target.closest('button[data-action]');
+      if (!actionBtn || !menuWork) return;
+      const target = menuWork;
+      const action = actionBtn.dataset.action;
+      closeCardMenu();
+      if (action === 'reveal') {
+        const file = target.shots[0]?.file;
+        if (file) post({ type: 'studio:reveal', file });
+        else toast(t('revealFailed'));
+      } else if (action === 'delete') {
+        openDeleteDialog([target.id]);
+      }
+    };
+  }
+  document.addEventListener('pointerdown', event => { if (!event.target.closest('#card-menu')) closeCardMenu(); });
+  window.addEventListener('scroll', closeCardMenu, true);
+  window.addEventListener('resize', closeCardMenu);
+  window.addEventListener('blur', closeCardMenu);
   function choice(value, text) {
     const button = create('button', '', text);
     button.type = 'button';
@@ -913,6 +966,7 @@
   addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing || age.open || deleteDialog.open) return;
     if (!current) {
+      if (event.key === 'Escape' && cardMenu && !cardMenu.hidden) { closeCardMenu(); return; }
       if (event.key === 'Escape' && selectionMode) { setSelectionMode(false); selectButton.focus(); return; }
       if (event.key === 'Escape' && !layouts.hidden) { menu(false); display.focus(); }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
@@ -961,7 +1015,12 @@
     }
   }
   addEventListener('message', event => {
-    if (event.source !== parent || event.data?.type !== 'studio:lang') return;
+    if (event.source !== parent) return;
+    if (event.data?.type === 'studio:reveal-result') {
+      if (event.data.ok !== true) toast(t('revealFailed'));
+      return;
+    }
+    if (event.data?.type !== 'studio:lang') return;
     const { lang, theme, palette } = event.data;
     const colors = { paper: 'bg-main', surface: 'bg-elev-2', ink: 'text-1', muted: 'text-3', action: 'cta-bg', inverse: 'cta-ink' };
     for (const [token, key] of Object.entries(colors)) {

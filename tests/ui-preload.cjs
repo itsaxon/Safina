@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('pi', {
   deleteTextProvider: (id) => ipcRenderer.invoke('pi:text:provider-delete', id),
   mediaKeys: (provider, key) => ipcRenderer.invoke('pi:media:keys', provider, key),
   importMedia: (kind) => ipcRenderer.invoke('pi:media:import', kind),
+  revealMediaFile: (file) => ipcRenderer.invoke('pi:media:reveal', file),
   video: {
     keys: async () => ({
       encryptedStorage: true,
