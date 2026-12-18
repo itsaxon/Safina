@@ -181,6 +181,7 @@
   border-radius: 0;
   overflow: visible;
 }
+.st-window .st-general-card { border-top: 0; }
 .st-window .st-row { padding: 15px 0; min-height: 56px; }
 .st-window .st-row-title { font-size: 14px; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .st-window .st-row-desc { font-size: 13px; line-height: 1.5; color: var(--text-3); overflow-wrap: anywhere; }

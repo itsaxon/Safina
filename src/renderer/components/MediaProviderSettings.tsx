@@ -138,21 +138,19 @@ export function MediaProviderSettings({
                 <div className="mp-card" key={provider.id} data-provider={provider.id} data-kind="builtin">
                   <div className="mp-card-main">
                     <ProviderLogo providerId={provider.id} kind="builtin" size={28} />
-                    <div className="mp-card-title">
-                      <span className="mp-card-name">{provider.name}</span>
-                      {preferred === provider.id ? (
-                        <span className="mp-badge mp-badge--default">{zh ? '默认' : 'Default'}</span>
-                      ) : state === 'stored' || state === 'environment' ? (
-                        <span className="mp-badge mp-badge--enabled">
-                          <Check size={11} strokeWidth={2.4} />
-                          {zh ? '已启用' : 'Enabled'}
-                        </span>
-                      ) : (
-                        <span className="mp-badge">{zh ? '未启用' : 'Disabled'}</span>
-                      )}
-                    </div>
+                    {preferred === provider.id ? (
+                      <span className="mp-badge mp-badge--default">{zh ? '默认' : 'Default'}</span>
+                    ) : state === 'stored' || state === 'environment' ? (
+                      <span className="mp-badge mp-badge--enabled">
+                        <Check size={11} strokeWidth={2.4} />
+                        {zh ? '已启用' : 'Enabled'}
+                      </span>
+                    ) : (
+                      <span className="mp-badge">{zh ? '未启用' : 'Disabled'}</span>
+                    )}
                   </div>
-                  <button type="button" className="mp-edit-btn" onClick={() => setDialogId(provider.id)}>
+                  <button type="button" className="mp-edit-btn" title={provider.name}
+                    aria-label={`${zh ? '管理' : 'Manage'} ${provider.name}`} onClick={() => setDialogId(provider.id)}>
                     {zh ? '管理' : 'Manage'}
                   </button>
                 </div>
@@ -164,28 +162,18 @@ export function MediaProviderSettings({
             <div className="st-group-title">{zh ? '内置提供商' : 'Built-in providers'}</div>
           </div>
           <div className="mp-builtin-grid">
-            {filteredBuiltins.map((provider) => {
-              const summary = provider.models.length === 1
-                ? provider.models[0].label
-                : zh ? `${provider.models.length} 个模型` : `${provider.models.length} models`;
-              return (
-                <div className="mp-card mp-card--builtin" key={provider.id} data-provider={provider.id} data-kind="builtin">
-                  <div className="mp-card-main">
-                    <ProviderLogo providerId={provider.id} kind="builtin" size={28} />
-                    <div className="mp-card-title">
-                      <span className="mp-card-name">{provider.name}</span>
-                      {provider.models.length > 0 ? (
-                        <span className="mp-badge mp-badge--muted">{summary}</span>
-                      ) : null}
-                    </div>
-                  </div>
-                  <button type="button" className="mp-edit-btn" onClick={() => setDialogId(provider.id)}>
-                    <Plus size={13} />
-                    {zh ? '配置' : 'Configure'}
-                  </button>
+            {filteredBuiltins.map((provider) => (
+              <div className="mp-card mp-card--builtin" key={provider.id} data-provider={provider.id} data-kind="builtin">
+                <div className="mp-card-main">
+                  <ProviderLogo providerId={provider.id} kind="builtin" size={28} />
                 </div>
-              );
-            })}
+                <button type="button" className="mp-edit-btn" title={provider.name}
+                  aria-label={`${zh ? '配置' : 'Configure'} ${provider.name}`} onClick={() => setDialogId(provider.id)}>
+                  <Plus size={13} />
+                  {zh ? '配置' : 'Configure'}
+                </button>
+              </div>
+            ))}
             {filteredBuiltins.length === 0 ? (
               <div className="mp-empty mp-empty--full">
                 {builtins.length === 0

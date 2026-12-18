@@ -104,7 +104,7 @@ async function verify() {
     await run("$('.side-foot-settings').click()");
     await until("!!$('#st-tab-images')");
     await run("$('#st-tab-images').click()");
-    await until("!!$('[name=defaultImageModel]:not(:disabled)') && !!$('.mp-pane[data-media-kind=image]') && !!$('.mp-card[data-provider=ark]') && !!$('.mp-card[data-provider=openai]')");
+    await until("!!$('[name=defaultImageModel]') && !!$('.mp-pane[data-media-kind=image]') && !!$('.mp-card[data-provider=ark]') && !!$('.mp-card[data-provider=openai]')");
   };
   const closeSettings = async () => {
     await run("$('.st-close').click()");
@@ -288,16 +288,15 @@ async function verify() {
   await closeSettings();
   await until("!$('.modal-settings')");
 
-  // Settings starts with nothing configured and only offers Automatic. A
-  // preferred default never appears as configured without a key.
+  // Settings starts with nothing configured: the default model reads 未配置,
+  // like video, and a preferred default never appears configured without a key.
   await openImages();
   assert.equal(await run("document.querySelectorAll('.mp-configured .mp-card').length"), 0);
   assert.ok(await run("!!$('.mp-builtin-grid .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]') && !$('.mp-badge--default')"));
-  await run("$('[name=defaultImageModel]').click()");
-  await until("!!$('.ui-select-option')");
-  assert.deepEqual(await run("[...document.querySelectorAll('.ui-select-option')].map(item => item.textContent.trim())"), ['自动']);
-  await run("$('.ui-select-option').click()");
-  await until("!$('.ui-select-option')");
+  assert.equal(await run("$('[name=defaultImageModel]').disabled"), true);
+  assert.equal(await run("$('[name=defaultImageModel]').textContent.trim()"), '未配置');
+  assert.equal(await run("!!$('.mp-card .mp-card-name') || !!$('.mp-card .mp-badge--muted')"), false,
+    'image and video provider cards hide provider names and model counts');
   // Configure Volcengine Ark from the built-in grid.
   await run("$('.mp-builtin-grid .mp-card[data-provider=ark] .mp-edit-btn').click()");
   await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('火山方舟')");

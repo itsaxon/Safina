@@ -412,7 +412,7 @@ export default function SettingsModal({
             {activeTab === 'general' ? (
               <div className="st-pane">
                 <h2 className="st-title">{isZh ? '通用' : 'General'}</h2>
-                <div className="st-card">
+                <div className="st-card st-general-card">
                   <div data-setting="running" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{isZh ? '回答时发送消息' : 'Send while replying'}</div>

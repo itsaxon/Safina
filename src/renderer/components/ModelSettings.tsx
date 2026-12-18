@@ -176,9 +176,11 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
       <div className="st-row" data-setting="image-model">
         <span className="st-row-title">{zh ? '默认模型' : 'Default model'}</span>
         <Dropdown className="st-select st-select-wide" name="defaultImageModel" align="right" minWidth={320}
-          label={zh ? '默认模型' : 'Default model'} disabled={pending || !settings || !keys}
+          label={zh ? '默认模型' : 'Default model'}
+          disabled={pending || !settings || !keys || configuredOptions.length === 0}
           value={defaultDefault}
-          options={[{ value: '', label: auto }, ...configuredOptions]}
+          placeholder={configuredOptions.length ? auto : (zh ? '未配置' : 'Not configured')}
+          options={configuredOptions.length ? [{ value: '', label: auto }, ...configuredOptions] : []}
           onChange={value => {
             const model = configuredOptions.find(option => option.value === value);
             void save({ defaultProvider: model?.defaultProvider ?? '', defaultModel: model?.defaultModel ?? '' });

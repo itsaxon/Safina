@@ -182,6 +182,8 @@ async function verify() {
     assert.deepEqual(await run("all('.st-pane [data-setting]').map(el => el.dataset.setting)"), ['running'],
       'General holds only the reply-time send behavior');
     assert.equal(await run("all('.st-pane .st-group-title').length"), 0);
+    assert.equal(await run("getComputedStyle($('.st-general-card')).borderTopWidth"), '0px',
+      'the stray divider above the only General row is gone');
     assert.equal(await run("!!$('[name=editor]') || !!$('[data-setting=prewarm]') || !!$('[data-setting=notify]') || !!$('[data-setting=send]')"), false);
     assert.equal(await run("!!$('.st-window select, .st-window datalist')"), false);
     assert.equal(await run("$('[name=runningSubmit]').value"), 'follow-up');
@@ -357,18 +359,17 @@ async function verify() {
     assert.deepEqual(JSON.parse(readFileSync(join(folder, 'custom-providers.json'), 'utf8')), []);
     assert.equal(piEnvironment({})[custom.envVars[0]], undefined);
     await run("$('#st-tab-images').click()");
-    await until("!!$('[name=defaultImageModel]:not(:disabled)') && !!$('.mp-pane[data-media-kind=image]') && !!$('.mp-builtin-grid .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]')");
+    await until("!!$('[name=defaultImageModel]') && !!$('.mp-pane[data-media-kind=image]') && !!$('.mp-builtin-grid .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]')");
     assert.equal(await run("!!$('.mp-configured .mp-card')"), false);
     assert.ok(await run("!!$('.mp-card[data-provider=ark] .mp-brand-logo img') && !!$('.mp-card[data-provider=openai] .mp-brand-logo.mp-brand-logo--mask')"));
-    assert.equal(await run("$('.mp-card[data-provider=ark] .mp-badge--muted')?.textContent"), '4 个模型');
+    assert.equal(await run("$('[name=defaultImageModel]').disabled"), true);
+    assert.equal(await run("$('[name=defaultImageModel]').textContent.trim()"), '未配置');
+    assert.equal(await run("!!$('.mp-card .mp-card-name') || !!$('.mp-card .mp-badge--muted')"), false,
+      'image and video provider cards hide provider names and model counts');
     await run("setInput('.mp-search input', 'openai')");
     await until("all('.mp-card').length === 1 && $('.mp-card')?.dataset.provider === 'openai'");
     await run("setInput('.mp-search input', '')");
     await until("all('.mp-card').length === 4");
-    await run("$('[name=defaultImageModel]').click()");
-    await until("all('.ui-select-option').length === 1 && $('.ui-select-option').textContent === '自动'");
-    await run("$('.ui-select-option').click()");
-    await until("!$('.ui-select-pop')");
     assert.equal(await run("!!$('#openai-balance')"), false, 'the OpenAI balance lives in the provider dialog');
     await run("$('.mp-builtin-grid .mp-card[data-provider=openai] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('OpenAI')");
@@ -417,7 +418,7 @@ async function verify() {
     assert.equal(await run("!!$('#openai-balance')"), false, 'the balance stays hidden while OpenAI is unconfigured');
     assert.equal(await run("pi.mediaSettings().then(s => s.spend.openaiBalanceUsd)"), 35.75);
     assert.equal(await run("$('[name=defaultImageModel]').value"), '',
-      'A default model pointing at a removed key is shown as Automatic');
+      'A default model pointing at a removed key is shown as unconfigured');
     await snap('settings-images');
     assert.equal(await run("!!$('#st-tab-instructions') || !!$('.st-instructions-area')"), false);
 
@@ -525,7 +526,7 @@ async function verify() {
     await run("setInput('.st-search input', '')");
     await until("all('.st-nav-item').length === 5");
     await run("$('#st-tab-images').click()");
-    await until("!!$('.mp-pane[data-media-kind=image]') && !!$('.mp-card[data-provider=ark]') && !!$('.mp-card[data-provider=openai]') && !!$('[name=defaultImageModel]:not(:disabled)')");
+    await until("!!$('.mp-pane[data-media-kind=image]') && !!$('.mp-card[data-provider=ark]') && !!$('.mp-card[data-provider=openai]') && !!$('[name=defaultImageModel]')");
     await run("$('.st-scroll').scrollTop = 0");
     await checkLayout();
     await snap('settings-images-light-narrow');
