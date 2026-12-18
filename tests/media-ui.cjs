@@ -376,12 +376,14 @@ async function verify() {
   await waitStudio("document.querySelector('#gen-tier [data-tier=\"1K\"]').getAttribute('aria-pressed') === 'true'");
   win.setContentSize(1270, 830);
   await waitStudio("innerHeight > 580 && innerWidth > 880");
-  const chooseTheme = async (name, index) => {
+  const chooseTheme = async (name) => {
     await run("$('.side-foot-settings').click()");
     await until("document.querySelectorAll('.st-nav-item').length > 1");
-    await run("document.querySelectorAll('.st-nav-item')[1].click()");
-    await until("document.querySelectorAll('.st-theme-grid .st-choice-card').length >= 3");
-    await run("document.querySelectorAll('.st-theme-grid .st-choice-card')[" + index + "].click()");
+    await run("$('#st-tab-general').click()");
+    await until("!!$('[name=themeMode]')");
+    await run("$('[name=themeMode]').click()");
+    await until("!!$('.ui-select-option[data-value=" + name + "]')");
+    await run("$('.ui-select-option[data-value=" + name + "]').click()");
     const check = "document.documentElement.dataset.theme === '" + name + "'";
     await until(check);
     await until(check, '#generate');

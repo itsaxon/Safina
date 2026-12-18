@@ -404,24 +404,15 @@ export default function SettingsModal({
                     <div className="st-row-text">
                       <div className="st-row-title">{dict.language}</div>
                     </div>
-                    <div className="seg-ctrl">
-                      <button
-                        type="button"
-                        aria-pressed={locale === 'zh'}
-                        className={`seg-opt${locale === 'zh' ? ' active' : ''}`}
-                        onClick={() => onLocaleChange('zh')}
-                      >
-                        简体中文
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={locale === 'en'}
-                        className={`seg-opt${locale === 'en' ? ' active' : ''}`}
-                        onClick={() => onLocaleChange('en')}
-                      >
-                        English
-                      </button>
-                    </div>
+                    <Dropdown
+                      className="st-select" name="language" label={dict.language} align="right"
+                      value={locale}
+                      options={[
+                        { value: 'zh', label: '简体中文' },
+                        { value: 'en', label: 'English' },
+                      ]}
+                      onChange={value => onLocaleChange(value as Locale)}
+                    />
                   </div>
 
                   <div data-setting="running" className="st-row">

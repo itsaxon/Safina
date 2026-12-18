@@ -1,6 +1,6 @@
 import { Dropdown } from './Dropdown';
 import type { Dict, Locale } from '../i18n';
-import { PRESETS, themeColors, type Appearance, type PresetId } from '../palette';
+import { PRESETS, type Appearance, type PresetId } from '../palette';
 import { resolveTheme, type ThemeMode } from '../theme';
 
 interface Props {
@@ -14,22 +14,6 @@ interface Props {
 
 const presets = Object.keys(PRESETS) as PresetId[];
 
-function Preview({ mode, appearance }: { mode: ThemeMode; appearance: Appearance }) {
-  return (
-    <span className="st-preview" aria-hidden="true">
-      {(['light', 'dark'] as const).map((variant) => {
-        if (mode !== variant && mode !== 'system') return null;
-        const { background, foreground, accent } = themeColors(variant, appearance);
-        return (
-          <span key={variant} className={`st-preview-${variant}`} style={{ background, color: foreground }}>
-            <i /><i /><i style={{ background: accent }} /><i /><i /><i style={{ background: accent }} />
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
 export default function ThemeSettings(props: Props) {
   const { locale, dict, themeMode, appearance, onThemeChange, onAppearanceChange } = props;
   const zh = locale === 'zh';
@@ -40,20 +24,16 @@ export default function ThemeSettings(props: Props) {
         <div className="st-row-text">
           <div className="st-row-title">{zh ? '颜色模式' : 'Color mode'}</div>
         </div>
-        <div className="st-theme-grid">
-          {([
-            ['system', dict.themeSystem], ['light', dict.themeLight], ['dark', dict.themeDark],
-          ] as const).map(([id, label]) => (
-            <button
-              key={id} type="button" aria-pressed={themeMode === id}
-              className={`st-choice-card${themeMode === id ? ' active' : ''}`}
-              onClick={() => onThemeChange(id)}
-            >
-              <Preview mode={id} appearance={appearance} />
-              {label}
-            </button>
-          ))}
-        </div>
+        <Dropdown
+          className="st-select" label={zh ? '颜色模式' : 'Color mode'} name="themeMode" align="right"
+          value={themeMode}
+          options={[
+            { value: 'system', label: dict.themeSystem },
+            { value: 'light', label: dict.themeLight },
+            { value: 'dark', label: dict.themeDark },
+          ]}
+          onChange={value => onThemeChange(value as ThemeMode)}
+        />
       </div>
       <div className="st-row" data-setting="preset">
         <div className="st-row-text">
