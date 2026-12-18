@@ -259,6 +259,7 @@ async function verify(en) {
     assert.equal(await run("!!$('[data-vc=model] .vc-model-fallback')"), true, 'unconfigured state uses the layers icon');
     assert.equal(await run("!!$('[data-vc=settings]')"), true, 'settings button remains in the unconfigured state');
     assert.equal(await run("!!$('.vc-key-warning')"), false, 'no standalone key warning banner');
+    assert.equal(await run("getComputedStyle($('[data-vc=model]')).opacity"), '0.55', 'unconfigured model trigger dims like image studio');
     const fieldSurfaces = await run(`(() => {
       const card = getComputedStyle($('[data-vc=model]').closest('.vc-bench-card')).backgroundColor;
       const ratio = [...document.querySelectorAll('[data-vc-ratio]')].find(button => button.getAttribute('aria-pressed') !== 'true');
@@ -269,6 +270,7 @@ async function verify(en) {
     await snap(en ? 'unconfigured-dark' : 'unconfigured');
     await run("Promise.all([window.pi.video.keys('ark', 'stored'), window.pi.video.keys('wan', 'stored')]).then(() => window.dispatchEvent(new Event('safina:video-keys')))");
     await until("$('[data-vc=model]').dataset.unconfigured === 'false' && !!$('.vc-cost-card')");
+    assert.equal(await run("getComputedStyle($('[data-vc=model]')).opacity"), '1', 'configured model trigger is full-strength again');
 
     // Model picker: a provider without a key blocks generation; the settings
     // button remains the direct route to settings and switching back restores
