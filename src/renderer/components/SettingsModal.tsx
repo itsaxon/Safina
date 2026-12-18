@@ -1,9 +1,8 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Cpu,
   Clapperboard,
-  Palette,
   Search,
   Sliders,
 } from 'lucide-react';
@@ -18,7 +17,7 @@ import SafinaLogo from './SafinaLogo';
 import { ImageStudioIcon } from './ImageStudioIcon';
 import { thinkingDescription, thinkingLabel } from '../i18n';
 import type { Appearance, ThemeMode } from '../theme';
-import type { AppPrefs, ChatFontSize, ModelMenuState, RuntimeInfo } from '../ui-types';
+import type { AppPrefs, ModelMenuState, RuntimeInfo } from '../ui-types';
 import { errorText, modelRef } from '../utils';
 import { findModel, selectedThinking } from '../model-catalog';
 import { Dropdown } from './Dropdown';
@@ -32,7 +31,6 @@ import './SettingsModal.css';
 
 export type SettingsTab =
   | 'general'
-  | 'appearance'
   | 'models'
   | 'images'
   | 'videos';
@@ -201,40 +199,29 @@ export default function SettingsModal({
   };
 
   const navItems = useMemo<
-    Array<{ id: SettingsTab; group: string; label: string; keywords: string; icon: typeof Sliders }>
+    Array<{ id: SettingsTab; label: string; keywords: string; icon: typeof Sliders }>
   >(
     () => [
       {
         id: 'general',
-        group: isZh ? '应用' : 'Application',
         label: isZh ? '通用' : 'General',
-        keywords: 'general send queue steer follow-up running 通用 发送 排队 直接发送 回答',
+        keywords: 'general send queue steer follow-up running theme appearance language color mode 通用 主题 颜色模式 语言 回复 发送 排队 直接发送 回答',
         icon: Sliders,
       },
       {
-        id: 'appearance',
-        group: isZh ? '应用' : 'Application',
-        label: isZh ? '外观' : 'Appearance',
-        keywords: 'appearance theme accent colors dark light language font size motion glow 外观 主题 颜色 配色 强调色 前景 背景 字体 深色 浅色 语言 字号 动效 流光',
-        icon: Palette,
-      },
-      {
         id: 'models',
-        group: isZh ? '模型' : 'Models',
         label: isZh ? '文本模型' : 'Text models',
         keywords: '文本 API 密钥 key models thinking slider default compact 模型 推理 思考 压缩 上下文',
         icon: Cpu,
       },
       {
         id: 'images',
-        group: isZh ? '模型' : 'Models',
         label: isZh ? '图像模型' : 'Image models',
         keywords: 'images api keys budget providers 图像创作 图片模型 密钥 费用 预算 火山方舟 OpenAI',
         icon: ImageStudioIcon,
       },
       {
         id: 'videos',
-        group: isZh ? '模型' : 'Models',
         label: isZh ? '视频模型' : 'Video models',
         keywords: '视频创作 视频生成 首帧 视频模型 video seedance wan 火山方舟 阿里云百炼 百炼 token plan',
         icon: Clapperboard,
@@ -336,33 +323,29 @@ export default function SettingsModal({
             {filteredNav.length === 0 ? (
               <div className="menu-empty">{isZh ? '没有匹配的设置' : 'No matching settings'}</div>
             ) : null}
-            {filteredNav.map((item, index) => {
+            {filteredNav.map((item) => {
               const Icon = item.icon;
               const active = current === item;
               const tabId = 'st-tab-' + item.id + (item.anchor ? '-' + item.anchor : '');
               return (
-                <Fragment key={tabId}>
-                  {filteredNav[index - 1]?.group !== item.group && (
-                    <div className="st-nav-heading" role="presentation">{item.group}</div>
-                  )}
-                  <button
-                    type="button"
-                    id={tabId}
-                    role="tab"
-                    aria-selected={active}
-                    aria-controls="st-panel"
-                    tabIndex={active ? 0 : -1}
-                    className={`st-nav-item${active ? ' active' : ''}`}
-                    onClick={() => {
-                      if (active) backdrop.current?.querySelector('[data-match]')?.scrollIntoView({ block: 'nearest' });
-                      setTarget(item.anchor);
-                      setActiveTab(item.id);
-                    }}
-                  >
-                    <Icon size={16} />
-                    <span>{item.label}</span>
-                  </button>
-                </Fragment>
+                <button
+                  key={tabId}
+                  type="button"
+                  id={tabId}
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls="st-panel"
+                  tabIndex={active ? 0 : -1}
+                  className={`st-nav-item${active ? ' active' : ''}`}
+                  onClick={() => {
+                    if (active) backdrop.current?.querySelector('[data-match]')?.scrollIntoView({ block: 'nearest' });
+                    setTarget(item.anchor);
+                    setActiveTab(item.id);
+                  }}
+                >
+                  <Icon size={16} />
+                  <span>{item.label}</span>
+                </button>
               );
             })}
           </div>
@@ -413,37 +396,10 @@ export default function SettingsModal({
               <div className="st-pane">
                 <h2 className="st-title">{isZh ? '通用' : 'General'}</h2>
                 <div className="st-card st-general-card">
-                  <div data-setting="running" className="st-row">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '回答时发送消息' : 'Send while replying'}</div>
-                    </div>
-                    <Dropdown
-                      className="st-select" name="runningSubmit"
-                      label={isZh ? '回答时发送消息' : 'Send while replying'}
-                      value={prefs.runningSubmit} align="right"
-                      options={[
-                        { value: 'follow-up', label: isZh ? '排队' : 'Queue' },
-                        { value: 'steer', label: isZh ? '直接发送' : 'Send directly' },
-                      ]}
-                      onChange={runningSubmit => onPrefsChange({ runningSubmit })}
-                    />
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {activeTab === 'appearance' ? (
-              <div className="st-pane">
-                <h2 className="st-title">{isZh ? '外观' : 'Appearance'}</h2>
-
-
-                <ThemeSettings
-                  locale={locale} dict={dict} themeMode={themeMode} appearance={appearance}
-                  onThemeChange={onThemeChange} onAppearanceChange={onAppearanceChange}
-                />
-
-                <div className="st-group-title">{isZh ? '语言与排版' : 'Language & Typography'}</div>
-                <div className="st-card">
+                  <ThemeSettings
+                    locale={locale} dict={dict} themeMode={themeMode} appearance={appearance}
+                    onThemeChange={onThemeChange} onAppearanceChange={onAppearanceChange}
+                  />
                   <div data-setting="language" className="st-row">
                     <div className="st-row-text">
                       <div className="st-row-title">{dict.language}</div>
@@ -468,29 +424,20 @@ export default function SettingsModal({
                     </div>
                   </div>
 
-                  <div data-setting="size" className="st-row">
+                  <div data-setting="running" className="st-row">
                     <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '对话正文字号' : 'Chat font size'}</div>
+                      <div className="st-row-title">{isZh ? '回答时发送消息' : 'Send while replying'}</div>
                     </div>
-                    <div className="seg-ctrl">
-                      {(
-                        [
-                          { id: 'compact', label: isZh ? '紧凑' : 'Compact' },
-                          { id: 'standard', label: isZh ? '标准' : 'Standard' },
-                          { id: 'relaxed', label: isZh ? '舒展' : 'Large' },
-                        ] as Array<{ id: ChatFontSize; label: string }>
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          aria-pressed={prefs.chatFontSize === opt.id}
-                          className={`seg-opt${prefs.chatFontSize === opt.id ? ' active' : ''}`}
-                          onClick={() => onPrefsChange({ chatFontSize: opt.id })}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
+                    <Dropdown
+                      className="st-select" name="runningSubmit"
+                      label={isZh ? '回答时发送消息' : 'Send while replying'}
+                      value={prefs.runningSubmit} align="right"
+                      options={[
+                        { value: 'follow-up', label: isZh ? '排队' : 'Queue' },
+                        { value: 'steer', label: isZh ? '直接发送' : 'Send directly' },
+                      ]}
+                      onChange={runningSubmit => onPrefsChange({ runningSubmit })}
+                    />
                   </div>
                 </div>
               </div>

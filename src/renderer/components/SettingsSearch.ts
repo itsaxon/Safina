@@ -5,17 +5,10 @@ import type { SettingsTab } from './SettingsModal';
 type Target = [anchor: string, zh: string, en: string, aliases?: string];
 const targets: Record<SettingsTab, Target[]> = {
   general: [
-    ['running', '回答时发送消息', 'Send while replying', 'running queue steer follow-up 排队 直接发送 补充指令 排队追问 插话'],
-  ],
-  appearance: [
     ['mode', '颜色模式', 'Color mode', 'light dark system 浅色 深色 暗色 跟随系统 白天 夜间'],
     ['preset', '主题', 'Theme', 'preset 配色 视觉风格 safina graphite ocean grove iris rose sand 石墨 深海 松林 鸢尾 玫瑰 暖砂'],
-    ['accent', '强调色', 'Accent color', 'hex 按钮 颜色 高亮'],
-    ['background', '背景', 'Background', 'hex 背景色 颜色'],
-    ['foreground', '前景', 'Foreground', 'hex 文字颜色 对比度 contrast'],
-    ['font', '界面字体', 'Interface font', 'system serif 系统 衬线'],
     ['language', '语言', 'Language', '简体中文 english locale'],
-    ['size', '对话正文字号', 'Chat font size', '排版 字体大小 紧凑 舒展'],
+    ['running', '回答时发送消息', 'Send while replying', 'running queue steer follow-up 排队 直接发送 补充指令 排队追问 插话'],
   ],
   models: [
     ['provider', '模型提供商', 'Model providers', 'pi openai qwen deepseek anthropic gemini 智谱 openrouter moonshot 自定义提供商 custom'],
@@ -36,7 +29,7 @@ const targets: Record<SettingsTab, Target[]> = {
   ],
 };
 
-type Tab = { id: SettingsTab; label: string; group: string; keywords: string };
+type Tab = { id: SettingsTab; label: string; keywords: string };
 export function searchSettings<T extends Tab>(tabs: T[], query: string, zh: boolean): Array<T & { anchor?: string }> {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return tabs;
@@ -46,11 +39,11 @@ export function searchSettings<T extends Tab>(tabs: T[], query: string, zh: bool
     return words.every(word => normalized.includes(word));
   };
   const results = tabs.flatMap(tab => {
-    const title = tab.group + ' ' + tab.label;
+    const title = tab.label;
     if (matches(title)) return [tab];
     const hits = targets[tab.id].filter(row => matches(title + ' ' + row.slice(1).join(' ')));
     if (!hits.length) return matches(title + ' ' + tab.keywords) ? [tab] : [];
-    return hits.map(([anchor, cn, en]) => ({ ...tab, anchor, label: zh ? cn : en, group: tab.label }));
+    return hits.map(([anchor, cn, en]) => ({ ...tab, anchor, label: zh ? cn : en }));
   });
   const exact = results.filter(item => compact(item.label) === words.join(''));
   return exact.length ? exact : results;

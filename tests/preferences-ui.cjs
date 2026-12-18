@@ -97,7 +97,7 @@ async function verify() {
   const settings = async () => {
     await run("$('.side-foot-settings').click()");
     await until("!!$('.modal-settings') && $('.main').inert && $('.side-wrap').inert");
-    await run("$('#st-tab-appearance').click()");
+    await run("$('#st-tab-general').click()");
     await until("!!$('.st-preset-trigger')");
   };
   const checkLayout = async () => {
@@ -167,8 +167,9 @@ async function verify() {
     assert.equal(settingsSearch.hints, 0, 'The search box no longer shows a shortcut hint');
     assert.equal(settingsSearch.icons, 0, 'The search box keeps text input only');
     assert.deepEqual(settingsSearch.tabs, [
-      'st-tab-general', 'st-tab-appearance', 'st-tab-models', 'st-tab-images', 'st-tab-videos',
+      'st-tab-general', 'st-tab-models', 'st-tab-images', 'st-tab-videos',
     ]);
+    assert.equal(await run("all('.st-nav-heading').length"), 0, 'settings navigation is flat without group headings');
     assert.equal(await run("['shortcuts', 'instructions', 'packages', 'workspaces', 'runtime'].every(id => !$('#st-tab-' + id))"), true);
     // Opening Settings from the sidebar preserves the last active tab.
     await run("$('.st-close').click()");
@@ -176,11 +177,11 @@ async function verify() {
     await run("$('.side-foot-settings').click()");
     await until("!!$('.modal-settings')");
     await wait(200);
-    assert.equal(await run("$('.st-nav-item.active')?.id"), 'st-tab-appearance');
+    assert.equal(await run("$('.st-nav-item.active')?.id"), 'st-tab-general');
     await run("$('#st-tab-general').click()");
     await until("!!$('[name=runningSubmit]')");
-    assert.deepEqual(await run("all('.st-pane [data-setting]').map(el => el.dataset.setting)"), ['running'],
-      'General holds only the reply-time send behavior');
+    assert.deepEqual(await run("all('.st-pane [data-setting]').map(el => el.dataset.setting)"), ['mode', 'preset', 'language', 'running'],
+      'General holds appearance basics and the reply-time send behavior');
     assert.equal(await run("all('.st-pane .st-group-title').length"), 0);
     assert.equal(await run("getComputedStyle($('.st-general-card')).borderTopWidth"), '0px',
       'the stray divider above the only General row is gone');
@@ -443,7 +444,7 @@ async function verify() {
     await snap('settings-images');
     assert.equal(await run("!!$('#st-tab-instructions') || !!$('.st-instructions-area')"), false);
 
-    await run("$('#st-tab-appearance').click()");
+    await run("$('#st-tab-general').click()");
     await until("!!$('.st-preset-trigger')");
     const storedPrefs = "JSON.parse(localStorage.getItem('safina:prefs-v2'))";
     await run("$('.st-preset-trigger').scrollIntoView({block:'center'})");
@@ -454,61 +455,32 @@ async function verify() {
     await until("document.documentElement.dataset.preset === 'grove' && !$('.ui-select-pop')");
     await snap('settings');
     assert.notEqual(await run("colored('.home .send-btn', 'backgroundColor')"), original);
-    const green = await run("variable('--cta-bg')");
-    await run("all('.st-swatches button')[4].click()");
-    await until("all('.st-swatches button')[4].getAttribute('aria-pressed') === 'true'");
-    const accent = await run("variable('--cta-bg')");
-    assert.notEqual(accent, green);
-    await run(`setInput('.st-hex input[type=text]', '#F19CBB')`);
-    await run("press('Enter')");
-    await until("variable('--cta-bg') === '#f19cbb'");
-    await run("setInput('.st-hex input[type=text]', '#nope'); press('Enter')");
-    await until("!!$('.st-color-error') && variable('--cta-bg') === '#f19cbb'");
-    await run("press('Escape')");
-    await until("!$('.st-color-error') && $('.st-hex input[type=text]').value === '#F19CBB'");
-    await run("$('.st-preset-trigger').click()");
-    await until("!!$('.ui-select-option[data-value=ocean]')");
-    await run("$('.ui-select-option[data-value=ocean]').click()");
-    await until("!!$('[name=undoColors]') && document.documentElement.dataset.preset === 'ocean'");
-    await run("$('[name=undoColors]').click()");
-    await until("variable('--cta-bg') === '#f19cbb' && document.documentElement.dataset.preset === 'grove'");
-    await wait(200);
-    assert.equal(await run("colored('.home .send-btn', 'backgroundColor')"), 'rgb(241, 156, 187)');
-    assert.equal(await run("colored('.seg-opt.active', 'backgroundColor')"), 'rgb(241, 156, 187)');
-    await run("all('.st-choice-card')[1].click()");
+    const groveAccent = await run("variable('--cta-bg')");
+    await run("all('[data-setting=mode] .st-choice-card')[1].click()");
     await until("document.documentElement.dataset.theme === 'light'");
-    assert.notEqual(await run("variable('--cta-bg')"), '#f19cbb');
+    assert.notEqual(await run("variable('--cta-bg')"), groveAccent);
     window.setContentSize(880, 580);
     await until('Math.abs(innerWidth - 880) <= 3 && Math.abs(innerHeight - 580) <= 3');
     await checkLayout();
     await snap('settings-narrow');
-    await run("$('[name=font]').scrollIntoView({block:'end'}); $('[name=font]').click()");
+    await run("$('.st-preset-trigger').scrollIntoView({block:'end'}); $('.st-preset-trigger').click()");
     await until("!!$('.ui-select-pop')");
     assert.ok(await run(`(() => {
       const menu = $('.ui-select-pop').getBoundingClientRect();
       return menu.left >= 0 && menu.top >= 0 && menu.right <= innerWidth && menu.bottom <= innerHeight;
     })()`));
-    assert.deepEqual(await run("all('.ui-select-option').map(option => option.dataset.value)"), ['system', 'serif'],
-      'Interface font only offers system and serif');
-    await run("$('.ui-select-option[data-value=serif]').click()");
-    await until("!$('.ui-select-pop') && document.documentElement.dataset.uiFont === 'serif'");
-    await run("$('[name=font]').click()");
-    await until("!!$('.ui-select-pop')");
-    await run("$('.ui-select-option[data-value=system]').click()");
-    await until("!$('.ui-select-pop') && document.documentElement.dataset.uiFont === 'system'");
-    await run("all('.st-choice-card')[2].click()");
-    await until("variable('--cta-bg') === '#f19cbb'");
+    await run("press('Escape')");
+    await until("!$('.ui-select-pop')");
+    await run("all('[data-setting=mode] .st-choice-card')[2].click()");
+    await until("document.documentElement.dataset.theme === 'dark'");
     await run("$('.st-close').click()");
     await until("!$('.modal-settings') && !$('.main').inert && !$('.side-wrap').inert");
 
     await load();
     assert.equal(await run('document.documentElement.dataset.preset'), 'grove');
-    assert.equal(await run("variable('--cta-bg')"), '#f19cbb');
+    assert.equal(await run("variable('--cta-bg')"), groveAccent);
     assert.equal(await run(storedPrefs + ".runningSubmit"), 'steer');
     await settings();
-    assert.equal(await run("document.documentElement.dataset.uiFont"), 'system');
-    await run("$('.st-style-card .icon-btn').click()");
-    await until("variable('--cta-bg') === " + JSON.stringify(green));
     await run("document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true,cancelable:true}))");
     await until("document.activeElement === $('.st-search input')");
     await run("setInput('.st-search input', '默认 模型')");
@@ -523,10 +495,10 @@ async function verify() {
     await run("press('Enter')");
     await until("document.activeElement === $('[data-setting=compact] input')");
     await run("press('Escape')");
-    await until("all('.st-nav-item').length === 5 && !$('.st-window [data-match]')");
+    await until("all('.st-nav-item').length === 4 && !$('.st-window [data-match]')");
     await run("$('#st-tab-models').click()");
     await until("$('[name=defaultModel]')?.value === 'qwen/beta' && $('[name=defaultThinking]')?.value === 'low'");
-    await run("$('#st-tab-appearance').click()");
+    await run("$('#st-tab-general').click()");
     await until("!!$('.st-choice-card')");
     await run("all('.st-choice-card')[1].click()");
     await until("document.documentElement.dataset.theme === 'light'");
@@ -545,7 +517,7 @@ async function verify() {
     await run("press('Escape')");
     await until("!$('.model-provider-modal')");
     await run("setInput('.st-search input', '')");
-    await until("all('.st-nav-item').length === 5");
+    await until("all('.st-nav-item').length === 4");
     await run("$('#st-tab-images').click()");
     await until("!!$('.mp-pane[data-media-kind=image]') && !!$('.mp-card[data-provider=ark]') && !!$('.mp-card[data-provider=openai]') && !!$('[name=defaultImageModel]')");
     await run("$('.st-scroll').scrollTop = 0");
@@ -582,7 +554,7 @@ async function verify() {
     await snap('settings-video-dialog-light-narrow');
     await run("press('Escape')");
     await until("!$('.model-provider-modal')");
-    await run("$('#st-tab-appearance').click()");
+    await run("$('#st-tab-general').click()");
     await until("!!$('.st-choice-card')");
     await run("all('.st-choice-card')[2].click()");
     await until("document.documentElement.dataset.theme === 'dark'");
@@ -591,18 +563,18 @@ async function verify() {
     await run("setInput('.st-search input', '本地运行时')");
     await until("!!$('.st-no-results')");
     await run("press('Escape')");
-    await until("!$('.st-no-results') && all('.st-nav-item').length === 5");
+    await until("!$('.st-no-results') && all('.st-nav-item').length === 4");
     await run("setInput('.st-search input', 'no such preference')");
     await until("!!$('.st-no-results')");
     await run("press('Escape')");
-    await until("!$('.st-no-results') && all('.st-nav-item').length === 5");
+    await until("!$('.st-no-results') && all('.st-nav-item').length === 4");
     await run("press('Escape')");
     await until("!$('.modal-settings') && !$('.main').inert");
     await run("document.dispatchEvent(new KeyboardEvent('keydown',{key:',',code:'Comma',ctrlKey:true,bubbles:true,cancelable:true}))");
     await until("!!$('.modal-settings') && document.activeElement === $('.st-search input')");
     assert.equal(await run("$('.st-search input').getAttribute('placeholder')"), '搜索设置');
     assert.equal(await run("all('.st-search kbd, .st-search svg').length"), 0);
-    await run("$('#st-tab-appearance').click()");
+    await run("$('#st-tab-general').click()");
     await until("!!$('[data-setting=language]')");
     await run("all('[data-setting=language] button')[1].click()");
     await until("$('.st-search input').getAttribute('aria-label') === 'Search settings'");
@@ -612,7 +584,7 @@ async function verify() {
     await until("!!$('[data-setting=running][data-match]')");
     await checkLayout();
     await run("press('Escape')");
-    await until("all('.st-nav-item').length === 5");
+    await until("all('.st-nav-item').length === 4");
     await run("press('Escape')");
     await until("!$('.modal-settings') && !$('.main').inert");
     assert.deepEqual(errors, []);

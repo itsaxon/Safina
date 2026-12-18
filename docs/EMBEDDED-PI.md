@@ -171,7 +171,7 @@ npm run pi:prepare -- --platform darwin --arch arm64 --arch x64
 - `tests/pi-provider-catalog.test.ts`：本机 pi-ai 的供应商元数据读取（原有测试）。
 - `tests/home.test.ts`：旧的/新的 pi 失败文案都能映射为可操作的本地化提示。
 - `tests/home-layout.cjs`：无运行时时首页显示“pi 运行时不可用”并能打开设置。
-- `tests/preferences-ui.cjs`：设置只保留通用、外观、文本模型、图像模型、视频模型 5 类；搜索不再出现已移除的运行时入口。
+- `tests/preferences-ui.cjs`：设置只保留通用、文本模型、图像模型、视频模型 4 类，侧栏平铺无分组标题；搜索不再出现已移除的运行时入口。
 - 常规回归：`npm run typecheck`、`npm test`、`npm run test:ui`（视频界面组需要 FFmpeg）。
 
 ### 7.3 手工冒烟
