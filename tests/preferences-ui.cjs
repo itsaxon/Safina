@@ -317,6 +317,7 @@ async function verify() {
     assert.equal(piEnvironment({}).DEEPSEEK_API_KEY, token);
     await run("$('.mp-configured .mp-card[data-provider=deepseek] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('.text-key-editor [name=remove]')");
+    assert.equal(await run("!!$('.text-key-editor [name=syncTokenPlanModels]')"), false, 'only Token Plan providers get a refresh button');
     await run("$('.text-key-editor [name=remove]').click()");
     await until("!!$('.text-key-editor [name=confirm-remove]')");
     await run("$('.text-key-editor [name=confirm-remove]').focus(); press('Escape')");
@@ -347,6 +348,19 @@ async function verify() {
     await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-badge--enabled')");
     await run("$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('[name=syncTokenPlanModels]')");
+    assert.equal(await run("$('.text-key-editor').innerText.includes('密钥已保存在系统加密存储中')"), false,
+      'the stored-key helper sentence is gone');
+    assert.equal(await run("!$('.text-key-editor .mp-foot-note') && !$('.text-key-editor').innerText.includes('已在本机保存')"), true,
+      'the Saved locally footer note is gone');
+    assert.equal(await run("!!$('.text-key-editor .mp-provider-row [name=syncTokenPlanModels]')"), true,
+      'the Token Plan refresh button sits in the provider field row');
+    const fieldWidths = await run("['.text-key-editor .mp-static-value', '#text-key-input'].map(selector => $(selector).getBoundingClientRect().width)");
+    assert.ok(Math.abs(fieldWidths[0] - fieldWidths[1]) < 0.5, 'provider and API-key boxes are equally wide: ' + fieldWidths);
+    const fieldButtons = await run(`['.text-key-editor .mp-provider-row [name=syncTokenPlanModels]', '.text-key-editor .mp-key-row [name=remove]'].map(selector => {
+      const el = $(selector); const s = getComputedStyle(el); const r = el.getBoundingClientRect();
+      return { width: r.width, height: r.height, radius: s.borderRadius, fontSize: s.fontSize, fontWeight: s.fontWeight, color: s.color, background: s.backgroundColor, borderColor: s.borderColor };
+    })`);
+    assert.deepEqual(fieldButtons[0], fieldButtons[1], 'refresh and remove buttons share the same styling');
     await snap('settings-token-plan');
     await run("$('[name=syncTokenPlanModels]').click()");
     await until("fixture.state().tokenPlanSyncs === 1");

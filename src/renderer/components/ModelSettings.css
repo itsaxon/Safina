@@ -181,6 +181,15 @@
 }
 .mp-hint { color: var(--text-3); font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .mp-hint.is-error { color: var(--err); }
+/* Keep the provider box and the API-key box the same width for built-in providers. */
+.text-key-editor .mp-provider-row,
+.text-key-editor .mp-key-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 120px; align-items: center; gap: 8px;
+}
+.text-key-editor .mp-provider-row > :first-child,
+.text-key-editor .mp-key-row > input { width: 100%; min-width: 0; }
+.text-key-editor .mp-provider-row > .mp-btn,
+.text-key-editor .mp-key-row > .mp-btn { width: 100%; padding-inline: 0; }
 .mp-models-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .mp-models-meta { display: inline-flex; align-items: center; gap: 8px; }
 .mp-models-meta .mp-add-model-btn { align-self: center; }

@@ -426,32 +426,46 @@ function BuiltinProviderForm({
       <div className="mp-modal-body">
         <div className="mp-field">
           <label className="mp-label">{zh ? '提供商' : 'Provider'}</label>
-          {initialProvider ? (
-            <div className="mp-static-value">
-              <ProviderLogo providerId={provider?.id ?? initialProvider.id} kind="builtin" size={22} />
-              <strong>{provider?.name ?? initialProvider.id}</strong>
-              <span className="mp-mono">{initialProvider.id}</span>
-            </div>
-          ) : (
-            <Dropdown
-              className="mp-select"
-              name="textProvider"
-              label={zh ? '提供商' : 'Provider'}
-              value={providerId}
-              options={builtins.map((item) => ({
-                value: item.id,
-                label: item.name,
-                icon: <ProviderLogo providerId={item.id} kind="builtin" size={18} />,
-              }))}
-              onChange={(next) => {
-                setProviderId(next);
-                setKeyValue('');
-                setKeyError('');
-                setConfirmRemove(false);
-              }}
-              disabled={pending}
-            />
-          )}
+          <div className="mp-provider-row">
+            {initialProvider ? (
+              <div className="mp-static-value">
+                <ProviderLogo providerId={provider?.id ?? initialProvider.id} kind="builtin" size={22} />
+                <strong>{provider?.name ?? initialProvider.id}</strong>
+                {canSyncTokenPlan ? null : <span className="mp-mono">{initialProvider.id}</span>}
+              </div>
+            ) : (
+              <Dropdown
+                className="mp-select"
+                name="textProvider"
+                label={zh ? '提供商' : 'Provider'}
+                value={providerId}
+                options={builtins.map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                  icon: <ProviderLogo providerId={item.id} kind="builtin" size={18} />,
+                }))}
+                onChange={(next) => {
+                  setProviderId(next);
+                  setKeyValue('');
+                  setKeyError('');
+                  setConfirmRemove(false);
+                }}
+                disabled={pending}
+              />
+            )}
+            {canSyncTokenPlan ? (
+              <button
+                type="button"
+                name="syncTokenPlanModels"
+                className="mp-btn mp-btn--ghost mp-field-action"
+                disabled={syncing}
+                onClick={() => void syncTokenPlanModels()}
+              >
+                <RefreshCw size={13} className={syncing ? 'mp-spin' : undefined} />
+                {zh ? '刷新模型' : 'Refresh models'}
+              </button>
+            ) : null}
+          </div>
         </div>
 
         <div className="mp-field">
@@ -500,15 +514,17 @@ function BuiltinProviderForm({
                   ) : null}
                 </div>
               )}
-              <div className={`mp-hint${keyError ? ' is-error' : ''}`} role={keyError ? 'alert' : undefined}>
-                {keyError || (provider.keyState === 'stored'
-                  ? (zh ? '密钥已保存在系统加密存储中；输入新密钥可替换。' : 'Stored with system encryption. Enter a new key to replace it.')
-                  : provider.keyState === 'environment'
+              {keyError ? (
+                <div className="mp-hint is-error" role="alert">{keyError}</div>
+              ) : provider.keyState === 'stored' ? null : (
+                <div className="mp-hint">
+                  {provider.keyState === 'environment'
                     ? (zh ? `已检测到环境变量 ${env}；填写后将优先使用本机保存的密钥。` : `Environment variable ${env} detected; a saved key takes priority.`)
                     : provider.keyState === 'unavailable'
                       ? (zh ? '无法解密已保存的密钥，请重新输入。' : 'Cannot decrypt the saved key. Enter it again.')
-                      : (zh ? `留空则使用环境变量 ${env}。` : `Leave empty to use ${env}.`))}
-              </div>
+                      : (zh ? `留空则使用环境变量 ${env}。` : `Leave empty to use ${env}.`)}
+                </div>
+              )}
             </>
           ) : (
             <div className="mp-hint">
@@ -521,29 +537,9 @@ function BuiltinProviderForm({
           )}
         </div>
 
-        {canSyncTokenPlan ? (
-          <div className="mp-field">
-            <div className="mp-models-head" style={{ justifyContent: 'flex-end' }}>
-              <span className="mp-models-meta">
-                <button
-                  type="button"
-                  name="syncTokenPlanModels"
-                  className="mp-add-model-btn"
-                  disabled={syncing}
-                  onClick={() => void syncTokenPlanModels()}
-                >
-                  <RefreshCw size={13} className={syncing ? 'mp-spin' : undefined} />
-                  {zh ? '刷新模型' : 'Refresh models'}
-                </button>
-              </span>
-            </div>
-          </div>
-        ) : null}
       </div>
       <div className="mp-modal-foot">
-        <span className="mp-foot-note">
-          {provider?.keyState === 'stored' ? <><Check size={13} /> {zh ? '已在本机保存' : 'Saved locally'}</> : null}
-        </span>
+        <span />
         <div className="mp-foot-actions">
           <button type="button" className="mp-btn" onClick={onClose} disabled={pending}>
             {zh ? '取消' : 'Cancel'}
