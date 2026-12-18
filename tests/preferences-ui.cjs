@@ -360,6 +360,7 @@ async function verify() {
     await run("$('.mp-tab[data-tab=builtin]').click()");
     await until("!!$('[name=textProvider]')");
     const dialogBox = await run("(() => { const box = $('.model-provider-modal').getBoundingClientRect(); return [box.left, box.width]; })()");
+    assert.ok(Math.abs(dialogBox[1] - 600) < 0.5, 'the add-provider dialog matches the compact 600px provider dialog');
     await run("$('[name=textProvider]').click()");
     await until("!!$('.ui-select-option[data-value=qwen-token-plan-individual-cn]')");
     await run("$('.ui-select-option[data-value=qwen-token-plan-individual-cn]').click()");
@@ -368,8 +369,9 @@ async function verify() {
       'choosing a provider must not resize or shift the add-provider dialog');
     assert.equal(await run("!!$('[name=syncTokenPlanModels]')"), false, 'sync is hidden before the token plan key is configured');
     assert.equal(await run("!!$('.mp-token-manager')"), false, 'the model manager is hidden until the token plan key is configured');
-    assert.equal(await run("!!$('.mp-token-fields')"), true, 'the provider and key fields still use the two-column Token Plan layout');
-    assert.ok(await run("$('.mp-token-fields > .mp-field').getBoundingClientRect().width - $('[name=textProvider]').getBoundingClientRect().width") < 1,
+    assert.equal(await run("!!$('.mp-token-fields')"), false, 'the add dialog uses the compact single-column provider form');
+    assert.equal(await run("!!$('.mp-field-stack')"), true);
+    assert.ok(await run("$('.mp-field-stack > .mp-field').getBoundingClientRect().width - $('[name=textProvider]').getBoundingClientRect().width") < 1,
       'the empty action gutter is removed before a key is configured');
     await snap('settings-token-plan-add');
     const currentSettingsModels = await run("pi.listGlobalModels().then(result => result.models)");

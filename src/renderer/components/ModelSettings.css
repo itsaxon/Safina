@@ -150,6 +150,7 @@
 .mp-modal-body { display: flex; flex-direction: column; gap: 13px; padding: 8px 18px 16px; overflow-y: auto; min-height: 0; }
 .mp-desc { margin: 0; color: var(--text-3); font-size: 12px; line-height: 1.55; }
 .mp-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mp-field-stack { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
 .mp-label { color: var(--text-2); font-size: 12px; font-weight: var(--weight-medium); }
 .mp-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .mp-form input[type=text], .mp-form input[type=url], .mp-form input[type=password], .mp-form input[type=number] {
@@ -190,6 +191,8 @@
 .text-key-editor .mp-key-row > input { width: 100%; min-width: 0; }
 .text-key-editor .mp-provider-row > .mp-btn,
 .text-key-editor .mp-key-row > .mp-btn { width: 100%; padding-inline: 0; }
+.mp-field-stack:not(:has(.mp-provider-row > .mp-btn, .mp-key-row > .mp-btn)) .mp-provider-row,
+.mp-field-stack:not(:has(.mp-provider-row > .mp-btn, .mp-key-row > .mp-btn)) .mp-key-row,
 .mp-token-fields:not(:has(.mp-provider-row > .mp-btn, .mp-key-row > .mp-btn)) .mp-provider-row,
 .mp-token-fields:not(:has(.mp-provider-row > .mp-btn, .mp-key-row > .mp-btn)) .mp-key-row {
   grid-template-columns: minmax(0, 1fr);

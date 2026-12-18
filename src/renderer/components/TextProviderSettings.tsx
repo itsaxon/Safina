@@ -362,6 +362,7 @@ function BuiltinProviderForm({
   const canSyncTokenPlan = !!provider && TOKEN_PLAN_PROVIDERS.has(provider.id)
     && (provider.keyState === 'stored' || provider.keyState === 'environment');
   const tokenPlanEditor = !!provider && TOKEN_PLAN_PROVIDERS.has(provider.id);
+  const tokenPlanColumns = tokenPlanEditor && !!initialProvider;
   const [modelSearch, setModelSearch] = useState('');
   const hiddenModelSet = useMemo(() => new Set(hiddenModels), [hiddenModels]);
   const tokenModels = useMemo(() => {
@@ -505,7 +506,7 @@ function BuiltinProviderForm({
       }}
     >
       <div className="mp-modal-body">
-        <div className="mp-token-fields">
+        <div className={tokenPlanColumns ? 'mp-token-fields' : 'mp-field-stack'}>
         <div className="mp-field">
           <label className="mp-label">{zh ? '提供商' : 'Provider'}</label>
           <div className="mp-provider-row">
