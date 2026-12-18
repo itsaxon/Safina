@@ -11,9 +11,9 @@ const reload = () => window.dispatchEvent(new CustomEvent('safina:media-reload')
 
 const IMAGE_PROVIDERS: Array<{ id: MediaProvider; zh: string; en: string; env: string }> = [
   { id: 'ark', zh: '火山方舟', en: 'Volcengine Ark', env: 'ARK_API_KEY' },
-  { id: 'openai', zh: 'OpenAI', en: 'OpenAI', env: 'OPENAI_API_KEY' },
   { id: 'bailian', zh: '阿里云百炼', en: 'Alibaba Cloud Bailian', env: 'DASHSCOPE_API_KEY' },
   { id: 'bailian-token-plan', zh: '阿里云百炼 Token Plan', en: 'Bailian Token Plan', env: 'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY' },
+  { id: 'openai', zh: 'OpenAI', en: 'OpenAI', env: 'OPENAI_API_KEY' },
 ];
 
 export function ImagePreferences({ zh, toast, initialProvider, onInitialProviderConsumed }: Common & {

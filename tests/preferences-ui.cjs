@@ -449,6 +449,8 @@ async function verify() {
     await run("$('#st-tab-images').click()");
     await until("!!$('[name=defaultImageModel]') && !!$('.mp-pane[data-media-kind=image]') && !!$('.mp-builtin-grid .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]')");
     assert.ok(Math.abs((await headingGap()) - 26) < 0.05, 'image model heading gap matches text models');
+    assert.deepEqual(await run("all('.mp-builtin-grid .mp-card').map(card => card.dataset.provider)"), ['ark', 'bailian', 'bailian-token-plan', 'openai'],
+      'image providers keep 阿里云百炼 second and OpenAI last');
     assert.equal(await run("!!$('.mp-configured .mp-card')"), false);
     assert.equal(await run("!!$('.mp-configured .mp-empty')"), false, 'no placeholder text under an empty configured list');
     assert.equal(await run("all('.st-pane .st-group-title').some(el => el.textContent.trim() === '图像创作')"), false, 'the Image creation heading is gone');
