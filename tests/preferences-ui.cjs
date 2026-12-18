@@ -270,8 +270,9 @@ async function verify() {
     await until("!$('.ui-select-pop') && $('[name=textProvider]').value === 'deepseek' && !!$('#text-key-input:not(:disabled)')");
     assert.equal(await run("!!$('[name=textProvider] .mp-brand-logo')"), true, 'the selected provider keeps its logo');
     assert.equal((await run("$('[name=textProvider]').innerText")).includes('_API_KEY'), false);
-    assert.equal((await run("$('.model-provider-modal').innerText")).includes('_API_KEY'), false, 'the dialog no longer exposes environment variable names');
     assert.equal((await run("$('#text-key-input').placeholder")).includes('_API_KEY'), false);
+    assert.ok((await run("$('#text-key-input').closest('.mp-field').querySelector('.mp-hint').textContent")).includes('留空则使用环境变量 DEEPSEEK_API_KEY。'),
+      'the API key hint names the environment variable to use when left empty');
     await snap('settings-provider-dialog');
     await run("setInput('#text-key-input','   '); $('.mp-save-btn').click()");
     await until("$('.st-toast')?.getAttribute('role') === 'alert'");
@@ -326,7 +327,8 @@ async function verify() {
 
     // Register a pi-compatible custom provider with an encrypted key and temporary extension.
     await run("$('.mp-add-btn').click()");
-    await until("!!$('.model-provider-modal') && !!$('#custom-provider-id') && $('.mp-tab[data-tab=custom]')?.getAttribute('aria-selected') === 'true'");
+    await until("!!$('.model-provider-modal') && !!$('[name=textProvider]') && $('.mp-tab[data-tab=builtin]')?.getAttribute('aria-selected') === 'true'");
+    assert.equal(await run("!!$('#custom-provider-id')"), false, 'add provider opens on the built-in tab');
     assert.equal(/\\bpi\\b/i.test(await run("$('.model-provider-modal').innerText")), false, 'the custom provider dialog has no pi copy');
     assert.equal(await run("!!$('.model-provider-modal .mp-desc')"), false, 'the custom provider dialog has no explanatory paragraphs');
     await run("$('.mp-tab[data-tab=builtin]').click()");
@@ -535,7 +537,7 @@ async function verify() {
     await run("press('Enter')");
     await until("document.activeElement === $('.mp-add-btn')");
     await run("$('.mp-add-btn').click()");
-    await until("!!$('.model-provider-modal') && !!$('#custom-provider-id')");
+    await until("!!$('.model-provider-modal') && !!$('[name=textProvider]') && $('.mp-tab[data-tab=builtin]')?.getAttribute('aria-selected') === 'true'");
     await snap('settings-provider-dialog-light-narrow');
     await run("press('Escape')");
     await until("!$('.model-provider-modal')");
