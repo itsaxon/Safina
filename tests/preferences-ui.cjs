@@ -357,10 +357,13 @@ async function verify() {
     await until("!!$('.model-provider-modal') && !!$('.mp-tab[data-tab=builtin]')");
     await run("$('.mp-tab[data-tab=builtin]').click()");
     await until("!!$('[name=textProvider]')");
+    const dialogBox = await run("(() => { const box = $('.model-provider-modal').getBoundingClientRect(); return [box.left, box.width]; })()");
     await run("$('[name=textProvider]').click()");
     await until("!!$('.ui-select-option[data-value=qwen-token-plan-individual-cn]')");
     await run("$('.ui-select-option[data-value=qwen-token-plan-individual-cn]').click()");
     await until("!$('.ui-select-pop') && $('[name=textProvider]').value === 'qwen-token-plan-individual-cn' && !!$('#text-key-input:not(:disabled)')");
+    assert.deepEqual(await run("(() => { const box = $('.model-provider-modal').getBoundingClientRect(); return [box.left, box.width]; })()"), dialogBox,
+      'choosing a provider must not resize or shift the add-provider dialog');
     assert.equal(await run("!!$('[name=syncTokenPlanModels]')"), false, 'sync is hidden before the token plan key is configured');
     assert.equal(await run("!!$('.mp-token-manager')"), false, 'the model manager is hidden until the token plan key is configured');
     assert.equal(await run("!!$('.mp-token-fields')"), true, 'the provider and key fields still use the two-column Token Plan layout');

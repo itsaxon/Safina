@@ -505,7 +505,7 @@ function BuiltinProviderForm({
       }}
     >
       <div className="mp-modal-body">
-        <div className={tokenPlanEditor ? 'mp-token-fields' : 'mp-field-stack'}>
+        <div className="mp-token-fields">
         <div className="mp-field">
           <label className="mp-label">{zh ? '提供商' : 'Provider'}</label>
           <div className="mp-provider-row">

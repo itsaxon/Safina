@@ -245,7 +245,6 @@
 .mp-btn.is-danger-ghost:hover:enabled { background: var(--err-soft); color: var(--err); }
 .mp-danger-text { color: var(--err); font-size: 12px; }
 /* Qwen Token Plan: provider/key columns with model visibility management. */
-.mp-field-stack { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
 .model-provider-modal:has(.mp-token-fields) { width: min(960px, 100%); max-height: min(90vh, 820px); }
 .mp-token-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; }
 .mp-token-manager { display: flex; flex-direction: column; gap: 12px; margin-top: 2px; padding-top: 14px; border-top: 1px solid var(--border); }
