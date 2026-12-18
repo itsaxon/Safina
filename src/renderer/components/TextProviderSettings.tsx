@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Brain, Check, Eye, EyeOff, Image as ImageIcon, Loader2, Plus, RefreshCw, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Brain, Check, Eye, EyeOff, Image as ImageIcon, Loader2, Plus, RefreshCw, Search, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
 import type {
   CustomProviderApi,
   CustomProviderInput,
@@ -19,6 +19,8 @@ type Props = {
   onChange(): void;
   models: PiModelInfo[];
   preferred?: string;
+  hiddenModels: string[];
+  onHiddenModelsChange(next: string[]): void;
 };
 
 type DialogInit = { mode: 'add' } | { mode: 'edit'; provider: TextProviderEntry };
@@ -49,19 +51,43 @@ type ModelDraft = {
   enabled: boolean;
 };
 
-function tokenCount(value: string): string {
-  const count = Number(value);
+function tokenCount(value: string | number): string {
+  const count = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(count) || count <= 0) return '—';
   if (count >= 1_000_000) return `${Number((count / 1_000_000).toFixed(1))}M`;
   if (count >= 1000) return `${Math.round(count / 1000)}K`;
   return String(count);
 }
 
+type TokenModelCategory = 'reasoning' | 'code' | 'multimodal' | 'balanced';
+
+function tokenModelCategory(id: string): TokenModelCategory {
+  const lower = id.toLowerCase();
+  if (/(?:^|[-_.])qwq(?:$|[-_.])|thinking|reasoning/.test(lower)) return 'reasoning';
+  if (/coder|code/.test(lower)) return 'code';
+  if (/(?:^|[-_.])(?:vl|omni|vision|audio)(?:$|[-_.])/.test(lower)) return 'multimodal';
+  return 'balanced';
+}
+
+function tokenModelVersion(id: string): number {
+  const lower = id.toLowerCase();
+  if (/(?:^|[-_.])latest(?:$|[-_.])/.test(lower)) return 999;
+  const match = /(?:^|[-_.])qwen[a-z]*[-_.]?(\d+(?:\.\d+)?)/.exec(lower);
+  return match ? Number(match[1]) : 0;
+}
+
+const TOKEN_CATEGORY_LABELS: Record<TokenModelCategory, { zh: string; en: string }> = {
+  reasoning: { zh: '推理', en: 'Reasoning' },
+  code: { zh: '代码', en: 'Code' },
+  multimodal: { zh: '多模态', en: 'Multimodal' },
+  balanced: { zh: '均衡', en: 'Balanced' },
+};
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function TextProviderSettings({ zh, toast, onChange, models, preferred }: Props) {
+export function TextProviderSettings({ zh, toast, onChange, models, preferred, hiddenModels, onHiddenModelsChange }: Props) {
   const [catalog, setCatalog] = useState<TextProviderCatalog | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -197,6 +223,9 @@ export function TextProviderSettings({ zh, toast, onChange, models, preferred }:
           toast={toast}
           catalog={catalog}
           initial={dialog}
+          models={models}
+          hiddenModels={hiddenModels}
+          onHiddenModelsChange={onHiddenModelsChange}
           onClose={() => setDialog(null)}
           onChanged={handleChanged}
         />
@@ -210,11 +239,14 @@ type DialogProps = {
   toast(message: string, error?: boolean): void;
   catalog: TextProviderCatalog | null;
   initial: DialogInit;
+  models: PiModelInfo[];
+  hiddenModels: string[];
+  onHiddenModelsChange(next: string[]): void;
   onClose(): void;
   onChanged(): void;
 };
 
-function ProviderDialog({ zh, toast, catalog, initial, onClose, onChanged }: DialogProps) {
+function ProviderDialog({ zh, toast, catalog, initial, models, hiddenModels, onHiddenModelsChange, onClose, onChanged }: DialogProps) {
   const [tab, setTab] = useState<'builtin' | 'custom'>(
     initial.mode === 'edit' && initial.provider.kind === 'custom' ? 'custom' : 'builtin',
   );
@@ -282,6 +314,9 @@ function ProviderDialog({ zh, toast, catalog, initial, onClose, onChanged }: Dia
             toast={toast}
             catalog={catalog}
             initialProvider={editing?.kind === 'builtin' ? editing : undefined}
+            models={models}
+            hiddenModels={hiddenModels}
+            onHiddenModelsChange={onHiddenModelsChange}
             onClose={onClose}
             onChanged={onChanged}
           />
@@ -305,6 +340,9 @@ function BuiltinProviderForm({
   toast,
   catalog,
   initialProvider,
+  models,
+  hiddenModels,
+  onHiddenModelsChange,
   onClose,
   onChanged,
 }: {
@@ -312,6 +350,9 @@ function BuiltinProviderForm({
   toast(message: string, error?: boolean): void;
   catalog: TextProviderCatalog | null;
   initialProvider?: TextProviderEntry;
+  models: PiModelInfo[];
+  hiddenModels: string[];
+  onHiddenModelsChange(next: string[]): void;
   onClose(): void;
   onChanged(): void;
 }) {
@@ -332,6 +373,56 @@ function BuiltinProviderForm({
   const env = provider?.envVars[0] ?? '';
   const canSyncTokenPlan = !!provider && TOKEN_PLAN_PROVIDERS.has(provider.id)
     && (provider.keyState === 'stored' || provider.keyState === 'environment');
+  const tokenPlanEditor = !!provider && TOKEN_PLAN_PROVIDERS.has(provider.id);
+  const [modelSearch, setModelSearch] = useState('');
+  const hiddenModelSet = useMemo(() => new Set(hiddenModels), [hiddenModels]);
+  const tokenModels = useMemo(() => {
+    if (!tokenPlanEditor || !provider) return [];
+    const seen = new Set<string>();
+    const list: PiModelInfo[] = [];
+    for (const model of models) {
+      if (model.provider !== provider.id) continue;
+      const ref = `${model.provider}/${model.id}`;
+      if (seen.has(ref)) continue;
+      seen.add(ref);
+      list.push(model);
+    }
+    return list;
+  }, [models, provider, tokenPlanEditor]);
+  const tokenSearch = modelSearch.trim().toLowerCase();
+  const matchesTokenModel = (model: PiModelInfo) =>
+    !tokenSearch || `${model.id} ${model.name}`.toLowerCase().includes(tokenSearch);
+  const frontTokenModels = tokenModels.filter((model) =>
+    !hiddenModelSet.has(`${model.provider}/${model.id}`) && matchesTokenModel(model));
+  const backTokenModels = tokenModels.filter((model) =>
+    hiddenModelSet.has(`${model.provider}/${model.id}`) && matchesTokenModel(model));
+
+  const setTokenModelHidden = (model: PiModelInfo, hidden: boolean) => {
+    if (!provider) return;
+    const ref = `${model.provider}/${model.id}`;
+    const next = new Set(hiddenModels);
+    if (hidden) next.add(ref); else next.delete(ref);
+    onHiddenModelsChange([...next]);
+  };
+  const showAllTokenModels = () => {
+    if (!provider) return;
+    const prefix = `${provider.id}/`;
+    onHiddenModelsChange(hiddenModels.filter((ref) => !ref.startsWith(prefix)));
+  };
+  const onlyLatestTokenModels = () => {
+    if (!tokenPlanEditor || !provider) return;
+    const newest = Math.max(...tokenModels.map((model) => tokenModelVersion(model.id)));
+    if (!Number.isFinite(newest) || newest <= 0) {
+      toast(zh ? '没有可判断的新模型' : 'Could not tell which models are latest', true);
+      return;
+    }
+    const prefix = `${provider.id}/`;
+    const next = new Set(hiddenModels.filter((ref) => !ref.startsWith(prefix)));
+    for (const model of tokenModels) {
+      if (tokenModelVersion(model.id) !== newest) next.add(`${model.provider}/${model.id}`);
+    }
+    onHiddenModelsChange([...next]);
+  };
 
   const syncTokenPlanModels = async () => {
     if (syncing) return;
@@ -409,7 +500,7 @@ function BuiltinProviderForm({
 
   return (
     <form
-      className="mp-form text-key-editor"
+      className={`mp-form text-key-editor${tokenPlanEditor ? ' token-editor' : ''}`}
       noValidate
       onKeyDown={(event) => {
         if (confirmRemove && event.key === 'Escape' && !pending) {
@@ -424,6 +515,7 @@ function BuiltinProviderForm({
       }}
     >
       <div className="mp-modal-body">
+        <div className={tokenPlanEditor ? 'mp-token-fields' : 'mp-field-stack'}>
         <div className="mp-field">
           <label className="mp-label">{zh ? '提供商' : 'Provider'}</label>
           <div className="mp-provider-row">
@@ -462,7 +554,7 @@ function BuiltinProviderForm({
                 onClick={() => void syncTokenPlanModels()}
               >
                 <RefreshCw size={13} className={syncing ? 'mp-spin' : undefined} />
-                {zh ? '刷新模型' : 'Refresh models'}
+                {zh ? '刷新' : 'Refresh'}
               </button>
             ) : null}
           </div>
@@ -536,7 +628,126 @@ function BuiltinProviderForm({
             </div>
           )}
         </div>
+        </div>
 
+        {tokenPlanEditor ? (
+          <div className="mp-token-manager">
+            <div className="mp-token-toolbar">
+              <label className="mp-token-search">
+                <Search size={14} aria-hidden="true" />
+                <input
+                  type="text"
+                  name="tokenModelSearch"
+                  value={modelSearch}
+                  aria-label={zh ? '搜索模型名称' : 'Search model names'}
+                  placeholder={zh ? '搜索模型名称...' : 'Search models...'}
+                  spellCheck={false}
+                  onChange={(event) => setModelSearch(event.target.value)}
+                  onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}
+                />
+              </label>
+              <div className="mp-token-tools">
+                <button
+                  type="button"
+                  name="tokenOnlyLatest"
+                  className="mp-token-action is-highlight"
+                  onClick={onlyLatestTokenModels}
+                  title={zh ? '只保留最新一代模型' : 'Keep only the latest generation'}
+                >
+                  <Sparkles size={13} aria-hidden="true" />
+                  {zh ? '仅留最新' : 'Latest only'}
+                </button>
+                <button type="button" name="tokenShowAll" className="mp-token-action" onClick={showAllTokenModels}>
+                  {zh ? '一键全显' : 'Show all'}
+                </button>
+              </div>
+            </div>
+
+            <section className="mp-token-group mp-token-group--front">
+              <div className="mp-token-group-head">
+                <div className="mp-token-group-title">
+                  <span className="mp-token-group-dot" aria-hidden="true" />
+                  {zh ? '台前 · 对话可见' : 'Front · Visible in chat'}
+                  <span className="mp-token-count">{frontTokenModels.length}</span>
+                </div>
+                <span className="mp-token-group-hint">{zh ? '点击胶囊移至幕后' : 'Click a chip to hide it'}</span>
+              </div>
+              <div className="mp-token-chips">
+                {frontTokenModels.length === 0 ? (
+                  <div className="mp-token-empty">
+                    {tokenSearch ? (zh ? '没有匹配的模型。' : 'No matching models.') : (zh ? '暂无模型。' : 'No models yet.')}
+                  </div>
+                ) : frontTokenModels.map((model) => {
+                  const category = tokenModelCategory(model.id);
+                  return (
+                    <button
+                      key={`front-${model.id}`}
+                      type="button"
+                      className="mp-token-chip"
+                      data-category={category}
+                      data-token-model={model.id}
+                      title={zh ? '移至幕后' : 'Hide from chat'}
+                      onClick={() => setTokenModelHidden(model, true)}
+                    >
+                      <span className="mp-token-chip-dot" aria-hidden="true" />
+                      <span className="mp-token-chip-name">{model.id}</span>
+                      {model.contextWindow ? (
+                        <span className="mp-token-chip-context">{tokenCount(model.contextWindow)}</span>
+                      ) : null}
+                      <ArrowDown size={13} aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="mp-token-group mp-token-group--back">
+              <div className="mp-token-group-head">
+                <div className="mp-token-group-title">
+                  <span className="mp-token-group-dot" aria-hidden="true" />
+                  {zh ? '幕后 · 已隐藏' : 'Backstage · Hidden'}
+                  <span className="mp-token-count">{backTokenModels.length}</span>
+                </div>
+                <span className="mp-token-group-hint">{zh ? '点击胶囊移回台前' : 'Click a chip to show it'}</span>
+              </div>
+              <div className="mp-token-chips">
+                {backTokenModels.length === 0 ? (
+                  <div className="mp-token-empty">
+                    {tokenSearch ? (zh ? '没有匹配的模型。' : 'No matching models.') : (zh ? '暂无隐藏的模型。' : 'No hidden models.')}
+                  </div>
+                ) : backTokenModels.map((model) => {
+                  const category = tokenModelCategory(model.id);
+                  return (
+                    <button
+                      key={`back-${model.id}`}
+                      type="button"
+                      className="mp-token-chip is-hidden"
+                      data-category={category}
+                      data-token-model={model.id}
+                      title={zh ? '在对话中显示' : 'Show in chat'}
+                      onClick={() => setTokenModelHidden(model, false)}
+                    >
+                      <span className="mp-token-chip-dot" aria-hidden="true" />
+                      <span className="mp-token-chip-name">{model.id}</span>
+                      {model.contextWindow ? (
+                        <span className="mp-token-chip-context">{tokenCount(model.contextWindow)}</span>
+                      ) : null}
+                      <ArrowUp size={13} aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <div className="mp-token-legend" aria-hidden="true">
+              {(Object.keys(TOKEN_CATEGORY_LABELS) as TokenModelCategory[]).map((category) => (
+                <span key={category} data-category={category}>
+                  <i className="mp-token-chip-dot" /> {zh ? TOKEN_CATEGORY_LABELS[category].zh : TOKEN_CATEGORY_LABELS[category].en}
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
       <div className="mp-modal-foot">
         <span />

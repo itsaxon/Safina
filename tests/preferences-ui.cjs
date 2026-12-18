@@ -42,6 +42,11 @@ async function verify() {
     { id: 'qwen-token-plan-individual-cn', name: 'Qwen Token Plan Individual CN', envVars: ['QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY'], oauth: false, modelCount: 1 },
     { id: 'amazon-bedrock', name: 'Amazon Bedrock', envVars: [], oauth: false, modelCount: 4 },
   ];
+  const tokenPlanModels = [
+    ['qwen3-max', 128000], ['qwq-32b', 128000], ['qwen3-coder-plus', 128000], ['qwen-vl-max', 32000],
+    ['qwen-turbo-latest', 1000000], ['qwen-plus-latest', 128000], ['qwen-long', 10000000],
+    ['qwen-omni-turbo', 32000], ['qwen2.5-72b-instruct', 128000], ['qwen-math-plus', 32000],
+  ].map(([id, contextWindow]) => ({ provider: 'qwen-token-plan-individual-cn', id, name: id, contextWindow }));
   await registerTextCredentials(folder, async () => { resets++; }, { catalog: providerCatalog });
   registerMedia(resolve('resources/real-media'), join(profile, 'images'));
   const window = new BrowserWindow({
@@ -344,10 +349,42 @@ async function verify() {
     await run("$('.ui-select-option[data-value=qwen-token-plan-individual-cn]').click()");
     await until("!$('.ui-select-pop') && $('[name=textProvider]').value === 'qwen-token-plan-individual-cn' && !!$('#text-key-input:not(:disabled)')");
     assert.equal(await run("!!$('[name=syncTokenPlanModels]')"), false, 'sync is hidden before the token plan key is configured');
+    const currentSettingsModels = await run("pi.listGlobalModels().then(result => result.models)");
+    await run("fixture.setSettingsModels(" + JSON.stringify([...currentSettingsModels, ...tokenPlanModels]) + ")");
     await run("setInput('#text-key-input','qwen-token-plan-test-key'); $('.mp-save-btn').click()");
     await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-badge--enabled')");
     await run("$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('[name=syncTokenPlanModels]')");
+    await until("$('.mp-token-manager') && all('.mp-token-chip').length === 10");
+    assert.deepEqual(await run("all('.mp-token-group--front .mp-token-chip-name').map(el => el.textContent)"), tokenPlanModels.map(model => model.id));
+    assert.equal(await run("$('.mp-token-group--front .mp-token-count').textContent"), '10');
+    assert.equal(await run("$('.mp-token-group--back .mp-token-count').textContent"), '0');
+    assert.equal(await run("all('.mp-token-manager [role=tablist], .mp-token-manager [data-filter]').length"), 0, 'the category filters are gone');
+    assert.equal(await run("!$('.mp-token-manager').innerText.includes('仅留旗舰') && $('[name=tokenOnlyLatest]').textContent.includes('仅留最新')"), true);
+    await run("setInput('[name=tokenModelSearch]', 'qwen3')");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 2 && all('.mp-token-group--back .mp-token-chip').length === 0");
+    await run("setInput('[name=tokenModelSearch]', '')");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 10");
+    await run("$('.mp-token-group--front .mp-token-chip[data-token-model=qwen3-max]').click()");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 9 && all('.mp-token-group--back .mp-token-chip').length === 1");
+    await until("JSON.parse(localStorage.getItem('safina:prefs-v2')).hiddenModels.includes('qwen-token-plan-individual-cn/qwen3-max')");
+    await snap('settings-token-plan-hidden');
+    await run("$('.home .mp-trigger').click()");
+    await until("!!$('.mp-popover')");
+    assert.equal(await run("all('.mp-option').some(option => option.dataset.value === 'qwen-token-plan-individual-cn/qwen3-max')"), false,
+      'hidden models disappear from the chat model picker');
+    await run("$('.home .mp-trigger').click()");
+    await until("!$('.mp-popover')");
+    await run("$('.mp-token-group--back .mp-token-chip').click()");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 10 && all('.mp-token-group--back .mp-token-chip').length === 0");
+    await run("$('.mp-token-group--front .mp-token-chip[data-token-model=qwen3-max]').click()");
+    await until("all('.mp-token-group--back .mp-token-chip').length === 1");
+    await run("$('[name=tokenShowAll]').click()");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 10 && all('.mp-token-group--back .mp-token-chip').length === 0");
+    await run("$('[name=tokenOnlyLatest]').click()");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 2 && all('.mp-token-group--back .mp-token-chip').length === 8");
+    await run("$('[name=tokenShowAll]').click()");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 10");
     assert.equal(await run("$('.text-key-editor').innerText.includes('密钥已保存在系统加密存储中')"), false,
       'the stored-key helper sentence is gone');
     assert.equal(await run("!$('.text-key-editor .mp-foot-note') && !$('.text-key-editor').innerText.includes('已在本机保存')"), true,
@@ -365,6 +402,7 @@ async function verify() {
     await run("$('[name=syncTokenPlanModels]').click()");
     await until("fixture.state().tokenPlanSyncs === 1");
     await until("$('.st-toast')?.textContent.includes('已同步最新模型列表')");
+    await run("$('.model-provider-modal').focus()");
     await run("press('Escape')");
     await until("!$('.model-provider-modal')");
 
@@ -550,6 +588,19 @@ async function verify() {
     await until('Math.abs(innerWidth - 880) <= 3 && Math.abs(innerHeight - 580) <= 3');
     await checkLayout();
     await snap('settings-narrow');
+    await run("$('#st-tab-models').click()");
+    await until("!!$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-edit-btn')");
+    await run("$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-edit-btn').click()");
+    await until("!!$('.model-provider-modal') && $('.mp-token-manager') && all('.mp-token-chip').length === 10");
+    assert.ok(await run(`(() => {
+      const box = $('.model-provider-modal').getBoundingClientRect();
+      return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+    })()`), 'the Token Plan model manager fits the narrow light window');
+    await snap('settings-token-plan-light-narrow');
+    await run("$('.model-provider-modal').focus(); press('Escape')");
+    await until("!$('.model-provider-modal')");
+    await run("$('#st-tab-general').click()");
+    await until("!!$('.st-preset-trigger')");
     await run("$('.st-preset-trigger').scrollIntoView({block:'end'}); $('.st-preset-trigger').click()");
     await until("!!$('.ui-select-pop')");
     assert.ok(await run(`(() => {

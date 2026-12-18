@@ -447,6 +447,8 @@ export default function SettingsModal({
                   onChange={onCredentialsChanged}
                   models={globalModels.items}
                   preferred={selectedDefault?.provider}
+                  hiddenModels={prefs.hiddenModels}
+                  onHiddenModelsChange={hiddenModels => onPrefsChange({ hiddenModels })}
                 />
 
                 <div className="st-card">

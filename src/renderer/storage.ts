@@ -127,6 +127,9 @@ export function loadAppPrefs(): AppPrefs {
           ...(typeof parsed.desktopNotify === 'boolean'
             ? { desktopNotify: parsed.desktopNotify }
             : {}),
+          ...(Array.isArray(parsed.hiddenModels)
+            ? { hiddenModels: parsed.hiddenModels.filter((item): item is string => typeof item === 'string') }
+            : {}),
         };
       }
     }

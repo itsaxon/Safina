@@ -51,6 +51,7 @@ export type AppPrefs = {
   editorCmd: string;
   prewarmEnabled: boolean;
   desktopNotify: boolean;
+  hiddenModels: string[];
 };
 
 export const DEFAULT_APP_PREFS: AppPrefs = {
@@ -60,6 +61,7 @@ export const DEFAULT_APP_PREFS: AppPrefs = {
   editorCmd: 'code',
   prewarmEnabled: true,
   desktopNotify: true,
+  hiddenModels: [],
 };
 
 export type SidebarSectionId = 'nav' | 'pinned' | 'projects' | 'sessions';

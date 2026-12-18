@@ -214,6 +214,12 @@ export default function App() {
     Record<string, Record<string, string[]>>
   >({});
   const [prefs, setPrefs] = useState<AppPrefs>(() => loadAppPrefs());
+  const hiddenModelRefs = useMemo(() => new Set(prefs.hiddenModels), [prefs.hiddenModels]);
+  const visibleModelMenu = useCallback((menu?: ModelMenuState): ModelMenuState | undefined => menu
+    ? { ...menu, items: menu.items.filter(model => !hiddenModelRefs.has(modelRef(model))) }
+    : undefined, [hiddenModelRefs]);
+  const visibleGlobalModelMenu = useMemo(() => visibleModelMenu(globalModelMenu) ?? globalModelMenu,
+    [visibleModelMenu, globalModelMenu]);
   const [sidebarConfig, setSidebarConfig] = useState<SidebarConfig>(() => loadSidebarConfig());
   const [pinnedEntries, setPinnedEntries] = useState<PinnedEntry[]>(() => loadPinnedEntries());
   const [recentsFilter, setRecentsFilter] = useState<RecentsFilter>('all');
@@ -2346,8 +2352,8 @@ export default function App() {
                     modelValue={activeSession.model}
                     modelState={
                       activeId
-                        ? modelMenus[activeId] ??
-                          (globalModelMenu.status === 'ready' ? globalModelMenu : undefined)
+                        ? visibleModelMenu(modelMenus[activeId] ??
+                          (globalModelMenu.status === 'ready' ? globalModelMenu : undefined))
                         : undefined
                     }
                     onOpenModels={openModelMenu}
@@ -2392,7 +2398,7 @@ export default function App() {
               selectedCwd={homeCwd}
               workspaces={visibleWorkspaces}
               modelValue={homeModel}
-              modelState={globalModelMenu}
+              modelState={visibleGlobalModelMenu}
               thinkingValue={homeThinking}
               thinkingLevels={homeThinkingLevels}
               commands={commands}
