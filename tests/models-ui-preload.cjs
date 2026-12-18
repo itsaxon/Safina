@@ -45,6 +45,10 @@ contextBridge.exposeInMainWorld('pi', {
   },
   setThinking: async (id, value) => update(id, 'thinking', value),
 });
+contextBridge.exposeInMainWorld('setChatThinking', (value) => {
+  session.thinking = value;
+  receiveEvent({ sessionId: 'chat', kind: 'meta', meta: { ...session } });
+});
 contextBridge.exposeInMainWorld('modelActions', () => actions);
 contextBridge.exposeInMainWorld('finishSwitch', () => resumeSwitch());
 contextBridge.exposeInMainWorld('failNextRefresh', () => { failRefresh = true; });

@@ -216,6 +216,10 @@ async function verify(light) {
     await until("$('.mp-trigger').value.endsWith('/deepseek/x') && $('.mp-current-effort')?.dataset.value === 'max'");
     assert.deepEqual(await run('modelActions()'), [['chat', selected], ['chat', 'max']]);
 
+    // pi persists the max tier as xhigh for this model; show the offered Max item.
+    await run("setChatThinking('xhigh')");
+    await until("$('.mp-trigger .mp-current-effort')?.dataset.value === 'max'");
+
     // Switching the current model's reasoning level must not restart that model.
     win.setContentSize(1780, 820);
     await until("innerWidth > 1700 && !!$('.mp-trigger')");

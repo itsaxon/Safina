@@ -8,6 +8,10 @@ export function selectedThinking(model?: PiModelInfo, level?: string): string | 
   const levels = model?.thinkingLevels;
   if (!levels?.length || !level) return;
   if (levels.includes(level)) return level;
+  // pi can persist xhigh after accepting max (and vice versa) for aliased
+  // efforts. Show the matching offered option instead of the Default label.
+  if (level === 'xhigh' && levels.includes('max')) return 'max';
+  if (level === 'max' && levels.includes('xhigh')) return 'xhigh';
   if (model?.thinkingToggle && level !== 'off' && levels.includes('medium')) return 'medium';
 }
 

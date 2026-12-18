@@ -95,3 +95,13 @@ test('binary adapters normalize previously stored levels to an On switch', () =>
   assert.equal(thinkingLabel('medium', MESSAGES.zh, model), '开启');
   assert.equal(thinkingLabel('off', MESSAGES.en, model), 'Off');
 });
+
+test('xhigh and max are the same visible effort when only one is offered', () => {
+  const maxOnly = { name: 'DeepSeek', id: 'deepseek', provider: 'qwen-token-plan-individual-cn',
+    thinkingLevels: ['off', 'low', 'high', 'max'] };
+  assert.equal(selectedThinking(maxOnly, 'xhigh'), 'max');
+  assert.equal(selectedThinking(maxOnly, 'max'), 'max');
+  const xhighOnly = { ...maxOnly, thinkingLevels: ['low', 'medium', 'xhigh'] };
+  assert.equal(selectedThinking(xhighOnly, 'max'), 'xhigh');
+  assert.equal(selectedThinking(xhighOnly, 'high'), undefined);
+});
