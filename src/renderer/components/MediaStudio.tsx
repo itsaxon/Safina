@@ -10,7 +10,6 @@ import './MediaStudio.css';
 const ORIGIN = 'safina-media://studio';
 type Props = {
   galleryRequest: number;
-  historyAction?: { id: number; action: 'restore' | 'clear' };
   palette: ThemePalette;
   visible: boolean;
   railOpen: boolean;
@@ -21,12 +20,6 @@ type Props = {
   onNewChat(): void;
 };
 type Panel = 'generate' | 'gallery';
-type HistoryRequest = { id: number; status: 'waiting' | 'sent' | 'done' };
-
-function finishHistory(request: HistoryRequest, ok: boolean) {
-  request.status = 'done';
-  window.dispatchEvent(new CustomEvent('safina:media-history-result', { detail: { id: request.id, ok } }));
-}
 
 export function MediaStudio({
   visible,
@@ -35,7 +28,6 @@ export function MediaStudio({
   theme,
   palette,
   galleryRequest,
-  historyAction,
   onAttach,
   onToggleRail,
   onNewChat,
@@ -52,7 +44,6 @@ export function MediaStudio({
   const [openedGallery, setOpenedGallery] = useState(false);
   const [generationVersion, setGenerationVersion] = useState(0);
   const [count, setCount] = useState<number>();
-  const history = useRef<HistoryRequest | undefined>(undefined);
   const needsReload = useRef(false);
   const [ready, setReady] = useState(false);
   const [timeout, setTimeoutState] = useState(false);
@@ -100,9 +91,6 @@ export function MediaStudio({
       } else if (type === 'studio:settings' && !fromGallery && visible) {
         const provider = typeof event.data.provider === 'string' ? event.data.provider : undefined;
         window.dispatchEvent(new CustomEvent('safina:media-settings', { detail: { provider } }));
-      } else if (type === 'studio:history-result' && !fromGallery) {
-        const request = history.current;
-        if (request?.status === 'sent' && id === request.id) finishHistory(request, event.data.ok === true);
       } else if (type === 'studio:sync' && !fromGallery) {
         refreshGallery();
       } else if (type === 'studio:gallery' && fromGallery) {
@@ -149,27 +137,6 @@ export function MediaStudio({
     window.addEventListener('safina:media-reload', reload);
     return () => window.removeEventListener('safina:media-reload', reload);
   }, [ready]);
-
-  // Settings can request history maintenance without opening the image workspace.
-  const requestId = historyAction?.id;
-  const action = historyAction?.action;
-  useEffect(() => {
-    if (requestId === undefined || !action) return;
-    if (history.current?.id !== requestId) history.current = { id: requestId, status: 'waiting' };
-    const request = history.current;
-    const timer = window.setTimeout(() => {
-      if (request.status !== 'done') finishHistory(request, false);
-    }, 30000);
-    return () => window.clearTimeout(timer);
-  }, [requestId, action]);
-
-  useEffect(() => {
-    const frame = generate.current?.contentWindow;
-    const request = history.current;
-    if (!ready || !frame || !action || request?.status !== 'waiting' || request.id !== requestId) return;
-    request.status = 'sent';
-    frame.postMessage({ type: 'studio:history', id: requestId, action }, ORIGIN);
-  }, [requestId, action, ready]);
 
   const galleryTitle = zh ? '作品库' : 'Library';
   const createTitle = zh ? '创作台' : 'Create';

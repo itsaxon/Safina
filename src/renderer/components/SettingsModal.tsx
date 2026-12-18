@@ -49,7 +49,6 @@ type SettingsModalProps = {
   videoSettings?: boolean;
   imageSettings?: boolean;
   imageProvider?: MediaProvider;
-  onHistory(action: 'restore' | 'clear'): Promise<boolean>;
   onCredentialsChanged(): void;
   dict: Dict;
   onThemeChange(mode: ThemeMode): void;
@@ -79,7 +78,6 @@ export default function SettingsModal({
   imageProvider,
   imageSettings,
   videoSettings,
-  onHistory,
   onCredentialsChanged,
   dict,
   onThemeChange,
@@ -231,7 +229,7 @@ export default function SettingsModal({
         id: 'images',
         group: isZh ? '模型' : 'Models',
         label: isZh ? '图像模型' : 'Image models',
-        keywords: 'images api keys budget history providers 图像创作 图片模型 密钥 费用 预算 历史 火山方舟 OpenAI',
+        keywords: 'images api keys budget providers 图像创作 图片模型 密钥 费用 预算 火山方舟 OpenAI',
         icon: ImageStudioIcon,
       },
       {
@@ -502,8 +500,7 @@ export default function SettingsModal({
 
             {activeTab === 'images' && (
               <ImagePreferences zh={isZh} initialProvider={deepLinkImage}
-                onInitialProviderConsumed={() => setDeepLinkImage(undefined)}
-                onHistory={onHistory} toast={showToast} />
+                onInitialProviderConsumed={() => setDeepLinkImage(undefined)} toast={showToast} />
             )}
 
             {activeTab === 'models' ? (

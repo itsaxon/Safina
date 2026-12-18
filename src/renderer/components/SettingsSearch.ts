@@ -33,7 +33,6 @@ const targets: Record<SettingsTab, Target[]> = {
     ['image-model', '默认模型', 'Default model', '图像创作 图片模型 生图'],
     ['provider', '模型提供商', 'Model providers', '供应商 火山方舟 ark openai'],
     ['key', 'API 密钥', 'API key', '凭据 token credential'],
-    ['history', '生成历史', 'Generation history', '本地数据 恢复 清空生成记录 restore clear'],
   ],
 };
 

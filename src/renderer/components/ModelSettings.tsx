@@ -6,7 +6,6 @@ import { MediaProviderSettings, type MediaProviderOption } from './MediaProvider
 import './ModelSettings.css';
 
 type Common = { zh: boolean; toast(message: string, error?: boolean): void };
-type HistoryAction = 'restore' | 'clear';
 
 const reload = () => window.dispatchEvent(new CustomEvent('safina:media-reload'));
 
@@ -17,16 +16,14 @@ const IMAGE_PROVIDERS: Array<{ id: MediaProvider; zh: string; en: string; env: s
   { id: 'bailian-token-plan', zh: '阿里云百炼 Token Plan', en: 'Bailian Token Plan', env: 'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY' },
 ];
 
-export function ImagePreferences({ zh, toast, initialProvider, onInitialProviderConsumed, onHistory }: Common & {
+export function ImagePreferences({ zh, toast, initialProvider, onInitialProviderConsumed }: Common & {
   initialProvider?: MediaProvider;
   onInitialProviderConsumed?(): void;
-  onHistory(action: HistoryAction): Promise<boolean>;
 }) {
   const [settings, setSettings] = useState<MediaSettings>();
   const [keys, setKeys] = useState<MediaKeyState>();
   const [keysFailed, setKeysFailed] = useState(false);
   const [pending, setPending] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
   const [budget, setBudget] = useState('');
@@ -71,17 +68,6 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
       toast(zh ? '已保存' : 'Saved');
     } catch { toast(zh ? '保存失败' : 'Could not save', true); }
     finally { setPending(false); }
-  };
-  const history = async (action: HistoryAction) => {
-    if (pending) return;
-    setPending(true);
-    try {
-      const ok = await onHistory(action);
-      if (!ok) throw new Error();
-      toast(action === 'clear' ? (zh ? '已清空生成记录' : 'History cleared')
-        : (zh ? '已恢复生成记录' : 'History restored'));
-    } catch { toast(zh ? '未能更新生成记录' : 'Could not update history', true); }
-    finally { setPending(false); setConfirm(false); }
   };
   const providers = useMemo<MediaProviderOption[]>(() => IMAGE_PROVIDERS.map(provider => ({
     id: provider.id,
@@ -199,28 +185,5 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
           }} />
       </div>
     </div>}
-    <div className="st-group-title">{zh ? '本地数据' : 'Local data'}</div>
-    <div className="st-card">
-      <div className="st-row key-editor" data-setting="history" onKeyDown={e => {
-        if (confirm && !pending && e.key === 'Escape') { e.preventDefault(); setConfirm(false); }
-      }}>
-        <span className="st-row-title">{zh ? '生成历史' : 'Generation history'}</span>
-        <div className="model-controls">
-          {confirm ? <>
-            <span>{zh ? '清空记录并保留原图？' : 'Clear history and keep original files?'}</span>
-            <button type="button" disabled={pending} onClick={() => setConfirm(false)}>{zh ? '取消' : 'Cancel'}</button>
-            <button type="button" className="danger" name="confirmClearHistory" disabled={pending}
-              onClick={() => void history('clear')}>{zh ? '确认清空' : 'Confirm'}</button>
-          </> : <>
-            <button type="button" name="restoreHistory" disabled={pending} onClick={() => void history('restore')}>
-              {zh ? '从本机恢复' : 'Restore from disk'}
-            </button>
-            <button type="button" name="clearHistory" disabled={pending} onClick={() => setConfirm(true)}>
-              {zh ? '清空' : 'Clear'}
-            </button>
-          </>}
-        </div>
-      </div>
-    </div>
   </div>;
 }

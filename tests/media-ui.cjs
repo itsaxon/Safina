@@ -110,12 +110,6 @@ async function verify() {
     await run("$('.st-close').click()");
     await until("!$('.st-close')");
   };
-  // History maintenance must work even before opening the creation workspace.
-  await openImages();
-  await run("window.results = []; window.addEventListener('safina:media-history-result', e => window.results.push(e.detail)); $('[name=restoreHistory]').click()");
-  await until("window.results.length === 1");
-  assert.equal(await run("window.results[0].ok && !!$('.media-studio[hidden]')"), true);
-  await closeSettings();
   await run("$('.side-nav-row[data-page=media]').click()");
   await until("$('.media-studio iframe') && !$('.media-center')");
   assert.equal(await run("!!$('.tb-return')"), false);
@@ -211,7 +205,6 @@ async function verify() {
     };
   })()`;
   assert.deepEqual(await create(filmColumn), { visible: true, empty: true });
-  await create("window.emptyCenterWidth = document.querySelector('.gen-center').getBoundingClientRect().width");
   await checkLayout();
   assert.ok(await create(`(() => {
     const top = selector => document.querySelector(selector).getBoundingClientRect().top;
@@ -413,6 +406,7 @@ async function verify() {
   const enc = fs.readFileSync(join(profile, 'library', 'ark.enc'));
   assert.equal(enc.includes('safina-synthetic-key'), false);
   assert.equal(await sub('#generate', "fetch('/ark.enc').then(r => r.status)"), 404);
+  await create("window.emptyCenterWidth = document.querySelector('.gen-center').getBoundingClientRect().width");
   const submit = async (prompt, expectedRequests, jobs = 1) => {
     await setPrompt(prompt);
     await click('#gen-submit:enabled');
@@ -441,9 +435,10 @@ async function verify() {
   requests[1].finish(collage.crop({ x: 0, y: 627, width: 627, height: 627 }).toPNG());
   requests[2].finish(collage.crop({ x: 627, y: 0, width: 627, height: 627 }).toPNG());
   await waitStudio("document.querySelectorAll('#gen-film .film-thumb').length === 3");
-  assert.ok(await create(`document.querySelector('#gen-film-empty').hidden
+  const filmSource = `document.querySelector('#gen-film-empty').hidden
     && document.querySelector('#gen-film').offsetHeight > 0
-    && Math.abs(document.querySelector('.gen-center').getBoundingClientRect().width - window.emptyCenterWidth) <= 1`));
+    && Math.abs(document.querySelector('.gen-center').getBoundingClientRect().width - window.emptyCenterWidth) <= 1`;
+  await waitStudio(filmSource);
   const batchAlts = [];
   for (let i = 0; i < 3; i++) {
     await create(`document.querySelectorAll('#gen-film .film-thumb')[${i}].click()`);
@@ -666,25 +661,9 @@ async function verify() {
   await sub('#prompt', "document.querySelector('#favorites').click()");
   await until("document.querySelectorAll('#grid .card__open').length === 1", '#prompt');
   await run("$('.media-selector button:first-child').click()");
-  // Ignore forged history requests sent by the frame itself. The parent owns confirmation.
-  await create("window.postMessage({ type: 'studio:history', id: 777, action: 'clear' }, '*')");
   await openImages();
-  await run("window.results = []; $('[name=clearHistory]').click()");
-  await until("!!$('[name=confirmClearHistory]')");
-  assert.equal(await create("document.querySelectorAll('[data-cell-key]').length"), 1);
-  await run("$('[name=confirmClearHistory]').click()");
-  await until("!document.querySelector('[data-cell-key]')", '#generate');
-  await waitStudio("!document.querySelector('#gen-film-empty').hidden && !document.querySelector('#gen-film .film-thumb')");
-  assert.ok(await create(`document.querySelector('#gen-meta').hidden
-    && document.querySelector('#gen-film').offsetHeight > 0
-    && document.querySelector('#gen-film-empty').offsetHeight > 0
-    && Math.abs(document.querySelector('.gen-center').getBoundingClientRect().width - window.emptyCenterWidth) <= 1`));
-  await until("!!$('[name=restoreHistory]:not(:disabled)')");
-  await run("$('[name=restoreHistory]').click()");
-  await waitStudio(singleResult);
-  assert.equal(await create("document.querySelector('.gen-cell__img').alt"), description);
-  await until("window.results.length === 2");
-  assert.deepEqual(await run("window.results.map(r => r.ok)"), [true, true]);
+  assert.equal(await run("!!$('[name=clearHistory]') || !!$('[name=restoreHistory]') || !!$('[data-setting=history]')"), false,
+    'generation history controls are gone from image settings');
   await until("!!$('[name=defaultImageModel]:not(:disabled)')");
   await run("$('[name=defaultImageModel]').click()");
   await until("document.querySelectorAll('.ui-select-option').length > 2");

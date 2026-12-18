@@ -495,10 +495,11 @@ async function verify() {
     await run("press('ArrowDown'); press('ArrowDown')");
     await until("!!$('[data-setting=image-model][data-match]')");
     assert.equal(await run("$('[name=defaultImageModel]').value"), '');
-    await run("setInput('.st-search input', '生成历史')");
-    await until("all('.st-nav-item').length === 1 && !!$('[data-setting=history][data-match]')");
+    assert.equal(await run("!!$('[data-setting=history]')"), false, 'local data is no longer in image settings');
+    await run("setInput('.st-search input', '自动压缩')");
+    await until("all('.st-nav-item').length === 1 && !!$('[data-setting=compact][data-match]')");
     await run("press('Enter')");
-    await until("document.activeElement?.name === 'restoreHistory'");
+    await until("document.activeElement === $('[data-setting=compact] input')");
     await run("press('Escape')");
     await until("all('.st-nav-item').length === 5 && !$('.st-window [data-match]')");
     await run("$('#st-tab-models').click()");

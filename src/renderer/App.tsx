@@ -173,25 +173,6 @@ export default function App() {
   const [mediaLoaded, setMediaLoaded] = useState(false);
   const [mediaSettings, setMediaSettings] = useState<MediaProvider>();
   const [imageSettings, setImageSettings] = useState(false);
-  const [historyAction, setHistoryAction] = useState<{ id: number; action: 'restore' | 'clear' }>();
-  const historyId = useRef(0);
-  const manageHistory = useCallback((action: 'restore' | 'clear') => {
-    const id = ++historyId.current;
-    setMediaLoaded(true);
-    setHistoryAction({ id, action });
-    return new Promise<boolean>(resolve => {
-      const finish = (ok: boolean) => {
-        window.removeEventListener('safina:media-history-result', handleResult);
-        setHistoryAction(current => current?.id === id ? undefined : current);
-        resolve(ok);
-      };
-      const handleResult = (event: Event) => {
-        const detail = (event as CustomEvent).detail;
-        if (detail?.id === id) finish(detail.ok === true);
-      };
-      window.addEventListener('safina:media-history-result', handleResult);
-    });
-  }, []);
   useEffect(() => {
     const handle = (event: Event) => {
       const provider = (event as CustomEvent<{ provider?: unknown }>).detail?.provider;
@@ -2282,7 +2263,7 @@ export default function App() {
         ) : null}
 
         {mediaLoaded && (
-          <MediaStudio historyAction={historyAction} visible={page === 'media'} railOpen={railOpen} dict={dict} theme={resolvedTheme} palette={palette} galleryRequest={galleryRequest}
+          <MediaStudio visible={page === 'media'} railOpen={railOpen} dict={dict} theme={resolvedTheme} palette={palette} galleryRequest={galleryRequest}
             onToggleRail={toggleRail}
             onNewChat={newInScope}
             onAttach={(file) => {
@@ -2457,7 +2438,6 @@ export default function App() {
         imageProvider={mediaSettings}
         imageSettings={imageSettings}
         videoSettings={videoSettings}
-        onHistory={manageHistory}
         onCredentialsChanged={() => {
           loadingModels.current.clear();
           setModelMenus({});
