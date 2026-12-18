@@ -367,7 +367,8 @@ async function verify() {
     await run("press('Escape')");
     await until("!$('.ui-select-pop')");
     await run("$('.mp-tab[data-tab=custom]').click()");
-    await until("!!$('#custom-provider-id') && $('#custom-provider-id').value === 'custom-1'");
+    await until("!!$('#custom-provider-id') && $('#custom-provider-id').placeholder === '以小写字母开头的ID'");
+    assert.equal(await run("$('#custom-provider-id').value"), '', 'the Provider ID starts empty');
     assert.equal(await run("$('.model-provider-modal').classList.contains('is-custom')"), true,
       'the custom tab widens the dialog for its split layout');
     assert.equal(await run("!!$('.mp-custom-config') && !!$('.mp-custom-models') && !!$('[name=customModelSearch]') && !!$('[name=addCustomModel]')"), true);

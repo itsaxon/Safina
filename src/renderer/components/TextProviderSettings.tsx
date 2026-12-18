@@ -57,15 +57,6 @@ function tokenCount(value: string): string {
   return String(count);
 }
 
-function nextCustomId(providers: TextProviderEntry[]): string {
-  const used = new Set(providers.map((provider) => provider.id));
-  for (let index = 1; index < 10_000; index += 1) {
-    const id = `custom-${index}`;
-    if (!used.has(id)) return id;
-  }
-  return `custom-${Date.now()}`;
-}
-
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -584,7 +575,7 @@ function CustomProviderForm({
 }) {
   const existing = initialProvider?.custom;
   const allProviders = catalog?.providers ?? [];
-  const [providerId, setProviderId] = useState(existing?.id ?? nextCustomId(allProviders));
+  const [providerId, setProviderId] = useState(existing?.id ?? '');
   const [name, setName] = useState(existing?.name ?? '');
   const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? '');
   const [api, setApi] = useState<CustomProviderApi>(existing?.api ?? 'openai-completions');
@@ -836,7 +827,7 @@ function CustomProviderForm({
               type="text"
               value={providerId}
               disabled={Boolean(existing) || pending}
-              placeholder="custom-gateway"
+              placeholder={zh ? '以小写字母开头的ID' : 'Starts with a lowercase letter'}
               aria-invalid={Boolean(errors.id)}
               onChange={(event) => {
                 setProviderId(event.target.value.toLowerCase());
