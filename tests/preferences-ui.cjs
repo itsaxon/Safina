@@ -248,6 +248,7 @@ async function verify() {
     assert.equal(listed.hasOldRows, false);
     assert.equal(listed.groupTitles.includes('上下文'), false, 'the auto-compaction group is gone');
     assert.equal(listed.groupTitles.includes('上下文与可靠性'), false);
+    assert.equal(listed.groupTitles.includes('新对话'), false, 'the New chats heading is gone');
     assert.equal(await run("!!$('.mp-pane .mp-search')"), false, 'text model settings have no provider search');
     await run("$('.st-scroll').scrollTop=0");
     await snap('settings-text');
@@ -389,6 +390,8 @@ async function verify() {
     await until("!!$('[name=defaultImageModel]') && !!$('.mp-pane[data-media-kind=image]') && !!$('.mp-builtin-grid .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]')");
     assert.ok(Math.abs((await headingGap()) - 26) < 0.05, 'image model heading gap matches text models');
     assert.equal(await run("!!$('.mp-configured .mp-card')"), false);
+    assert.equal(await run("!!$('.mp-configured .mp-empty')"), false, 'no placeholder text under an empty configured list');
+    assert.equal(await run("all('.st-pane .st-group-title').some(el => el.textContent.trim() === '图像创作')"), false, 'the Image creation heading is gone');
     assert.ok(await run("!!$('.mp-card[data-provider=ark] .mp-brand-logo img') && !!$('.mp-card[data-provider=openai] .mp-brand-logo.mp-brand-logo--mask')"));
     assert.equal(await run("$('[name=defaultImageModel]').disabled"), true);
     assert.equal(await run("$('[name=defaultImageModel]').textContent.trim()"), '未配置');
@@ -542,6 +545,7 @@ async function verify() {
     await run("$('#st-tab-videos').click()");
     await until("!!$('.mp-pane[data-media-kind=video]') && !!$('.mp-card[data-provider=bailian-token-plan]') && all('.mp-card').length === 3 && !!$('[name=defaultVideoModel]')");
     assert.ok(Math.abs((await headingGap()) - 26) < 0.05, 'video model heading gap matches text models');
+    assert.equal(await run("all('.st-pane .st-group-title').some(el => el.textContent.trim() === '视频创作')"), false, 'the Video creation heading is gone');
     assert.deepEqual(await run("all('.mp-card').map(card => card.dataset.provider).sort()"),
       ['ark', 'bailian-token-plan', 'wan']);
     assert.equal(await run("$('.mp-configured .mp-card[data-provider=ark] .mp-badge--default')?.textContent"), '默认');
@@ -603,6 +607,17 @@ async function verify() {
     await run("press('Escape')");
     await until("all('.st-nav-item').length === 4");
     await run("press('Escape')");
+    await until("!$('.modal-settings') && !$('.main').inert");
+
+    // With no available models, the default model cannot be opened and has no icon.
+    await run("$('.side-foot-settings').click()");
+    await until("!!$('.modal-settings')");
+    await run("$('#st-tab-models').click()");
+    await until("!!$('[name=defaultModel]') && !$('[name=defaultModel]').disabled && !!$('[name=defaultModel] .mp-logo')");
+    await run("fixture.setSettingsModels([])");
+    await run("$('[name=defaultModel]').click()");
+    await until("$('[name=defaultModel]')?.disabled && !$('[name=defaultModel] .mp-logo')");
+    await run("$('.st-close').click()");
     await until("!$('.modal-settings') && !$('.main').inert");
     assert.deepEqual(errors, []);
     assert.deepEqual(await run('fixture.state().actions'), []);

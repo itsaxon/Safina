@@ -449,7 +449,6 @@ export default function SettingsModal({
                   preferred={selectedDefault?.provider}
                 />
 
-                <div className="st-group-title">{isZh ? '新对话' : 'New chats'}</div>
                 <div className="st-card">
                   <div data-setting="model" className="st-row">
                     <div className="st-row-text">
@@ -466,7 +465,8 @@ export default function SettingsModal({
                       label={isZh ? '默认模型' : 'Default model'}
                       value={currentDefaultModel} models={globalModels.items}
                       loading={globalModels.status === 'loading'} error={globalModels.message}
-                      disabled={settingsDisabled} onOpen={onLoadModels}
+                      hideIcon={!globalModels.items.length}
+                      disabled={settingsDisabled || !globalModels.items.length} onOpen={onLoadModels}
                       onChange={next => {
                         const model = findModel(globalModels.items, next);
                         if (!model) return;

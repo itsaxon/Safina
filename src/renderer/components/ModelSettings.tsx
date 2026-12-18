@@ -167,7 +167,6 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
         )
         : null}
     />
-    <div className="st-group-title">{zh ? '图像创作' : 'Image creation'}</div>
     {failed ? <div className="model-controls" role="alert">
       {zh ? '无法读取图像设置' : 'Could not load settings'}
       <button type="button" onClick={() => setRevision(n => n + 1)}>{zh ? '重试' : 'Retry'}</button>

@@ -27,6 +27,7 @@ type ModelSelectProps = {
   label?: string;
   className?: string;
   disabled?: boolean;
+  hideIcon?: boolean;
   switching?: boolean;
   loading?: boolean;
   error?: string;
@@ -68,7 +69,7 @@ function headingToSubmenu(from: Point, to: Point, flyout: HTMLElement) {
 
 export function ModelSelect({
   models, value, dict, onChange, onOpen, fallback, name, label = dict.model,
-  className = '', thinking, disabled, switching, loading, error,
+  className = '', thinking, disabled, hideIcon, switching, loading, error,
 }: ModelSelectProps) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -359,9 +360,11 @@ export function ModelSelect({
             show();
           }
         }}>
-        <span className="mp-logo" aria-hidden="true">
-          <ModelIcon provider={selected?.provider} id={selected?.id || value} name={display} size={15} />
-        </span>
+        {hideIcon ? null : (
+          <span className="mp-logo" aria-hidden="true">
+            <ModelIcon provider={selected?.provider} id={selected?.id || value} name={display} size={15} />
+          </span>
+        )}
         <span className="ui-select-label">{display}</span>
         {effortLabel && <span className="mp-current-effort" data-value={effort}>{effortLabel}</span>}
         {switching ? <Loader2 className="spin" size={14} aria-hidden="true" />

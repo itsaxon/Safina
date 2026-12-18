@@ -6,7 +6,7 @@ const defaults = { model, thinking: 'high', models: [{ id: model.slice(5), provi
 const settingsFixture = process.argv.includes('--settings-fixture');
 let modelReads = 0;
 const settingsConfig = { agentDir: homeDir, sessionsDir: homeDir };
-const settingsModels = [
+let settingsModels = [
   { provider: 'openai', id: 'alpha', name: 'Alpha', thinkingLevels: ['low', 'high'] },
   { provider: 'qwen', id: 'beta', name: 'Beta', thinkingLevels: ['off', 'low'] },
 ];
@@ -113,5 +113,6 @@ contextBridge.exposeInMainWorld('pi', {
 });
 contextBridge.exposeInMainWorld('fixture', {
   state: () => ({ actions, slowReads, prompts, modelReads, tokenPlanSyncs }),
+  setSettingsModels: (models) => { settingsModels = models; },
   event: (kind, data) => listener({ sessionId: 'chat', kind, ...data }),
 });

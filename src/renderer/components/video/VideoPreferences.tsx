@@ -132,7 +132,6 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
         )
         : null}
     />
-    <div className="st-group-title">{zh ? '视频创作' : 'Video creation'}</div>
     <div className="st-card"><div className="st-row" data-setting="video-model">
       <span className="st-row-title">{zh ? '默认模型' : 'Default model'}</span>
       <Dropdown className="st-select st-select-wide" name="defaultVideoModel" align="right" label={zh ? '视频模型' : 'Video model'}
