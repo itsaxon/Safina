@@ -43,10 +43,23 @@ async function verify() {
     { id: 'amazon-bedrock', name: 'Amazon Bedrock', envVars: [], oauth: false, modelCount: 4 },
   ];
   const tokenPlanModels = [
-    ['qwen3-max', 128000], ['qwq-32b', 128000], ['qwen3-coder-plus', 128000], ['qwen-vl-max', 32000],
-    ['qwen-turbo-latest', 1000000], ['qwen-plus-latest', 128000], ['qwen-long', 10000000],
-    ['qwen-omni-turbo', 32000], ['qwen2.5-72b-instruct', 128000], ['qwen-math-plus', 32000],
-  ].map(([id, contextWindow]) => ({ provider: 'qwen-token-plan-individual-cn', id, name: id, contextWindow }));
+    ['deepseek-v4-flash-0731', 'DeepSeek V4 Flash 0731'],
+    ['deepseek-v4-pro', 'DeepSeek V4 Pro'],
+    ['deepseek-v4-pro-0813', 'DeepSeek V4 Pro 0813'],
+    ['deepseek-v4.1-flash', 'DeepSeek V4.1 Flash'],
+    ['deepseek-v4.1-flash-1214', 'DeepSeek V4.1 Flash 1214'],
+    ['deepseek-v4.1-flash-1017', 'DeepSeek V4.1 Flash 1017'],
+    ['glm-5.2', 'GLM 5.2'], ['glm-5.3', 'GLM 5.3'], ['glm-5.4', 'GLM 5.4'],
+    ['qwen3.6-flash', 'Qwen3.6 Flash'], ['qwen3.7-max', 'Qwen3.7 Max'], ['qwen3.7-plus', 'Qwen3.7 Plus'],
+    ['qwen3.8-flash', 'Qwen3.8 Flash'], ['qwen3.8-max', 'Qwen3.8 Max'], ['qwen4-max', 'Qwen4 Max'],
+  ].map(([id, name]) => ({ provider: 'qwen-token-plan-individual-cn', id, name, contextWindow: 1000000 }));
+  const sortedTokenPlanModels = [
+    'deepseek-v4.1-flash-1214', 'deepseek-v4.1-flash-1017', 'deepseek-v4.1-flash',
+    'deepseek-v4-pro', 'deepseek-v4-pro-0813', 'deepseek-v4-flash-0731',
+    'glm-5.4', 'glm-5.3', 'glm-5.2',
+    'qwen4-max', 'qwen3.8-max', 'qwen3.8-flash', 'qwen3.7-max', 'qwen3.7-plus', 'qwen3.6-flash',
+  ];
+  const tokenPlanLabel = new Map(tokenPlanModels.map((model) => [model.id, model.name]));
   await registerTextCredentials(folder, async () => { resets++; }, { catalog: providerCatalog });
   registerMedia(resolve('resources/real-media'), join(profile, 'images'));
   const window = new BrowserWindow({
@@ -355,36 +368,37 @@ async function verify() {
     await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-badge--enabled')");
     await run("$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('[name=syncTokenPlanModels]')");
-    await until("$('.mp-token-manager') && all('.mp-token-chip').length === 10");
-    assert.deepEqual(await run("all('.mp-token-group--front .mp-token-chip-name').map(el => el.textContent)"), tokenPlanModels.map(model => model.id));
-    assert.equal(await run("$('.mp-token-group--front .mp-token-count').textContent"), '10');
+    await until("$('.mp-token-manager') && all('.mp-token-chip').length === 15");
+    assert.deepEqual(await run("all('.mp-token-group--front .mp-token-chip-name').map(el => el.textContent)"), sortedTokenPlanModels.map((id) => tokenPlanLabel.get(id)));
+    assert.equal(await run("$('.mp-token-group--front .mp-token-count').textContent"), '15');
     assert.equal(await run("$('.mp-token-group--back .mp-token-count').textContent"), '0');
     assert.equal(await run("all('.mp-token-manager [role=tablist], .mp-token-manager [data-filter]').length"), 0, 'the category filters are gone');
     assert.equal(await run("!$('.mp-token-manager').innerText.includes('仅留旗舰') && $('[name=tokenOnlyLatest]').textContent.includes('仅留最新')"), true);
     await run("setInput('[name=tokenModelSearch]', 'qwen3')");
-    await until("all('.mp-token-group--front .mp-token-chip').length === 2 && all('.mp-token-group--back .mp-token-chip').length === 0");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 5 && all('.mp-token-group--back .mp-token-chip').length === 0");
     await run("setInput('[name=tokenModelSearch]', '')");
-    await until("all('.mp-token-group--front .mp-token-chip').length === 10");
-    await run("$('.mp-token-group--front .mp-token-chip[data-token-model=qwen3-max]').click()");
-    await until("all('.mp-token-group--front .mp-token-chip').length === 9 && all('.mp-token-group--back .mp-token-chip').length === 1");
-    await until("JSON.parse(localStorage.getItem('safina:prefs-v2')).hiddenModels.includes('qwen-token-plan-individual-cn/qwen3-max')");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 15");
+    await run(`$('.mp-token-group--front .mp-token-chip[data-token-model="deepseek-v4.1-flash-1214"]').click()`);
+    await until("all('.mp-token-group--front .mp-token-chip').length === 14 && all('.mp-token-group--back .mp-token-chip').length === 1");
+    await until("JSON.parse(localStorage.getItem('safina:prefs-v2')).hiddenModels.includes('qwen-token-plan-individual-cn/deepseek-v4.1-flash-1214')");
     await snap('settings-token-plan-hidden');
     await run("$('.home .mp-trigger').click()");
     await until("!!$('.mp-popover')");
-    assert.equal(await run("all('.mp-option').some(option => option.dataset.value === 'qwen-token-plan-individual-cn/qwen3-max')"), false,
+    assert.equal(await run("all('.mp-option').some(option => option.dataset.value === 'qwen-token-plan-individual-cn/deepseek-v4.1-flash-1214')"), false,
       'hidden models disappear from the chat model picker');
     await run("$('.home .mp-trigger').click()");
     await until("!$('.mp-popover')");
     await run("$('.mp-token-group--back .mp-token-chip').click()");
-    await until("all('.mp-token-group--front .mp-token-chip').length === 10 && all('.mp-token-group--back .mp-token-chip').length === 0");
-    await run("$('.mp-token-group--front .mp-token-chip[data-token-model=qwen3-max]').click()");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 15 && all('.mp-token-group--back .mp-token-chip').length === 0");
+    await run(`$('.mp-token-group--front .mp-token-chip[data-token-model="deepseek-v4.1-flash-1214"]').click()`);
     await until("all('.mp-token-group--back .mp-token-chip').length === 1");
     await run("$('[name=tokenShowAll]').click()");
-    await until("all('.mp-token-group--front .mp-token-chip').length === 10 && all('.mp-token-group--back .mp-token-chip').length === 0");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 15 && all('.mp-token-group--back .mp-token-chip').length === 0");
     await run("$('[name=tokenOnlyLatest]').click()");
-    await until("all('.mp-token-group--front .mp-token-chip').length === 2 && all('.mp-token-group--back .mp-token-chip').length === 8");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 3 && all('.mp-token-group--back .mp-token-chip').length === 12");
+    assert.deepEqual(await run("all('.mp-token-group--front .mp-token-chip-name').map(el => el.textContent)"), ['DeepSeek V4.1 Flash 1214', 'GLM 5.4', 'Qwen4 Max']);
     await run("$('[name=tokenShowAll]').click()");
-    await until("all('.mp-token-group--front .mp-token-chip').length === 10");
+    await until("all('.mp-token-group--front .mp-token-chip').length === 15");
     assert.equal(await run("$('.text-key-editor').innerText.includes('密钥已保存在系统加密存储中')"), false,
       'the stored-key helper sentence is gone');
     assert.equal(await run("!$('.text-key-editor .mp-foot-note') && !$('.text-key-editor').innerText.includes('已在本机保存')"), true,
@@ -591,7 +605,7 @@ async function verify() {
     await run("$('#st-tab-models').click()");
     await until("!!$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-edit-btn')");
     await run("$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-edit-btn').click()");
-    await until("!!$('.model-provider-modal') && $('.mp-token-manager') && all('.mp-token-chip').length === 10");
+    await until("!!$('.model-provider-modal') && $('.mp-token-manager') && all('.mp-token-chip').length === 15");
     assert.ok(await run(`(() => {
       const box = $('.model-provider-modal').getBoundingClientRect();
       return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;

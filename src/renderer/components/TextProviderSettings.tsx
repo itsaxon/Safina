@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Brain, Check, Eye, EyeOff, Image as ImageIcon, Loader2, Plus, RefreshCw, Search, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Brain, Check, Eye, EyeOff, Image as ImageIcon, Loader2, Plus, RefreshCw, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import type {
   CustomProviderApi,
   CustomProviderInput,
@@ -9,6 +9,8 @@ import type {
   TextProviderEntry,
 } from '@shared/types';
 import { getPi } from '../api';
+import { modelLabel } from '../model-catalog';
+import { latestModelPerSeries, sortModelsBySeries } from '../model-order';
 import { Dropdown } from './Dropdown';
 import { ProviderLogo } from './ProviderLogo';
 import './ModelSettings.css';
@@ -68,20 +70,6 @@ function tokenModelCategory(id: string): TokenModelCategory {
   if (/(?:^|[-_.])(?:vl|omni|vision|audio)(?:$|[-_.])/.test(lower)) return 'multimodal';
   return 'balanced';
 }
-
-function tokenModelVersion(id: string): number {
-  const lower = id.toLowerCase();
-  if (/(?:^|[-_.])latest(?:$|[-_.])/.test(lower)) return 999;
-  const match = /(?:^|[-_.])qwen[a-z]*[-_.]?(\d+(?:\.\d+)?)/.exec(lower);
-  return match ? Number(match[1]) : 0;
-}
-
-const TOKEN_CATEGORY_LABELS: Record<TokenModelCategory, { zh: string; en: string }> = {
-  reasoning: { zh: '推理', en: 'Reasoning' },
-  code: { zh: '代码', en: 'Code' },
-  multimodal: { zh: '多模态', en: 'Multimodal' },
-  balanced: { zh: '均衡', en: 'Balanced' },
-};
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -387,11 +375,11 @@ function BuiltinProviderForm({
       seen.add(ref);
       list.push(model);
     }
-    return list;
+    return sortModelsBySeries(list);
   }, [models, provider, tokenPlanEditor]);
   const tokenSearch = modelSearch.trim().toLowerCase();
   const matchesTokenModel = (model: PiModelInfo) =>
-    !tokenSearch || `${model.id} ${model.name}`.toLowerCase().includes(tokenSearch);
+    !tokenSearch || `${model.id} ${model.name} ${modelLabel(model)}`.toLowerCase().includes(tokenSearch);
   const frontTokenModels = tokenModels.filter((model) =>
     !hiddenModelSet.has(`${model.provider}/${model.id}`) && matchesTokenModel(model));
   const backTokenModels = tokenModels.filter((model) =>
@@ -411,15 +399,11 @@ function BuiltinProviderForm({
   };
   const onlyLatestTokenModels = () => {
     if (!tokenPlanEditor || !provider) return;
-    const newest = Math.max(...tokenModels.map((model) => tokenModelVersion(model.id)));
-    if (!Number.isFinite(newest) || newest <= 0) {
-      toast(zh ? '没有可判断的新模型' : 'Could not tell which models are latest', true);
-      return;
-    }
+    const newest = new Set(latestModelPerSeries(tokenModels).map((model) => `${model.provider}/${model.id}`));
     const prefix = `${provider.id}/`;
     const next = new Set(hiddenModels.filter((ref) => !ref.startsWith(prefix)));
     for (const model of tokenModels) {
-      if (tokenModelVersion(model.id) !== newest) next.add(`${model.provider}/${model.id}`);
+      if (!newest.has(`${model.provider}/${model.id}`)) next.add(`${model.provider}/${model.id}`);
     }
     onHiddenModelsChange([...next]);
   };
@@ -654,7 +638,6 @@ function BuiltinProviderForm({
                   onClick={onlyLatestTokenModels}
                   title={zh ? '只保留最新一代模型' : 'Keep only the latest generation'}
                 >
-                  <Sparkles size={13} aria-hidden="true" />
                   {zh ? '仅留最新' : 'Latest only'}
                 </button>
                 <button type="button" name="tokenShowAll" className="mp-token-action" onClick={showAllTokenModels}>
@@ -670,7 +653,6 @@ function BuiltinProviderForm({
                   {zh ? '台前 · 对话可见' : 'Front · Visible in chat'}
                   <span className="mp-token-count">{frontTokenModels.length}</span>
                 </div>
-                <span className="mp-token-group-hint">{zh ? '点击胶囊移至幕后' : 'Click a chip to hide it'}</span>
               </div>
               <div className="mp-token-chips">
                 {frontTokenModels.length === 0 ? (
@@ -690,7 +672,7 @@ function BuiltinProviderForm({
                       onClick={() => setTokenModelHidden(model, true)}
                     >
                       <span className="mp-token-chip-dot" aria-hidden="true" />
-                      <span className="mp-token-chip-name">{model.id}</span>
+                      <span className="mp-token-chip-name">{modelLabel(model)}</span>
                       {model.contextWindow ? (
                         <span className="mp-token-chip-context">{tokenCount(model.contextWindow)}</span>
                       ) : null}
@@ -708,7 +690,6 @@ function BuiltinProviderForm({
                   {zh ? '幕后 · 已隐藏' : 'Backstage · Hidden'}
                   <span className="mp-token-count">{backTokenModels.length}</span>
                 </div>
-                <span className="mp-token-group-hint">{zh ? '点击胶囊移回台前' : 'Click a chip to show it'}</span>
               </div>
               <div className="mp-token-chips">
                 {backTokenModels.length === 0 ? (
@@ -728,7 +709,7 @@ function BuiltinProviderForm({
                       onClick={() => setTokenModelHidden(model, false)}
                     >
                       <span className="mp-token-chip-dot" aria-hidden="true" />
-                      <span className="mp-token-chip-name">{model.id}</span>
+                      <span className="mp-token-chip-name">{modelLabel(model)}</span>
                       {model.contextWindow ? (
                         <span className="mp-token-chip-context">{tokenCount(model.contextWindow)}</span>
                       ) : null}
@@ -739,13 +720,6 @@ function BuiltinProviderForm({
               </div>
             </section>
 
-            <div className="mp-token-legend" aria-hidden="true">
-              {(Object.keys(TOKEN_CATEGORY_LABELS) as TokenModelCategory[]).map((category) => (
-                <span key={category} data-category={category}>
-                  <i className="mp-token-chip-dot" /> {zh ? TOKEN_CATEGORY_LABELS[category].zh : TOKEN_CATEGORY_LABELS[category].en}
-                </span>
-              ))}
-            </div>
           </div>
         ) : null}
       </div>

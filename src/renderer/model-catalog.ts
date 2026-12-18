@@ -1,5 +1,6 @@
 import type { PiModelInfo } from '@shared/types';
 import { modelRef, shortModel } from './utils';
+import { sortModelsBySeries } from './model-order';
 
 /** Drop levels from another provider/model. A boolean adapter treats any
  * native enabled level in an older chat as the same on switch. */
@@ -65,5 +66,5 @@ export function groupModels(models: PiModelInfo[], query: string, zh: boolean): 
     group.models.push(model);
     groups.set(provider, group);
   }
-  return Array.from(groups.values());
+  return Array.from(groups.values()).map((group) => ({ ...group, models: sortModelsBySeries(group.models) }));
 }
