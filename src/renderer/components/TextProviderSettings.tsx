@@ -544,12 +544,10 @@ function BuiltinProviderForm({
           )}
         </div>
 
-        <div className="mp-field">
-          <div className="mp-models-head">
-            <span className="mp-label">{zh ? '模型' : 'Models'}</span>
-            <span className="mp-models-meta">
-              <span className="mp-muted">{provider ? (zh ? `${provider.modelCount} 个内置模型` : `${provider.modelCount} built-in models`) : ''}</span>
-              {canSyncTokenPlan ? (
+        {canSyncTokenPlan ? (
+          <div className="mp-field">
+            <div className="mp-models-head" style={{ justifyContent: 'flex-end' }}>
+              <span className="mp-models-meta">
                 <button
                   type="button"
                   name="syncTokenPlanModels"
@@ -560,10 +558,10 @@ function BuiltinProviderForm({
                   <RefreshCw size={13} className={syncing ? 'mp-spin' : undefined} />
                   {zh ? '刷新模型' : 'Refresh models'}
                 </button>
-              ) : null}
-            </span>
+              </span>
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
       <div className="mp-modal-foot">
         <span className="mp-foot-note">
@@ -885,10 +883,6 @@ function CustomProviderForm({
         </div>
 
         <div className="mp-field">
-          <div className="mp-models-head">
-            <span className="mp-label">{zh ? '模型' : 'Models'}</span>
-            <span className="mp-muted">{zh ? `${models.length} 个模型` : `${models.length} model${models.length === 1 ? '' : 's'}`}</span>
-          </div>
           <div className="mp-model-list">
             {models.map((model, index) => (
               <div className="mp-model-row" key={model.key}>

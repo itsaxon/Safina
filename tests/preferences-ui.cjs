@@ -273,6 +273,9 @@ async function verify() {
     assert.equal((await run("$('#text-key-input').placeholder")).includes('_API_KEY'), false);
     assert.ok((await run("$('#text-key-input').closest('.mp-field').querySelector('.mp-hint').textContent")).includes('留空则使用环境变量 DEEPSEEK_API_KEY。'),
       'the API key hint names the environment variable to use when left empty');
+    assert.equal((await run("$('.model-provider-modal').innerText")).includes('个内置模型'), false, 'the model count is gone from the add provider dialog');
+    assert.equal(await run("all('.model-provider-modal .mp-label').some(el => el.textContent.trim() === '模型')"), false,
+      'the model heading is gone from the add provider dialog');
     await snap('settings-provider-dialog');
     await run("setInput('#text-key-input','   '); $('.mp-save-btn').click()");
     await until("$('.st-toast')?.getAttribute('role') === 'alert'");
