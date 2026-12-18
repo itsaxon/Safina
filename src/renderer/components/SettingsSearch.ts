@@ -15,7 +15,6 @@ const targets: Record<SettingsTab, Target[]> = {
     ['key', 'API 密钥', 'API key', '凭据 token credential'],
     ['model', '默认模型', 'Default model', '新对话 chat'],
     ['thinking', '默认思考强度', 'Reasoning effort', 'thinking 推理强度'],
-    ['compact', '自动压缩上下文', 'Auto compaction', 'context 上下文'],
   ],
   videos: [
     ['video-model', '默认模型', 'Default model', '视频创作 视频生成 轻量生成 模型'],

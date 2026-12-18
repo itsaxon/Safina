@@ -154,11 +154,7 @@ export function TextProviderSettings({ zh, toast, onChange, models, preferred }:
             </div>
           </div>
           <div className="mp-configured">
-            {configured.length === 0 ? (
-              <div className="mp-empty">
-                {zh ? '还没有配置的提供商。' : 'No providers configured yet.'}
-              </div>
-            ) : configured.map((provider) => {
+            {configured.map((provider) => {
               const ready = usable(provider);
               return (
                 <div className="mp-card" key={provider.id} data-provider={provider.id} data-kind={provider.kind}>

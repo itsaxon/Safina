@@ -211,7 +211,7 @@ export default function SettingsModal({
       {
         id: 'models',
         label: isZh ? '文本模型' : 'Text models',
-        keywords: '文本 API 密钥 key models thinking slider default compact 模型 推理 思考 压缩 上下文',
+        keywords: '文本 API 密钥 key models thinking slider default 模型 推理 思考',
         icon: Cpu,
       },
       {
@@ -255,11 +255,9 @@ export default function SettingsModal({
   const fixedThinking = thinkingLevels.length === 1 ? thinkingLevels[0] : undefined;
   const modelWarning = globalModels.status === 'error' || globalModels.status === 'unavailable'
     ? (isZh ? '暂时无法读取模型列表' : 'Could not load the model list')
-    : globalModels.status === 'ready' && !globalModels.items.length
-      ? (isZh ? '暂无可用模型，请检查供应商密钥' : 'No models available. Check your provider credentials.')
-      : globalModels.status === 'ready' && currentDefaultModel && !selectedDefault
-        ? (isZh ? '已保存的模型当前不可用' : 'Saved model unavailable')
-        : '';
+    : globalModels.status === 'ready' && globalModels.items.length && currentDefaultModel && !selectedDefault
+      ? (isZh ? '已保存的模型当前不可用' : 'Saved model unavailable')
+      : '';
   const settingsDisabled = !piConfig || savingConfig || !getPi().updatePiConfig;
 
   return (
@@ -503,22 +501,6 @@ export default function SettingsModal({
                   </div>
                 </div>
 
-                <div className="st-group-title">{isZh ? '上下文' : 'Context'}</div>
-                <div className="st-card">
-                  <label data-setting="compact" className="st-row is-clickable">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '自动压缩上下文' : 'Auto compaction'}</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      className="switch-input"
-                      checked={piConfig?.autoCompaction ?? true}
-                      disabled={settingsDisabled}
-                      onChange={(e) => void patchPiConfig({ autoCompaction: e.target.checked })}
-                    />
-                  </label>
-
-                </div>
               </div>
             ) : null}
 

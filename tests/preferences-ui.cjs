@@ -100,6 +100,12 @@ async function verify() {
     await run("$('#st-tab-general').click()");
     await until("!!$('.st-preset-trigger')");
   };
+  const headingGap = async () => run(`(() => {
+    const pane = $('.st-pane'); const title = pane?.querySelector('.st-title');
+    const next = pane?.querySelector('.mp-section-head .st-group-title') ?? pane?.querySelector('.st-row-title');
+    if (!title || !next) return null;
+    return next.getBoundingClientRect().top - title.getBoundingClientRect().bottom;
+  })()`);
   const checkLayout = async () => {
     const dimensions = await run(`(() => {
       const pane = $('.modal-settings').getBoundingClientRect();
@@ -124,6 +130,8 @@ async function verify() {
     const original = await run("colored('.home .send-btn', 'backgroundColor')");
     await settings();
     await checkLayout();
+    assert.ok(Math.abs((await headingGap()) - 26) < 0.05,
+      'the General heading-to-section gap matches the text model heading gap');
     assert.equal(await run("document.documentElement.dataset.uiFont"), 'system', 'the default interface font is system');
     const headerAlignment = await run(`(() => {
       const app = $('.app');
@@ -202,6 +210,7 @@ async function verify() {
     await run("$('#st-tab-models').click()");
     await until("$('[name=defaultThinking]')?.value === 'high'");
     await until("!!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--default')");
+    assert.ok(Math.abs((await headingGap()) - 26) < 0.05, 'text model heading gap is 26px');
     const reads = await run("fixture.state().modelReads");
     await run("$('[name=defaultModel]').click()");
     await until("all('.mp-provider').length === 2 && fixture.state().modelReads > " + reads);
@@ -237,7 +246,7 @@ async function verify() {
     assert.equal(listed.hasRefresh, false);
     assert.equal(listed.hasBuiltinGrid, false);
     assert.equal(listed.hasOldRows, false);
-    assert.equal(listed.groupTitles.includes('上下文'), true);
+    assert.equal(listed.groupTitles.includes('上下文'), false, 'the auto-compaction group is gone');
     assert.equal(listed.groupTitles.includes('上下文与可靠性'), false);
     assert.equal(await run("!!$('.mp-pane .mp-search')"), false, 'text model settings have no provider search');
     await run("$('.st-scroll').scrollTop=0");
@@ -378,6 +387,7 @@ async function verify() {
     assert.equal(piEnvironment({})[custom.envVars[0]], undefined);
     await run("$('#st-tab-images').click()");
     await until("!!$('[name=defaultImageModel]') && !!$('.mp-pane[data-media-kind=image]') && !!$('.mp-builtin-grid .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]')");
+    assert.ok(Math.abs((await headingGap()) - 26) < 0.05, 'image model heading gap matches text models');
     assert.equal(await run("!!$('.mp-configured .mp-card')"), false);
     assert.ok(await run("!!$('.mp-card[data-provider=ark] .mp-brand-logo img') && !!$('.mp-card[data-provider=openai] .mp-brand-logo.mp-brand-logo--mask')"));
     assert.equal(await run("$('[name=defaultImageModel]').disabled"), true);
@@ -481,6 +491,7 @@ async function verify() {
     assert.equal(await run("variable('--cta-bg')"), groveAccent);
     assert.equal(await run(storedPrefs + ".runningSubmit"), 'steer');
     await settings();
+    assert.ok(Math.abs((await headingGap()) - 26) < 0.05, 'the General heading gap stays matched in the narrow layout');
     await run("document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true,cancelable:true}))");
     await until("document.activeElement === $('.st-search input')");
     await run("setInput('.st-search input', '默认 模型')");
@@ -491,11 +502,9 @@ async function verify() {
     assert.equal(await run("$('[name=defaultImageModel]').value"), '');
     assert.equal(await run("!!$('[data-setting=history]')"), false, 'local data is no longer in image settings');
     await run("setInput('.st-search input', '自动压缩')");
-    await until("all('.st-nav-item').length === 1 && !!$('[data-setting=compact][data-match]')");
-    await run("press('Enter')");
-    await until("document.activeElement === $('[data-setting=compact] input')");
+    await until("!!$('.st-no-results')");
     await run("press('Escape')");
-    await until("all('.st-nav-item').length === 4 && !$('.st-window [data-match]')");
+    await until("all('.st-nav-item').length === 4 && !$('.st-no-results')");
     await run("$('#st-tab-models').click()");
     await until("$('[name=defaultModel]')?.value === 'qwen/beta' && $('[name=defaultThinking]')?.value === 'low'");
     await run("$('#st-tab-general').click()");
@@ -532,6 +541,7 @@ async function verify() {
     await until("!$('.model-provider-modal')");
     await run("$('#st-tab-videos').click()");
     await until("!!$('.mp-pane[data-media-kind=video]') && !!$('.mp-card[data-provider=bailian-token-plan]') && all('.mp-card').length === 3 && !!$('[name=defaultVideoModel]')");
+    assert.ok(Math.abs((await headingGap()) - 26) < 0.05, 'video model heading gap matches text models');
     assert.deepEqual(await run("all('.mp-card').map(card => card.dataset.provider).sort()"),
       ['ark', 'bailian-token-plan', 'wan']);
     assert.equal(await run("$('.mp-configured .mp-card[data-provider=ark] .mp-badge--default')?.textContent"), '默认');
