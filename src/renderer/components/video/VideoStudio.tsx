@@ -567,13 +567,6 @@ export default function VideoStudio({ visible, zh, openSettings, railOpen, dict,
                       <Settings2 size={16} aria-hidden="true" />
                     </button>
                   </div>
-                  {s.keys && !keyReady && (
-                    <button type="button" className="vc-key-warning" data-vc="missing-key" onClick={handleOpenSettings}>
-                      <AlertCircle size={13} aria-hidden="true" />
-                      <span>{copy.keyMissing(providerLabel)}</span>
-                      <strong>{copy.goSettings}</strong>
-                    </button>
-                  )}
                 </section>
 
                 <section className="vc-bench-card">

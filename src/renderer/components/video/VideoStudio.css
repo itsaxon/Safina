@@ -1020,26 +1020,6 @@
   transition: background 120ms ease, color 120ms ease;
 }
 .vc-icon-btn:hover { background: var(--vc-hover); color: var(--vc-ink); }
-.vc-key-warning {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  width: 100%;
-  margin-top: 10px;
-  padding: 7px 10px;
-  border: 1px solid color-mix(in srgb, var(--vc-warn) 26%, var(--vc-line));
-  border-radius: 9px;
-  background: var(--vc-warn-soft);
-  color: var(--vc-secondary);
-  font-size: 12px;
-  line-height: 1.4;
-  text-align: left;
-  transition: border-color 120ms ease, background 120ms ease;
-}
-.vc-key-warning svg { color: var(--vc-warn); }
-.vc-key-warning span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vc-key-warning strong { margin-left: auto; flex: none; color: var(--vc-ink); font-weight: var(--weight-medium); }
-.vc-key-warning:hover { border-color: color-mix(in srgb, var(--vc-warn) 46%, var(--vc-line)); }
 
 /* Aspect ratio. */
 .vc-ratio-grid { display: flex; flex-wrap: wrap; gap: 6px; }

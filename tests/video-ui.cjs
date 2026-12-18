@@ -258,12 +258,14 @@ async function verify(en) {
     assert.equal(await run("!!$('.vc-cost-card')"), false, 'no estimate for an unconfigured model');
     assert.equal(await run("!!$('[data-vc=model] .vc-model-fallback')"), true, 'unconfigured state uses the layers icon');
     assert.equal(await run("!!$('[data-vc=settings]')"), true, 'settings button remains in the unconfigured state');
+    assert.equal(await run("!!$('.vc-key-warning')"), false, 'no standalone key warning banner');
     await snap(en ? 'unconfigured-dark' : 'unconfigured');
     await run("Promise.all([window.pi.video.keys('ark', 'stored'), window.pi.video.keys('wan', 'stored')]).then(() => window.dispatchEvent(new Event('safina:video-keys')))");
     await until("$('[data-vc=model]').dataset.unconfigured === 'false' && !!$('.vc-cost-card')");
 
-    // Model picker: a provider without a key blocks generation and exposes a
-    // direct route to settings; switching back restores the ready state.
+    // Model picker: a provider without a key blocks generation; the settings
+    // button remains the direct route to settings and switching back restores
+    // the ready state.
     const initialProvider = await run("$('[data-vc=model]').dataset.provider");
     assert.ok(initialProvider, 'model trigger exposes its provider id');
     await click('[data-vc=model]');
@@ -274,11 +276,11 @@ async function verify(en) {
     const missing = await run("all('.vc-model-option').find(o => o.dataset.key === 'off')?.dataset.vcModel");
     assert.ok(missing, 'fixture exposes a provider without a key');
     await click(modelOption(missing));
-    await until("$('[data-vc=missing-key]') && $('[data-vc=model]').dataset.provider === " + JSON.stringify(missing));
+    await until("$('[data-vc=model]').dataset.provider === " + JSON.stringify(missing));
     assert.ok(await run("$('[data-vc=generate]').disabled"), 'missing key disables generation');
     assert.equal(await run("!!$('.vc-cost-card')"), false, 'no estimate for a provider without a key');
-    assert.ok(await run("$('[data-vc=missing-key]').innerText.includes(" + JSON.stringify(en ? 'API key is missing' : '密钥') + ")"));
-    await click('[data-vc=missing-key]');
+    assert.equal(await run("!!$('.vc-key-warning')"), false, 'no standalone key warning banner');
+    await click('[data-vc=settings]');
     await until("$('#st-tab-videos')?.getAttribute('aria-selected') === 'true' && !!$('.mp-pane[data-media-kind=video]')");
     assert.equal(await run("!!$('.st-instructions-area')"), false);
     await click('.st-close');
@@ -286,7 +288,7 @@ async function verify(en) {
     await click('[data-vc=model]');
     await until("all('.vc-model-option').length === 3 && !!$('[data-vc-model=\"bailian-token-plan\"][data-vc-model-id=\"happywan\"]')");
     await click(modelOption(initialProvider));
-    await until("!$('[data-vc=missing-key]') && $('[data-vc=model]').dataset.provider === " + JSON.stringify(initialProvider));
+    await until("$('[data-vc=model]').dataset.provider === " + JSON.stringify(initialProvider));
     assert.equal(await run("!!$('.vc-cost-card')"), true, 'the estimate returns for a configured model');
 
     const prompt = en ? 'Winds over the ridge, tilt slowly upward.' : '山脊上的风，镜头缓慢上摇。';

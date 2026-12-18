@@ -96,7 +96,6 @@ export function videoCopy(zh: boolean) {
     modelPickerLabel: '选择视频模型',
     modelPickerTitle: '选择视频模型',
     keyMissing: (provider: string) => `未配置 ${provider} 密钥`,
-    goSettings: '去设置',
   };
   const enCopy: typeof zhCopy = {
     ariaLabel: 'Create videos',
@@ -195,7 +194,6 @@ export function videoCopy(zh: boolean) {
     modelPickerLabel: 'Choose video model',
     modelPickerTitle: 'Choose video model',
     keyMissing: (provider: string) => `${provider} API key is missing`,
-    goSettings: 'Set up',
   };
   return zh ? zhCopy : enCopy;
 }
