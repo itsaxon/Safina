@@ -364,8 +364,8 @@ async function verify() {
     assert.ok(await run("!!$('.mp-card[data-provider=ark] .mp-brand-logo img') && !!$('.mp-card[data-provider=openai] .mp-brand-logo.mp-brand-logo--mask')"));
     assert.equal(await run("$('[name=defaultImageModel]').disabled"), true);
     assert.equal(await run("$('[name=defaultImageModel]').textContent.trim()"), '未配置');
-    assert.equal(await run("!!$('.mp-card .mp-card-name') || !!$('.mp-card .mp-badge--muted')"), false,
-      'image and video provider cards hide provider names and model counts');
+    assert.ok(await run("all('.mp-card .mp-card-name').length === all('.mp-card').length && !$('.mp-card .mp-badge--muted')"),
+      'image and video provider cards show only the provider name and no model count');
     await run("setInput('.mp-search input', 'openai')");
     await until("all('.mp-card').length === 1 && $('.mp-card')?.dataset.provider === 'openai'");
     await run("setInput('.mp-search input', '')");
@@ -373,7 +373,8 @@ async function verify() {
     assert.equal(await run("!!$('#openai-balance')"), false, 'the OpenAI balance lives in the provider dialog');
     await run("$('.mp-builtin-grid .mp-card[data-provider=openai] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('OpenAI')");
-    await until("!!$('.mp-static-value .mp-brand-logo.mp-brand-logo--mask') && all('.mp-model-note--list .mp-model-item').length === 5");
+    await until("!!$('.mp-static-value .mp-brand-logo.mp-brand-logo--mask')");
+    assert.equal(await run("!!$('.mp-model-note--list .mp-model-item') || !!$('.mp-models-head')"), false, 'provider settings do not show model details');
     assert.equal(await run("!!$('#openai-balance')"), false, 'the balance field is hidden until OpenAI is configured');
     await snap('settings-image-provider-dialog');
     await run("setInput('#studio-key-input','   '); $('.mp-save-btn').click()");

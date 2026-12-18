@@ -138,16 +138,19 @@ export function MediaProviderSettings({
                 <div className="mp-card" key={provider.id} data-provider={provider.id} data-kind="builtin">
                   <div className="mp-card-main">
                     <ProviderLogo providerId={provider.id} kind="builtin" size={28} />
-                    {preferred === provider.id ? (
-                      <span className="mp-badge mp-badge--default">{zh ? '默认' : 'Default'}</span>
-                    ) : state === 'stored' || state === 'environment' ? (
-                      <span className="mp-badge mp-badge--enabled">
-                        <Check size={11} strokeWidth={2.4} />
-                        {zh ? '已启用' : 'Enabled'}
-                      </span>
-                    ) : (
-                      <span className="mp-badge">{zh ? '未启用' : 'Disabled'}</span>
-                    )}
+                    <div className="mp-card-title">
+                      <span className="mp-card-name">{provider.name}</span>
+                      {preferred === provider.id ? (
+                        <span className="mp-badge mp-badge--default">{zh ? '默认' : 'Default'}</span>
+                      ) : state === 'stored' || state === 'environment' ? (
+                        <span className="mp-badge mp-badge--enabled">
+                          <Check size={11} strokeWidth={2.4} />
+                          {zh ? '已启用' : 'Enabled'}
+                        </span>
+                      ) : (
+                        <span className="mp-badge">{zh ? '未启用' : 'Disabled'}</span>
+                      )}
+                    </div>
                   </div>
                   <button type="button" className="mp-edit-btn" title={provider.name}
                     aria-label={`${zh ? '管理' : 'Manage'} ${provider.name}`} onClick={() => setDialogId(provider.id)}>
@@ -166,6 +169,9 @@ export function MediaProviderSettings({
               <div className="mp-card mp-card--builtin" key={provider.id} data-provider={provider.id} data-kind="builtin">
                 <div className="mp-card-main">
                   <ProviderLogo providerId={provider.id} kind="builtin" size={28} />
+                  <div className="mp-card-title">
+                    <span className="mp-card-name">{provider.name}</span>
+                  </div>
                 </div>
                 <button type="button" className="mp-edit-btn" title={provider.name}
                   aria-label={`${zh ? '配置' : 'Configure'} ${provider.name}`} onClick={() => setDialogId(provider.id)}>
@@ -299,8 +305,6 @@ function MediaProviderDialog({
   };
 
   const title = zh ? '编辑模型提供商' : 'Edit model provider';
-  const modelCount = provider.models.length;
-
   return (
     <div
       className="model-provider-backdrop"
@@ -348,7 +352,6 @@ function MediaProviderDialog({
               <div className="mp-static-value">
                 <ProviderLogo providerId={provider.id} kind="builtin" size={22} />
                 <strong>{provider.name}</strong>
-                <span className="mp-mono">{provider.id}</span>
               </div>
             </div>
             <div className="mp-field">
@@ -393,28 +396,6 @@ function MediaProviderDialog({
               </div>
             </div>
             {extra}
-            <div className="mp-field">
-              <div className="mp-models-head">
-                <span className="mp-label">{zh ? '模型' : 'Models'}</span>
-                <span className="mp-muted">
-                  {zh ? `${modelCount} 个模型` : `${modelCount} model${modelCount === 1 ? '' : 's'}`}
-                </span>
-              </div>
-              {modelCount > 0 ? (
-                <div className="mp-model-note mp-model-note--list">
-                  {provider.models.map((model) => (
-                    <div className="mp-model-item" key={model.id}>
-                      <span className="mp-model-item-name">{model.label}</span>
-                      <span className="mp-mono">{model.id}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="mp-hint">
-                  {zh ? '暂时无法读取该服务的模型列表。' : 'The model list is unavailable.'}
-                </div>
-              )}
-            </div>
           </div>
           <div className="mp-modal-foot">
             <span className="mp-foot-note">

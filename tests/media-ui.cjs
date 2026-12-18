@@ -295,12 +295,12 @@ async function verify() {
   assert.ok(await run("!!$('.mp-builtin-grid .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]') && !$('.mp-badge--default')"));
   assert.equal(await run("$('[name=defaultImageModel]').disabled"), true);
   assert.equal(await run("$('[name=defaultImageModel]').textContent.trim()"), '未配置');
-  assert.equal(await run("!!$('.mp-card .mp-card-name') || !!$('.mp-card .mp-badge--muted')"), false,
-    'image and video provider cards hide provider names and model counts');
+  assert.ok(await run("document.querySelectorAll('.mp-card .mp-card-name').length === document.querySelectorAll('.mp-card').length && !document.querySelector('.mp-card .mp-badge--muted')"),
+    'image and video provider cards show only the provider name and no model count');
   // Configure Volcengine Ark from the built-in grid.
   await run("$('.mp-builtin-grid .mp-card[data-provider=ark] .mp-edit-btn').click()");
   await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('火山方舟')");
-  assert.equal(await run("$('.mp-model-note--list .mp-model-item')?.textContent.includes('Seedream')"), true);
+  assert.equal(await run("!!$('.mp-model-note--list .mp-model-item') || !!$('.mp-models-head')"), false, 'provider settings do not show model details');
   await snap('image-settings-dialog');
   await run("setInput('#studio-key-input', 'safina-synthetic-key'); $('.image-key-editor button[type=submit]').click()");
   await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=ark] .mp-badge--enabled')");
