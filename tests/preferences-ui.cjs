@@ -124,6 +124,7 @@ async function verify() {
     const original = await run("colored('.home .send-btn', 'backgroundColor')");
     await settings();
     await checkLayout();
+    assert.equal(await run("document.documentElement.dataset.uiFont"), 'system', 'the default interface font is system');
     const headerAlignment = await run(`(() => {
       const app = $('.app');
       const centerY = (selector) => {
@@ -177,21 +178,22 @@ async function verify() {
     await wait(200);
     assert.equal(await run("$('.st-nav-item.active')?.id"), 'st-tab-appearance');
     await run("$('#st-tab-general').click()");
-    await until("!!$('[name=editor]')");
+    await until("!!$('[name=runningSubmit]')");
+    assert.deepEqual(await run("all('.st-pane [data-setting]').map(el => el.dataset.setting)"), ['running'],
+      'General holds only the reply-time send behavior');
+    assert.equal(await run("all('.st-pane .st-group-title').length"), 0);
+    assert.equal(await run("!!$('[name=editor]') || !!$('[data-setting=prewarm]') || !!$('[data-setting=notify]') || !!$('[data-setting=send]')"), false);
     assert.equal(await run("!!$('.st-window select, .st-window datalist')"), false);
-    await run("$('[name=editor]').focus(); press('ArrowDown')");
-    await until("all('.ui-select-pop [role=option]').length === 5");
-    await snap('settings-editors');
+    assert.equal(await run("$('[name=runningSubmit]').value"), 'follow-up');
+    await snap('settings-general');
+    await run("$('[name=runningSubmit]').focus(); press('ArrowDown')");
+    await until("all('.ui-select-pop [role=option]').length === 2");
+    assert.deepEqual(await run("all('.ui-select-pop [role=option]').map(option => option.textContent.trim())"), ['排队', '直接发送']);
     await run("press('End')");
-    await until("$('.ui-select-option[data-active=true]')?.dataset.value === 'zed'");
-    await run("press('Escape')");
-    await until("!$('.ui-select-pop') && $('[name=editor]')?.value === 'code' && !!$('.modal-settings')");
-    await run("press('c')");
-    await until("!!$('.ui-select-option[data-active=true]')");
-    await run("press('u')");
-    await until("$('.ui-select-option[data-active=true]')?.dataset.value === 'cursor'");
+    await until("$('.ui-select-option[data-active=true]')?.dataset.value === 'steer'");
     await run("press('Enter')");
-    await until("!$('.ui-select-pop') && $('[name=editor]').value === 'cursor'");
+    await until("!$('.ui-select-pop') && $('[name=runningSubmit]').value === 'steer'");
+    await until("JSON.parse(localStorage.getItem('safina:prefs-v2')).runningSubmit === 'steer'");
 
     assert.equal(await run("!!$('.st-instructions-area') || !!$('#st-tab-instructions')"), false);
     await run("$('#st-tab-models').click()");
@@ -425,6 +427,12 @@ async function verify() {
       const menu = $('.ui-select-pop').getBoundingClientRect();
       return menu.left >= 0 && menu.top >= 0 && menu.right <= innerWidth && menu.bottom <= innerHeight;
     })()`));
+    assert.deepEqual(await run("all('.ui-select-option').map(option => option.dataset.value)"), ['system', 'serif'],
+      'Interface font only offers system and serif');
+    await run("$('.ui-select-option[data-value=serif]').click()");
+    await until("!$('.ui-select-pop') && document.documentElement.dataset.uiFont === 'serif'");
+    await run("$('[name=font]').click()");
+    await until("!!$('.ui-select-pop')");
     await run("$('.ui-select-option[data-value=system]').click()");
     await until("!$('.ui-select-pop') && document.documentElement.dataset.uiFont === 'system'");
     await run("all('.st-choice-card')[2].click()");
@@ -435,7 +443,7 @@ async function verify() {
     await load();
     assert.equal(await run('document.documentElement.dataset.preset'), 'grove');
     assert.equal(await run("variable('--cta-bg')"), '#f19cbb');
-    assert.equal(await run(storedPrefs + ".editorCmd"), 'cursor');
+    assert.equal(await run(storedPrefs + ".runningSubmit"), 'steer');
     await settings();
     assert.equal(await run("document.documentElement.dataset.uiFont"), 'system');
     await run("$('.st-style-card .icon-btn').click()");
@@ -526,8 +534,8 @@ async function verify() {
     await until("$('.st-search input').getAttribute('aria-label') === 'Search settings'");
     assert.equal(await run("$('.st-search input').getAttribute('placeholder')"), 'Search settings');
     assert.equal(await run("all('.st-search kbd, .st-search svg').length"), 0);
-    await run("setInput('.st-search input', 'completion notifications')");
-    await until("!!$('[data-setting=notify][data-match]')");
+    await run("setInput('.st-search input', 'send while replying')");
+    await until("!!$('[data-setting=running][data-match]')");
     await checkLayout();
     await run("press('Escape')");
     await until("all('.st-nav-item').length === 5");

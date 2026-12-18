@@ -8,7 +8,7 @@ import {
 test('every preset pairs a readable action color and text with its light and dark surfaces', () => {
   for (const preset of Object.keys(PRESETS) as PresetId[]) {
     for (const mode of ['light', 'dark'] as const) {
-      const p = resolvePalette(mode, { preset, font: 'inter' });
+      const p = resolvePalette(mode, { preset, font: 'system' });
       assert.ok(Object.values(p).every(isHex), `${preset} ${mode} has an invalid palette value`);
       assert.equal(p['--cta-bg'], PRESETS[preset][mode].accent);
       assert.equal(p['--cta-bg'], p['--accent-cta']);
@@ -50,7 +50,9 @@ test('invalid or low-contrast saved settings cannot hide text or inject CSS', ()
     dark: { background: '#FFFFFF', foreground: '#000000' },
     light: { accent: 'url(https://example.invalid/)' },
   }));
-  assert.deepEqual(safe, { preset: 'rose', font: 'inter' });
+  assert.deepEqual(safe, { preset: 'rose', font: 'system' });
+  assert.equal(parseAppearance(JSON.stringify({ preset: 'rose', font: 'inter' })).font, 'system',
+    'legacy Inter selection falls back to the system font');
   const p = resolvePalette('light', { ...safe, light: { accent: PRESETS.rose.light.background } });
   assert.ok(contrastRatio(p['--cta-bg'], p['--bg-main']) >= 3);
   assert.ok(contrastRatio(p['--cta-ink'], p['--cta-bg']) >= 4.5);

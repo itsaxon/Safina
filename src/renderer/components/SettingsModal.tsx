@@ -17,7 +17,6 @@ import type { Dict, Locale } from '../i18n';
 import SafinaLogo from './SafinaLogo';
 import { ImageStudioIcon } from './ImageStudioIcon';
 import { thinkingDescription, thinkingLabel } from '../i18n';
-import { modKey } from '../utils';
 import type { Appearance, ThemeMode } from '../theme';
 import type { AppPrefs, ChatFontSize, ModelMenuState, RuntimeInfo } from '../ui-types';
 import { errorText, modelRef } from '../utils';
@@ -211,7 +210,7 @@ export default function SettingsModal({
         id: 'general',
         group: isZh ? '应用' : 'Application',
         label: isZh ? '通用' : 'General',
-        keywords: 'general send enter ctrl editor vscode cursor notify prewarm 通用 发送 快捷键 补充指令 排队追问 编辑器 通知 预热',
+        keywords: 'general send queue steer follow-up running 通用 发送 排队 直接发送 回答',
         icon: Sliders,
       },
       {
@@ -371,7 +370,7 @@ export default function SettingsModal({
           </div>
 
           <div className="st-nav-foot">
-            <SafinaLogo mark className="st-foot-logo" decorative />
+            <SafinaLogo className="st-foot-logo" decorative />
             <div className="st-foot-meta">
               <div className="st-foot-name">{dict.appName}</div>
               <div className="st-foot-sub mono">
@@ -415,112 +414,22 @@ export default function SettingsModal({
             {activeTab === 'general' ? (
               <div className="st-pane">
                 <h2 className="st-title">{isZh ? '通用' : 'General'}</h2>
-
-                <div className="st-group-title">{isZh ? '发送消息' : 'Sending messages'}</div>
                 <div className="st-card">
-                  <div data-setting="send" className="st-row">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '发送快捷键' : 'Send message'}</div>
-                    </div>
-                    <div className="seg-ctrl">
-                      <button
-                        type="button"
-                        aria-pressed={prefs.sendKey === 'enter'}
-                        className={`seg-opt${prefs.sendKey === 'enter' ? ' active' : ''}`}
-                        onClick={() => onPrefsChange({ sendKey: 'enter' })}
-                      >
-                        Enter
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={prefs.sendKey === 'ctrl-enter'}
-                        className={`seg-opt${prefs.sendKey === 'ctrl-enter' ? ' active' : ''}`}
-                        onClick={() => onPrefsChange({ sendKey: 'ctrl-enter' })}
-                      >
-                        {modKey('Enter')}
-                      </button>
-                    </div>
-                  </div>
-
                   <div data-setting="running" className="st-row">
                     <div className="st-row-text">
-                      <div className="st-row-title">
-                        {isZh ? '回复期间的发送方式' : 'Default action while running'}
-                      </div>
-                      <div className="st-row-desc">
-                        {isZh
-                          ? '按住 Alt 发送可临时切换。'
-                          : 'Hold Alt while sending to use the other action.'}
-                      </div>
-                    </div>
-                    <div className="seg-ctrl">
-                      <button
-                        type="button"
-                        aria-pressed={prefs.runningSubmit === 'steer'}
-                        className={`seg-opt${prefs.runningSubmit === 'steer' ? ' active' : ''}`}
-                        onClick={() => onPrefsChange({ runningSubmit: 'steer' })}
-                      >
-                        {dict.steer}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={prefs.runningSubmit === 'follow-up'}
-                        className={`seg-opt${prefs.runningSubmit === 'follow-up' ? ' active' : ''}`}
-                        onClick={() => onPrefsChange({ runningSubmit: 'follow-up' })}
-                      >
-                        {dict.followUp}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="st-group-title">{isZh ? '开发环境与提醒' : 'Developer & Alerts'}</div>
-                <div className="st-card">
-                  <div data-setting="editor" className="st-row">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '外部代码编辑器' : 'Code editor'}</div>
+                      <div className="st-row-title">{isZh ? '回答时发送消息' : 'Send while replying'}</div>
                     </div>
                     <Dropdown
-                      className="st-select" name="editor" label={isZh ? '外部代码编辑器' : 'Code editor'}
-                      value={prefs.editorCmd} onChange={editorCmd => onPrefsChange({ editorCmd })}
-                      align="right" options={[
-                        { value: 'code', label: 'VS Code', title: 'code' },
-                        { value: 'cursor', label: 'Cursor', title: 'cursor' },
-                        { value: 'windsurf', label: 'Windsurf', title: 'windsurf' },
-                        { value: 'trae', label: 'Trae', title: 'trae' },
-                        { value: 'zed', label: 'Zed', title: 'zed' },
+                      className="st-select" name="runningSubmit"
+                      label={isZh ? '回答时发送消息' : 'Send while replying'}
+                      value={prefs.runningSubmit} align="right"
+                      options={[
+                        { value: 'follow-up', label: isZh ? '排队' : 'Queue' },
+                        { value: 'steer', label: isZh ? '直接发送' : 'Send directly' },
                       ]}
+                      onChange={runningSubmit => onPrefsChange({ runningSubmit })}
                     />
                   </div>
-
-                  <label data-setting="prewarm" className="st-row is-clickable">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '提前启动 pi' : 'Start pi in advance'}</div>
-                      <div className="st-row-desc">
-                        {isZh
-                          ? '选择项目时启动，缩短首次回复的等待时间。'
-                          : 'Start when you select a project for a faster first reply.'}
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      className="switch-input"
-                      checked={prefs.prewarmEnabled}
-                      onChange={(e) => onPrefsChange({ prewarmEnabled: e.target.checked })}
-                    />
-                  </label>
-
-                  <label data-setting="notify" className="st-row is-clickable">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{dict.desktopNotifyLabel}</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      className="switch-input"
-                      checked={prefs.desktopNotify}
-                      onChange={(e) => onPrefsChange({ desktopNotify: e.target.checked })}
-                    />
-                  </label>
                 </div>
               </div>
             ) : null}

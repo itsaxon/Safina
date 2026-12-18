@@ -129,12 +129,6 @@
 }
 .st-window .st-discard:hover, .st-window .st-model-warning button:hover { background: var(--run-soft); }
 .st-window .st-model-warning { color: var(--text-2); }
-.st-window .st-ratio {
-  margin-left: 9px;
-  color: var(--text-3);
-  font-size: 12px;
-  font-weight: var(--weight-normal, 400);
-}
 .st-no-results {
   display: grid;
   justify-items: center;

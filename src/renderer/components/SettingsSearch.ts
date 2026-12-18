@@ -1,16 +1,11 @@
 import type { SettingsTab } from './SettingsModal';
-import { MESSAGES } from '../i18n';
 
 // Targets point to stable control groups. No hidden panels need to mount, read
 // credentials or start pi just to index their labels.
 type Target = [anchor: string, zh: string, en: string, aliases?: string];
 const targets: Record<SettingsTab, Target[]> = {
   general: [
-    ['send', '发送快捷键', 'Send message', 'ctrl enter 发送消息 回车'],
-    ['running', '回复期间的发送方式', 'Default action while running', 'alt steer follow up 排队追问 补充指令'],
-    ['editor', '外部代码编辑器', 'Code editor', 'vscode vs code cursor windsurf trae zed 开发环境'],
-    ['prewarm', '提前启动 pi', 'Start pi in advance', 'prewarm 预热 首次回复'],
-    ['notify', MESSAGES.zh.desktopNotifyLabel, MESSAGES.en.desktopNotifyLabel, '桌面通知 提醒 alerts desktop notifications'],
+    ['running', '回答时发送消息', 'Send while replying', 'running queue steer follow-up 排队 直接发送 补充指令 排队追问 插话'],
   ],
   appearance: [
     ['mode', '颜色模式', 'Color mode', 'light dark system 浅色 深色 暗色 跟随系统 白天 夜间'],
@@ -18,7 +13,7 @@ const targets: Record<SettingsTab, Target[]> = {
     ['accent', '强调色', 'Accent color', 'hex 按钮 颜色 高亮'],
     ['background', '背景', 'Background', 'hex 背景色 颜色'],
     ['foreground', '前景', 'Foreground', 'hex 文字颜色 对比度 contrast'],
-    ['font', '界面字体', 'Interface font', 'inter serif 衬线'],
+    ['font', '界面字体', 'Interface font', 'system serif 系统 衬线'],
     ['language', '语言', 'Language', '简体中文 english locale'],
     ['size', '对话正文字号', 'Chat font size', '排版 字体大小 紧凑 舒展'],
   ],

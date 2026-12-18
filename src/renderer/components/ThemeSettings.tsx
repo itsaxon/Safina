@@ -3,7 +3,7 @@ import { RotateCcw } from 'lucide-react';
 import { Dropdown } from './Dropdown';
 import type { Dict, Locale } from '../i18n';
 import {
-  PRESETS, contrastRatio, isHex, themeColors, validColors,
+  PRESETS, isHex, themeColors, validColors,
   type Appearance, type ColorKey, type PresetId,
 } from '../palette';
 import { resolveTheme, type ThemeMode } from '../theme';
@@ -170,11 +170,7 @@ export default function ThemeSettings(props: Props) {
         ] as const).map(([key, label]) => (
           <div key={key} className="st-row" data-setting={key}>
             <div className="st-row-text">
-              <div className="st-row-title">{label}
-                {key === 'foreground' && <span className="st-ratio num" title={zh ? '文字与背景对比度' : 'Text contrast'}>
-                  {contrastRatio(colors.background, colors.foreground).toFixed(1)}∶1
-                </span>}
-              </div>
+              <div className="st-row-title">{label}</div>
             </div>
             <div className="st-color-controls">
               {key === 'accent' && (
@@ -206,7 +202,6 @@ export default function ThemeSettings(props: Props) {
             className="st-select" name="font" label={zh ? '界面字体' : 'Interface font'} align="right"
             value={appearance.font} onChange={font => onAppearanceChange({ ...appearance, font })}
             options={[
-              { value: 'inter', label: 'Inter' },
               { value: 'system', label: zh ? '系统' : 'System' },
               { value: 'serif', label: zh ? '衬线' : 'Serif' },
             ]}

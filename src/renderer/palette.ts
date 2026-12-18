@@ -53,11 +53,11 @@ export type PresetId = keyof typeof PRESETS;
 export type ColorKey = keyof Colors;
 export type Appearance = {
   preset: PresetId;
-  font: 'inter' | 'system' | 'serif';
+  font: 'system' | 'serif';
   light?: Partial<Colors>;
   dark?: Partial<Colors>;
 };
-export const DEFAULT_APPEARANCE: Appearance = { preset: 'safina', font: 'inter' };
+export const DEFAULT_APPEARANCE: Appearance = { preset: 'safina', font: 'system' };
 
 export function isHex(value: unknown): value is string {
   return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
@@ -70,7 +70,7 @@ export function parseAppearance(raw: string | null): Appearance {
     if (!data || !Object.hasOwn(PRESETS, data.preset) || typeof data.preset !== 'string') return DEFAULT_APPEARANCE;
     const appearance: Appearance = {
       preset: data.preset,
-      font: data.font === 'serif' || data.font === 'system' ? data.font : 'inter',
+      font: data.font === 'serif' ? 'serif' : 'system',
     };
     for (const mode of ['dark', 'light'] as const) {
       const overrides: Partial<Colors> = {};
