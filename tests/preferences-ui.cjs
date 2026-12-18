@@ -52,7 +52,7 @@ async function verify() {
     ['glm-5.2', 'GLM 5.2'], ['glm-5.3', 'GLM 5.3'], ['glm-5.4', 'GLM 5.4'],
     ['qwen3.6-flash', 'Qwen3.6 Flash'], ['qwen3.7-max', 'Qwen3.7 Max'], ['qwen3.7-plus', 'Qwen3.7 Plus'],
     ['qwen3.8-flash', 'Qwen3.8 Flash'], ['qwen3.8-max', 'Qwen3.8 Max'], ['qwen4-max', 'Qwen4 Max'],
-  ].map(([id, name]) => ({ provider: 'qwen-token-plan-individual-cn', id, name, contextWindow: 1000000 }));
+  ].map(([id, name]) => ({ provider: 'qwen-token-plan-individual-cn', id, name, contextWindow: 1000000, thinkingLevels: ['low', 'high', 'max'] }));
   const sortedTokenPlanModels = [
     'deepseek-v4.1-flash-1214', 'deepseek-v4.1-flash-1017', 'deepseek-v4.1-flash',
     'deepseek-v4-pro', 'deepseek-v4-pro-0813', 'deepseek-v4-flash-0731',
@@ -255,9 +255,11 @@ async function verify() {
     await snap('settings-models');
     await run("$('.mp-option').click()");
     await until("$('[name=defaultModel]').value === 'qwen/beta' && !$('[name=defaultThinking]').disabled");
-    assert.equal(await run("pi.readPiConfig().then(config => config.defaultThinkingLevel)"), undefined);
+    assert.equal(await run("pi.readPiConfig().then(config => config.defaultThinkingLevel)"), 'low');
     await run("$('[name=defaultThinking]').click()");
     await until("!!$('.ui-select-option[data-value=low]')");
+    assert.equal(await run("all('.ui-select-option').some(option => option.dataset.value === '')"), false,
+      'the settings dropdown has no generic Default effort option');
     assert.equal(await run("!!$('.ui-select-option[data-value=high]')"), false);
     await run("$('.ui-select-option[data-value=low]').click()");
     await until("$('[name=defaultThinking]').value === 'low'");
@@ -375,7 +377,7 @@ async function verify() {
     await run("setInput('#text-key-input','qwen-token-plan-test-key'); $('.mp-save-btn').click()");
     await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-badge--default')");
     assert.equal(await run("$('[name=defaultModel]').value"), 'qwen-token-plan-individual-cn/deepseek-v4.1-flash-1214');
-    assert.equal(await run("$('[name=defaultThinking]').value"), '');
+    assert.equal(await run("$('[name=defaultThinking]').value"), 'high');
     await run("$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('[name=syncTokenPlanModels]')");
     await until("$('.mp-token-manager') && all('.mp-token-chip').length === 15");
@@ -391,7 +393,7 @@ async function verify() {
     await run(`$('.mp-token-group--front .mp-token-chip[data-token-model="deepseek-v4.1-flash-1214"]').click()`);
     await until("all('.mp-token-group--front .mp-token-chip').length === 14 && all('.mp-token-group--back .mp-token-chip').length === 1");
     await until("JSON.parse(localStorage.getItem('safina:prefs-v2')).hiddenModels.includes('qwen-token-plan-individual-cn/deepseek-v4.1-flash-1214')");
-    await until("$('[name=defaultModel]').value === 'qwen-token-plan-individual-cn/deepseek-v4.1-flash-1017' && $('[name=defaultThinking]').value === ''");
+    await until("$('[name=defaultModel]').value === 'qwen-token-plan-individual-cn/deepseek-v4.1-flash-1017' && $('[name=defaultThinking]').value === 'high'");
     await snap('settings-token-plan-hidden');
     await run("$('[name=defaultModel]').click()");
     await until("!!$('.mp-popover')");
@@ -419,7 +421,7 @@ async function verify() {
     assert.equal(await run("$('[name=tokenOnlyLatest]').getAttribute('aria-pressed')"), 'true');
     assert.notEqual(await run("getComputedStyle($('[name=tokenOnlyLatest]')).backgroundColor"), quietButtonColor,
       'Only latest shows a pressed style after it is clicked');
-    await until("$('[name=defaultModel]').value === 'qwen-token-plan-individual-cn/deepseek-v4.1-flash-1214' && $('[name=defaultThinking]').value === ''");
+    await until("$('[name=defaultModel]').value === 'qwen-token-plan-individual-cn/deepseek-v4.1-flash-1214' && $('[name=defaultThinking]').value === 'high'");
     await run("$('[name=tokenShowAll]').click()");
     await until("all('.mp-token-group--front .mp-token-chip').length === 15");
     assert.equal(await run("$('[name=tokenOnlyLatest]').getAttribute('aria-pressed')"), 'false');

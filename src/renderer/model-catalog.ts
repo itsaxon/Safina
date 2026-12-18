@@ -72,3 +72,35 @@ export function groupModels(models: PiModelInfo[], query: string, zh: boolean): 
   }
   return Array.from(groups.values()).map((group) => ({ ...group, models: sortModelsBySeries(group.models) }));
 }
+
+/**
+ * Official default reasoning effort for models with a documented default.
+ * Sources: Qwen platform's OpenAI chat reference and thinking-mode guide
+ * (checked 2026-12-18), plus the DeepSeek/GLM provider guides.
+ */
+const MODEL_DEFAULT_THINKING: Record<string, string> = {
+  'qwen4-max': 'high',
+  'qwen3.8-max': 'xhigh', 'qwen3.8-flash': 'xhigh', 'qwen3.6-flash': 'xhigh',
+  'qwen3.7-max': 'medium', 'qwen3.7-plus': 'medium',
+  'deepseek-v4-flash-0731': 'high', 'deepseek-v4-pro': 'high', 'deepseek-v4-pro-0813': 'high',
+  'deepseek-v4.1-flash': 'high', 'deepseek-v4.1-flash-1214': 'high', 'deepseek-v4.1-flash-1017': 'high',
+  'glm-5.2': 'high', 'glm-5.3': 'max', 'glm-5.4': 'max',
+};
+
+/**
+ * The model's documented default, normalized to an option the model offers.
+ * For a model without a researched row, prefer a sensible middle effort.
+ */
+export function defaultThinkingFor(model?: PiModelInfo): string | undefined {
+  const levels = model?.thinkingLevels;
+  if (!levels?.length) return undefined;
+  const known = model ? MODEL_DEFAULT_THINKING[model.id] : undefined;
+  if (known) {
+    const normalized = selectedThinking(model, known);
+    if (normalized) return normalized;
+  }
+  for (const candidate of ['medium', 'high', 'low', 'xhigh', 'max', 'minimal']) {
+    if (levels.includes(candidate)) return candidate;
+  }
+  return levels.find((level) => level !== 'off') ?? levels[0];
+}

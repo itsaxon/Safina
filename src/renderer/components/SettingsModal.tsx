@@ -19,7 +19,7 @@ import { thinkingDescription, thinkingLabel } from '../i18n';
 import type { Appearance, ThemeMode } from '../theme';
 import type { AppPrefs, ModelMenuState, RuntimeInfo } from '../ui-types';
 import { errorText, modelRef } from '../utils';
-import { findModel, selectedThinking } from '../model-catalog';
+import { defaultThinkingFor, findModel, selectedThinking } from '../model-catalog';
 import { Dropdown } from './Dropdown';
 import { ModelSelect } from './ModelSelect';
 import { VideoPreferences } from './video/VideoPreferences';
@@ -257,6 +257,7 @@ export default function SettingsModal({
   const selectedDefault = findModel(visibleModels, currentDefaultModel);
   const thinkingLevels = selectedDefault?.thinkingLevels ?? [];
   const fixedThinking = thinkingLevels.length === 1 ? thinkingLevels[0] : undefined;
+  const fallbackThinking = defaultThinkingFor(selectedDefault);
   const modelWarning = globalModels.status === 'error' || globalModels.status === 'unavailable'
     ? (isZh ? '暂时无法读取模型列表' : 'Could not load the model list')
     : globalModels.status === 'ready' && visibleModels.length && currentDefaultModel && !selectedDefault
@@ -276,7 +277,7 @@ export default function SettingsModal({
         void patchPiConfig({
           defaultProvider: first.provider,
           defaultModel: first.id || first.name,
-          defaultThinkingLevel: '',
+          defaultThinkingLevel: defaultThinkingFor(first) ?? '',
         }, false);
       }
       return;
@@ -288,9 +289,17 @@ export default function SettingsModal({
     void patchPiConfig({
       defaultProvider: first.provider,
       defaultModel: first.id || first.name,
-      defaultThinkingLevel: '',
+      defaultThinkingLevel: defaultThinkingFor(first) ?? '',
     }, false);
   }, [open, piConfig, savingConfig, globalModels.status, visibleModels, currentDefaultModel]);
+
+  useEffect(() => {
+    if (!open || !piConfig || savingConfig || !selectedDefault || thinkingLevels.length < 2) return;
+    if (fixedThinking || selectedThinking(selectedDefault, currentThinking)) return;
+    const fallback = defaultThinkingFor(selectedDefault);
+    if (!fallback || fallback === currentThinking) return;
+    void patchPiConfig({ defaultThinkingLevel: fallback }, false);
+  }, [open, piConfig, savingConfig, selectedDefault, thinkingLevels, fixedThinking, currentThinking]);
 
   if (!open) return null;
 
@@ -510,7 +519,7 @@ export default function SettingsModal({
                         const model = findModel(visibleModels, next);
                         if (!model) return;
                         // Preserve a compatible level, including adapters with a binary switch.
-                        const nextThinking = selectedThinking(model, currentThinking) ?? '';
+                        const nextThinking = selectedThinking(model, currentThinking) ?? defaultThinkingFor(model) ?? '';
                         void patchPiConfig({
                           defaultProvider: model.provider,
                           defaultModel: model.id || model.name,
@@ -527,14 +536,11 @@ export default function SettingsModal({
                     <Dropdown
                       className="st-select" name="defaultThinking" align="right"
                       label={isZh ? '默认思考强度' : 'Default reasoning effort'}
-                      value={fixedThinking ?? selectedThinking(selectedDefault, currentThinking) ?? ''}
+                      value={fixedThinking ?? selectedThinking(selectedDefault, currentThinking) ?? fallbackThinking ?? ''}
                       disabled={settingsDisabled || thinkingLevels.length < 2}
-                      options={[
-                        { value: '', label: dict.defaultLabel },
-                        ...thinkingLevels.map(value => ({
-                          value, label: thinkingLabel(value, dict, selectedDefault), title: thinkingDescription(value, dict, selectedDefault),
-                        })),
-                      ]}
+                      options={thinkingLevels.map(value => ({
+                        value, label: thinkingLabel(value, dict, selectedDefault), title: thinkingDescription(value, dict, selectedDefault),
+                      }))}
                       onChange={defaultThinkingLevel => void patchPiConfig({ defaultThinkingLevel })}
                     />
                   </div>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import piThinking = require('../src/main/pi-thinking');
 import { modelThinking } from '../src/main/session-utils';
-import { findModel, selectedThinking } from '../src/renderer/model-catalog';
+import { defaultThinkingFor, findModel, selectedThinking } from '../src/renderer/model-catalog';
 import { MESSAGES, thinkingLabel } from '../src/renderer/i18n';
 
 type Pi = Parameters<typeof piThinking>[0];
@@ -104,4 +104,24 @@ test('xhigh and max are the same visible effort when only one is offered', () =>
   const xhighOnly = { ...maxOnly, thinkingLevels: ['low', 'medium', 'xhigh'] };
   assert.equal(selectedThinking(xhighOnly, 'max'), 'xhigh');
   assert.equal(selectedThinking(xhighOnly, 'high'), undefined);
+});
+
+test('default thinking effort comes from the documented per-model default', () => {
+  const levels: Record<string, string[]> = {
+    'deepseek-v4.1-flash-1214': ['low', 'high', 'max'],
+    'glm-5.4': ['low', 'high', 'max'],
+    'glm-5.3': ['low', 'high', 'max'],
+    'qwen4-max': ['low', 'high', 'xhigh'],
+    'qwen3.8-max': ['low', 'medium', 'xhigh'],
+    'qwen3.7-max': ['off', 'medium'],
+  };
+  const at = (id: string) => ({ name: id, id, provider: 'qwen-token-plan-individual-cn', thinkingLevels: levels[id] });
+  assert.equal(defaultThinkingFor(at('deepseek-v4.1-flash-1214')), 'high');
+  assert.equal(defaultThinkingFor(at('glm-5.4')), 'max');
+  assert.equal(defaultThinkingFor(at('glm-5.3')), 'max');
+  assert.equal(defaultThinkingFor(at('qwen4-max')), 'high');
+  assert.equal(defaultThinkingFor(at('qwen3.8-max')), 'xhigh');
+  assert.equal(defaultThinkingFor(at('qwen3.7-max')), 'medium');
+  assert.equal(defaultThinkingFor({ ...at('unknown'), thinkingLevels: ['off', 'low', 'high'] }), 'high');
+  assert.equal(defaultThinkingFor({ ...at('unknown'), thinkingLevels: ['low', 'medium', 'xhigh'] }), 'medium');
 });

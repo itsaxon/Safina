@@ -10,6 +10,21 @@
 - 对只接受开关的适配器，界面显示「关闭」「开启」。内部使用 pi 的 `off` 和 `medium` 表达，后者只会发送启用标志。换模型时丢弃不适用的选择。切换后从 pi 的 `get_state` 读取实际值。
 - [pi 扩展](../src/main/pi-thinking.ts)只修改 Safina 启动的 RPC 进程中的模型描述。它检查供应商、接口、端点、模型 ID 及原映射形状。使用其他地址、其他供应商、自定义档位或更新后的映射时会跳过修正。不会写入全局扩展或改动 pi 安装目录。pi 可能在加载扩展之前就把冷启动的 `off` 调为 `low`，因此启动后按本次选择、会话记录或 pi 的模型偏好恢复有效值。
 
+## 默认思考强度
+
+「设置 → 文本模型 → 默认思考强度」不再提供笼统的「默认」选项：每个模型的默认强度取自其官方文档，选中默认模型、导入提供商或移走当前默认模型时，会把对应默认档位写入 pi 的 `defaultThinkingLevel`。设置值仍与 pi 共享；在首页为某次新对话临时改档位不会改写这个默认值。
+
+| 模型 | 默认强度 |
+| --- | --- |
+| `deepseek-v4.1-flash`、`deepseek-v4.1-flash-1017`、`deepseek-v4.1-flash-1214`、`deepseek-v4-flash-0731`、`deepseek-v4-pro`、`deepseek-v4-pro-0813` | high |
+| `glm-5.2` | high |
+| `glm-5.3`、`glm-5.4` | max |
+| `qwen4-max` | high |
+| `qwen3.8-max`、`qwen3.8-flash`、`qwen3.6-flash` | xhigh |
+| `qwen3.7-max`、`qwen3.7-plus` | 开启思考（内部值 `medium`） |
+
+2026-12-18 核对自[千问 AI 平台 OpenAI 兼容 Chat 参考](https://platform.qianwenai.com/docs/api-reference/chat/openai-chat)、[思考模式](https://platform.qianwenai.com/docs/developer-guides/text-generation/thinking)和[阿里云 Codex 模型定义](https://help.aliyun.com/zh/model-studio/codex)。未列出的模型按可选项顺序取 `medium`、`high`、`low`、`xhigh`、`max`、`minimal`，并跳过不可用档位；代码见 `defaultThinkingFor()`。
+
 ## 千问 Token Plan
 
 依据[百炼 Token Plan 常见问题](https://help.aliyun.com/zh/model-studio/token-plan-faq)、[OpenAI 兼容 Chat 参数表](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions/)和[深度思考说明](https://help.aliyun.com/zh/model-studio/deep-thinking)。同一效果的多个参数取值只展示一个。关闭时发送 `enable_thinking: false`，打开时发送 `true`，支持分档才附带 `reasoning_effort`。
