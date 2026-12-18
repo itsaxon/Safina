@@ -183,6 +183,9 @@
 }
 /* Match the 26px heading-to-section gap used by the model panes. */
 .st-window .st-general-card { margin-top: 5.2px; border-top: 0; }
+/* The media panes already end in a full-width provider grid; a top rule here
+   reads as a stray line under the last row of cards. */
+.st-window .st-card--media { border-top: 0; }
 .st-window .st-row { padding: 15px 0; min-height: 56px; }
 .st-window .st-row-title { font-size: 14px; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .st-window .st-row-desc { font-size: 13px; line-height: 1.5; color: var(--text-3); overflow-wrap: anywhere; }

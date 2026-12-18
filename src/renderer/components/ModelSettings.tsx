@@ -170,7 +170,7 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
     {failed ? <div className="model-controls" role="alert">
       {zh ? '无法读取图像设置' : 'Could not load settings'}
       <button type="button" onClick={() => setRevision(n => n + 1)}>{zh ? '重试' : 'Retry'}</button>
-    </div> : <div className="st-card">
+    </div> : <div className="st-card st-card--media">
       <div className="st-row" data-setting="image-model">
         <span className="st-row-title">{zh ? '默认模型' : 'Default model'}</span>
         <Dropdown className="st-select st-select-wide" name="defaultImageModel" align="right" minWidth={320}

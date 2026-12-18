@@ -539,6 +539,8 @@ async function verify() {
     await run("$('#st-tab-images').click()");
     await until("!!$('[name=defaultImageModel]') && !!$('.mp-pane[data-media-kind=image]') && !!$('.mp-builtin-grid .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]')");
     assert.ok(Math.abs((await headingGap()) - 26) < 0.05, 'image model heading gap matches text models');
+    assert.equal(await run("getComputedStyle($('[data-setting=image-model]').closest('.st-card')).borderTopWidth"), '0px',
+      'image default model has no stray rule below the provider grid');
     assert.deepEqual(await run("all('.mp-builtin-grid .mp-card').map(card => card.dataset.provider)"), ['ark', 'bailian', 'bailian-token-plan', 'openai'],
       'image providers keep 阿里云百炼 second and OpenAI last');
     assert.equal(await run("!!$('.mp-configured .mp-card')"), false);
@@ -721,6 +723,8 @@ async function verify() {
     await run("$('#st-tab-videos').click()");
     await until("!!$('.mp-pane[data-media-kind=video]') && !!$('.mp-card[data-provider=bailian-token-plan]') && all('.mp-card').length === 3 && !!$('[name=defaultVideoModel]')");
     assert.ok(Math.abs((await headingGap()) - 26) < 0.05, 'video model heading gap matches text models');
+    assert.equal(await run("getComputedStyle($('[data-setting=video-model]').closest('.st-card')).borderTopWidth"), '0px',
+      'video default model has no stray rule below the provider grid');
     assert.equal(await run("all('.st-pane .st-group-title').some(el => el.textContent.trim() === '视频创作')"), false, 'the Video creation heading is gone');
     assert.deepEqual(await run("all('.mp-card').map(card => card.dataset.provider).sort()"),
       ['ark', 'bailian-token-plan', 'wan']);
