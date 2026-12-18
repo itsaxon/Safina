@@ -1,6 +1,8 @@
 const { contextBridge } = require('electron');
 const homeDir = 'C:/Demo';
-localStorage.setItem('safina:workspaces', JSON.stringify([homeDir + '/safina']));
+const empty = localStorage.getItem('fixture-empty') === '1';
+if (empty) localStorage.removeItem('safina:workspaces');
+else localStorage.setItem('safina:workspaces', JSON.stringify([homeDir + '/safina']));
 const stamp = minute => Date.now() - (1000 - minute) * 60_000;
 const session = (id, cwd, name, lastActiveAt, createdAt = 1) => ({
   id, name, cwd: cwd ? homeDir + '/' + cwd : homeDir,
@@ -14,6 +16,7 @@ const chats = localStorage.getItem('fixture-chats') ? [
   session('g', '', '每周阅读摘要', 600, 400),
 ] : [];
 const large = localStorage.getItem('fixture-large') === '1';
+const chatsOnly = localStorage.getItem('fixture-chats-only') === '1';
 const titles = ['设计规范与组件库', '冬季主题配色', '设计图导出格式', '移动端留白', '侧栏设计评审', '夜间阅读模式'];
 const history = large ? Array.from({ length: 1600 }, (_, i) => ({
   ...session('history-' + i, i % 2 ? '' : 'safina',
@@ -39,14 +42,16 @@ contextBridge.exposeInMainWorld('pi', {
     model: 'qwen/qwen3-coder-plus',
     models: [{ provider: 'qwen', id: 'qwen3-coder-plus', name: 'Qwen3 Coder Plus', thinkingLevels: [] }],
   }),
-  listSessions: async () => new Promise(resolve => setTimeout(() => resolve([
-    session('a', 'safina', '梳理交互流程', 500),
-    session('b', 'daily-chat', '阅读清单', 200),
-    session('c', 'safina', '准备发布日志', 100),
-    session('d', 'gallery', '整理摄影素材', 300),
-    ...chats,
-    ...history,
-  ]), 75)),
+  listSessions: async () => new Promise(resolve => setTimeout(() => resolve(
+    empty ? [] : chatsOnly ? [...chats] : [
+      session('a', 'safina', '梳理交互流程', 500),
+      session('b', 'daily-chat', '阅读清单', 200),
+      session('c', 'safina', '准备发布日志', 100),
+      session('d', 'gallery', '整理摄影素材', 300),
+      ...chats,
+      ...history,
+    ],
+  ), 75)),
   pickFolder: async () => homeDir + '/sketchbook',
   onEvent: () => () => {},
 });

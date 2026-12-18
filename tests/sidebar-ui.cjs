@@ -65,6 +65,11 @@ async function verify() {
     await until("order().length === 3 && $('.home textarea')");
     await until("$('.home-scope')?.textContent.includes('默认工作区') && !$('.home-scope')?.textContent.includes('C:/Demo')");
   };
+  const reload = async () => {
+    await win.loadFile(resolve(process.env.SAFINA_TEST_RENDERER || 'dist/renderer', 'index.html'));
+    await run('(' + installHelpers.toString() + ')()');
+    await until("$('.home textarea')");
+  };
 
   try {
     await load();
@@ -121,6 +126,10 @@ async function verify() {
     assert.ok(rowA11y.option?.endsWith('更多操作') && rowA11y.option.length > 4, JSON.stringify(rowA11y));
     assert.ok(rowA11y.row && !rowA11y.row.includes('23:'), JSON.stringify(rowA11y));
     assert.ok(await run("$('.chat-create') && !chats().length"), 'New chat remains available with an empty history');
+    assert.ok(await run("$('.chat-heading').getAttribute('aria-expanded') === 'false' && !$('.chat-list')"),
+      'an empty chat list folds once projects have sessions');
+    await click('.chat-heading');
+    await until("!!$('.chat-list')");
     assert.ok(await run("$('.chat-list .side-empty')?.textContent.includes('暂无对话') && !$('.chat-list .side-empty-btn')"),
       'An empty chat section should explain itself without a duplicate New chat button');
     assert.ok(await run("all('.proj-head .icon-btn, .proj-heading svg').every(el => getComputedStyle(el).opacity === '0')"));
@@ -607,6 +616,32 @@ async function verify() {
     await until("document.activeElement.dataset.action === 'customize'");
     assert.deepEqual(await run("all('.sidebar-menu button').map(el => el.textContent)"),
       ['自定义边栏'], 'More still opens the sidebar organizer with every shortcut pinned');
+
+    // Without sessions both sections start expanded; the empty side folds as
+    // soon as the other side has sessions, and a manual choice sticks.
+    await run("localStorage.setItem('fixture-empty', '1'); localStorage.removeItem('fixture-chats'); localStorage.removeItem('fixture-large'); localStorage.removeItem('safina:pinned-v1'); localStorage.removeItem('safina:project-list-v1'); localStorage.removeItem('safina:chat-list-v1')");
+    await reload();
+    await until("!!$('.proj-list .side-empty') && !!$('.chat-list .side-empty')");
+    assert.ok(await run("$('.proj-heading').ariaExpanded === 'true' && $('.chat-heading').ariaExpanded === 'true'"),
+      'both sections start expanded when there are no sessions');
+    await run("localStorage.removeItem('fixture-empty')");
+    await load();
+    assert.ok(await run("$('.proj-heading').ariaExpanded === 'true' && !!$('.proj-list') && $('.chat-heading').ariaExpanded === 'false' && !$('.chat-list')"),
+      'an empty chat list folds once projects have sessions');
+    await click('.chat-heading');
+    await until("!!$('.chat-list .side-empty')");
+    await load();
+    assert.ok(await run("$('.chat-heading').ariaExpanded === 'true' && !!$('.chat-list')"),
+      'a manual expansion is kept after reload');
+    await run("localStorage.removeItem('safina:project-list-v1'); localStorage.removeItem('safina:chat-list-v1'); localStorage.setItem('fixture-chats', '1'); localStorage.setItem('fixture-chats-only', '1')");
+    await reload();
+    await until("chats().length > 0 && $('.proj-heading').ariaExpanded === 'false'");
+    assert.ok(await run("!$('.proj-list') && $('.chat-heading').ariaExpanded === 'true' && !!$('.chat-list')"),
+      'an empty project list folds once chats have sessions');
+    await run("localStorage.removeItem('fixture-chats-only')");
+    await load();
+    assert.ok(await run("$('.proj-heading').ariaExpanded === 'true' && $('.chat-heading').ariaExpanded === 'true' && !!$('.proj-list') && !!$('.chat-list')"),
+      'both sections stay expanded when both have sessions');
     assert.deepEqual(errors, []);
   } finally {
     win.destroy();

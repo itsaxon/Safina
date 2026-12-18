@@ -27,6 +27,7 @@ type SearchExpansion = { folded: boolean; collapsed: string[] };
 type Order = Record<string, string[]>;
 type Preferences = {
   folded: boolean;
+  foldTouched: boolean;
   expanded: string[];
   pinned: string[];
   names: Record<string, string>;
@@ -43,6 +44,7 @@ function readPreferences(): Preferences {
     const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
     return {
       folded: value.folded === true,
+      foldTouched: value.foldTouched === true,
       expanded: isList(value.expanded) ? value.expanded : [],
       pinned: isList(value.pinned) ? value.pinned : [],
       names: isRecord(value.names) ? value.names : {},
@@ -50,7 +52,7 @@ function readPreferences(): Preferences {
       order: value.order && typeof value.order === 'object' && Object.values(value.order).every(isList) ? value.order : {},
     };
   } catch {
-    return { folded: false, expanded: [], pinned: [], names: {}, manual: false, order: {} };
+    return { folded: false, foldTouched: false, expanded: [], pinned: [], names: {}, manual: false, order: {} };
   }
 }
 
@@ -69,6 +71,7 @@ type Props<T> = {
   activeId: string | null;
   query: string;
   visible: boolean;
+  autoFold: boolean;
   onNew(cwd: string): void;
   onAddProject?(): void;
   onDeleteProject?(workspace: WorkspaceEntry): void;
@@ -76,13 +79,17 @@ type Props<T> = {
 };
 
 export function SidebarProjects<T extends { id: string }>({
-  groups, dict, activeId, query, visible, onNew, onAddProject, onDeleteProject, renderThread,
+  groups, dict, activeId, query, visible, autoFold, onNew, onAddProject, onDeleteProject, renderThread,
 }: Props<T>) {
   const searching = Boolean(query);
   const text = dict === MESSAGES.zh ? labels.zh : labels.en;
   const [prefs, setPrefs] = useState(readPreferences);
   const [searchExpansion, setSearchExpansion] = useState(searchExpanded);
-  const folded = searching ? searchExpansion.folded : prefs.folded;
+  // Until the user folds the section themselves, an empty project list folds
+  // as soon as the chat list has sessions (and opens again if it gains some).
+  const folded = searching
+    ? searchExpansion.folded
+    : prefs.foldTouched ? prefs.folded : (prefs.folded || autoFold);
   const dragging = useRef<{ list: string; id: string } | null>(null);
   const [over, setOver] = useState<{ list: string; id: string; before: boolean }>();
   const [menuKey, setMenuKey] = useState<string | null>(null);
@@ -150,7 +157,7 @@ export function SidebarProjects<T extends { id: string }>({
 
   function setFolded(next: boolean) {
     if (searching) setSearchExpansion(prev => ({ ...prev, folded: next }));
-    else setPrefs(prev => ({ ...prev, folded: next }));
+    else setPrefs(prev => ({ ...prev, folded: next, foldTouched: true }));
   }
   function setProjectOpen(key: string, open: boolean) {
     if (searching) {
@@ -169,7 +176,7 @@ export function SidebarProjects<T extends { id: string }>({
     if (searching) {
       setSearchExpansion({ folded: false, collapsed: allCollapsed ? [] : projects });
     } else {
-      setPrefs(prev => ({ ...prev, folded: false, expanded: allCollapsed ? projects : [] }));
+      setPrefs(prev => ({ ...prev, folded: false, foldTouched: true, expanded: allCollapsed ? projects : [] }));
     }
   }
   function movement(list: string, ids: string[], id: string): ProjectMovement {

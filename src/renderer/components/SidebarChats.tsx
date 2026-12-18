@@ -14,9 +14,13 @@ const labels = {
 function readPreferences() {
   try {
     const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    return { folded: value.folded === true, byCreation: value.byCreation === true };
+    return {
+      folded: value.folded === true,
+      byCreation: value.byCreation === true,
+      foldTouched: value.foldTouched === true,
+    };
   } catch {
-    return { folded: false, byCreation: false };
+    return { folded: false, byCreation: false, foldTouched: false };
   }
 }
 
@@ -25,6 +29,7 @@ type Props = {
   dict: Dict;
   visible: boolean;
   query: string;
+  autoFold: boolean;
   limit: number;
   current: string | null;
   showGenerated: boolean;
@@ -34,13 +39,17 @@ type Props = {
 };
 
 export function SidebarChats({
-  items, dict, visible, query, limit, current, showGenerated, onToggleGenerated, onNew, renderThread,
+  items, dict, visible, query, autoFold, limit, current, showGenerated, onToggleGenerated, onNew, renderThread,
 }: Props) {
   const text = dict === MESSAGES.zh ? labels.zh : labels.en;
   const [prefs, setPrefs] = useState(readPreferences);
   const [searchFolded, setSearchFolded] = useState(false);
   const searching = Boolean(query);
-  const folded = searching ? searchFolded : prefs.folded;
+  // Until the user folds the section themselves, an empty chat list folds as
+  // soon as the project list has sessions (and opens again if it gains some).
+  const folded = searching
+    ? searchFolded
+    : prefs.foldTouched ? prefs.folded : (prefs.folded || autoFold);
   const { byCreation } = prefs;
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); } catch { /* Keep in memory. */ }
@@ -58,7 +67,7 @@ export function SidebarChats({
   }, [items, byCreation]);
   if (searching && !sorted.length) return null;
   const createChat = () => {
-    setPrefs({ ...prefs, folded: false });
+    setPrefs({ ...prefs, folded: false, foldTouched: true });
     onNew();
   };
 
@@ -67,7 +76,7 @@ export function SidebarChats({
       <SidebarSectionHeader section="chat" label={dict.sectionSessions}
         visible={visible} searching={searching} folded={folded}
         menuLabel={text.options} createLabel={dict.newSession}
-        onToggle={() => searching ? setSearchFolded(!folded) : setPrefs({ ...prefs, folded: !folded })}
+        onToggle={() => searching ? setSearchFolded(!folded) : setPrefs({ ...prefs, folded: !folded, foldTouched: true })}
         onCreate={createChat}
         items={[
           { id: 'chat-recent', label: text.recent, icon: <Clock3 size={16} />, checked: !byCreation,

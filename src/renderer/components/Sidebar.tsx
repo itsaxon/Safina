@@ -465,6 +465,16 @@ const Sidebar = memo(function Sidebar({
     onNewChatScoped();
   };
 
+  // A section with no sessions gives way to the populated one. Count every
+  // visible session (not the filtered feed) so search and recents filters do
+  // not change the folding decision.
+  const hasProjectSessions = sessions.some((session) =>
+    isProjectCwd(session.cwd) && !hiddenSet.has(normalizeCwdKey(session.cwd)));
+  const hasChatSessions = sessions.some((session) => {
+    const key = normalizeCwdKey(session.cwd);
+    return !isProjectCwd(session.cwd) && !hiddenSet.has(key);
+  });
+
   const startRename = (session: SessionMeta) => {
     setEditingId(session.id);
     setEditingName(session.titleGenerating ? '' : session.name || basename(session.cwd));
@@ -882,6 +892,7 @@ const Sidebar = memo(function Sidebar({
                 <SidebarProjects key="projects" dict={dict} groups={projectGroups}
                   activeId={activeContentId ? null : activeId}
                   query={query} visible={visible}
+                  autoFold={hasChatSessions && !hasProjectSessions}
                   onNew={onNewChatInProject}
                   onAddProject={onAddProject}
                   onDeleteProject={onDeleteProject}
@@ -893,6 +904,7 @@ const Sidebar = memo(function Sidebar({
             return (
               <SidebarChats key="sessions" dict={dict} items={standaloneFeed}
                 visible={visible} query={query} limit={10}
+                autoFold={hasProjectSessions && !hasChatSessions}
                 current={activeContentId ? 'generated:' + activeContentId : activeId ? 'session:' + activeId : null}
                 showGenerated={sidebarConfig.includeGeneratedInRecents}
                 onToggleGenerated={() => {
