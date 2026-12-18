@@ -91,18 +91,19 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
     defaultProvider: provider.id, defaultModel: model.id,
   }))) ?? [];
   // Only providers with a stored/environment key can back the default model.
-  // A saved default on an unconfigured provider falls back to Automatic.
+  // A saved default on an unconfigured provider falls back to the first model
+  // of the first configured provider, in the same order as the provider cards.
   const usable = (providerId?: string) => {
     if (!providerId) return false;
     const state = keys?.providers[providerId as MediaProvider];
     return state === 'stored' || state === 'environment';
   };
   const configuredOptions = options.filter(option => usable(option.defaultProvider));
-  const defaultDefault = settings?.defaultProvider && settings?.defaultModel
-    && usable(settings.defaultProvider)
-    ? JSON.stringify([settings.defaultProvider, settings.defaultModel])
-    : '';
-  const auto = zh ? '自动' : 'Automatic';
+  const savedDefault = configuredOptions.find(option =>
+    option.defaultProvider === settings?.defaultProvider
+    && option.defaultModel === settings?.defaultModel);
+  const effectiveDefault = savedDefault ?? configuredOptions[0];
+  const defaultDefault = effectiveDefault?.value ?? '';
   const trimmedBudget = budget.trim();
   const parsedBalance = trimmedBudget === '' ? null : Number(trimmedBudget);
   const invalid = !!settings && parsedBalance !== null
@@ -122,7 +123,7 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
       keys={keys}
       keysFailed={keysFailed}
       onRetry={() => setRevision(n => n + 1)}
-      preferred={settings?.defaultProvider}
+      preferred={effectiveDefault?.defaultProvider}
       initialProvider={initialProvider}
       onInitialConsumed={onInitialProviderConsumed}
       inputId="studio-key-input"
@@ -177,11 +178,13 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
           label={zh ? '默认模型' : 'Default model'}
           disabled={pending || !settings || !keys || configuredOptions.length === 0}
           value={defaultDefault}
-          placeholder={configuredOptions.length ? auto : (zh ? '未配置' : 'Not configured')}
-          options={configuredOptions.length ? [{ value: '', label: auto }, ...configuredOptions] : []}
+          placeholder={zh ? '未配置' : 'Not configured'}
+          options={configuredOptions}
           onChange={value => {
             const model = configuredOptions.find(option => option.value === value);
-            void save({ defaultProvider: model?.defaultProvider ?? '', defaultModel: model?.defaultModel ?? '' });
+            if (model) {
+              void save({ defaultProvider: model.defaultProvider, defaultModel: model.defaultModel });
+            }
           }} />
       </div>
     </div>}

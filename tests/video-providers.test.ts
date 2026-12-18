@@ -5,7 +5,7 @@ import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import timers from 'node:timers/promises';
 import { cancelVideo, startVideo, waitVideo, VideoProviderError, type VideoRequest } from '../src/main/video-providers';
-import { resolutions, videoModels, videoProviderNames, type VideoProvider } from '../src/shared/video';
+import { defaultVideoProvider, resolutions, videoModels, videoProviderNames, type VideoProvider } from '../src/shared/video';
 
 const fixture = 'offline-placeholder';
 const icon = path.resolve('build/icon.png');
@@ -249,4 +249,12 @@ test('explicit cancellation only affects queued jobs and uses the provider opera
   assert.equal(calls[7].init.method, 'POST');
   assert.equal(calls[7].url, tokenPlanBase + '/tasks/e/cancel');
   assert.equal(new Headers(calls[7].init.headers).get('Authorization'), 'Bearer ' + fixture);
+});
+
+test('video default follows provider order unless a remembered provider is configured', () => {
+  assert.equal(defaultVideoProvider(['ark', 'wan', 'bailian-token-plan']), 'ark');
+  assert.equal(defaultVideoProvider(['wan', 'bailian-token-plan']), 'wan');
+  assert.equal(defaultVideoProvider(['ark', 'wan'], 'wan'), 'wan');
+  assert.equal(defaultVideoProvider(['ark', 'wan'], 'bailian-token-plan'), 'ark');
+  assert.equal(defaultVideoProvider([], 'wan'), undefined);
 });

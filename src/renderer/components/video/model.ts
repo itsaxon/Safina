@@ -16,13 +16,17 @@ export function ratioOptions(provider: VideoProvider): readonly Ratio[] {
 }
 export const mediaUrl = (id: string) => 'safina-video://library/' + encodeURIComponent(id);
 
-export function selectedProvider(): VideoProvider {
+export function rememberedProvider(): VideoProvider | undefined {
   try {
     const value = localStorage.getItem(VIDEO_PROVIDER_KEY);
-    return value && Object.hasOwn(videoModels, value) ? value as VideoProvider : 'ark';
+    return value && Object.hasOwn(videoModels, value) ? value as VideoProvider : undefined;
   } catch {
-    return 'ark';
+    return undefined;
   }
+}
+
+export function selectedProvider(): VideoProvider {
+  return rememberedProvider() ?? 'ark';
 }
 
 export function rememberProvider(provider: VideoProvider): void {

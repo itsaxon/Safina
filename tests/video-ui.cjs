@@ -272,6 +272,17 @@ async function verify(en) {
     await until("$('[data-vc=model]').dataset.unconfigured === 'false' && !!$('.vc-cost-card')");
     assert.equal(await run("getComputedStyle($('[data-vc=model]')).opacity"), '1', 'configured model trigger is full-strength again');
 
+    // Without a remembered choice, removing the first provider selects the
+    // first remaining provider and does not turn that fallback into a preference.
+    await run("window.pi.video.keys('ark', null).then(() => window.dispatchEvent(new Event('safina:video-keys')))");
+    await until("$('[data-vc=model]').dataset.provider === 'wan'");
+    await click('[data-vc=settings]');
+    await until("$('#st-tab-videos')?.getAttribute('aria-selected') === 'true' && $('[name=defaultVideoModel]')?.value === 'wan' && !!$('.mp-configured .mp-card[data-provider=wan] .mp-badge--default')");
+    await click('.st-close');
+    await until("!$('.modal-settings')");
+    await run("window.pi.video.keys('ark', 'stored').then(() => window.dispatchEvent(new Event('safina:video-keys')))");
+    await until("$('[data-vc=model]').dataset.provider === 'ark'");
+
     // Model picker: a provider without a key blocks generation; the settings
     // button remains the direct route to settings and switching back restores
     // the ready state.

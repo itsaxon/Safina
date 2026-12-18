@@ -2134,6 +2134,18 @@ export class SessionManager {
           thinking: modelSettings.thinking ?? state.thinking,
         }, models);
       }
+      // Without a valid saved default, use the first model of the first
+      // available provider instead of pi's fallback state (which may point at
+      // another provider from an earlier run).
+      const first = models[0];
+      if (first) {
+        const modelSettings = await readPiSettingsDefaults(`${first.provider}/${first.id}`);
+        return buildPiDefaults({
+          provider: first.provider,
+          model: first.id,
+          thinking: modelSettings.thinking,
+        }, models);
+      }
       return buildPiDefaults(state, models);
     } catch {
       if (this.catalog?.rpc !== rpc) throw new Error('Model lookup cancelled');

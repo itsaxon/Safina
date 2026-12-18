@@ -303,12 +303,16 @@ async function verify() {
   assert.equal(await run("!!$('.mp-model-note--list .mp-model-item') || !!$('.mp-models-head')"), false, 'provider settings do not show model details');
   await snap('image-settings-dialog');
   await run("setInput('#studio-key-input', 'safina-synthetic-key'); $('.image-key-editor button[type=submit]').click()");
-  await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=ark] .mp-badge--enabled')");
+  await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=ark] .mp-badge--default')");
+  assert.ok(await run("$('[name=defaultImageModel]').value.includes('ark')"),
+    'the first configured provider supplies the default model without an explicit preference');
   await snap('image-settings');
   // The default dropdown only lists the newly configured provider.
   await run("$('[name=defaultImageModel]').click()");
   await until("document.querySelectorAll('.ui-select-option').length > 1");
-  assert.ok(await run("[...document.querySelectorAll('.ui-select-option')].slice(1).every(item => item.dataset.value.includes('ark'))"));
+  assert.ok(await run("[...document.querySelectorAll('.ui-select-option')].every(item => item.dataset.value.includes('ark'))"));
+  assert.equal(await run("[...document.querySelectorAll('.ui-select-option')].some(item => item.textContent.trim() === '自动')"), false,
+    'the default dropdown names concrete models instead of an Automatic row');
   await run("$('.ui-select-option').click()");
   await until("!$('.ui-select-option')");
   await closeSettings();
@@ -324,6 +328,8 @@ async function verify() {
   await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('OpenAI')");
   await run("setInput('#studio-key-input', 'safina-openai-key'); $('.image-key-editor button[type=submit]').click()");
   await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--enabled')");
+  assert.ok(await run("$('[name=defaultImageModel]').value.includes('ark') && !!$('.mp-configured .mp-card[data-provider=ark] .mp-badge--default')"),
+    'with multiple configured providers the first provider keeps the automatic default');
   // Pick an Ark model as the saved default; the badge sits on a configured card.
   await run("$('[name=defaultImageModel]').click()");
   await until("document.querySelectorAll('.ui-select-option').length > 2");
@@ -587,8 +593,8 @@ async function verify() {
   await run("$('.image-key-editor [name=confirm-remove]').click()");
   await until("!$('.model-provider-modal') && !$('.mp-configured .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=ark]')");
   // The saved default was Ark, but without its key that is only a preference:
-  // it must leave Configured and must not keep the Default badge.
-  assert.ok(await run("!!$('.mp-configured .mp-card[data-provider=openai]') && !$('.mp-configured .mp-badge--default') && !$('.mp-builtin-grid .mp-card[data-provider=ark] .mp-badge--default') && $('[name=defaultImageModel]').value === ''"));
+  // the effective default becomes the first configured provider's first model.
+  assert.ok(await run("!!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--default') && !$('.mp-builtin-grid .mp-card[data-provider=ark] .mp-badge--default') && $('[name=defaultImageModel]').value.includes('openai')"));
   await closeSettings();
   assert.equal(fs.existsSync(join(profile, 'library', 'ark.enc')), false);
   await until("fetch('/api/providers').then(r => r.json()).then(d => !d.providers.some(p => p.id === 'ark' && p.keyPresent))", '#generate');
@@ -686,7 +692,7 @@ async function verify() {
   await run("$('#openai-balance').closest('.mp-field').querySelector('button:enabled').click()");
   await until("!window.modelBeforeReload.isConnected", '#generate');
   assert.equal(await create("document.querySelector('[data-gen-model][aria-selected=true]').dataset.genProvider"), 'ark');
-  // Switching the default back to Automatic selects the first available provider.
+  // Picking the first option selects the first provider's first model.
   await closeSettings();
   await create("document.querySelector('[data-gen-provider=openai]').click()");
   await openImages();

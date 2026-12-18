@@ -109,6 +109,8 @@ if (workerData?.mediaRecovery) {
     const { json, image } = client(studio);
 
     const { providers } = await json('/api/providers');
+    assert.deepEqual(providers.map(provider => provider.id), ['ark', 'bailian', 'bailian-token-plan', 'openai'],
+      'provider order matches the settings cards so the first configured provider supplies the default');
     const payg = providers.find(p => p.id === 'bailian');
     const tokenPlan = providers.find(p => p.id === 'bailian-token-plan');
     assert.ok(payg && payg.keyPresent && payg.protocol === 'dashscope-multimodal-images');

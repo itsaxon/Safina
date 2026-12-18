@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, us
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { X } from 'lucide-react';
 import { DeleteChatDialog } from './components/DeleteChatDialog';
-import { findModel, selectedThinking } from './model-catalog';
+import { defaultThinkingFor, findModel, firstModelOfFirstProvider, selectedThinking } from './model-catalog';
 import type {
   ExtensionUiRequest,
   ExtensionUiResponsePayload,
@@ -215,6 +215,8 @@ export default function App() {
   >({});
   const [prefs, setPrefs] = useState<AppPrefs>(() => loadAppPrefs());
   const hiddenModelRefs = useMemo(() => new Set(prefs.hiddenModels), [prefs.hiddenModels]);
+  const hiddenModelRefsRef = useRef(hiddenModelRefs);
+  hiddenModelRefsRef.current = hiddenModelRefs;
   const visibleModelMenu = useCallback((menu?: ModelMenuState): ModelMenuState | undefined => menu
     ? { ...menu, items: menu.items.filter(model => !hiddenModelRefs.has(modelRef(model))) }
     : undefined, [hiddenModelRefs]);
@@ -529,20 +531,36 @@ export default function App() {
       prev.status === 'ready' ? prev : { status: 'loading', items: prev.items },
     );
     try {
-      const defaults = await api.listGlobalModels();
+      const [defaults, config] = await Promise.all([
+        api.listGlobalModels(),
+        typeof api.readPiConfig === 'function'
+          ? api.readPiConfig().catch(() => null)
+          : Promise.resolve(null),
+      ]);
       if (loadingGlobalModels.current !== request) return;
       const items: PiModelInfo[] = Array.isArray(defaults?.models)
         ? defaults.models
             .map((entry) => normalizeModelInfo(entry))
             .filter((entry): entry is PiModelInfo => entry !== null)
         : [];
+      const visibleItems = items.filter((entry) => !hiddenModelRefsRef.current.has(modelRef(entry)));
+      const savedDefault = config === null
+        ? defaults?.model
+        : config.defaultModel
+          ? modelRef({ provider: config.defaultProvider ?? '', id: config.defaultModel, name: config.defaultModel })
+          : '';
       setGlobalModelMenu({ status: 'ready', items });
       setHomeChoice(current => {
-        const previous = findModel(items, current.model);
-        const selected = previous ?? findModel(items, defaults?.model);
-        return selected
-          ? { model: modelRef(selected), effort: selectedThinking(selected, previous ? current.effort : defaults?.thinking) }
-          : {};
+        const previous = findModel(visibleItems, current.model);
+        const preferred = findModel(visibleItems, savedDefault);
+        const selected = previous ?? preferred ?? firstModelOfFirstProvider(visibleItems);
+        if (!selected) return {};
+        const effort = previous
+          ? selectedThinking(selected, current.effort)
+          : preferred
+            ? selectedThinking(selected, config?.defaultThinkingLevel ?? defaults?.thinking) ?? defaultThinkingFor(selected)
+            : defaultThinkingFor(selected) ?? selectedThinking(selected, defaults?.thinking);
+        return { model: modelRef(selected), effort };
       });
     } catch (error) {
       if (loadingGlobalModels.current !== request) return;

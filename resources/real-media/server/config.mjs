@@ -259,46 +259,6 @@ function builtinProviders() {
       ],
     },
     {
-      id: 'openai',
-      label: 'OpenAI',
-      billing: 'metered',
-      envVar: 'OPENAI_API_KEY',
-      protocol: 'openai-images',
-      baseUrl: 'https://api.openai.com/v1',
-      editable: false,
-      models: [
-        model('gpt-image-2.6-sunburst', 'GPT Image 2.6 Sunburst', sizes(OPENAI_GPT_IMAGE_SIZES), {
-          ...GPT_IMAGE_COMMON_OPTIONS,
-          qualities: GPT_IMAGE_25_QUALITIES,
-          defaultQuality: 'high',
-          complexities: GPT_IMAGE_26_COMPLEXITIES,
-          defaultComplexity: 'default',
-        }),
-        model('gpt-image-2.6-flare', 'GPT Image 2.6 Flare', sizes(OPENAI_GPT_IMAGE_SIZES), {
-          ...GPT_IMAGE_COMMON_OPTIONS,
-          qualities: GPT_IMAGE_25_QUALITIES,
-          defaultQuality: 'high',
-          complexities: GPT_IMAGE_26_COMPLEXITIES,
-          defaultComplexity: 'default',
-        }),
-        model('gpt-image-2.5-sunburst', 'GPT Image 2.5 Sunburst', sizes(OPENAI_GPT_IMAGE_SIZES), {
-          ...GPT_IMAGE_COMMON_OPTIONS,
-          qualities: GPT_IMAGE_25_QUALITIES,
-          defaultQuality: 'high',
-        }),
-        model('gpt-image-2.5-flare', 'GPT Image 2.5 Flare', sizes(OPENAI_GPT_IMAGE_SIZES), {
-          ...GPT_IMAGE_COMMON_OPTIONS,
-          qualities: GPT_IMAGE_25_QUALITIES,
-          defaultQuality: 'high',
-        }),
-        model('gpt-image-2', 'GPT Image 2', sizes(OPENAI_GPT_IMAGE_SIZES), {
-          ...GPT_IMAGE_COMMON_OPTIONS,
-          qualities: GPT_IMAGE_20_QUALITIES,
-          defaultQuality: 'high',
-        }),
-      ],
-    },
-    {
       id: 'bailian',
       label: '阿里云百炼',
       billing: 'metered',
@@ -353,6 +313,46 @@ function builtinProviders() {
         model('wan2.7-image', 'Wan 2.7 Image', sizes(DASHSCOPE_IMAGE_SIZES), {
           supportsNegative: true,
           supportsSeed: true,
+        }),
+      ],
+    },
+    {
+      id: 'openai',
+      label: 'OpenAI',
+      billing: 'metered',
+      envVar: 'OPENAI_API_KEY',
+      protocol: 'openai-images',
+      baseUrl: 'https://api.openai.com/v1',
+      editable: false,
+      models: [
+        model('gpt-image-2.6-sunburst', 'GPT Image 2.6 Sunburst', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          ...GPT_IMAGE_COMMON_OPTIONS,
+          qualities: GPT_IMAGE_25_QUALITIES,
+          defaultQuality: 'high',
+          complexities: GPT_IMAGE_26_COMPLEXITIES,
+          defaultComplexity: 'default',
+        }),
+        model('gpt-image-2.6-flare', 'GPT Image 2.6 Flare', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          ...GPT_IMAGE_COMMON_OPTIONS,
+          qualities: GPT_IMAGE_25_QUALITIES,
+          defaultQuality: 'high',
+          complexities: GPT_IMAGE_26_COMPLEXITIES,
+          defaultComplexity: 'default',
+        }),
+        model('gpt-image-2.5-sunburst', 'GPT Image 2.5 Sunburst', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          ...GPT_IMAGE_COMMON_OPTIONS,
+          qualities: GPT_IMAGE_25_QUALITIES,
+          defaultQuality: 'high',
+        }),
+        model('gpt-image-2.5-flare', 'GPT Image 2.5 Flare', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          ...GPT_IMAGE_COMMON_OPTIONS,
+          qualities: GPT_IMAGE_25_QUALITIES,
+          defaultQuality: 'high',
+        }),
+        model('gpt-image-2', 'GPT Image 2', sizes(OPENAI_GPT_IMAGE_SIZES), {
+          ...GPT_IMAGE_COMMON_OPTIONS,
+          qualities: GPT_IMAGE_20_QUALITIES,
+          defaultQuality: 'high',
         }),
       ],
     },

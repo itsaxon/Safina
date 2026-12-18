@@ -74,6 +74,15 @@ export function groupModels(models: PiModelInfo[], query: string, zh: boolean): 
 }
 
 /**
+ * The automatic default: the first model of the first provider in the
+ * supplied provider order. Models stay grouped by provider before series
+ * ordering is applied, so another provider's newest series cannot jump ahead.
+ */
+export function firstModelOfFirstProvider(models: PiModelInfo[]): PiModelInfo | undefined {
+  return groupModels(models, '', true)[0]?.models[0];
+}
+
+/**
  * Official default reasoning effort for models with a documented default.
  * Sources: Qwen platform's OpenAI chat reference and thinking-mode guide
  * (checked 2026-12-18), plus the DeepSeek/GLM provider guides.

@@ -10,6 +10,16 @@ export const videoModels = {
 } as const;
 export type VideoProvider = keyof typeof videoModels;
 export type VideoModelOption = { provider: VideoProvider; id: string; name: string };
+/**
+ * The active video provider: a remembered choice while it still has a key,
+ * otherwise the first configured provider in catalog order.
+ */
+export function defaultVideoProvider(
+  configured: readonly VideoProvider[],
+  remembered?: VideoProvider | null,
+): VideoProvider | undefined {
+  return remembered && configured.includes(remembered) ? remembered : configured[0];
+}
 export const videoModelCatalog: readonly VideoModelOption[] = [
   { provider: 'ark', id: 'doubao-seedance-2-0-260128', name: 'Seedance 2.0' },
   { provider: 'wan', id: 'happywan', name: 'HappyWan' },

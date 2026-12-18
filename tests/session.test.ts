@@ -118,7 +118,7 @@ test('pi settings preserve nested options, serialize concurrent patches and reje
   assert.equal(await fs.readFile(settings, 'utf8'), '{"incomplete"');
 });
 
-test('global catalog uses ephemeral pi defaults, preserves providers and refreshes after sign-in changes', async t => {
+test('global catalog defaults to the first available model, preserves providers and refreshes after sign-in changes', async t => {
   await fixture(t);
   const first = { provider: 'openai', id: 'shared', reasoning: false, headers: { private: 'omit' } };
   const second = {
@@ -143,7 +143,7 @@ test('global catalog uses ephemeral pi defaults, preserves providers and refresh
   assert.equal(close.mock.callCount(), 1);
   assert.deepEqual(a, b);
   assert.deepEqual(a, {
-    provider: second.provider, model: second.provider + '/shared', thinking: 'high',
+    provider: first.provider, model: first.provider + '/shared', thinking: undefined,
     models: [
       { provider: 'openai', id: 'shared', name: 'shared', thinkingLevels: ['off'] },
       { provider: second.provider, id: 'shared', name: 'Qwen', contextWindow: 200000, thinkingLevels: ['high', 'max'] },

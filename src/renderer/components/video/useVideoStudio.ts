@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyState } from '@shared/types';
 import {
-  isValidVideoModel, MAX_VIDEO_TAKES, videoModels, type MovieRequest, type Ratio, type VideoFile, type VideoLibrary,
-  type VideoProgress, type VideoProvider, type VideoTake, type VideoResult,
+  defaultVideoProvider, isValidVideoModel, MAX_VIDEO_TAKES, videoModels, type MovieRequest, type Ratio,
+  type VideoFile, type VideoLibrary, type VideoProgress, type VideoProvider, type VideoTake, type VideoResult,
 } from '@shared/video';
 import { getPi } from '../../api';
 import { videoCopy } from './copy';
 import {
   VIDEO_KEYS_EVENT, VIDEO_PROVIDER_EVENT, deriveTitle, isHappyWan, promptLimit,
-  providers, ratioOptions, rememberModel, rememberProvider, resolutionOptions, selectedModel, selectedProvider,
+  providers, ratioOptions, rememberModel, rememberProvider, rememberedProvider, resolutionOptions,
+  selectedModel, selectedProvider,
 } from './model';
 
 export type VideoComposer = {
@@ -125,6 +126,7 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
 
   const libraryRef = useRef<VideoLibrary | null>(null);
   const composerRef = useRef(composer);
+  const activeIdRef = useRef<string | null>(null);
   const jobRef = useRef<ActiveJob | null>(null);
   const keysRef = useRef<KeyState<VideoProvider> | null>(null);
   const zhRef = useRef(zh);
@@ -141,14 +143,17 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
     applyComposer(change(composerRef.current));
   }, [applyComposer]);
 
-  // If the selected provider no longer has a key while another provider does,
-  // fall back to the first usable one instead of leaving a stale selection.
+  // Follow the shared default: a remembered provider while it has a key,
+  // otherwise the first configured provider. An opened take keeps its own
+  // provider as long as that provider is still configured.
   const reconcileProvider = useCallback((state: KeyState<VideoProvider>) => {
     if (jobRef.current) return;
     const current = composerRef.current;
-    if (isKeyReady(state.providers[current.provider])) return;
-    const fallback = providers.find(provider => isKeyReady(state.providers[provider]));
+    const configured = providers.filter(provider => isKeyReady(state.providers[provider]));
+    const fallback = defaultVideoProvider(configured, rememberedProvider());
     if (!fallback) return;
+    if (activeIdRef.current !== null && isKeyReady(state.providers[current.provider])) return;
+    if (current.provider === fallback) return;
     applyComposer({
       ...current,
       provider: fallback,
@@ -157,7 +162,6 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
       resolution: resolver(fallback, current.resolution),
       duration: resolveDuration(fallback, current.duration),
     });
-    rememberProvider(fallback);
   }, [applyComposer]);
 
   const applyKeys = useCallback((next: KeyState<VideoProvider>) => {
@@ -174,6 +178,7 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
   }, []);
 
   const applyActive = useCallback((id: string | null) => {
+    activeIdRef.current = id;
     setActiveId(id);
   }, []);
 
@@ -275,7 +280,14 @@ export function useVideoStudio(zh: boolean, visible: boolean) {
       const next = selectedProvider();
       const current = composerRef.current;
       if (current.provider === next) return;
-      applyComposer({ ...current, provider: next, resolution: resolver(next, current.resolution) });
+      applyComposer({
+        ...current,
+        provider: next,
+        model: selectedModel(next),
+        ratio: resolveRatio(next, current.ratio),
+        resolution: resolver(next, current.resolution),
+        duration: resolveDuration(next, current.duration),
+      });
     };
     window.addEventListener(VIDEO_KEYS_EVENT, onKeys);
     window.addEventListener(VIDEO_PROVIDER_EVENT, onProvider);

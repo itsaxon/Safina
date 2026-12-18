@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findModel, groupModels, modelLabel } from '../src/renderer/model-catalog';
+import { findModel, firstModelOfFirstProvider, groupModels, modelLabel } from '../src/renderer/model-catalog';
 
 const open = { provider: 'openai', id: 'gpt-a', name: 'GPT A' };
 const qwen = { provider: 'qwen-token-plan-individual-cn', id: 'qwen-a', name: 'Qwen A' };
@@ -34,4 +34,14 @@ test('exact model refs win over legacy names, ambiguous bare ids never switch pr
   assert.equal(findModel(catalog, 'Qwen A'), qwen);
   assert.equal(findModel(catalog, 'deepseek/x'), otherBrand);
   assert.equal(findModel(catalog, ''), undefined);
+});
+
+test('the automatic default is the first model of the first provider in catalog order', () => {
+  const tokenOld = { provider: 'qwen-token-plan-individual-cn', id: 'deepseek-v4.1-flash-1017', name: 'Old' };
+  const tokenNew = { provider: 'qwen-token-plan-individual-cn', id: 'deepseek-v4.1-flash-1214', name: 'New' };
+  assert.equal(firstModelOfFirstProvider([open, tokenOld, tokenNew]), open);
+  assert.equal(firstModelOfFirstProvider([tokenOld, tokenNew, mirrored]), tokenNew,
+    'the first provider keeps its series ordering after provider order is chosen');
+  assert.equal(firstModelOfFirstProvider([tokenOld, open]), tokenOld);
+  assert.equal(firstModelOfFirstProvider([]), undefined);
 });

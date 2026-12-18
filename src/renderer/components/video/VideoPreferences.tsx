@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { KeyState } from '@shared/types';
-import { videoModels, type VideoProvider, type VideoWorkspaceState } from '@shared/video';
+import { defaultVideoProvider, videoModels, type VideoProvider, type VideoWorkspaceState } from '@shared/video';
 import { getPi } from '../../api';
 import { Dropdown } from '../Dropdown';
 import { MediaProviderSettings, type MediaProviderOption } from '../MediaProviderSettings';
@@ -52,7 +52,7 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
     return state === 'stored' || state === 'environment';
   };
   const configured = providers.filter(usable);
-  const selectedDefault = configured.includes(model) ? model : undefined;
+  const selectedDefault = defaultVideoProvider(configured, model);
 
   // The Studio can restore a configured provider after keys change; keep this
   // view in sync with the same remembered selection.

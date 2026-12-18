@@ -10,6 +10,12 @@ let settingsModels = [
   { provider: 'openai', id: 'alpha', name: 'Alpha', thinkingLevels: ['low', 'high'] },
   { provider: 'qwen', id: 'beta', name: 'Beta', thinkingLevels: ['off', 'low'] },
 ];
+if (settingsFixture) {
+  try {
+    const saved = JSON.parse(localStorage.getItem('fixture:settingsModels') || 'null');
+    if (Array.isArray(saved)) settingsModels = saved;
+  } catch { /* use the initial catalog */ }
+}
 const chat = (id, name, cwd = homeDir) => ({
   id, name, cwd, model, thinking: 'high', createdAt: Date.now(), status: 'idle',
 });
@@ -114,6 +120,9 @@ contextBridge.exposeInMainWorld('pi', {
 });
 contextBridge.exposeInMainWorld('fixture', {
   state: () => ({ actions, slowReads, prompts, modelReads, tokenPlanSyncs }),
-  setSettingsModels: (models) => { settingsModels = models; },
+  setSettingsModels: (models) => {
+    settingsModels = models;
+    localStorage.setItem('fixture:settingsModels', JSON.stringify(models));
+  },
   event: (kind, data) => listener({ sessionId: 'chat', kind, ...data }),
 });

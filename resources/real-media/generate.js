@@ -1418,11 +1418,10 @@
           && item.models.some(model => model.id === state.modelId))
         : null;
       if (hasDraftModel && !draft) hasDraftModel = false;
-      const provider = draft
-        || configured.find(item => item.id === defaultProvider)
-        || configured.find(item => item.models.some(model => model.id === defaultModel))
-        || configured[0];
-      const model = draft ? state.modelId : defaultModel;
+      const preferred = configured.find(item => item.id === defaultProvider);
+      const preferredModel = preferred?.models.find(item => item.id === defaultModel);
+      const provider = draft || (preferredModel ? preferred : null) || configured[0];
+      const model = draft ? state.modelId : (preferredModel ? defaultModel : provider?.models[0]?.id);
       state.providerId = provider?.id || null;
       state.modelId = provider?.models.find(item => item.id === model)?.id || provider?.models[0]?.id || null;
       renderModelSelect();

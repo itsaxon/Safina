@@ -19,7 +19,7 @@ import { thinkingDescription, thinkingLabel } from '../i18n';
 import type { Appearance, ThemeMode } from '../theme';
 import type { AppPrefs, ModelMenuState, RuntimeInfo } from '../ui-types';
 import { errorText, modelRef } from '../utils';
-import { defaultThinkingFor, findModel, selectedThinking } from '../model-catalog';
+import { defaultThinkingFor, findModel, firstModelOfFirstProvider, selectedThinking } from '../model-catalog';
 import { Dropdown } from './Dropdown';
 import { ModelSelect } from './ModelSelect';
 import { VideoPreferences } from './video/VideoPreferences';
@@ -27,7 +27,6 @@ import { ImagePreferences } from './ModelSettings';
 import { TextProviderSettings } from './TextProviderSettings';
 import ThemeSettings from './ThemeSettings';
 import { searchSettings } from './SettingsSearch';
-import { sortModelsBySeries } from '../model-order';
 import './SettingsModal.css';
 
 export type SettingsTab =
@@ -98,10 +97,9 @@ export default function SettingsModal({
   const [configRevision, setConfigRevision] = useState(0);
   const [savingConfig, setSavingConfig] = useState(false);
   const [statusNote, setStatusNote] = useState<{ message: string; error: boolean } | null>(null);
-  const pendingDefaultProvider = useRef<string | null>(null);
   const visibleModels = useMemo(() => {
     const hidden = new Set(prefs.hiddenModels);
-    return sortModelsBySeries(globalModels.items.filter((model) => !hidden.has(modelRef(model))));
+    return globalModels.items.filter((model) => !hidden.has(modelRef(model)));
   }, [globalModels.items, prefs.hiddenModels]);
 
   const showToast = useCallback((message: string, error = false) => {
@@ -267,24 +265,15 @@ export default function SettingsModal({
 
   useEffect(() => {
     if (!open || !piConfig || savingConfig) return;
-    const pending = pendingDefaultProvider.current;
-    if (pending && globalModels.status !== 'ready') return;
+    if (globalModels.status !== 'ready') return;
     if (visibleModels.length === 0) return;
-    if (pending) {
-      pendingDefaultProvider.current = null;
-      const first = visibleModels.find((model) => model.provider === pending);
-      if (first) {
-        void patchPiConfig({
-          defaultProvider: first.provider,
-          defaultModel: first.id || first.name,
-          defaultThinkingLevel: defaultThinkingFor(first) ?? '',
-        }, false);
-      }
-      return;
-    }
     if (findModel(visibleModels, currentDefaultModel)) return;
-    const provider = piConfig.defaultProvider ?? currentDefaultModel.split('/')[0] ?? '';
-    const first = visibleModels.find((model) => model.provider === provider);
+    const previousProvider = piConfig.defaultProvider || currentDefaultModel.split('/')[0] || '';
+    // A default that is merely hidden keeps its provider's next visible
+    // model. With no usable saved default, use the first provider's first model.
+    const first = (currentDefaultModel && previousProvider
+      ? firstModelOfFirstProvider(visibleModels.filter((model) => model.provider === previousProvider))
+      : undefined) ?? firstModelOfFirstProvider(visibleModels);
     if (!first) return;
     void patchPiConfig({
       defaultProvider: first.provider,
@@ -487,10 +476,7 @@ export default function SettingsModal({
                 <TextProviderSettings
                   zh={isZh}
                   toast={showToast}
-                  onChange={(providerId) => {
-                    if (providerId) pendingDefaultProvider.current = providerId;
-                    onCredentialsChanged();
-                  }}
+                  onChange={() => onCredentialsChanged()}
                   models={globalModels.items}
                   preferred={selectedDefault?.provider}
                   hiddenModels={prefs.hiddenModels}

@@ -21,7 +21,7 @@ registerMediaScheme();
 // temporary credential-vault test and its piEnvironment assertions.
 for (const key of [
   'OPENAI_API_KEY', 'ARK_API_KEY', 'DEEPSEEK_API_KEY', 'ANTHROPIC_API_KEY',
-  'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY',
+  'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY', 'DASHSCOPE_API_KEY', 'BAILIAN_TOKEN_PLAN_API_KEY',
 ]) process.env[key] = '';
 
 async function verify() {
@@ -377,9 +377,16 @@ async function verify() {
     const currentSettingsModels = await run("pi.listGlobalModels().then(result => result.models)");
     await run("fixture.setSettingsModels(" + JSON.stringify([...currentSettingsModels, ...tokenPlanModels]) + ")");
     await run("setInput('#text-key-input','qwen-token-plan-test-key'); $('.mp-save-btn').click()");
-    await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-badge--default')");
-    assert.equal(await run("$('[name=defaultModel]').value"), 'qwen-token-plan-individual-cn/deepseek-v4.1-flash-1214');
-    assert.equal(await run("$('[name=defaultThinking]').value"), 'high');
+    await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-badge--enabled')");
+    assert.equal(await run("$('[name=defaultModel]').value"), 'qwen/beta',
+      'adding another provider keeps the existing default');
+    assert.equal(await run("$('[name=defaultThinking]').value"), 'low');
+    await run("$('[name=defaultModel]').click()");
+    await until("!!$('.mp-provider[data-provider=qwen-token-plan-individual-cn]')");
+    await run("$('.mp-provider[data-provider=qwen-token-plan-individual-cn]').click()");
+    await until("$('.mp-option')?.dataset.value === 'qwen-token-plan-individual-cn/deepseek-v4.1-flash-1214'");
+    await run("$('.mp-option').click()");
+    await until("$('[name=defaultModel]').value === 'qwen-token-plan-individual-cn/deepseek-v4.1-flash-1214' && !!$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-badge--default')");
     await run("$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('[name=syncTokenPlanModels]')");
     await until("$('.mp-token-manager') && all('.mp-token-chip').length === 15");
@@ -568,7 +575,9 @@ async function verify() {
     await until("$('.st-toast')?.getAttribute('role') === 'alert'");
     assert.equal(existsSync(join(profile, 'images', 'openai.enc')), false);
     await run("setInput('#studio-key-input','offline-image-key'); $('.mp-save-btn').click()");
-    await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--enabled')?.textContent.includes('已启用')");
+    await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--default')?.textContent.includes('默认')");
+    assert.ok(await run("$('[name=defaultImageModel]').value.includes('openai')"),
+      'a single configured provider supplies the default without an explicit preference');
     assert.ok(existsSync(join(profile, 'images', 'openai.enc')));
     assert.equal(readFileSync(join(profile, 'images', 'openai.enc')).includes('offline-image-key'), false);
     await run("$('.mp-configured .mp-card[data-provider=openai] .mp-edit-btn').click()");
@@ -585,6 +594,7 @@ async function verify() {
     await until("$('#openai-balance')?.value === '35.75' && !$('#balance-note') && !!$('.model-provider-modal')");
     await run("press('Escape')");
     await until("!$('.model-provider-modal')");
+    await until("$('[name=defaultImageModel]').value.includes('openai') && !!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--default')");
     await run("$('[name=defaultImageModel]').click()");
     await until("all('.ui-select-option').length > 2");
     const weights = await run("all('.ui-select-option').map(item => getComputedStyle(item).fontWeight)");
@@ -680,7 +690,7 @@ async function verify() {
     await run("press('Escape')");
     await until("all('.st-nav-item').length === 4 && !$('.st-no-results')");
     await run("$('#st-tab-models').click()");
-    await until("$('[name=defaultModel]')?.value === 'qwen-token-plan-individual-cn/deepseek-v4.1-flash-1214' && $('[name=defaultThinking]')?.value === ''");
+    await until("$('[name=defaultModel]')?.value === 'qwen-token-plan-individual-cn/deepseek-v4.1-flash-1214' && $('[name=defaultThinking]')?.value === 'high'");
     await run("$('#st-tab-general').click()");
     await until("!!$('[name=themeMode]')");
     await run("$('[name=themeMode]').click()");
@@ -791,6 +801,16 @@ async function verify() {
     await run("press('Escape')");
     await until("all('.st-nav-item').length === 4");
     await run("press('Escape')");
+    await until("!$('.modal-settings') && !$('.main').inert");
+
+    // With no saved default, opening text model settings selects the first
+    // model of the first provider instead of leaving the default empty.
+    await run("pi.updatePiConfig({ defaultProvider: '', defaultModel: '', defaultThinkingLevel: '' })");
+    await run("$('.side-foot-settings').click()");
+    await until("!!$('.modal-settings')");
+    await run("$('#st-tab-models').click()");
+    await until("$('[name=defaultModel]')?.value === 'openai/alpha' && $('[name=defaultThinking]')?.value === 'high' && !!$('.mp-configured .mp-card[data-provider=openai] .mp-badge--default')");
+    await run("$('.st-close').click()");
     await until("!$('.modal-settings') && !$('.main').inert");
 
     // With no available models, the default model cannot be opened and has no icon.
