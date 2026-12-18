@@ -95,7 +95,6 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
       toast={toast}
       kind="video"
       title={zh ? '视频模型' : 'Video models'}
-      searchPlaceholder={zh ? '搜索视频服务...' : 'Search video providers...'}
       loadingLabel={zh ? '正在读取密钥状态…' : 'Reading key status…'}
       providers={options}
       keys={keys}

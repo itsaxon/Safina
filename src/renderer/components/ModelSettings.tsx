@@ -117,7 +117,6 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
       toast={toast}
       kind="image"
       title={zh ? '图像模型' : 'Image models'}
-      searchPlaceholder={zh ? '搜索图像服务...' : 'Search image providers...'}
       loadingLabel={zh ? '正在读取密钥状态…' : 'Reading key status…'}
       providers={providers}
       keys={keys}

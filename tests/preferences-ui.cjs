@@ -222,7 +222,7 @@ async function verify() {
       configured: all('.mp-configured .mp-card').map(card => card.dataset.provider),
       configuredHeading: $('.mp-pane .mp-section-head .st-group-title')?.textContent,
       addLabel: $('.mp-add-btn')?.textContent.trim(),
-      searchPlaceholder: $('.mp-search input')?.getAttribute('placeholder'),
+      hasSearch: !!$('.mp-pane .mp-search'),
       hasLead: !!$('.mp-pane .mp-lead'),
       hasRefresh: !!$('.st-refresh'),
       hasBuiltinGrid: !!$('.mp-pane .mp-builtin-grid') || !!$('.mp-pane .mp-section-head--builtin'),
@@ -232,17 +232,14 @@ async function verify() {
     assert.ok(listed.configured.includes('openai'), JSON.stringify(listed));
     assert.equal(listed.configuredHeading, `已配置 (${listed.configured.length})`);
     assert.equal(listed.addLabel, '添加供应商');
-    assert.equal(listed.searchPlaceholder, '搜索模型提供商...');
+    assert.equal(listed.hasSearch, false, 'text model settings have no provider search');
     assert.equal(listed.hasLead, false);
     assert.equal(listed.hasRefresh, false);
     assert.equal(listed.hasBuiltinGrid, false);
     assert.equal(listed.hasOldRows, false);
     assert.equal(listed.groupTitles.includes('上下文'), true);
     assert.equal(listed.groupTitles.includes('上下文与可靠性'), false);
-    await run("setInput('.mp-search input', 'amazon')");
-    await until("all('.mp-configured .mp-card').length === 0 && !!$('.mp-empty')");
-    await run("setInput('.mp-search input', '')");
-    await until("all('.mp-configured .mp-card').length > 0");
+    assert.equal(await run("!!$('.mp-pane .mp-search')"), false, 'text model settings have no provider search');
     await run("$('.st-scroll').scrollTop=0");
     await snap('settings-text');
     const readCount = await run("fixture.state().modelReads");
@@ -387,10 +384,8 @@ async function verify() {
     assert.equal(await run("$('[name=defaultImageModel]').textContent.trim()"), '未配置');
     assert.ok(await run("all('.mp-card .mp-card-name').length === all('.mp-card').length && !$('.mp-card .mp-badge--muted')"),
       'image and video provider cards show only the provider name and no model count');
-    await run("setInput('.mp-search input', 'openai')");
-    await until("all('.mp-card').length === 1 && $('.mp-card')?.dataset.provider === 'openai'");
-    await run("setInput('.mp-search input', '')");
-    await until("all('.mp-card').length === 4");
+    assert.equal(await run("!!$('.mp-pane .mp-search')"), false, 'image model settings have no provider search');
+    assert.equal(await run("all('.mp-card').length"), 4);
     assert.equal(await run("!!$('#openai-balance')"), false, 'the OpenAI balance lives in the provider dialog');
     await run("$('.mp-builtin-grid .mp-card[data-provider=openai] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('OpenAI')");

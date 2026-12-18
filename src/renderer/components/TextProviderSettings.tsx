@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Loader2, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { Check, Loader2, Plus, RefreshCw, X } from 'lucide-react';
 import type {
   CustomProviderApi,
   CustomProviderInput,
@@ -66,7 +66,6 @@ export function TextProviderSettings({ zh, toast, onChange, models, preferred }:
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [filter, setFilter] = useState('');
   const [dialog, setDialog] = useState<DialogInit | null>(null);
 
   useEffect(() => {
@@ -114,12 +113,6 @@ export function TextProviderSettings({ zh, toast, onChange, models, preferred }:
     () => providers.filter(isConfigured),
     [providers, isConfigured],
   );
-  const filteredConfigured = useMemo(() => {
-    const query = filter.trim().toLowerCase();
-    if (!query) return configured;
-    return configured.filter((provider) =>
-      `${provider.name} ${provider.id} ${provider.envVars.join(' ')}`.toLowerCase().includes(query));
-  }, [configured, filter]);
   const handleChanged = useCallback(() => {
     setRevision((value) => value + 1);
     onChange();
@@ -131,16 +124,6 @@ export function TextProviderSettings({ zh, toast, onChange, models, preferred }:
         <div className="mp-header-text">
           <h2 className="st-title">{zh ? '文本模型' : 'Text models'}</h2>
         </div>
-        <label className="mp-search">
-          <Search size={14} />
-          <input
-            type="text"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            placeholder={zh ? '搜索模型提供商...' : 'Search model providers...'}
-            aria-label={zh ? '搜索模型提供商' : 'Search model providers'}
-          />
-        </label>
       </div>
 
       {error ? (
@@ -167,17 +150,15 @@ export function TextProviderSettings({ zh, toast, onChange, models, preferred }:
         <>
           <div className="mp-section-head">
             <div className="st-group-title">
-              {zh ? `已配置 (${filteredConfigured.length})` : `Configured (${filteredConfigured.length})`}
+              {zh ? `已配置 (${configured.length})` : `Configured (${configured.length})`}
             </div>
           </div>
           <div className="mp-configured">
-            {filteredConfigured.length === 0 ? (
+            {configured.length === 0 ? (
               <div className="mp-empty">
-                {configured.length === 0
-                  ? (zh ? '还没有配置的提供商。' : 'No providers configured yet.')
-                  : (zh ? '没有匹配的已配置提供商。' : 'No matching configured providers.')}
+                {zh ? '还没有配置的提供商。' : 'No providers configured yet.'}
               </div>
-            ) : filteredConfigured.map((provider) => {
+            ) : configured.map((provider) => {
               const ready = usable(provider);
               return (
                 <div className="mp-card" key={provider.id} data-provider={provider.id} data-kind={provider.kind}>

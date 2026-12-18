@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, Loader2, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { Check, Loader2, Plus, RefreshCw, X } from 'lucide-react';
 import type { KeyState } from '@shared/types';
 import { ProviderLogo } from './ProviderLogo';
 import './ModelSettings.css';
@@ -21,7 +21,6 @@ type Props = {
   toast(message: string, error?: boolean): void;
   kind: 'image' | 'video';
   title: string;
-  searchPlaceholder: string;
   loadingLabel: string;
   providers: MediaProviderOption[];
   keys?: KeySnapshot;
@@ -40,7 +39,6 @@ export function MediaProviderSettings({
   toast,
   kind,
   title,
-  searchPlaceholder,
   loadingLabel,
   providers,
   keys,
@@ -53,7 +51,6 @@ export function MediaProviderSettings({
   saveKey,
   renderProviderExtra,
 }: Props) {
-  const [filter, setFilter] = useState('');
   const [dialogId, setDialogId] = useState<string | null>(null);
   const handledInitial = useRef<string | null>(null);
   const loading = !keys && !keysFailed;
@@ -76,13 +73,6 @@ export function MediaProviderSettings({
   // configured: only a stored or environment credential does.
   const configured = providers.filter(usable);
   const builtins = providers.filter((provider) => !usable(provider));
-  const query = filter.trim().toLowerCase();
-  const matches = (provider: MediaProviderOption) =>
-    `${provider.name} ${provider.id} ${provider.env ?? ''} ${provider.models
-      .map((model) => `${model.id} ${model.label}`)
-      .join(' ')}`.toLowerCase().includes(query);
-  const filteredConfigured = query ? configured.filter(matches) : configured;
-  const filteredBuiltins = query ? builtins.filter(matches) : builtins;
   const dialogProvider = dialogId ? providers.find((provider) => provider.id === dialogId) : undefined;
 
   return (
@@ -91,16 +81,6 @@ export function MediaProviderSettings({
         <div className="mp-header-text">
           <h2 className="st-title">{title}</h2>
         </div>
-        <label className="mp-search">
-          <Search size={14} />
-          <input
-            type="text"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label={searchPlaceholder.replace(/\.\.\.$/, '')}
-          />
-        </label>
       </div>
 
       {keysFailed ? (
@@ -122,17 +102,15 @@ export function MediaProviderSettings({
         <div data-setting="key">
           <div className="mp-section-head">
             <div className="st-group-title">
-              {zh ? `已配置 (${filteredConfigured.length})` : `Configured (${filteredConfigured.length})`}
+              {zh ? `已配置 (${configured.length})` : `Configured (${configured.length})`}
             </div>
           </div>
           <div className="mp-configured">
-            {filteredConfigured.length === 0 ? (
+            {configured.length === 0 ? (
               <div className="mp-empty">
-                {configured.length === 0
-                  ? (zh ? '还没有配置的提供商。' : 'No providers configured yet.')
-                  : (zh ? '没有匹配的已配置提供商。' : 'No matching configured providers.')}
+                {zh ? '还没有配置的提供商。' : 'No providers configured yet.'}
               </div>
-            ) : filteredConfigured.map((provider) => {
+            ) : configured.map((provider) => {
               const state = statusOf(provider.id);
               return (
                 <div className="mp-card" key={provider.id} data-provider={provider.id} data-kind="builtin">
@@ -165,7 +143,7 @@ export function MediaProviderSettings({
             <div className="st-group-title">{zh ? '内置提供商' : 'Built-in providers'}</div>
           </div>
           <div className="mp-builtin-grid">
-            {filteredBuiltins.map((provider) => (
+            {builtins.map((provider) => (
               <div className="mp-card mp-card--builtin" key={provider.id} data-provider={provider.id} data-kind="builtin">
                 <div className="mp-card-main">
                   <ProviderLogo providerId={provider.id} kind="builtin" size={28} />
@@ -180,11 +158,9 @@ export function MediaProviderSettings({
                 </button>
               </div>
             ))}
-            {filteredBuiltins.length === 0 ? (
+            {builtins.length === 0 ? (
               <div className="mp-empty mp-empty--full">
-                {builtins.length === 0
-                  ? (zh ? '全部内置提供商均已配置。' : 'All built-in providers are configured.')
-                  : (zh ? '没有匹配的内置提供商。' : 'No matching built-in providers.')}
+                {zh ? '全部内置提供商均已配置。' : 'All built-in providers are configured.'}
               </div>
             ) : null}
           </div>
