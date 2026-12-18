@@ -58,6 +58,17 @@ function correct(model: Model) {
     return;
   }
   if (!map || model.compat.supportsReasoningEffort !== true) return;
+  // pi 1.10 ships these snapshots/supplements with a stale vision-style map
+  // (low/medium/xhigh, or a clone of glm-5.2). Their documented choices are
+  // low, high and max. Match only the official Token Plan endpoint above.
+  if (model.id === 'glm-5.4' || model.id === 'glm-5.3' || model.id === 'deepseek-v4.1-flash-1214') {
+    model.safinaThinkingPatched = true;
+    model.thinkingLevelMap = {
+      off: model.id === 'deepseek-v4.1-flash-1214' ? 'none' : null,
+      minimal: null, low: 'low', medium: null, high: 'high', xhigh: null, max: 'max',
+    };
+    return;
+  }
   if (model.id === 'glm-5.1' && Object.keys(map).length === 6 && map.off === undefined &&
       map.minimal === null && map.low === null && map.medium === null && map.high === 'high' &&
       map.xhigh === null && map.max === 'max') {

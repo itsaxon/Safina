@@ -125,3 +125,24 @@ test('default thinking effort comes from the documented per-model default', () =
   assert.equal(defaultThinkingFor({ ...at('unknown'), thinkingLevels: ['off', 'low', 'high'] }), 'high');
   assert.equal(defaultThinkingFor({ ...at('unknown'), thinkingLevels: ['low', 'medium', 'xhigh'] }), 'medium');
 });
+
+test('pi 1.10 Token Plan snapshot maps are corrected to the official low/high/max levels', () => {
+  const stale = (id: string) => ({
+    id, reasoning: true, provider: 'qwen-token-plan-individual-cn', api: 'openai-completions',
+    baseUrl: 'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1',
+    compat: { thinkingFormat: 'qwen', supportsReasoningEffort: true },
+    thinkingLevelMap: { minimal: null, low: 'low', medium: 'medium', high: null, xhigh: 'xhigh', max: null },
+  });
+  const models = [stale('deepseek-v4.1-flash-1214'), stale('glm-5.4'), stale('glm-5.3')];
+  activate(models);
+  assert.deepEqual(modelThinking(models[0]).thinkingLevels, ['off', 'low', 'high', 'max']);
+  assert.deepEqual(modelThinking(models[1]).thinkingLevels, ['low', 'high', 'max']);
+  assert.deepEqual(modelThinking(models[2]).thinkingLevels, ['low', 'high', 'max']);
+  // A glm-5.4 snapshot copied from glm-5.2's map (off/high/max) is also corrected.
+  const copied = {
+    ...stale('glm-5.4'),
+    thinkingLevelMap: { off: 'none', minimal: null, low: null, medium: null, high: 'high', xhigh: null, max: 'max' },
+  };
+  activate([copied]);
+  assert.deepEqual(modelThinking(copied).thinkingLevels, ['low', 'high', 'max']);
+});

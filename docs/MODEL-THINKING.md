@@ -1,6 +1,6 @@
 # 模型思考档位
 
-2026-12-12 在 Windows 上核对了 pi 1.9.1。下表记录本机 pi 的模型目录、官方接口说明和离线验证范围。账号能否使用某个模型仍取决于供应商授权。
+2026-12-18 在 macOS 上复核了 pi 1.10.0 的千问 Token Plan 快照；此前于 2026-12-12 在 Windows 上核对了 pi 1.9.1。下表记录本机 pi 的模型目录、官方接口说明和离线验证范围。账号能否使用某个模型仍取决于供应商授权。
 
 ## 选择规则
 
@@ -9,6 +9,13 @@
 - 优先读取明确的 `thinkingLevels`，其次读取 `thinkingLevelMap`。值为 `null` 的档位不可选。没有可靠档位信息的模型使用 pi 默认值。旧版 CLI 表格只返回是否支持思考时，不显示推测的五档或七档菜单。只有一个有效选择时无需展开菜单。
 - 对只接受开关的适配器，界面显示「关闭」「开启」。内部使用 pi 的 `off` 和 `medium` 表达，后者只会发送启用标志。换模型时丢弃不适用的选择。切换后从 pi 的 `get_state` 读取实际值。
 - [pi 扩展](../src/main/pi-thinking.ts)只修改 Safina 启动的 RPC 进程中的模型描述。它检查供应商、接口、端点、模型 ID 及原映射形状。使用其他地址、其他供应商、自定义档位或更新后的映射时会跳过修正。不会写入全局扩展或改动 pi 安装目录。pi 可能在加载扩展之前就把冷启动的 `off` 调为 `low`，因此启动后按本次选择、会话记录或 pi 的模型偏好恢复有效值。
+
+### 2026-12-18 复核
+
+- `deepseek-v4.1-flash-1214`：`reasoning_effort` 为 low、high、max，默认 high；另有 `enable_thinking: false` 关闭思考。pi 1.10.0 给该快照的映射少了关闭、用了 medium/xhigh，已按[百炼 DeepSeek 文档](https://help.aliyun.com/zh/model-studio/deepseek-api)和 [OpenAI 兼容 Chat 参考](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)恢复为 关闭、low、high、max。
+- `glm-5.4`：可选 low、high、max，默认 max，思考始终开启、不能关闭；[GLM 智谱文档](https://help.aliyun.com/zh/model-studio/glm-zhipu)。它被 Token Plan 同步作为新模型加入时会从 GLM-5.2 的模板复制，曾因此显示为 关闭、high、max。现已在 `pi-thinking` 按模型 ID 改正为 low、high、max。
+- `qwen4-max`：关闭、low、high、xhigh，默认 high；与[Qwen4 Max 文档](https://help.aliyun.com/zh/model-studio/qwen4-max)一致，无需修改。
+- 同步扩展注册的新快照要在思考档位修正之后再处理，因此把 Token Plan / 自定义供应商扩展放在 `pi-thinking` 之前加载。
 
 ## 默认思考强度
 
@@ -34,7 +41,7 @@
 | `qwen4-max` | 关闭、low、high、xhigh |
 | `qwen3.8-max`、`qwen3.8-flash`、`qwen3.6-flash` | 关闭、low、medium、xhigh |
 | `qwen3.7-max`、`qwen3.7-plus` | 关闭、开启 |
-| `deepseek-v4.1-flash`、`deepseek-v4.1-flash-1017` | 关闭、low、high、max |
+| `deepseek-v4.1-flash`、`deepseek-v4.1-flash-1017`、`deepseek-v4.1-flash-1214` | 关闭、low、high、max |
 | `deepseek-v4-flash-0731`、`deepseek-v4-pro-0813` | 关闭、low、high、max |
 | `deepseek-v4-pro`、`glm-5.2` | 关闭、high、max |
 | `glm-5.3` | low、high、max |
