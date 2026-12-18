@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Brain, Check, Eye, EyeOff, Image as ImageIcon, Loader2, Pencil, Plus, RefreshCw, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { Brain, Check, Eye, EyeOff, Image as ImageIcon, Loader2, Plus, RefreshCw, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import type {
   CustomProviderApi,
   CustomProviderInput,
@@ -605,12 +605,9 @@ function CustomProviderForm({
     enabled: model?.enabled !== false,
   });
   const [models, setModels] = useState<ModelDraft[]>(() =>
-    existing && existing.models.length > 0
-      ? existing.models.map((model) => makeDraft(model))
-      : [makeDraft()],
+    existing ? existing.models.map((model) => makeDraft(model)) : [],
   );
-  const [editingModel, setEditingModel] = useState<string | null>(() =>
-    existing ? null : (models[0]?.key ?? null));
+  const [editingModel, setEditingModel] = useState<string | null>(null);
   const [modelQuery, setModelQuery] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [fetching, setFetching] = useState(false);
@@ -831,28 +828,28 @@ function CustomProviderForm({
       <div className="mp-modal-body mp-custom-body">
         <div className="mp-custom-config">
           <div className="mp-field">
-            <div className="mp-custom-name-label">
-              <label htmlFor="custom-provider-name" className="mp-label">
-                {zh ? '显示名称' : 'Display name'}
-              </label>
-              <span className={`mp-id-inline${errors.id ? ' is-error' : ''}`}>
-                <label htmlFor="custom-provider-id" className="mp-id-prefix">id:</label>
-                <input
-                  id="custom-provider-id"
-                  type="text"
-                  value={providerId}
-                  disabled={Boolean(existing) || pending}
-                  placeholder="custom-gateway"
-                  aria-label={zh ? '提供商 ID' : 'Provider ID'}
-                  aria-invalid={Boolean(errors.id)}
-                  onChange={(event) => {
-                    setProviderId(event.target.value.toLowerCase());
-                    setErrors((current) => ({ ...current, id: '' }));
-                  }}
-                />
-                {existing ? null : <Pencil size={11} aria-hidden="true" />}
-              </span>
-            </div>
+            <label htmlFor="custom-provider-id" className="mp-label">
+              {zh ? '提供商 ID' : 'Provider ID'}
+            </label>
+            <input
+              id="custom-provider-id"
+              type="text"
+              value={providerId}
+              disabled={Boolean(existing) || pending}
+              placeholder="custom-gateway"
+              aria-invalid={Boolean(errors.id)}
+              onChange={(event) => {
+                setProviderId(event.target.value.toLowerCase());
+                setErrors((current) => ({ ...current, id: '' }));
+              }}
+            />
+            {errors.id ? <div className="mp-hint is-error" role="alert">{errors.id}</div> : null}
+          </div>
+
+          <div className="mp-field">
+            <label htmlFor="custom-provider-name" className="mp-label">
+              {zh ? '显示名称' : 'Display name'}
+            </label>
             <input
               id="custom-provider-name"
               type="text"
@@ -866,7 +863,6 @@ function CustomProviderForm({
               }}
             />
             {errors.name ? <div className="mp-hint is-error" role="alert">{errors.name}</div> : null}
-            {errors.id ? <div className="mp-hint is-error" role="alert">{errors.id}</div> : null}
           </div>
 
           <div className="mp-field">
@@ -1013,7 +1009,11 @@ function CustomProviderForm({
 
           <div className="mp-custom-model-list">
             {visibleModels.length === 0 ? (
-              <div className="mp-empty">{zh ? '没有匹配的模型。' : 'No matching models.'}</div>
+              <div className="mp-empty">
+                {search
+                  ? (zh ? '没有匹配的模型。' : 'No matching models.')
+                  : (zh ? '还没有模型。' : 'No models yet.')}
+              </div>
             ) : visibleModels.map(({ model, index }) => {
               const expanded = editingModel === model.key;
               const rowError = errors[`model-${index}`];

@@ -239,22 +239,6 @@
 .model-provider-modal.is-custom { width: min(960px, 100%); max-height: min(90vh, 820px); }
 .mp-custom-body { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); align-items: start; gap: 20px; padding-top: 6px; }
 .mp-custom-config { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
-.mp-custom-name-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
-.mp-id-inline {
-  display: inline-flex; align-items: center; gap: 3px; min-width: 0; max-width: 62%; height: 24px;
-  padding: 0 5px 0 7px; border: 1px solid var(--border); border-radius: 6px;
-  background: var(--bg-side); color: var(--text-3);
-}
-.mp-id-inline.is-error { border-color: var(--err); }
-.mp-id-inline:focus-within { border-color: var(--border-strong); }
-.mp-id-prefix { flex: none; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-3); }
-.mp-form .mp-id-inline input[type=text] {
-  flex: 1; width: auto; min-width: 0; height: 22px; padding: 0; border: 0; border-radius: 0;
-  background: transparent; color: var(--text-2); box-shadow: none;
-  font-family: var(--font-mono); font-size: 10.5px; field-sizing: content;
-}
-.mp-form .mp-id-inline input[type=text]:focus { border: 0; box-shadow: none; }
-.mp-id-inline > svg { flex: none; color: var(--text-3); }
 .mp-key-input-wrap { position: relative; display: flex; flex: 1; min-width: 0; }
 .mp-form .mp-key-input-wrap input { padding-right: 36px; }
 .mp-key-toggle { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); }

@@ -371,6 +371,11 @@ async function verify() {
     assert.equal(await run("$('.model-provider-modal').classList.contains('is-custom')"), true,
       'the custom tab widens the dialog for its split layout');
     assert.equal(await run("!!$('.mp-custom-config') && !!$('.mp-custom-models') && !!$('[name=customModelSearch]') && !!$('[name=addCustomModel]')"), true);
+    assert.equal(await run("!document.querySelector('.mp-id-inline')"), true, 'the provider ID is a regular field, not an inline chip');
+    assert.equal(await run("all('.mp-custom-model').length"), 0, 'new custom providers start without a model row');
+    assert.equal(await run("$('.mp-selected-count').textContent.trim()"), '已选 0 / 0');
+    await run("$('[name=addCustomModel]').click()");
+    await until("all('.mp-custom-model').length === 1 && !!$('#custom-model-id-0')");
     await run("setInput('#custom-provider-id','local-gateway'); setInput('#custom-provider-name','本地网关'); setInput('#custom-base-url'," + JSON.stringify(modelBaseUrl) + "); setInput('#custom-provider-key','custom-secret'); setInput('#custom-model-id-0','local-chat'); setInput('#custom-model-name-0','Local Chat')");
     assert.equal(await run("$('#custom-provider-key').type"), 'password');
     await run("$('.mp-key-toggle').click()");
