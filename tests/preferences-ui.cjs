@@ -1,6 +1,7 @@
 // Exercise the real settings renderer with the chat fixture in an isolated Electron partition.
 const { app, BrowserWindow, ipcMain } = require('electron');
 const assert = require('node:assert/strict');
+const http = require('node:http');
 const { mkdirSync, writeFileSync, mkdtempSync, readFileSync, existsSync } = require('node:fs');
 const { join, resolve } = require('node:path');
 
@@ -51,6 +52,23 @@ async function verify() {
     },
   });
   const page = window.webContents;
+  const modelFetches = [];
+  const modelServer = http.createServer((request, response) => {
+    if (request.method === 'GET' && request.url === '/v1/models' && request.headers.authorization === 'Bearer custom-secret') {
+      modelFetches.push(request.headers.authorization);
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ data: [
+        { id: 'remote-alpha', name: 'Remote Alpha', context_length: 64000, top_provider: { max_completion_tokens: 4096 },
+          supported_parameters: ['reasoning'], architecture: { input_modalities: ['text', 'image'] } },
+        { id: 'remote-beta' },
+      ] }));
+    } else {
+      response.writeHead(401, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ error: 'unauthorized' }));
+    }
+  });
+  await new Promise((resolve) => modelServer.listen(0, '127.0.0.1', resolve));
+  const modelBaseUrl = 'http://127.0.0.1:' + modelServer.address().port + '/v1';
   const errors = [];
   page.on('console-message', (event) => { if (event.level === 'error') errors.push(event.message); });
   const run = (source) => page.executeJavaScript(source);
@@ -350,7 +368,35 @@ async function verify() {
     await until("!$('.ui-select-pop')");
     await run("$('.mp-tab[data-tab=custom]').click()");
     await until("!!$('#custom-provider-id') && $('#custom-provider-id').value === 'custom-1'");
-    await run("setInput('#custom-provider-id','local-gateway'); setInput('#custom-provider-name','本地网关'); setInput('#custom-base-url','http://127.0.0.1:8000/v1'); setInput('#custom-provider-key','custom-secret'); setInput('#custom-model-id-0','local-chat'); setInput('#custom-model-name-0','Local Chat')");
+    assert.equal(await run("$('.model-provider-modal').classList.contains('is-custom')"), true,
+      'the custom tab widens the dialog for its split layout');
+    assert.equal(await run("!!$('.mp-custom-config') && !!$('.mp-custom-models') && !!$('[name=customModelSearch]') && !!$('[name=addCustomModel]')"), true);
+    await run("setInput('#custom-provider-id','local-gateway'); setInput('#custom-provider-name','本地网关'); setInput('#custom-base-url'," + JSON.stringify(modelBaseUrl) + "); setInput('#custom-provider-key','custom-secret'); setInput('#custom-model-id-0','local-chat'); setInput('#custom-model-name-0','Local Chat')");
+    assert.equal(await run("$('#custom-provider-key').type"), 'password');
+    await run("$('.mp-key-toggle').click()");
+    await until("$('#custom-provider-key').type === 'text'");
+    await run("$('.mp-key-toggle').click()");
+    await until("$('#custom-provider-key').type === 'password'");
+
+    await run("$('[name=fetchCustomModels]').click()");
+    await until("all('.mp-custom-model').length === 3 && $('.st-toast')?.textContent.includes('已获取 2 个模型')");
+    assert.equal(modelFetches.length, 1);
+    assert.equal(modelFetches[0], 'Bearer custom-secret');
+    assert.equal(await run("$('.mp-selected-count').textContent.trim()"), '已选 3 / 3');
+    assert.deepEqual(await run("all('.mp-custom-model-id').map(el => el.textContent)"), ['local-chat', 'remote-alpha', 'remote-beta']);
+    assert.equal(await run(`all('.mp-custom-model')[1].querySelector('[aria-label="支持思考"]').getAttribute('aria-pressed')`), 'true');
+    assert.equal(await run(`all('.mp-custom-model')[1].querySelector('[aria-label="图片输入"]').getAttribute('aria-pressed')`), 'true');
+
+    await run("setInput('[name=customModelSearch]', 'remote')");
+    await until("all('.mp-custom-model').length === 2");
+    await run("setInput('[name=customModelSearch]', '')");
+    await until("all('.mp-custom-model').length === 3");
+    await run("all('.mp-custom-model')[1].querySelector('.switch-input').click()");
+    await until("$('.mp-selected-count').textContent.trim() === '已选 2 / 3' && $('.mp-foot-note').textContent.includes('已启用 2 个模型')");
+    await run("all('.mp-custom-model')[1].querySelector('.switch-input').click()");
+    await until("$('.mp-selected-count').textContent.trim() === '已选 3 / 3'");
+    await run(`all('.mp-custom-model')[0].querySelector('[aria-label="编辑模型参数"]').click()`);
+    await until("!!$('#custom-model-id-0') && $('#custom-model-id-0').value === 'local-chat' && $('#custom-model-name-0').value === 'Local Chat'");
     await snap('settings-custom-dialog');
     const readCount3 = await run("fixture.state().modelReads");
     await run("$('.mp-save-btn').click()");
@@ -359,8 +405,16 @@ async function verify() {
     const custom = await run("pi.textProviders().then(c => c.providers.find(p => p.id === 'local-gateway'))");
     assert.equal(custom.kind, 'custom');
     assert.equal(custom.name, '本地网关');
-    assert.equal(custom.custom.baseUrl, 'http://127.0.0.1:8000/v1');
+    assert.equal(custom.custom.baseUrl, modelBaseUrl);
+    assert.equal(custom.custom.models.length, 3);
     assert.equal(custom.custom.models[0].id, 'local-chat');
+    assert.equal(custom.custom.models[1].id, 'remote-alpha');
+    assert.equal(custom.custom.models[1].contextWindow, 64000);
+    assert.equal(custom.custom.models[1].maxTokens, 4096);
+    assert.equal(custom.custom.models[1].reasoning, true);
+    assert.deepEqual(custom.custom.models[1].input, ['text', 'image']);
+    assert.equal(custom.custom.models[2].id, 'remote-beta');
+    assert.equal(custom.custom.models[0].enabled, true);
     assert.equal(custom.keyState, 'stored');
     assert.equal(custom.envVars[0], 'SAFINA_CUSTOM_LOCAL_GATEWAY_API_KEY');
     assert.equal(piEnvironment({})[custom.envVars[0]], 'custom-secret');
@@ -375,7 +429,7 @@ async function verify() {
     assert.ok(extensionSource.includes('registerProvider') && extensionSource.includes('SAFINA_CUSTOM_LOCAL_GATEWAY_API_KEY'));
     assert.equal(extensionSource.includes('custom-secret'), false);
     await run("$('.mp-configured .mp-card[data-provider=local-gateway] .mp-edit-btn').click()");
-    await until("!!$('.model-provider-modal') && !!$('[name=delete-provider]')");
+    await until("!!$('.model-provider-modal') && !!$('[name=delete-provider]') && all('.mp-custom-model').length === 3");
     await run("$('[name=delete-provider]').click()");
     await until("!!$('[name=confirm-delete]')");
     const readCount4 = await run("fixture.state().modelReads");
@@ -521,6 +575,17 @@ async function verify() {
     await run("$('.st-scroll').scrollTop = 0");
     await checkLayout();
     await snap('settings-text-light-narrow');
+    await run("$('.mp-add-btn').click()");
+    await until("!!$('.model-provider-modal') && !!$('[name=textProvider]')");
+    await run("$('.mp-tab[data-tab=custom]').click()");
+    await until("!!$('#custom-provider-id')");
+    assert.ok(await run(`(() => {
+      const box = $('.model-provider-modal').getBoundingClientRect();
+      return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+    })()`), 'the split custom dialog fits the narrow light window');
+    await snap('settings-custom-dialog-light-narrow');
+    await run("press('Escape')");
+    await until("!$('.model-provider-modal')");
     await run("setInput('.st-search input', 'api密钥')");
     await until("all('.st-nav-item').length === 3 && !!$('[data-setting=key][data-match]')");
     await run("press('Enter')");
@@ -623,6 +688,7 @@ async function verify() {
     assert.deepEqual(await run('fixture.state().actions'), []);
   } finally {
     window.destroy();
+    await new Promise((resolve) => modelServer.close(() => resolve()));
   }
 }
 

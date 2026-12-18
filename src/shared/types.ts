@@ -356,6 +356,13 @@ export type CustomProviderModel = {
   input?: Array<'text' | 'image'>;
   contextWindow?: number;
   maxTokens?: number;
+  enabled?: boolean;
+};
+export type CustomProviderFetchModelsInput = {
+  api: CustomProviderApi;
+  baseUrl: string;
+  key?: string;
+  providerId?: string;
 };
 export type CustomProviderInput = {
   id: string;
@@ -396,6 +403,7 @@ export type PiApi = {
   syncTokenPlanModels(): Promise<boolean>;
   saveTextProvider(provider: CustomProviderInput, key?: string | null): Promise<TextProviderCatalog>;
   deleteTextProvider(id: string): Promise<TextProviderCatalog>;
+  fetchTextProviderModels(input: CustomProviderFetchModelsInput): Promise<CustomProviderModel[]>;
   mediaSettings(patch?: MediaSettingsPatch): Promise<MediaSettings>;
   mediaKeys(provider?: MediaProvider, key?: string | null): Promise<MediaKeyState>;
   previewWorkspaceFile(cwd: string, path: string): Promise<{kind: 'text' | 'image' | 'unsupported'; content: string}>;
@@ -597,6 +605,7 @@ export const CH = {
   syncTokenPlanModels: 'pi:text:sync-token-plan',
   textProviderSave: 'pi:text:provider-save',
   textProviderDelete: 'pi:text:provider-delete',
+  textProviderFetchModels: 'pi:text:provider-models',
   mediaSettings: 'pi:media:settings',
   mediaKeys: 'pi:media:keys',
   importMedia: 'pi:media:import',

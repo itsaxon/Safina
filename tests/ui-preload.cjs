@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('pi', {
   textProviders: () => ipcRenderer.invoke('pi:text:providers'),
   saveTextProvider: (provider, key) => ipcRenderer.invoke('pi:text:provider-save', provider, key),
   deleteTextProvider: (id) => ipcRenderer.invoke('pi:text:provider-delete', id),
+  fetchTextProviderModels: (input) => ipcRenderer.invoke('pi:text:provider-models', input),
   syncTokenPlanModels: async () => { tokenPlanSyncs += 1; return true; },
   mediaKeys: (provider, key) => ipcRenderer.invoke('pi:media:keys', provider, key),
   importMedia: (kind) => ipcRenderer.invoke('pi:media:import', kind),

@@ -6,7 +6,9 @@ import path from 'node:path';
 import type { IpcMainInvokeEvent } from 'electron';
 import {
   CH,
+  type CustomProviderApi,
   type CustomProviderInput,
+  type CustomProviderModel,
   type TextKeyState,
   type TextProviderCatalog,
   type TextProviderEntry,
@@ -24,6 +26,7 @@ import {
   type CustomProviderRecord,
   type PiBuiltinProviderInfo,
 } from './text-provider-config';
+import { fetchCustomProviderModels } from './text-provider-models';
 
 // Only pi child processes receive stored values. Never overwrite the desktop
 // environment for other tools, the image service or the editor.
@@ -253,7 +256,7 @@ function buildCatalog(): TextProviderCatalog {
       kind: 'custom',
       envVars: [record.keyEnv],
       oauth: false,
-      modelCount: record.models.length,
+      modelCount: record.models.filter((model) => model.enabled !== false).length,
       keyState: state.providers[record.id] ?? 'none',
       custom: customProviderConfig(record),
     });
@@ -388,5 +391,21 @@ export async function registerTextCredentials(
     await deleteCustomProvider(id.trim());
     await changed();
     return buildCatalog();
+  });
+  ipcMain.handle(CH.textProviderFetchModels, async (event, raw?: unknown): Promise<CustomProviderModel[]> => {
+    validSender(event);
+    const input = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+    if (typeof input.api !== 'string' || typeof input.baseUrl !== 'string') throw new Error('Invalid model list request');
+    let key = typeof input.key === 'string' ? input.key.trim() : '';
+    const providerId = typeof input.providerId === 'string' ? input.providerId.trim() : '';
+    if (!key && providerId) {
+      const record = customProviders.find((item) => item.id === providerId);
+      if (record) key = vault.keys.get(record.id) ?? process.env[record.keyEnv]?.trim() ?? '';
+    }
+    return fetchCustomProviderModels({
+      api: input.api as CustomProviderApi,
+      baseUrl: input.baseUrl,
+      key,
+    });
   });
 }

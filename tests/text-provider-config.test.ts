@@ -68,6 +68,7 @@ test('custom provider validation rejects unsafe input and fills model defaults',
       input: ['text'],
       contextWindow: 128_000,
       maxTokens: 16_384,
+      enabled: true,
     }],
   });
   const rejects: Array<Record<string, unknown>> = [
@@ -133,8 +134,8 @@ test('generated pi extension registers local custom providers without secrets', 
     api: 'openai-responses',
     keyEnv: 'SAFINA_CUSTOM_LOCAL_GATEWAY_API_KEY',
     models: [
-      { id: 'local-chat', name: 'Local Chat', reasoning: true, input: ['text', 'image'], contextWindow: 64000, maxTokens: 4096 },
-      { id: 'plain', name: '', reasoning: false, input: [], contextWindow: 128000, maxTokens: 16384 },
+      { id: 'local-chat', name: 'Local Chat', reasoning: true, input: ['text', 'image'], contextWindow: 64000, maxTokens: 4096, enabled: true },
+      { id: 'plain', name: '', reasoning: false, input: [], contextWindow: 128000, maxTokens: 16384, enabled: true },
     ],
   };
   const source = customProviderExtensionSource([record]);
@@ -178,5 +179,22 @@ test('generated pi extension registers local custom providers without secrets', 
     input: ['text', 'image'],
     contextWindow: 64000,
     maxTokens: 4096,
+    enabled: true,
   });
+});
+
+test('custom provider models keep their enabled state and disabled models are not registered', () => {
+  const record = validateCustomProviderInput({
+    id: 'local-gateway', name: 'Local', baseUrl: 'https://example.test/v1', api: 'openai-completions',
+    models: [{ id: 'on' }, { id: 'off', enabled: false }],
+  }, { builtinIds: new Set(), usedEnvNames: new Set() });
+  assert.equal(record.models[0].enabled, true);
+  assert.equal(record.models[1].enabled, false);
+  const source = customProviderExtensionSource([record]);
+  assert.equal(source.includes('"id":"on"'), true);
+  assert.equal(source.includes('"id":"off"'), false);
+  assert.throws(() => validateCustomProviderInput({
+    id: 'local-gateway', name: 'Local', baseUrl: 'https://example.test/v1', api: 'openai-completions',
+    models: [{ id: 'off', enabled: false }],
+  }, { builtinIds: new Set(), usedEnvNames: new Set() }), /enabled model/);
 });

@@ -87,6 +87,7 @@ function normalizeModels(raw: unknown): Required<CustomProviderModel>[] {
   if (raw.length > 64) throw new Error('Too many models');
   const seen = new Set<string>();
   const models: Required<CustomProviderModel>[] = [];
+  let enabledCount = 0;
   for (const entry of raw) {
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) throw new Error('Invalid model');
     const rec = entry as Record<string, unknown>;
@@ -98,6 +99,8 @@ function normalizeModels(raw: unknown): Required<CustomProviderModel>[] {
     const input = Array.isArray(rec.input)
       ? [...new Set(rec.input.filter((v): v is 'text' | 'image' => v === 'text' || v === 'image'))]
       : [];
+    const enabled = rec.enabled !== false;
+    if (enabled) enabledCount += 1;
     models.push({
       id,
       name: name ?? id,
@@ -105,8 +108,10 @@ function normalizeModels(raw: unknown): Required<CustomProviderModel>[] {
       input: input.length > 0 ? input : ['text'],
       contextWindow: positiveInteger(rec.contextWindow, 128_000, 'contextWindow'),
       maxTokens: positiveInteger(rec.maxTokens, 16_384, 'maxTokens'),
+      enabled,
     });
   }
+  if (enabledCount === 0) throw new Error('At least one enabled model is required');
   return models;
 }
 
@@ -193,6 +198,7 @@ export function customProviderConfig(record: CustomProviderRecord): CustomProvid
       input: model.input,
       contextWindow: model.contextWindow,
       maxTokens: model.maxTokens,
+      enabled: model.enabled !== false,
     })),
   };
 }
@@ -205,7 +211,7 @@ export function customProviderExtensionSource(records: readonly CustomProviderRe
     baseUrl: record.baseUrl,
     api: record.api,
     keyEnv: record.keyEnv,
-    models: record.models.map((model) => ({
+    models: record.models.filter((model) => model.enabled !== false).map((model) => ({
       id: model.id,
       name: model.name || model.id,
       reasoning: model.reasoning === true,

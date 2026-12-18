@@ -23,6 +23,7 @@ const api: PiApi = {
   syncTokenPlanModels: () => ipcRenderer.invoke(CH.syncTokenPlanModels),
   saveTextProvider: (provider, key) => ipcRenderer.invoke(CH.textProviderSave, provider, key),
   deleteTextProvider: (id) => ipcRenderer.invoke(CH.textProviderDelete, id),
+  fetchTextProviderModels: (input) => ipcRenderer.invoke(CH.textProviderFetchModels, input),
   mediaSettings: (patch) => ipcRenderer.invoke(CH.mediaSettings, patch),
   mediaKeys: (provider, key) => ipcRenderer.invoke(CH.mediaKeys, provider, key),
   importMedia: (kind) => ipcRenderer.invoke(CH.importMedia, kind),

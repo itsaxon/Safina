@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Loader2, Plus, RefreshCw, X } from 'lucide-react';
+import { Brain, Check, Eye, EyeOff, Image as ImageIcon, Loader2, Pencil, Plus, RefreshCw, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import type {
   CustomProviderApi,
   CustomProviderInput,
@@ -46,7 +46,16 @@ type ModelDraft = {
   vision: boolean;
   contextWindow: string;
   maxTokens: string;
+  enabled: boolean;
 };
+
+function tokenCount(value: string): string {
+  const count = Number(value);
+  if (!Number.isFinite(count) || count <= 0) return '—';
+  if (count >= 1_000_000) return `${Number((count / 1_000_000).toFixed(1))}M`;
+  if (count >= 1000) return `${Math.round(count / 1000)}K`;
+  return String(count);
+}
 
 function nextCustomId(providers: TextProviderEntry[]): string {
   const used = new Set(providers.map((provider) => provider.id));
@@ -234,7 +243,7 @@ function ProviderDialog({ zh, toast, catalog, initial, onClose, onChanged }: Dia
     >
       <div
         ref={modalRef}
-        className="model-provider-modal"
+        className={`model-provider-modal${tab === 'custom' ? ' is-custom' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -593,17 +602,29 @@ function CustomProviderForm({
     vision: Array.isArray(model?.input) && model.input.includes('image'),
     contextWindow: String(model?.contextWindow ?? 128_000),
     maxTokens: String(model?.maxTokens ?? 16_384),
+    enabled: model?.enabled !== false,
   });
   const [models, setModels] = useState<ModelDraft[]>(() =>
     existing && existing.models.length > 0
       ? existing.models.map((model) => makeDraft(model))
       : [makeDraft()],
   );
+  const [editingModel, setEditingModel] = useState<string | null>(() =>
+    existing ? null : (models[0]?.key ?? null));
+  const [modelQuery, setModelQuery] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const [fetching, setFetching] = useState(false);
+  const [fetchError, setFetchError] = useState('');
   const unavailable = catalog?.encryptedStorage === false;
   const builtinIds = useMemo(
     () => new Set(allProviders.filter((provider) => provider.kind === 'builtin').map((provider) => provider.id)),
     [allProviders],
   );
+
+  const enabledCount = models.filter((model) => model.enabled).length;
+  const search = modelQuery.trim().toLowerCase();
+  const visibleModels = models.map((model, index) => ({ model, index })).filter(({ model }) =>
+    !search || `${model.id} ${model.name}`.toLowerCase().includes(search));
 
   const updateModel = (key: string, patch: Partial<ModelDraft>) => {
     setModels((list) => list.map((item) => (item.key === key ? { ...item, ...patch } : item)));
@@ -613,6 +634,14 @@ function CustomProviderForm({
       for (const name of Object.keys(next)) if (name.startsWith('model-')) delete next[name];
       return next;
     });
+    if (patch.enabled !== undefined) {
+      setErrors((current) => {
+        if (!current.models) return current;
+        const next = { ...current };
+        delete next.models;
+        return next;
+      });
+    }
   };
 
   const validate = (): CustomProviderInput | undefined => {
@@ -635,9 +664,13 @@ function CustomProviderForm({
     }
     if (!baseUrl.trim() || !validUrl) nextErrors.baseUrl = zh ? '请输入 http(s) Base URL' : 'Enter an http(s) base URL';
     if (models.length === 0) nextErrors.models = zh ? '至少添加一个模型' : 'Add at least one model';
+    else if (!models.some((model) => model.enabled)) {
+      nextErrors.models = zh ? '至少启用一个模型' : 'Enable at least one model';
+    }
     const seen = new Set<string>();
     const cleanModels: CustomProviderModel[] = [];
     models.forEach((model, index) => {
+      if (!model.enabled) return;
       const modelId = model.id.trim();
       let rowError = '';
       if (!modelId) rowError = zh ? '请输入模型 ID' : 'Enter a model ID';
@@ -661,6 +694,7 @@ function CustomProviderForm({
           input: model.vision ? ['text', 'image'] : ['text'],
           contextWindow,
           maxTokens,
+          enabled: true,
         });
       }
     });
@@ -689,6 +723,55 @@ function CustomProviderForm({
       toast(zh ? '无法保存提供商，请检查配置' : 'Could not save provider. Check the configuration.', true);
     } finally {
       setPending(false);
+    }
+  };
+
+  const fetchModels = async () => {
+    if (fetching || pending) return;
+    setFetchError('');
+    let valid = false;
+    try {
+      const parsed = new URL(baseUrl.trim());
+      valid = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      valid = false;
+    }
+    if (!valid) {
+      setFetchError(zh ? '请输入 http(s) Base URL' : 'Enter an http(s) base URL');
+      return;
+    }
+    setFetching(true);
+    try {
+      const fetched = await getPi().fetchTextProviderModels?.({
+        api, baseUrl: baseUrl.trim(), key: keyValue.trim() || undefined, providerId: existing?.id,
+      });
+      if (!fetched) throw new Error('Unavailable');
+      const known = new Set(models.map((model) => model.id.trim()).filter(Boolean));
+      const additions: ModelDraft[] = [];
+      for (const model of fetched) {
+        if (!model.id || known.has(model.id)) continue;
+        if (models.length + additions.length >= 64) break;
+        additions.push(makeDraft(model));
+        known.add(model.id);
+      }
+      if (additions.length === 0) {
+        toast(zh ? '未发现新的模型' : 'No new models found');
+        return;
+      }
+      setModels([...models, ...additions]);
+      setEditingModel(null);
+      setModelQuery('');
+      setErrors((current) => {
+        if (!current.models) return current;
+        const next = { ...current };
+        delete next.models;
+        return next;
+      });
+      toast(zh ? `已获取 ${additions.length} 个模型` : `Fetched ${additions.length} model${additions.length === 1 ? '' : 's'}`);
+    } catch {
+      setFetchError(zh ? '无法获取模型列表，请检查 Base URL 和 API 密钥' : 'Could not fetch models. Check the base URL and API key.');
+    } finally {
+      setFetching(false);
     }
   };
 
@@ -745,26 +828,31 @@ function CustomProviderForm({
         void submit();
       }}
     >
-      <div className="mp-modal-body">
-        <div className="mp-grid-2">
+      <div className="mp-modal-body mp-custom-body">
+        <div className="mp-custom-config">
           <div className="mp-field">
-            <label htmlFor="custom-provider-id" className="mp-label">{zh ? '提供商 ID' : 'Provider ID'}</label>
-            <input
-              id="custom-provider-id"
-              type="text"
-              value={providerId}
-              disabled={Boolean(existing) || pending}
-              placeholder="custom-gateway"
-              aria-invalid={Boolean(errors.id)}
-              onChange={(event) => {
-                setProviderId(event.target.value.toLowerCase());
-                setErrors((current) => ({ ...current, id: '' }));
-              }}
-            />
-            {errors.id ? <div className="mp-hint is-error" role="alert">{errors.id}</div> : null}
-          </div>
-          <div className="mp-field">
-            <label htmlFor="custom-provider-name" className="mp-label">{zh ? '显示名称' : 'Display name'}</label>
+            <div className="mp-custom-name-label">
+              <label htmlFor="custom-provider-name" className="mp-label">
+                {zh ? '显示名称' : 'Display name'}
+              </label>
+              <span className={`mp-id-inline${errors.id ? ' is-error' : ''}`}>
+                <label htmlFor="custom-provider-id" className="mp-id-prefix">id:</label>
+                <input
+                  id="custom-provider-id"
+                  type="text"
+                  value={providerId}
+                  disabled={Boolean(existing) || pending}
+                  placeholder="custom-gateway"
+                  aria-label={zh ? '提供商 ID' : 'Provider ID'}
+                  aria-invalid={Boolean(errors.id)}
+                  onChange={(event) => {
+                    setProviderId(event.target.value.toLowerCase());
+                    setErrors((current) => ({ ...current, id: '' }));
+                  }}
+                />
+                {existing ? null : <Pencil size={11} aria-hidden="true" />}
+              </span>
+            </div>
             <input
               id="custom-provider-name"
               type="text"
@@ -778,202 +866,300 @@ function CustomProviderForm({
               }}
             />
             {errors.name ? <div className="mp-hint is-error" role="alert">{errors.name}</div> : null}
+            {errors.id ? <div className="mp-hint is-error" role="alert">{errors.id}</div> : null}
           </div>
-        </div>
 
-        <div className="mp-field">
-          <label htmlFor="custom-base-url" className="mp-label">Base URL</label>
-          <input
-            id="custom-base-url"
-            type="url"
-            value={baseUrl}
-            disabled={pending}
-            placeholder="https://api.example.com/v1"
-            aria-invalid={Boolean(errors.baseUrl)}
-            onChange={(event) => {
-              setBaseUrl(event.target.value);
-              setErrors((current) => ({ ...current, baseUrl: '' }));
-            }}
-          />
-          {errors.baseUrl ? <div className="mp-hint is-error" role="alert">{errors.baseUrl}</div> : null}
-        </div>
+          <div className="mp-field">
+            <label className="mp-label">{zh ? 'API 类型' : 'API type'}</label>
+            <Dropdown
+              className="mp-select"
+              name="customProviderApi"
+              label={zh ? 'API 类型' : 'API type'}
+              value={api}
+              options={API_OPTIONS}
+              onChange={(next) => { setApi(next as CustomProviderApi); setFetchError(''); }}
+              disabled={pending}
+            />
+          </div>
 
-        <div className="mp-field">
-          <label className="mp-label">{zh ? 'API 类型' : 'API type'}</label>
-          <Dropdown
-            className="mp-select"
-            name="customProviderApi"
-            label={zh ? 'API 类型' : 'API type'}
-            value={api}
-            options={API_OPTIONS}
-            onChange={(next) => setApi(next as CustomProviderApi)}
-            disabled={pending}
-          />
-        </div>
+          <div className="mp-field">
+            <label htmlFor="custom-base-url" className="mp-label">Base URL</label>
+            <input
+              id="custom-base-url"
+              type="url"
+              value={baseUrl}
+              disabled={pending}
+              placeholder="https://api.example.com/v1"
+              aria-invalid={Boolean(errors.baseUrl)}
+              onChange={(event) => {
+                setBaseUrl(event.target.value);
+                setFetchError('');
+                setErrors((current) => ({ ...current, baseUrl: '' }));
+              }}
+            />
+            {errors.baseUrl ? <div className="mp-hint is-error" role="alert">{errors.baseUrl}</div> : null}
+          </div>
 
-        <div className="mp-field">
-          <label htmlFor="custom-provider-key" className="mp-label">{zh ? 'API 密钥' : 'API key'}</label>
-          {confirmRemoveKey ? (
-            <div className="mp-confirm-row">
-              <span>{zh ? '移除本机保存的密钥？' : 'Remove this saved key?'}</span>
-              <div className="mp-foot-actions">
-                <button type="button" className="mp-btn" disabled={pending} onClick={() => setConfirmRemoveKey(false)}>
-                  {zh ? '取消' : 'Cancel'}
-                </button>
-                <button type="button" name="confirm-remove" className="mp-btn is-danger" disabled={pending} onClick={() => void removeKey()}>
-                  {zh ? '确认移除' : 'Remove key'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="mp-key-row">
-              <input
-                id="custom-provider-key"
-                type="password"
-                autoComplete="new-password"
-                spellCheck={false}
-                maxLength={4096}
-                value={keyValue}
-                disabled={unavailable || pending}
-                placeholder={initialProvider?.keyState === 'stored'
-                  ? (zh ? '已保存 · 输入新密钥替换' : 'Saved · enter a new key to replace')
-                  : initialProvider?.keyState === 'environment'
-                    ? (zh ? '来自环境变量' : 'Using environment variable')
-                    : unavailable
-                      ? (zh ? '系统加密存储不可用' : 'Encrypted storage unavailable')
-                      : (zh ? '输入 API 密钥' : 'Enter API key')}
-                onChange={(event) => setKeyValue(event.target.value)}
-              />
-              {(initialProvider?.keyState === 'stored' || initialProvider?.keyState === 'unavailable') ? (
-                <button
-                  type="button"
-                  name="remove"
-                  className="mp-btn mp-btn--ghost"
-                  disabled={pending}
-                  onClick={() => setConfirmRemoveKey(true)}
-                >
-                  {zh ? '移除' : 'Remove'}
-                </button>
-              ) : null}
-            </div>
-          )}
-        </div>
-
-        <div className="mp-field">
-          <div className="mp-model-list">
-            {models.map((model, index) => (
-              <div className="mp-model-row" key={model.key}>
-                <div className="mp-model-row-head">
-                  <span className="mp-model-index">{zh ? `模型 ${index + 1}` : `Model ${index + 1}`}</span>
-                  <button
-                    type="button"
-                    className="icon-btn xs"
-                    aria-label={zh ? '移除模型' : 'Remove model'}
-                    disabled={pending || models.length <= 1}
-                    onClick={() => setModels((list) => list.filter((item) => item.key !== model.key))}
-                  >
-                    <X size={12} />
+          <div className="mp-field">
+            <label htmlFor="custom-provider-key" className="mp-label">{zh ? 'API 密钥' : 'API key'}</label>
+            {confirmRemoveKey ? (
+              <div className="mp-confirm-row">
+                <span>{zh ? '移除本机保存的密钥？' : 'Remove this saved key?'}</span>
+                <div className="mp-foot-actions">
+                  <button type="button" className="mp-btn" disabled={pending} onClick={() => setConfirmRemoveKey(false)}>
+                    {zh ? '取消' : 'Cancel'}
+                  </button>
+                  <button type="button" name="confirm-remove" className="mp-btn is-danger" disabled={pending} onClick={() => void removeKey()}>
+                    {zh ? '确认移除' : 'Remove key'}
                   </button>
                 </div>
-                <div className="mp-model-line">
-                  <input
-                    id={`custom-model-id-${index}`}
-                    aria-label={zh ? `模型 ${index + 1} ID` : `Model ${index + 1} ID`}
-                    type="text"
-                    value={model.id}
-                    disabled={pending}
-                    placeholder={zh ? '模型 ID，如 gpt-4o-mini' : 'Model ID, e.g. gpt-4o-mini'}
-                    aria-invalid={Boolean(errors[`model-${index}`])}
-                    onChange={(event) => updateModel(model.key, { id: event.target.value })}
-                  />
-                  <input
-                    id={`custom-model-name-${index}`}
-                    aria-label={zh ? `模型 ${index + 1} 显示名称` : `Model ${index + 1} display name`}
-                    type="text"
-                    value={model.name}
-                    disabled={pending}
-                    placeholder={zh ? '显示名称（可选）' : 'Display name (optional)'}
-                    onChange={(event) => updateModel(model.key, { name: event.target.value })}
-                  />
-                </div>
-                <div className="mp-model-line mp-model-line--meta">
-                  <label>
-                    <span>{zh ? '上下文窗口' : 'Context window'}</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={10_000_000}
-                      value={model.contextWindow}
-                      disabled={pending}
-                      onChange={(event) => updateModel(model.key, { contextWindow: event.target.value })}
-                    />
-                  </label>
-                  <label>
-                    <span>{zh ? '最大输出' : 'Max output'}</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={10_000_000}
-                      value={model.maxTokens}
-                      disabled={pending}
-                      onChange={(event) => updateModel(model.key, { maxTokens: event.target.value })}
-                    />
-                  </label>
-                  <label className="mp-check">
-                    <input
-                      type="checkbox"
-                      checked={model.reasoning}
-                      disabled={pending}
-                      onChange={(event) => updateModel(model.key, { reasoning: event.target.checked })}
-                    />
-                    <span>{zh ? '支持思考' : 'Thinking'}</span>
-                  </label>
-                  <label className="mp-check">
-                    <input
-                      type="checkbox"
-                      checked={model.vision}
-                      disabled={pending}
-                      onChange={(event) => updateModel(model.key, { vision: event.target.checked })}
-                    />
-                    <span>{zh ? '图片输入' : 'Images'}</span>
-                  </label>
-                </div>
-                {errors[`model-${index}`] ? <div className="mp-hint is-error" role="alert">{errors[`model-${index}`]}</div> : null}
               </div>
-            ))}
+            ) : (
+              <div className="mp-key-row">
+                <div className="mp-key-input-wrap">
+                  <input
+                    id="custom-provider-key"
+                    type={showKey ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    spellCheck={false}
+                    maxLength={4096}
+                    value={keyValue}
+                    disabled={unavailable || pending}
+                    placeholder={initialProvider?.keyState === 'stored'
+                      ? (zh ? '已保存 · 输入新密钥替换' : 'Saved · enter a new key to replace')
+                      : initialProvider?.keyState === 'environment'
+                        ? (zh ? '来自环境变量' : 'Using environment variable')
+                        : unavailable
+                          ? (zh ? '系统加密存储不可用' : 'Encrypted storage unavailable')
+                          : (zh ? '输入 API 密钥' : 'Enter API key')}
+                    onChange={(event) => { setKeyValue(event.target.value); setFetchError(''); }}
+                  />
+                  <button
+                    type="button"
+                    className="icon-btn sm mp-key-toggle"
+                    aria-label={showKey ? (zh ? '隐藏密钥' : 'Hide key') : (zh ? '显示密钥' : 'Show key')}
+                    title={showKey ? (zh ? '隐藏密钥' : 'Hide key') : (zh ? '显示密钥' : 'Show key')}
+                    disabled={unavailable || pending}
+                    onClick={() => setShowKey((value) => !value)}
+                  >
+                    {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+                {(initialProvider?.keyState === 'stored' || initialProvider?.keyState === 'unavailable') ? (
+                  <button
+                    type="button"
+                    name="remove"
+                    className="mp-btn mp-btn--ghost"
+                    disabled={pending}
+                    onClick={() => setConfirmRemoveKey(true)}
+                  >
+                    {zh ? '移除' : 'Remove'}
+                  </button>
+                ) : null}
+              </div>
+            )}
           </div>
-          <button
-            type="button"
-            className="mp-add-model-btn"
-            disabled={pending || models.length >= 64}
-            onClick={() => setModels((list) => [...list, makeDraft()])}
-          >
-            <Plus size={13} />
-            <span>{zh ? '添加模型' : 'Add model'}</span>
-          </button>
+
+          <div className="mp-custom-fetch">
+            <button
+              type="button"
+              name="fetchCustomModels"
+              className="mp-btn mp-custom-fetch-btn"
+              disabled={pending || fetching}
+              onClick={() => void fetchModels()}
+            >
+              <RefreshCw size={14} className={fetching ? 'mp-spin' : undefined} />
+              {zh ? '获取全部模型' : 'Fetch all models'}
+            </button>
+            {fetchError ? <div className="mp-hint is-error" role="alert">{fetchError}</div> : null}
+          </div>
+        </div>
+
+        <div className="mp-custom-models">
+          <div className="mp-custom-models-toolbar">
+            <label className="mp-custom-model-search">
+              <Search size={14} aria-hidden="true" />
+              <input
+                type="text"
+                name="customModelSearch"
+                value={modelQuery}
+                aria-label={zh ? '搜索模型' : 'Search models'}
+                placeholder={zh ? '搜索模型...' : 'Search models...'}
+                spellCheck={false}
+                onChange={(event) => setModelQuery(event.target.value)}
+                onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}
+              />
+            </label>
+            <span className="mp-selected-count">
+              {zh ? `已选 ${enabledCount} / ${models.length}` : `${enabledCount} / ${models.length} selected`}
+            </span>
+            <button
+              type="button"
+              className="mp-add-model-btn"
+              name="addCustomModel"
+              disabled={pending || models.length >= 64}
+              onClick={() => {
+                const draft = makeDraft();
+                setModels([...models, draft]);
+                setEditingModel(draft.key);
+                setModelQuery('');
+                setErrors((current) => ({ ...current, models: '' }));
+              }}
+            >
+              <Plus size={13} />
+              <span>{zh ? '手动添加' : 'Add manually'}</span>
+            </button>
+          </div>
+
+          <div className="mp-custom-model-list">
+            {visibleModels.length === 0 ? (
+              <div className="mp-empty">{zh ? '没有匹配的模型。' : 'No matching models.'}</div>
+            ) : visibleModels.map(({ model, index }) => {
+              const expanded = editingModel === model.key;
+              const rowError = errors[`model-${index}`];
+              return (
+                <div
+                  key={model.key}
+                  className={`mp-custom-model${expanded ? ' is-expanded' : ''}${model.enabled ? '' : ' is-disabled'}${rowError ? ' is-invalid' : ''}`}
+                >
+                  <div className="mp-custom-model-main">
+                    <div className="mp-custom-model-text">
+                      <span className="mp-custom-model-id">{model.id.trim() || (zh ? '新模型' : 'New model')}</span>
+                      {model.name.trim() && model.name.trim() !== model.id.trim() ? (
+                        <span className="mp-custom-model-name">{model.name}</span>
+                      ) : null}
+                      <span className="mp-custom-model-meta">{tokenCount(model.contextWindow)} / {tokenCount(model.maxTokens)}</span>
+                    </div>
+                    <div className="mp-custom-model-acts">
+                      <button
+                        type="button" className="icon-btn sm mp-cap" aria-pressed={model.reasoning}
+                        aria-label={zh ? '支持思考' : 'Reasoning'} title={zh ? '支持思考' : 'Reasoning'}
+                        disabled={pending} onClick={() => updateModel(model.key, { reasoning: !model.reasoning })}
+                      >
+                        <Brain size={15} />
+                      </button>
+                      <button
+                        type="button" className="icon-btn sm mp-cap" aria-pressed={model.vision}
+                        aria-label={zh ? '图片输入' : 'Image input'} title={zh ? '图片输入' : 'Image input'}
+                        disabled={pending} onClick={() => updateModel(model.key, { vision: !model.vision })}
+                      >
+                        <ImageIcon size={15} />
+                      </button>
+                      <button
+                        type="button" className={`icon-btn sm mp-cap${expanded ? ' is-active' : ''}`}
+                        aria-expanded={expanded} aria-controls={`custom-model-edit-${index}`}
+                        aria-label={zh ? '编辑模型参数' : 'Edit model parameters'}
+                        title={zh ? '编辑模型参数' : 'Edit model parameters'}
+                        disabled={pending}
+                        onClick={() => setEditingModel(expanded ? null : model.key)}
+                      >
+                        <SlidersHorizontal size={15} />
+                      </button>
+                      <button
+                        type="button" className="icon-btn sm mp-model-remove"
+                        aria-label={zh ? '移除模型' : 'Remove model'} title={zh ? '移除模型' : 'Remove model'}
+                        disabled={pending || models.length <= 1}
+                        onClick={() => {
+                          setModels((list) => list.filter((item) => item.key !== model.key));
+                          setEditingModel((current) => (current === model.key ? null : current));
+                        }}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                      <label className="mp-custom-model-enable" title={zh ? '启用模型' : 'Enable model'}>
+                        <input
+                          type="checkbox" className="switch-input sm"
+                          checked={model.enabled} disabled={pending}
+                          aria-label={zh ? `启用 ${model.id || '模型'}` : `Enable ${model.id || 'model'}`}
+                          onChange={(event) => updateModel(model.key, { enabled: event.target.checked })}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  {expanded ? (
+                    <div className="mp-custom-model-edit" id={`custom-model-edit-${index}`}>
+                      <div className="mp-model-line">
+                        <label>
+                          <span>{zh ? '模型 ID' : 'Model ID'}</span>
+                          <input
+                            id={`custom-model-id-${index}`}
+                            aria-label={zh ? `模型 ${index + 1} ID` : `Model ${index + 1} ID`}
+                            type="text"
+                            value={model.id}
+                            disabled={pending}
+                            placeholder={zh ? '模型 ID，如 gpt-4o-mini' : 'Model ID, e.g. gpt-4o-mini'}
+                            aria-invalid={Boolean(rowError)}
+                            onChange={(event) => updateModel(model.key, { id: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          <span>{zh ? '显示名称' : 'Display name'}</span>
+                          <input
+                            id={`custom-model-name-${index}`}
+                            aria-label={zh ? `模型 ${index + 1} 显示名称` : `Model ${index + 1} display name`}
+                            type="text"
+                            value={model.name}
+                            disabled={pending}
+                            placeholder={zh ? '显示名称（可选）' : 'Display name (optional)'}
+                            onChange={(event) => updateModel(model.key, { name: event.target.value })}
+                          />
+                        </label>
+                      </div>
+                      <div className="mp-model-line mp-model-line--meta">
+                        <label>
+                          <span>{zh ? '上下文窗口' : 'Context window'}</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={10_000_000}
+                            value={model.contextWindow}
+                            disabled={pending}
+                            onChange={(event) => updateModel(model.key, { contextWindow: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          <span>{zh ? '最大输出' : 'Max output'}</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={10_000_000}
+                            value={model.maxTokens}
+                            disabled={pending}
+                            onChange={(event) => updateModel(model.key, { maxTokens: event.target.value })}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  ) : null}
+                  {rowError ? <div className="mp-hint is-error mp-custom-model-error" role="alert">{rowError}</div> : null}
+                </div>
+              );
+            })}
+          </div>
           {errors.models ? <div className="mp-hint is-error" role="alert">{errors.models}</div> : null}
         </div>
       </div>
       <div className="mp-modal-foot">
-        {existing ? (
-          <div className="mp-foot-actions">
-            {confirmDelete ? (
-              <>
-                <span className="mp-danger-text">{zh ? '删除此提供商？' : 'Delete this provider?'}</span>
-                <button type="button" className="mp-btn" disabled={pending} onClick={() => setConfirmDelete(false)}>
-                  {zh ? '取消' : 'Cancel'}
-                </button>
-                <button type="button" name="confirm-delete" className="mp-btn is-danger" disabled={pending} onClick={() => void deleteProvider()}>
-                  {zh ? '确认删除' : 'Delete'}
-                </button>
-              </>
-            ) : (
-              <button type="button" name="delete-provider" className="mp-btn is-danger-ghost" disabled={pending} onClick={() => setConfirmDelete(true)}>
-                {zh ? '删除提供商' : 'Delete provider'}
+        <div className="mp-foot-actions">
+          <span className="mp-foot-note">
+            {zh ? `已启用 ${enabledCount} 个模型` : `${enabledCount} ${enabledCount === 1 ? 'model' : 'models'} enabled`}
+          </span>
+          {existing ? (confirmDelete ? (
+            <>
+              <span className="mp-danger-text">{zh ? '删除此提供商？' : 'Delete this provider?'}</span>
+              <button type="button" className="mp-btn" disabled={pending} onClick={() => setConfirmDelete(false)}>
+                {zh ? '取消' : 'Cancel'}
               </button>
-            )}
-          </div>
-        ) : <span />}
+              <button type="button" name="confirm-delete" className="mp-btn is-danger" disabled={pending} onClick={() => void deleteProvider()}>
+                {zh ? '确认删除' : 'Delete'}
+              </button>
+            </>
+          ) : (
+            <button type="button" name="delete-provider" className="mp-btn is-danger-ghost" disabled={pending} onClick={() => setConfirmDelete(true)}>
+              {zh ? '删除提供商' : 'Delete provider'}
+            </button>
+          )) : null}
+        </div>
         <div className="mp-foot-actions">
           <button type="button" className="mp-btn" onClick={onClose} disabled={pending}>
             {zh ? '取消' : 'Cancel'}
