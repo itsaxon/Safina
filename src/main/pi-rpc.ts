@@ -578,14 +578,11 @@ export class PiRpc {
     const extension = process.resourcesPath && __dirname.includes('app.asar' + path.sep)
       ? path.join(process.resourcesPath, 'pi-thinking.cjs')
       : path.join(__dirname, 'pi-thinking.js');
-    const args = ['--mode', 'rpc'];
-    // Model-supplying extensions must run their session_start handlers first,
-    // so the thinking-level correction below also sees supplied snapshots.
+    const args = ['--mode', 'rpc', '--extension', extension];
     const customExtension = customProviderExtensionPath();
     if (customExtension) args.push('--extension', customExtension);
     const tokenPlanExtension = qwenTokenPlanExtensionPath();
     if (tokenPlanExtension) args.push('--extension', tokenPlanExtension);
-    args.push('--extension', extension);
     if (this.options.sessionDir) args.push('--session-dir', this.options.sessionDir);
     if (this.options.sessionFile) {
       args.push('--session', this.options.sessionFile);

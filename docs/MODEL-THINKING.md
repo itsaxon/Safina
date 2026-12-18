@@ -12,10 +12,10 @@
 
 ### 2026-12-18 复核
 
-- `deepseek-v4.1-flash-1214`：`reasoning_effort` 为 low、high、max，默认 high；另有 `enable_thinking: false` 关闭思考。pi 1.10.0 给该快照的映射少了关闭、用了 medium/xhigh，已按[百炼 DeepSeek 文档](https://help.aliyun.com/zh/model-studio/deepseek-api)和 [OpenAI 兼容 Chat 参考](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)恢复为 关闭、low、high、max。
-- `glm-5.4`：可选 low、high、max，默认 max，思考始终开启、不能关闭；[GLM 智谱文档](https://help.aliyun.com/zh/model-studio/glm-zhipu)。它被 Token Plan 同步作为新模型加入时会从 GLM-5.2 的模板复制，曾因此显示为 关闭、high、max。现已在 `pi-thinking` 按模型 ID 改正为 low、high、max。
+- `deepseek-v4.1-flash-1214`：`reasoning_effort` 为 low、high、max，默认 high；另有 `enable_thinking: false` 关闭思考。pi 1.10.0 给该快照的映射少了关闭、用了 medium/xhigh，已按[百炼 DeepSeek 文档](https://help.aliyun.com/zh/model-studio/deepseek-api)和 [OpenAI 兼容 Chat 参考](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)恢复为 关闭、low、high、max（同步补充表与 `pi-thinking` 都按模型 ID 写回这个映射）。
+- `glm-5.4`：可选 low、high、max，默认 max，思考始终开启、不能关闭；[GLM 智谱文档](https://help.aliyun.com/zh/model-studio/glm-zhipu)。它被 Token Plan 同步作为新模型加入时会从 GLM-5.2 的模板复制，曾因此显示为 关闭、high、max。现由 Token Plan 同步扩展在生成补充表时按模型 ID 写回 low、high、max。
 - `qwen4-max`：关闭、low、high、xhigh，默认 high；与[Qwen4 Max 文档](https://help.aliyun.com/zh/model-studio/qwen4-max)一致，无需修改。
-- 同步扩展注册的新快照要在思考档位修正之后再处理，因此把 Token Plan / 自定义供应商扩展放在 `pi-thinking` 之前加载。
+- 同步补充表有格式版本；启动时若发现旧版表，会重新生成并写回上述 `thinkingLevelMap`，因此已导入的提供商不需要重新配置。
 
 ## 默认思考强度
 

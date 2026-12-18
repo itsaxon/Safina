@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   formatTokenPlanModelName,
   isTokenPlanChatModel,
+  isTokenPlanExtensionOutdated,
   qwenTokenPlanExtensionPath,
   syncQwenTokenPlanModels,
   tokenPlanExtensionSource,
@@ -89,7 +90,7 @@ test('syncQwenTokenPlanModels diffs remote models against pi and generates a saf
 
     let registeredProvider = '';
     let registeredApiKey = '';
-    let registeredModels: Array<{ id: string; name: string; contextWindow?: number }> = [];
+    let registeredModels: Array<{ id: string; name: string; contextWindow?: number; thinkingLevelMap?: Record<string, string | null> }> = [];
     handler!({}, {
       modelRegistry: {
         getAvailable: () => [
@@ -118,7 +119,7 @@ test('syncQwenTokenPlanModels diffs remote models against pi and generates a saf
             contextWindow: 1000000,
           },
         ],
-        registerProvider: (provider: string, config: { apiKey?: string; models: Array<{ id: string; name: string; contextWindow?: number }> }) => {
+        registerProvider: (provider: string, config: { apiKey?: string; models: Array<{ id: string; name: string; contextWindow?: number; thinkingLevelMap?: Record<string, string | null> }> }) => {
           registeredProvider = provider;
           registeredApiKey = config.apiKey ?? '';
           registeredModels = config.models;
@@ -134,7 +135,47 @@ test('syncQwenTokenPlanModels diffs remote models against pi and generates a saf
     );
     assert.equal(registeredModels[1].name, 'DeepSeek V4.1 Flash 1214');
     assert.equal(registeredModels[1].contextWindow, 1000000);
+    assert.deepEqual(registeredModels[1].thinkingLevelMap, {
+      off: 'none', minimal: null, low: 'low', medium: null, high: 'high', xhigh: null, max: 'max',
+    });
+    assert.deepEqual(registeredModels[3].thinkingLevelMap, {
+      off: null, minimal: null, low: 'low', medium: null, high: 'high', xhigh: null, max: 'max',
+    });
     assert.ok(tokenPlanExtensionSource([]).includes('safinaTokenPlanModels'));
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('an outdated generated extension is rebuilt and corrected without new remote models', async () => {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'safina-token-plan-upgrade-'));
+  try {
+    const ids = ['deepseek-v4.1-flash', 'deepseek-v4.1-flash-1214', 'glm-5.3', 'glm-5.4', 'qwen4-max'];
+    const piModels = ids.map((id) => ({ provider: 'qwen-token-plan-individual-cn', id, name: id }));
+    const env = { QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY: 'test-secret-key' };
+    const fetchImpl: typeof fetch = async () => new Response(
+      JSON.stringify({ data: ids.map((id) => ({ id })) }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+    const target = path.join(dir, 'token-plan-models.extension.cjs');
+    // Simulate the previous generator: the supplement ids exist but the format
+    // marker/thinking-level overrides are missing.
+    const oldSource = tokenPlanExtensionSource([{
+      provider: 'qwen-token-plan-individual-cn',
+      envVar: 'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY',
+      baseUrl: 'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1',
+      models: [{ id: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214' }, { id: 'glm-5.4', name: 'GLM-5.4' }],
+    }]).replace(/\/\/ Token Plan supplement format \d+\n/, '').replace(/^const thinkingLevelOverrides = .*\n/m, '').replace('        const fixedLevels = thinkingLevelOverrides[item.id];\n        if (fixedLevels) nextModel.thinkingLevelMap = Object.assign({}, fixedLevels);\n', '');
+    await fsp.writeFile(target, oldSource);
+    assert.equal(isTokenPlanExtensionOutdated(dir), true);
+
+    const changed = await syncQwenTokenPlanModels(piModels, { directory: dir, env, fetchImpl, force: true });
+    assert.equal(changed, true, 'the old supplement format is upgraded even with no missing models');
+    assert.equal(isTokenPlanExtensionOutdated(dir), false);
+    const source = await fsp.readFile(target, 'utf8');
+    assert.ok(source.includes('deepseek-v4.1-flash-1214'));
+    assert.ok(source.includes('glm-5.4'));
+    assert.ok(source.includes('thinkingLevelOverrides'));
   } finally {
     await fsp.rm(dir, { recursive: true, force: true });
   }

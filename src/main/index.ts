@@ -30,7 +30,7 @@ import {
 } from './session-store';
 import { getWorkspaceDiff, listWorkspaceFiles, previewWorkspaceFile, resolveWorkspaceFile } from './workspace-tools';
 import { registerTextCredentials } from './text-credentials';
-import { hasConfiguredQwenTokenPlanKey, qwenTokenPlanExtensionPath } from './qwen-token-plan-sync';
+import { hasConfiguredQwenTokenPlanKey, isTokenPlanExtensionOutdated, qwenTokenPlanExtensionPath } from './qwen-token-plan-sync';
 import { registerMedia, registerMediaScheme } from './media';
 import { registerVideo } from './video';
 import { readTokenActivity } from './token-activity';
@@ -711,7 +711,7 @@ if (primary) app
         onSyncTokenPlan: () => sessionManager.syncTokenPlanModels(true),
       },
     );
-    if (!qwenTokenPlanExtensionPath() && hasConfiguredQwenTokenPlanKey()) {
+    if (hasConfiguredQwenTokenPlanKey() && (!qwenTokenPlanExtensionPath() || isTokenPlanExtensionOutdated())) {
       void sessionManager.syncTokenPlanModels(true).catch(() => undefined);
     }
     registerIpc();
