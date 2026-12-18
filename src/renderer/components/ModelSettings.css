@@ -190,6 +190,10 @@
 .text-key-editor .mp-key-row > input { width: 100%; min-width: 0; }
 .text-key-editor .mp-provider-row > .mp-btn,
 .text-key-editor .mp-key-row > .mp-btn { width: 100%; padding-inline: 0; }
+.mp-token-fields:not(:has(.mp-provider-row > .mp-btn, .mp-key-row > .mp-btn)) .mp-provider-row,
+.mp-token-fields:not(:has(.mp-provider-row > .mp-btn, .mp-key-row > .mp-btn)) .mp-key-row {
+  grid-template-columns: minmax(0, 1fr);
+}
 .mp-models-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .mp-models-meta { display: inline-flex; align-items: center; gap: 8px; }
 .mp-models-meta .mp-add-model-btn { align-self: center; }

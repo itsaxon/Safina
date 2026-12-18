@@ -367,6 +367,8 @@ async function verify() {
     assert.equal(await run("!!$('[name=syncTokenPlanModels]')"), false, 'sync is hidden before the token plan key is configured');
     assert.equal(await run("!!$('.mp-token-manager')"), false, 'the model manager is hidden until the token plan key is configured');
     assert.equal(await run("!!$('.mp-token-fields')"), true, 'the provider and key fields still use the two-column Token Plan layout');
+    assert.ok(await run("$('.mp-token-fields > .mp-field').getBoundingClientRect().width - $('[name=textProvider]').getBoundingClientRect().width") < 1,
+      'the empty action gutter is removed before a key is configured');
     await snap('settings-token-plan-add');
     const currentSettingsModels = await run("pi.listGlobalModels().then(result => result.models)");
     await run("fixture.setSettingsModels(" + JSON.stringify([...currentSettingsModels, ...tokenPlanModels]) + ")");
