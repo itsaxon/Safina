@@ -983,7 +983,7 @@
   padding: 0 10px;
   border: 1px solid var(--vc-line);
   border-radius: 9px;
-  background: var(--vc-page);
+  background: var(--vc-surface);
   color: var(--vc-ink);
   font-size: 13px;
   font-weight: var(--weight-medium);
@@ -1034,7 +1034,7 @@
   padding: 0 8px;
   border: 1px solid var(--vc-line);
   border-radius: 9px;
-  background: var(--vc-page);
+  background: var(--vc-surface);
   color: var(--vc-secondary);
   font-size: 13px;
   font-weight: var(--weight-medium);

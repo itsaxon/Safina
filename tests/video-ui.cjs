@@ -259,6 +259,13 @@ async function verify(en) {
     assert.equal(await run("!!$('[data-vc=model] .vc-model-fallback')"), true, 'unconfigured state uses the layers icon');
     assert.equal(await run("!!$('[data-vc=settings]')"), true, 'settings button remains in the unconfigured state');
     assert.equal(await run("!!$('.vc-key-warning')"), false, 'no standalone key warning banner');
+    const fieldSurfaces = await run(`(() => {
+      const card = getComputedStyle($('[data-vc=model]').closest('.vc-bench-card')).backgroundColor;
+      const ratio = [...document.querySelectorAll('[data-vc-ratio]')].find(button => button.getAttribute('aria-pressed') !== 'true');
+      return [getComputedStyle($('[data-vc=model]')).backgroundColor, ratio && getComputedStyle(ratio).backgroundColor, card];
+    })()`);
+    assert.equal(fieldSurfaces[0], fieldSurfaces[2], 'the model field uses the raised surface, not the page black');
+    assert.equal(fieldSurfaces[1], fieldSurfaces[2], 'unselected ratio options use the raised surface, not the page black');
     await snap(en ? 'unconfigured-dark' : 'unconfigured');
     await run("Promise.all([window.pi.video.keys('ark', 'stored'), window.pi.video.keys('wan', 'stored')]).then(() => window.dispatchEvent(new Event('safina:video-keys')))");
     await until("$('[data-vc=model]').dataset.unconfigured === 'false' && !!$('.vc-cost-card')");
