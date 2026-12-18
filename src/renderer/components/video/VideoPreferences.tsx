@@ -95,9 +95,6 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
       toast={toast}
       kind="video"
       title={zh ? '视频模型' : 'Video models'}
-      lead={zh
-        ? '填入各服务的 API 密钥即可在视频创作中使用其模型。'
-        : 'Add an API key for each service to use its models in Video Studio.'}
       searchPlaceholder={zh ? '搜索视频服务...' : 'Search video providers...'}
       loadingLabel={zh ? '正在读取密钥状态…' : 'Reading key status…'}
       providers={options}
@@ -107,6 +104,34 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
       preferred={selectedDefault}
       inputId="video-key-input"
       saveKey={saveKey}
+      renderProviderExtra={provider => provider.id === 'wan'
+        && (keys?.providers.wan === 'stored' || keys?.providers.wan === 'environment')
+        ? (
+          <div className="mp-field" data-setting="bailian-workspace">
+            <label className="mp-label" htmlFor="bailianWorkspace">{zh ? '百炼业务空间' : 'Bailian workspace'}</label>
+            <div className="mp-key-row">
+              <input
+                id="bailianWorkspace"
+                type="text"
+                name="bailianWorkspace"
+                value={workspaceDraft}
+                disabled={workspaceSaving}
+                placeholder={workspace.env || (zh ? '例如 llm-xxxx' : 'e.g. llm-xxxx')}
+                aria-label={zh ? '百炼业务空间 ID' : 'Bailian Workspace ID'}
+                onChange={event => setWorkspaceDraft(event.target.value)}
+              />
+              <button
+                type="button"
+                className="mp-btn"
+                disabled={workspaceSaving || workspaceDraft.trim() === workspace.stored}
+                onClick={() => void saveWorkspace(workspaceDraft.trim() || null)}
+              >
+                {zh ? '保存' : 'Save'}
+              </button>
+            </div>
+          </div>
+        )
+        : null}
     />
     <div className="st-group-title">{zh ? '视频创作' : 'Video creation'}</div>
     <div className="st-card"><div className="st-row" data-setting="video-model">
@@ -121,36 +146,6 @@ export function VideoPreferences({ zh, toast }: { zh: boolean; toast(msg: string
         placeholder={configured.length ? (zh ? '请选择' : 'Select') : (zh ? '未配置' : 'Not configured')}
         onChange={value => { select(value as VideoProvider); rememberProvider(value as VideoProvider); }} />
     </div>
-    <div className="st-row" data-setting="bailian-workspace">
-      <div className="st-row-copy">
-        <span className="st-row-title">{zh ? '百炼业务空间' : 'Bailian Workspace'}</span>
-        <span className="st-row-sub">
-          {workspace.effective
-            ? `${workspace.effective}.cn-beijing.maas.aliyuncs.com`
-            : (zh ? '按量付费需填写业务空间 ID 或专属域名（可识别 DASHSCOPE_WORKSPACE_ID）' : 'Workspace ID or host (reads DASHSCOPE_WORKSPACE_ID)')}
-        </span>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <input
-          type="text"
-          name="bailianWorkspace"
-          className="st-input"
-          style={{ width: 210 }}
-          value={workspaceDraft}
-          disabled={workspaceSaving}
-          placeholder={workspace.env || (zh ? '例如 llm-xxxx' : 'e.g. llm-xxxx')}
-          aria-label={zh ? '百炼业务空间 ID' : 'Bailian Workspace ID'}
-          onChange={event => setWorkspaceDraft(event.target.value)}
-        />
-        <button
-          type="button"
-          className="st-btn"
-          disabled={workspaceSaving || workspaceDraft.trim() === workspace.stored}
-          onClick={() => void saveWorkspace(workspaceDraft.trim() || null)}
-        >
-          {zh ? '保存' : 'Save'}
-        </button>
-      </div>
-    </div></div>
+    </div>
   </div>;
 }

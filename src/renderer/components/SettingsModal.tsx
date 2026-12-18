@@ -224,7 +224,7 @@ export default function SettingsModal({
         id: 'models',
         group: isZh ? '模型' : 'Models',
         label: isZh ? '文本模型' : 'Text models',
-        keywords: '文本 API 密钥 key models thinking slider default compact retry steering followup 模型 推理 思考 压缩 重试 补充指令 排队追问',
+        keywords: '文本 API 密钥 key models thinking slider default compact 模型 推理 思考 压缩 上下文',
         icon: Cpu,
       },
       {
@@ -568,7 +568,7 @@ export default function SettingsModal({
                   </div>
                 </div>
 
-                <div className="st-group-title">{isZh ? '上下文与可靠性' : 'Context & Reliability'}</div>
+                <div className="st-group-title">{isZh ? '上下文' : 'Context'}</div>
                 <div className="st-card">
                   <label data-setting="compact" className="st-row is-clickable">
                     <div className="st-row-text">
@@ -583,70 +583,6 @@ export default function SettingsModal({
                     />
                   </label>
 
-                  <label data-setting="retry" className="st-row is-clickable">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '自动重试' : 'Auto retry'}</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      className="switch-input"
-                      checked={piConfig?.autoRetry ?? true}
-                      disabled={settingsDisabled}
-                      onChange={(e) => void patchPiConfig({ autoRetry: e.target.checked })}
-                    />
-                  </label>
-
-                  <div data-setting="steer" className="st-row">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '补充指令的发送方式' : 'Steering queue mode'}</div>
-                    </div>
-                    <div className="seg-ctrl">
-                      <button
-                        type="button"
-                        aria-pressed={(piConfig?.steeringMode ?? 'one-at-a-time') === 'one-at-a-time'}
-                        className={`seg-opt${(piConfig?.steeringMode ?? 'one-at-a-time') === 'one-at-a-time' ? ' active' : ''}`}
-                        disabled={settingsDisabled}
-                        onClick={() => void patchPiConfig({ steeringMode: 'one-at-a-time' })}
-                      >
-                        {isZh ? '逐条' : 'One-by-one'}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={piConfig?.steeringMode === 'all'}
-                        className={`seg-opt${piConfig?.steeringMode === 'all' ? ' active' : ''}`}
-                        disabled={settingsDisabled}
-                        onClick={() => void patchPiConfig({ steeringMode: 'all' })}
-                      >
-                        {isZh ? '全部' : 'All'}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div data-setting="follow" className="st-row">
-                    <div className="st-row-text">
-                      <div className="st-row-title">{isZh ? '排队追问的发送方式' : 'Follow-up queue mode'}</div>
-                    </div>
-                    <div className="seg-ctrl">
-                      <button
-                        type="button"
-                        aria-pressed={(piConfig?.followUpMode ?? 'one-at-a-time') === 'one-at-a-time'}
-                        className={`seg-opt${(piConfig?.followUpMode ?? 'one-at-a-time') === 'one-at-a-time' ? ' active' : ''}`}
-                        disabled={settingsDisabled}
-                        onClick={() => void patchPiConfig({ followUpMode: 'one-at-a-time' })}
-                      >
-                        {isZh ? '逐条' : 'One-by-one'}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={piConfig?.followUpMode === 'all'}
-                        className={`seg-opt${piConfig?.followUpMode === 'all' ? ' active' : ''}`}
-                        disabled={settingsDisabled}
-                        onClick={() => void patchPiConfig({ followUpMode: 'all' })}
-                      >
-                        {isZh ? '全部' : 'All'}
-                      </button>
-                    </div>
-                  </div>
                 </div>
               </div>
             ) : null}

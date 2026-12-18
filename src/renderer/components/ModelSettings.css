@@ -44,7 +44,6 @@
 .mp-pane { display: flex; flex-direction: column; min-width: 0; }
 .mp-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .mp-header-text { min-width: 0; }
-.mp-lead { margin: 6px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.55; }
 .mp-pane .mp-search {
   flex: none; display: flex; align-items: center; gap: 7px; width: 228px; height: 36px; padding: 0 11px;
   margin-top: 2px; border: 1px solid var(--border-med); border-radius: 10px;
@@ -171,6 +170,10 @@
 .mp-mono { margin-left: auto; color: var(--text-3); font-family: var(--font-mono); font-size: 11px; }
 .mp-key-row { display: flex; align-items: center; gap: 8px; }
 .mp-key-row input { flex: 1; }
+.mp-balance-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mp-balance-input { position: relative; display: flex; align-items: center; flex: 1 1 140px; min-width: 0; }
+.mp-balance-input > span { position: absolute; left: 10px; color: var(--text-3); font-size: 12px; pointer-events: none; }
+.mp-form .mp-balance-input input[type=number] { padding-left: 24px; }
 .mp-confirm-row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   padding: 8px 10px; border: 1px solid var(--border-med); border-radius: 9px; background: var(--bg-side);
@@ -179,6 +182,8 @@
 .mp-hint { color: var(--text-3); font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .mp-hint.is-error { color: var(--err); }
 .mp-models-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mp-models-meta { display: inline-flex; align-items: center; gap: 8px; }
+.mp-models-meta .mp-add-model-btn { align-self: center; }
 .mp-muted { color: var(--text-3); font-size: 11.5px; }
 .mp-model-note {
   padding: 10px 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-side);

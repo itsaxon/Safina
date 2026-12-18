@@ -31,6 +31,12 @@ const API_OPTIONS: Array<{ value: CustomProviderApi; label: string }> = [
 ];
 
 const PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{0,47}$/;
+const TOKEN_PLAN_PROVIDERS = new Set([
+  'qwen-token-plan-individual-cn',
+  'qwen-token-plan-cn',
+  'qwen-token-plan-individual',
+  'qwen-token-plan',
+]);
 
 type ModelDraft = {
   key: string;
@@ -55,17 +61,11 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function authBadge(provider: TextProviderEntry): string | undefined {
-  if (!provider.oauth) return undefined;
-  return provider.id === 'github-copilot' ? 'Copilot' : 'OAuth';
-}
-
 export function TextProviderSettings({ zh, toast, onChange, models, preferred }: Props) {
   const [catalog, setCatalog] = useState<TextProviderCatalog | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState('');
   const [dialog, setDialog] = useState<DialogInit | null>(null);
 
@@ -95,7 +95,6 @@ export function TextProviderSettings({ zh, toast, onChange, models, preferred }:
   }, [revision, zh]);
 
   const providers = catalog?.providers ?? [];
-  const builtins = useMemo(() => providers.filter((provider) => provider.kind === 'builtin'), [providers]);
   const liveCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const model of models) counts.set(model.provider, (counts.get(model.provider) ?? 0) + 1);
@@ -115,84 +114,33 @@ export function TextProviderSettings({ zh, toast, onChange, models, preferred }:
     () => providers.filter(isConfigured),
     [providers, isConfigured],
   );
-  const unmodified = useMemo(
-    () => builtins.filter((provider) => !isConfigured(provider)),
-    [builtins, isConfigured],
-  );
   const filteredConfigured = useMemo(() => {
     const query = filter.trim().toLowerCase();
     if (!query) return configured;
     return configured.filter((provider) =>
       `${provider.name} ${provider.id} ${provider.envVars.join(' ')}`.toLowerCase().includes(query));
   }, [configured, filter]);
-  const filteredBuiltins = useMemo(() => {
-    const query = filter.trim().toLowerCase();
-    if (!query) return unmodified;
-    return unmodified.filter((provider) =>
-      `${provider.name} ${provider.id} ${provider.envVars.join(' ')}`.toLowerCase().includes(query));
-  }, [unmodified, filter]);
-
   const handleChanged = useCallback(() => {
     setRevision((value) => value + 1);
     onChange();
   }, [onChange]);
-
-  const handleRefresh = useCallback(async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    try {
-      const api = getPi();
-      const synced = typeof api.syncTokenPlanModels === 'function'
-        ? await api.syncTokenPlanModels()
-        : false;
-      setRevision((value) => value + 1);
-      onChange();
-      toast(
-        synced
-          ? (zh ? '已同步最新模型列表' : 'Synced latest models')
-          : (zh ? '模型列表已是最新' : 'Model list is up to date'),
-      );
-    } catch (reason) {
-      toast(errorText(reason), true);
-    } finally {
-      setRefreshing(false);
-    }
-  }, [onChange, refreshing, toast, zh]);
 
   return (
     <section className="mp-pane" data-setting="provider">
       <div className="mp-header">
         <div className="mp-header-text">
           <h2 className="st-title">{zh ? '文本模型' : 'Text models'}</h2>
-          <p className="mp-lead">
-            {zh
-              ? '填入各提供商的 API 密钥即可使用其模型。提供商目录、鉴权方式与模型均来自本机 pi。'
-              : 'Add an API key to use a provider’s models. Providers, auth methods and models come from the local pi installation.'}
-          </p>
         </div>
-        <div className="mp-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            type="button"
-            className="pkg-act-btn is-install st-refresh"
-            onClick={() => void handleRefresh()}
-            disabled={refreshing}
-            title={zh ? '刷新模型列表' : 'Refresh model list'}
-            aria-label={zh ? '刷新模型列表' : 'Refresh model list'}
-          >
-            <RefreshCw size={13} className={refreshing ? 'mp-spin' : undefined} />
-            {zh ? '刷新' : 'Refresh'}
-          </button>
-          <label className="mp-search">
-            <Search size={14} />
-            <input
-              type="text"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder={zh ? '搜索模型提供商...' : 'Search model providers...'}
-              aria-label={zh ? '搜索模型提供商' : 'Search model providers'}
-            />
-          </label>
-        </div>
+        <label className="mp-search">
+          <Search size={14} />
+          <input
+            type="text"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            placeholder={zh ? '搜索模型提供商...' : 'Search model providers...'}
+            aria-label={zh ? '搜索模型提供商' : 'Search model providers'}
+          />
+        </label>
       </div>
 
       {error ? (
@@ -260,41 +208,8 @@ export function TextProviderSettings({ zh, toast, onChange, models, preferred }:
           <div data-setting="key">
             <button type="button" className="mp-add-btn" onClick={() => setDialog({ mode: 'add' })}>
               <Plus size={15} />
-              <span>{zh ? '添加自定义提供商' : 'Add custom provider'}</span>
+              <span>{zh ? '添加供应商' : 'Add provider'}</span>
             </button>
-          </div>
-
-          <div className="mp-section-head mp-section-head--builtin">
-            <div className="st-group-title">
-              {zh ? '内置提供商' : 'Built-in providers'}
-            </div>
-          </div>
-
-          <div className="mp-builtin-grid">
-            {filteredBuiltins.map((provider) => (
-              <div className="mp-card mp-card--builtin" key={provider.id} data-provider={provider.id} data-kind="builtin">
-                <div className="mp-card-main">
-                  <ProviderLogo providerId={provider.id} kind="builtin" size={28} />
-                  <div className="mp-card-title">
-                    <span className="mp-card-name">{provider.name}</span>
-                    {provider.oauth ? (
-                      <span className="mp-badge mp-badge--muted">{authBadge(provider)}</span>
-                    ) : null}
-                  </div>
-                </div>
-                <button type="button" className="mp-edit-btn" onClick={() => setDialog({ mode: 'edit', provider })}>
-                  <Plus size={13} />
-                  {zh ? '配置' : 'Configure'}
-                </button>
-              </div>
-            ))}
-            {filteredBuiltins.length === 0 ? (
-              <div className="mp-empty mp-empty--full">
-                {unmodified.length === 0
-                  ? (zh ? '全部内置提供商均已配置。' : 'All built-in providers are configured.')
-                  : (zh ? '没有匹配的内置提供商。' : 'No matching built-in providers.')}
-              </div>
-            ) : null}
           </div>
         </>
       )}
@@ -370,7 +285,7 @@ function ProviderDialog({ zh, toast, catalog, initial, onClose, onChanged }: Dia
               className={`mp-tab${tab === 'builtin' ? ' is-active' : ''}`}
               onClick={() => setTab('builtin')}
             >
-              {zh ? 'pi 内置提供商' : 'pi built-in provider'}
+              {zh ? '内置提供商' : 'Built-in provider'}
             </button>
             <button
               type="button"
@@ -435,8 +350,31 @@ function BuiltinProviderForm({
   const [keyError, setKeyError] = useState('');
   const [pending, setPending] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const unavailable = catalog?.encryptedStorage === false;
   const env = provider?.envVars[0] ?? '';
+  const canSyncTokenPlan = !!provider && TOKEN_PLAN_PROVIDERS.has(provider.id)
+    && (provider.keyState === 'stored' || provider.keyState === 'environment');
+
+  const syncTokenPlanModels = async () => {
+    if (syncing) return;
+    const api = getPi();
+    if (typeof api.syncTokenPlanModels !== 'function') return;
+    setSyncing(true);
+    try {
+      const synced = await api.syncTokenPlanModels();
+      toast(
+        synced
+          ? (zh ? '已同步最新模型列表' : 'Synced latest models')
+          : (zh ? '模型列表已是最新' : 'Model list is up to date'),
+      );
+      onChanged();
+    } catch (reason) {
+      toast(errorText(reason), true);
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const placeholder = provider?.keyState === 'stored'
     ? (zh ? '已保存 · 输入新密钥替换' : 'Saved · enter a new key to replace')
@@ -509,11 +447,6 @@ function BuiltinProviderForm({
       }}
     >
       <div className="mp-modal-body">
-        <p className="mp-desc">
-          {zh
-            ? '从 pi 内置目录中选择提供商，填入其 API 密钥即可使用。密钥只保存在本机加密存储中，并仅注入 pi 子进程。'
-            : 'Choose a provider from pi’s built-in catalog and add its API key. Keys stay in encrypted local storage and are injected only into pi child processes.'}
-        </p>
         <div className="mp-field">
           <label className="mp-label">{zh ? '提供商' : 'Provider'}</label>
           {initialProvider ? (
@@ -531,7 +464,7 @@ function BuiltinProviderForm({
               options={builtins.map((item) => ({
                 value: item.id,
                 label: item.name,
-                detail: item.envVars[0] ?? (item.oauth ? 'OAuth' : 'pi'),
+                detail: item.envVars[0] ?? (item.oauth ? 'OAuth' : ''),
               }))}
               onChange={(next) => {
                 setProviderId(next);
@@ -604,9 +537,9 @@ function BuiltinProviderForm({
             <div className="mp-hint">
               {provider?.oauth
                 ? (zh
-                  ? `此提供商由 pi 通过 OAuth 或环境凭据管理。订阅登录需在终端运行 pi auth login ${provider.id}；仅使用内置 pi 时，请改用支持 API 密钥的提供商。`
-                  : `This provider is managed by pi OAuth or ambient credentials. Subscription sign-in requires pi auth login ${provider.id} in a terminal; with only the bundled pi, use an API-key provider instead.`)
-                : (zh ? '此提供商使用 pi 环境凭据，请在系统环境中配置。' : 'This provider uses ambient pi credentials configured in the environment.')}
+                  ? '此提供商使用 OAuth 或环境凭据。'
+                  : 'This provider uses OAuth or ambient credentials.')
+                : (zh ? '此提供商使用环境凭据。' : 'This provider uses ambient credentials.')}
             </div>
           )}
         </div>
@@ -614,12 +547,21 @@ function BuiltinProviderForm({
         <div className="mp-field">
           <div className="mp-models-head">
             <span className="mp-label">{zh ? '模型' : 'Models'}</span>
-            <span className="mp-muted">{provider ? (zh ? `${provider.modelCount} 个内置模型` : `${provider.modelCount} built-in models`) : ''}</span>
-          </div>
-          <div className="mp-model-note">
-            {zh
-              ? '使用 pi 内置目录的全部模型；配置密钥后即可在新对话与模型菜单中选择。'
-              : 'Uses every model in pi’s built-in catalog once credentials are available.'}
+            <span className="mp-models-meta">
+              <span className="mp-muted">{provider ? (zh ? `${provider.modelCount} 个内置模型` : `${provider.modelCount} built-in models`) : ''}</span>
+              {canSyncTokenPlan ? (
+                <button
+                  type="button"
+                  name="syncTokenPlanModels"
+                  className="mp-add-model-btn"
+                  disabled={syncing}
+                  onClick={() => void syncTokenPlanModels()}
+                >
+                  <RefreshCw size={13} className={syncing ? 'mp-spin' : undefined} />
+                  {zh ? '刷新模型' : 'Refresh models'}
+                </button>
+              ) : null}
+            </span>
           </div>
         </div>
       </div>
@@ -705,7 +647,7 @@ function CustomProviderForm({
     if (!PROVIDER_ID.test(id)) {
       nextErrors.id = zh ? '使用小写字母、数字、点、横线或下划线，最多 48 个字符' : 'Use lowercase letters, digits, dots, dashes or underscores (max 48).';
     } else if (!existing && builtinIds.has(id)) {
-      nextErrors.id = zh ? '不能与 pi 内置提供商重名' : 'Conflicts with a pi built-in provider';
+      nextErrors.id = zh ? '不能与内置提供商重名' : 'Conflicts with a built-in provider';
     } else if (!existing && allProviders.some((provider) => provider.id === id)) {
       nextErrors.id = zh ? '该提供商 ID 已存在' : 'Provider ID already exists';
     }
@@ -830,11 +772,6 @@ function CustomProviderForm({
       }}
     >
       <div className="mp-modal-body">
-        <p className="mp-desc">
-          {zh
-            ? '连接兼容 OpenAI、Anthropic 或 Google 协议的服务端点。配置仅保存在 Safina，并由 pi 启动时临时注册，不修改 pi 的全局配置文件。'
-            : 'Connect an OpenAI-, Anthropic- or Google-compatible endpoint. Safina stores it locally and registers it with pi at launch without editing pi’s global config.'}
-        </p>
         <div className="mp-grid-2">
           <div className="mp-field">
             <label htmlFor="custom-provider-id" className="mp-label">{zh ? '提供商 ID' : 'Provider ID'}</label>
@@ -930,7 +867,7 @@ function CustomProviderForm({
                     ? (zh ? `来自环境变量 ${keyEnv}` : `Using ${keyEnv}`)
                     : unavailable
                       ? (zh ? '系统加密存储不可用' : 'Encrypted storage unavailable')
-                      : (zh ? '输入 API 密钥（本地无鉴权可留空）' : 'Enter API key (leave empty for keyless local endpoints)')}
+                      : (zh ? '输入 API 密钥' : 'Enter API key')}
                 onChange={(event) => setKeyValue(event.target.value)}
               />
               {(initialProvider?.keyState === 'stored' || initialProvider?.keyState === 'unavailable') ? (
@@ -946,13 +883,6 @@ function CustomProviderForm({
               ) : null}
             </div>
           )}
-          <div className="mp-hint">
-            {initialProvider?.keyState === 'stored'
-              ? (zh ? `密钥已保存在系统加密存储中，仅注入 pi 子进程（${keyEnv}）。` : `Stored with system encryption and injected only into pi child processes (${keyEnv}).`)
-              : (zh
-                ? `留空时由 pi 使用环境变量 ${keyEnv}；本地无鉴权端点可填写任意占位密钥。`
-                : `Leave empty to let pi use ${keyEnv}; keyless local endpoints accept any placeholder key.`)}
-          </div>
         </div>
 
         <div className="mp-field">
@@ -1052,11 +982,6 @@ function CustomProviderForm({
             <span>{zh ? '添加模型' : 'Add model'}</span>
           </button>
           {errors.models ? <div className="mp-hint is-error" role="alert">{errors.models}</div> : null}
-          <div className="mp-hint">
-            {zh
-              ? '模型 ID 与能力会写入 pi 的临时注册配置，由 pi 负责请求、思考档位与工具调用。'
-              : 'Model IDs and capabilities are registered with pi; pi handles requests, thinking levels and tool calls.'}
-          </div>
         </div>
       </div>
       <div className="mp-modal-foot">

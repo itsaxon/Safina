@@ -22,10 +22,7 @@ const targets: Record<SettingsTab, Target[]> = {
     ['key', 'API 密钥', 'API key', '凭据 token credential'],
     ['model', '默认模型', 'Default model', '新对话 chat'],
     ['thinking', '默认思考强度', 'Reasoning effort', 'thinking 推理强度'],
-    ['compact', '自动压缩上下文', 'Auto compaction', 'context'],
-    ['retry', '自动重试', 'Auto retry', '可靠性'],
-    ['steer', '补充指令的发送方式', 'Steering queue mode', '逐条'],
-    ['follow', '排队追问的发送方式', 'Follow-up queue mode', '逐条'],
+    ['compact', '自动压缩上下文', 'Auto compaction', 'context 上下文'],
   ],
   videos: [
     ['video-model', '默认模型', 'Default model', '视频创作 视频生成 轻量生成 模型'],
@@ -34,7 +31,6 @@ const targets: Record<SettingsTab, Target[]> = {
   ],
   images: [
     ['image-model', '默认模型', 'Default model', '图像创作 图片模型 生图'],
-    ['openai-balance', 'OpenAI 美元余额', 'OpenAI USD balance', '预算 花费 余额 成本 budget cost balance'],
     ['provider', '模型提供商', 'Model providers', '供应商 火山方舟 ark openai'],
     ['key', 'API 密钥', 'API key', '凭据 token credential'],
     ['history', '生成历史', 'Generation history', '本地数据 恢复 清空生成记录 restore clear'],

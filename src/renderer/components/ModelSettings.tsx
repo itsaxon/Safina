@@ -131,9 +131,6 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
       toast={toast}
       kind="image"
       title={zh ? '图像模型' : 'Image models'}
-      lead={zh
-        ? '填入各服务的 API 密钥即可在图像创作中使用其模型。'
-        : 'Add an API key for each service to use its models in Image Studio.'}
       searchPlaceholder={zh ? '搜索图像服务...' : 'Search image providers...'}
       loadingLabel={zh ? '正在读取密钥状态…' : 'Reading key status…'}
       providers={providers}
@@ -145,6 +142,45 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
       onInitialConsumed={onInitialProviderConsumed}
       inputId="studio-key-input"
       saveKey={saveKey}
+      renderProviderExtra={provider => provider.id === 'openai'
+        && (keys?.providers.openai === 'stored' || keys?.providers.openai === 'environment')
+        ? (
+          <div className="mp-field" data-setting="openai-balance">
+            <label className="mp-label" htmlFor="openai-balance">{zh ? 'OpenAI 美元余额' : 'OpenAI USD balance'}</label>
+            <div className="mp-balance-row">
+              <label className="mp-balance-input">
+                <span>$</span>
+                <input
+                  type="number"
+                  id="openai-balance"
+                  value={budget}
+                  min="0"
+                  max="1000000"
+                  step="0.01"
+                  placeholder={zh ? '未设置' : 'Not set'}
+                  disabled={!settings || pending}
+                  aria-invalid={invalid}
+                  aria-describedby={limitNote ? 'balance-note' : undefined}
+                  onChange={e => setBudget(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Escape' && settings && (invalid || changed)) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setBudget(settings.spend.openaiBalanceUsd == null ? '' : String(settings.spend.openaiBalanceUsd));
+                    }
+                  }}
+                />
+              </label>
+              {settings && <span className="mp-muted num">{zh ? '已用' : 'Used'} ${settings.spend.openaiUsedUsd.toFixed(2)}</span>}
+              <button type="button" className="mp-btn" disabled={pending || !changed}
+                onClick={() => { if (changed) void save({ openaiBalanceUsd: parsedBalance }); }}>
+                {zh ? '保存' : 'Save'}
+              </button>
+            </div>
+            {limitNote ? <div className="mp-hint is-error" id="balance-note" role="alert">{limitNote}</div> : null}
+          </div>
+        )
+        : null}
     />
     <div className="st-group-title">{zh ? '图像创作' : 'Image creation'}</div>
     {failed ? <div className="model-controls" role="alert">
@@ -162,30 +198,6 @@ export function ImagePreferences({ zh, toast, initialProvider, onInitialProvider
             void save({ defaultProvider: model?.defaultProvider ?? '', defaultModel: model?.defaultModel ?? '' });
           }} />
       </div>
-      <form className="st-row key-editor" data-setting="openai-balance" noValidate onSubmit={event => {
-        event.preventDefault();
-        if (changed) void save({ openaiBalanceUsd: parsedBalance });
-      }}>
-        <div className="st-row-text">
-          <label className="st-row-title" htmlFor="openai-balance">{zh ? 'OpenAI 美元余额' : 'OpenAI USD balance'}</label>
-          {limitNote && <div className="st-row-desc" id="balance-note" role="alert">{limitNote}</div>}
-        </div>
-        <div className="model-controls">
-          {settings && <span className="num">{zh ? '已用' : 'Used'} ${settings.spend.openaiUsedUsd.toFixed(2)}</span>}
-          <label className="model-budget"><span>$</span><input type="number" id="openai-balance" value={budget} min="0" max="1000000"
-            step="0.01" placeholder={zh ? '未设置' : 'Not set'} disabled={!settings || pending} onChange={e => setBudget(e.target.value)}
-            aria-invalid={invalid} aria-describedby={limitNote ? 'balance-note' : undefined}
-            onKeyDown={e => {
-              if (e.key === 'Escape' && settings && (invalid || changed)) {
-                e.preventDefault();
-                setBudget(settings.spend.openaiBalanceUsd == null ? '' : String(settings.spend.openaiBalanceUsd));
-              }
-            }} /></label>
-          <button type="submit" disabled={pending || !changed}>
-            {zh ? '保存' : 'Save'}
-          </button>
-        </div>
-      </form>
     </div>}
     <div className="st-group-title">{zh ? '本地数据' : 'Local data'}</div>
     <div className="st-card">

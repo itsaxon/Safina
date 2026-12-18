@@ -35,6 +35,7 @@ const items = [
     turnStats: { inputTokens: 1200, outputTokens: 120, model, tokPerSec: 75, cachePercent: 22 } },
 ];
 let listener, creates = 0, prompts = 0, retries = 0, slowReads = 0;
+let tokenPlanSyncs = 0, workspaceValue = '';
 const actions = [];
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 if (!settingsFixture || !localStorage.getItem('safina:theme')) {
@@ -50,6 +51,7 @@ contextBridge.exposeInMainWorld('pi', {
   textProviders: () => ipcRenderer.invoke('pi:text:providers'),
   saveTextProvider: (provider, key) => ipcRenderer.invoke('pi:text:provider-save', provider, key),
   deleteTextProvider: (id) => ipcRenderer.invoke('pi:text:provider-delete', id),
+  syncTokenPlanModels: async () => { tokenPlanSyncs += 1; return true; },
   mediaKeys: (provider, key) => ipcRenderer.invoke('pi:media:keys', provider, key),
   importMedia: (kind) => ipcRenderer.invoke('pi:media:import', kind),
   revealMediaFile: (file) => ipcRenderer.invoke('pi:media:reveal', file),
@@ -58,6 +60,10 @@ contextBridge.exposeInMainWorld('pi', {
       encryptedStorage: true,
       providers: { ark: 'stored', wan: 'stored', 'bailian-token-plan': 'none' },
     }),
+    workspace: async (value) => {
+      if (value !== undefined) workspaceValue = value ?? '';
+      return { stored: workspaceValue, env: '', effective: workspaceValue };
+    },
   },
   info: async () => ({
     platform: 'win32', homeDir, version: process.env.npm_package_version || 'dev',
@@ -106,6 +112,6 @@ contextBridge.exposeInMainWorld('pi', {
   },
 });
 contextBridge.exposeInMainWorld('fixture', {
-  state: () => ({ actions, slowReads, prompts, modelReads }),
+  state: () => ({ actions, slowReads, prompts, modelReads, tokenPlanSyncs }),
   event: (kind, data) => listener({ sessionId: 'chat', kind, ...data }),
 });

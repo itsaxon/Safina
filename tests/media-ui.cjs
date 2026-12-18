@@ -696,13 +696,14 @@ async function verify() {
   await closeSettings();
   await create("document.querySelector('[data-gen-provider=ark]').click()");
   await openImages();
-  await until("!!$('#openai-balance:not(:disabled)')");
+  await run("$('.mp-configured .mp-card[data-provider=openai] .mp-edit-btn').click()");
+  await until("!!$('.model-provider-modal') && !!$('#openai-balance:not(:disabled)')");
   await run(`const limit = $('#openai-balance');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(limit, '13.25');
     limit.dispatchEvent(new Event('input', { bubbles: true }))`);
-  await until("!!$('#openai-balance').form.querySelector('button:enabled')");
+  await until("!!$('#openai-balance').closest('.mp-field').querySelector('button:enabled')");
   await create("window.modelBeforeReload = document.querySelector('[data-gen-model]'); void 0");
-  await run("$('#openai-balance').form.requestSubmit()");
+  await run("$('#openai-balance').closest('.mp-field').querySelector('button:enabled').click()");
   await until("!window.modelBeforeReload.isConnected", '#generate');
   assert.equal(await create("document.querySelector('[data-gen-model][aria-selected=true]').dataset.genProvider"), 'ark');
   // Switching the default back to Automatic selects the first available provider.

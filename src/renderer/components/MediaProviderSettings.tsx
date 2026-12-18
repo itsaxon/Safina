@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Loader2, Plus, RefreshCw, Search, X } from 'lucide-react';
 import type { KeyState } from '@shared/types';
 import { ProviderLogo } from './ProviderLogo';
@@ -21,7 +21,6 @@ type Props = {
   toast(message: string, error?: boolean): void;
   kind: 'image' | 'video';
   title: string;
-  lead: string;
   searchPlaceholder: string;
   loadingLabel: string;
   providers: MediaProviderOption[];
@@ -33,6 +32,7 @@ type Props = {
   onInitialConsumed?(): void;
   inputId: string;
   saveKey(providerId: string, value: string | null): Promise<KeySnapshot>;
+  renderProviderExtra?: (provider: MediaProviderOption) => ReactNode;
 };
 
 export function MediaProviderSettings({
@@ -40,7 +40,6 @@ export function MediaProviderSettings({
   toast,
   kind,
   title,
-  lead,
   searchPlaceholder,
   loadingLabel,
   providers,
@@ -52,6 +51,7 @@ export function MediaProviderSettings({
   onInitialConsumed,
   inputId,
   saveKey,
+  renderProviderExtra,
 }: Props) {
   const [filter, setFilter] = useState('');
   const [dialogId, setDialogId] = useState<string | null>(null);
@@ -90,7 +90,6 @@ export function MediaProviderSettings({
       <div className="mp-header">
         <div className="mp-header-text">
           <h2 className="st-title">{title}</h2>
-          <p className="mp-lead">{lead}</p>
         </div>
         <label className="mp-search">
           <Search size={14} />
@@ -207,6 +206,7 @@ export function MediaProviderSettings({
           keys={keys}
           inputId={inputId}
           saveKey={saveKey}
+          extra={renderProviderExtra?.(dialogProvider)}
           onClose={() => setDialogId(null)}
         />
       ) : null}
@@ -222,6 +222,7 @@ function MediaProviderDialog({
   keys,
   inputId,
   saveKey,
+  extra,
   onClose,
 }: {
   zh: boolean;
@@ -231,6 +232,7 @@ function MediaProviderDialog({
   keys?: KeySnapshot;
   inputId: string;
   saveKey(providerId: string, value: string | null): Promise<KeySnapshot>;
+  extra?: ReactNode;
   onClose(): void;
 }) {
   const modalRef = useRef<HTMLDivElement>(null);
@@ -309,13 +311,6 @@ function MediaProviderDialog({
   };
 
   const title = zh ? '编辑模型提供商' : 'Edit model provider';
-  const desc = kind === 'image'
-    ? (zh
-      ? '填入 API 密钥即可在图像创作中使用此服务的模型。密钥只保存在本机加密存储中，并仅提供给 Safina 的图像服务进程。'
-      : 'Add an API key to use this service’s models in Image Studio. The key stays in encrypted local storage and is only provided to Safina’s image service.')
-    : (zh
-      ? '填入 API 密钥即可在视频创作中使用此服务的模型。密钥只保存在本机加密存储中，并仅注入 Safina 的视频生成进程。'
-      : 'Add an API key to use this service’s models in Video Studio. The key stays in encrypted local storage and is only injected into Safina’s video generation process.');
   const modelCount = provider.models.length;
 
   return (
@@ -360,7 +355,6 @@ function MediaProviderDialog({
           }}
         >
           <div className="mp-modal-body">
-            <p className="mp-desc">{desc}</p>
             <div className="mp-field">
               <label className="mp-label">{zh ? '提供商' : 'Provider'}</label>
               <div className="mp-static-value">
@@ -410,6 +404,7 @@ function MediaProviderDialog({
                 {keyError || hint}
               </div>
             </div>
+            {extra}
             <div className="mp-field">
               <div className="mp-models-head">
                 <span className="mp-label">{zh ? '模型' : 'Models'}</span>
