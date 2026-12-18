@@ -255,8 +255,23 @@ async function verify() {
     await until("!!$('[name=textProvider]')");
     await run("$('[name=textProvider]').click()");
     await until("!!$('.ui-select-option[data-value=deepseek]')");
+    const providerOptions = await run(`all('.ui-select-option').map(option => ({
+      label: option.querySelector('.ui-select-label')?.textContent.trim() ?? '',
+      logo: !!option.querySelector('.mp-brand-logo'),
+      detail: !!option.querySelector('.ui-select-detail'),
+      title: option.getAttribute('title') ?? '',
+    }))`);
+    assert.equal(providerOptions.length, 5);
+    assert.ok(providerOptions.every(option => option.logo && option.label && !option.detail && option.title === option.label),
+      'every built-in provider option shows a logo and no environment variable name');
+    assert.equal((await run("$('.ui-select-pop').innerText")).includes('_API_KEY'), false);
+    await snap('settings-provider-options');
     await run("$('.ui-select-option[data-value=deepseek]').click()");
     await until("!$('.ui-select-pop') && $('[name=textProvider]').value === 'deepseek' && !!$('#text-key-input:not(:disabled)')");
+    assert.equal(await run("!!$('[name=textProvider] .mp-brand-logo')"), true, 'the selected provider keeps its logo');
+    assert.equal((await run("$('[name=textProvider]').innerText")).includes('_API_KEY'), false);
+    assert.equal((await run("$('.model-provider-modal').innerText")).includes('_API_KEY'), false, 'the dialog no longer exposes environment variable names');
+    assert.equal((await run("$('#text-key-input').placeholder")).includes('_API_KEY'), false);
     await snap('settings-provider-dialog');
     await run("setInput('#text-key-input','   '); $('.mp-save-btn').click()");
     await until("$('.st-toast')?.getAttribute('role') === 'alert'");

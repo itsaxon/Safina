@@ -352,7 +352,6 @@ function BuiltinProviderForm({
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const unavailable = catalog?.encryptedStorage === false;
-  const env = provider?.envVars[0] ?? '';
   const canSyncTokenPlan = !!provider && TOKEN_PLAN_PROVIDERS.has(provider.id)
     && (provider.keyState === 'stored' || provider.keyState === 'environment');
 
@@ -379,12 +378,12 @@ function BuiltinProviderForm({
   const placeholder = provider?.keyState === 'stored'
     ? (zh ? '已保存 · 输入新密钥替换' : 'Saved · enter a new key to replace')
     : provider?.keyState === 'environment'
-      ? (zh ? `来自环境变量 ${env}` : `Using ${env}`)
+      ? (zh ? '来自环境变量' : 'Using environment variable')
       : provider?.keyState === 'unavailable'
         ? (zh ? '无法解密，请重新输入' : 'Cannot decrypt · enter again')
         : unavailable
           ? (zh ? '系统加密存储不可用' : 'Encrypted storage unavailable')
-          : (zh ? `输入 ${env}` : `Enter ${env}`);
+          : (zh ? '输入 API 密钥' : 'Enter API key');
 
   const removeKey = async () => {
     if (!provider || pending) return;
@@ -464,7 +463,7 @@ function BuiltinProviderForm({
               options={builtins.map((item) => ({
                 value: item.id,
                 label: item.name,
-                detail: item.envVars[0] ?? (item.oauth ? 'OAuth' : ''),
+                icon: <ProviderLogo providerId={item.id} kind="builtin" size={18} />,
               }))}
               onChange={(next) => {
                 setProviderId(next);
@@ -527,10 +526,10 @@ function BuiltinProviderForm({
                 {keyError || (provider.keyState === 'stored'
                   ? (zh ? '密钥已保存在系统加密存储中；输入新密钥可替换。' : 'Stored with system encryption. Enter a new key to replace it.')
                   : provider.keyState === 'environment'
-                    ? (zh ? `已检测到环境变量 ${env}；填写后将优先使用本机保存的密钥。` : `Environment variable ${env} detected; a saved key takes priority.`)
+                    ? (zh ? '已检测到环境变量；填写后将优先使用本机保存的密钥。' : 'Environment credentials detected; a saved key takes priority.')
                     : provider.keyState === 'unavailable'
                       ? (zh ? '无法解密已保存的密钥，请重新输入。' : 'Cannot decrypt the saved key. Enter it again.')
-                      : (zh ? `留空使用环境变量 ${env}。` : `Leave empty to use ${env}.`))}
+                      : (zh ? '留空使用环境变量。' : 'Leave empty to use environment credentials.'))}
               </div>
             </>
           ) : (
@@ -624,7 +623,6 @@ function CustomProviderForm({
       ? existing.models.map((model) => makeDraft(model))
       : [makeDraft()],
   );
-  const keyEnv = initialProvider?.envVars[0] ?? '';
   const unavailable = catalog?.encryptedStorage === false;
   const builtinIds = useMemo(
     () => new Set(allProviders.filter((provider) => provider.kind === 'builtin').map((provider) => provider.id)),
@@ -864,7 +862,7 @@ function CustomProviderForm({
                 placeholder={initialProvider?.keyState === 'stored'
                   ? (zh ? '已保存 · 输入新密钥替换' : 'Saved · enter a new key to replace')
                   : initialProvider?.keyState === 'environment'
-                    ? (zh ? `来自环境变量 ${keyEnv}` : `Using ${keyEnv}`)
+                    ? (zh ? '来自环境变量' : 'Using environment variable')
                     : unavailable
                       ? (zh ? '系统加密存储不可用' : 'Encrypted storage unavailable')
                       : (zh ? '输入 API 密钥' : 'Enter API key')}
