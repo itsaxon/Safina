@@ -18,7 +18,7 @@ import './ModelSettings.css';
 type Props = {
   zh: boolean;
   toast(message: string, error?: boolean): void;
-  onChange(): void;
+  onChange(providerId?: string): void;
   models: PiModelInfo[];
   preferred?: string;
   hiddenModels: string[];
@@ -127,9 +127,9 @@ export function TextProviderSettings({ zh, toast, onChange, models, preferred, h
     () => providers.filter(isConfigured),
     [providers, isConfigured],
   );
-  const handleChanged = useCallback(() => {
+  const handleChanged = useCallback((providerId?: string) => {
     setRevision((value) => value + 1);
-    onChange();
+    onChange(providerId);
   }, [onChange]);
 
   return (
@@ -231,7 +231,7 @@ type DialogProps = {
   hiddenModels: string[];
   onHiddenModelsChange(next: string[]): void;
   onClose(): void;
-  onChanged(): void;
+  onChanged(providerId?: string): void;
 };
 
 function ProviderDialog({ zh, toast, catalog, initial, models, hiddenModels, onHiddenModelsChange, onClose, onChanged }: DialogProps) {
@@ -342,7 +342,7 @@ function BuiltinProviderForm({
   hiddenModels: string[];
   onHiddenModelsChange(next: string[]): void;
   onClose(): void;
-  onChanged(): void;
+  onChanged(providerId?: string): void;
 }) {
   const builtins = useMemo(
     () => (catalog?.providers ?? []).filter((provider) => provider.kind === 'builtin'),
@@ -377,6 +377,12 @@ function BuiltinProviderForm({
     }
     return sortModelsBySeries(list);
   }, [models, provider, tokenPlanEditor]);
+  const latestTokenModels = useMemo(() => latestModelPerSeries(tokenModels), [tokenModels]);
+  const latestTokenRefs = useMemo(() => new Set(latestTokenModels.map((model) => `${model.provider}/${model.id}`)), [latestTokenModels]);
+  const onlyLatestActive = tokenModels.length > 0 && tokenModels.every((model) => {
+    const ref = `${model.provider}/${model.id}`;
+    return latestTokenRefs.has(ref) ? !hiddenModelSet.has(ref) : hiddenModelSet.has(ref);
+  });
   const tokenSearch = modelSearch.trim().toLowerCase();
   const matchesTokenModel = (model: PiModelInfo) =>
     !tokenSearch || `${model.id} ${model.name} ${modelLabel(model)}`.toLowerCase().includes(tokenSearch);
@@ -399,7 +405,7 @@ function BuiltinProviderForm({
   };
   const onlyLatestTokenModels = () => {
     if (!tokenPlanEditor || !provider) return;
-    const newest = new Set(latestModelPerSeries(tokenModels).map((model) => `${model.provider}/${model.id}`));
+    const newest = latestTokenRefs;
     const prefix = `${provider.id}/`;
     const next = new Set(hiddenModels.filter((ref) => !ref.startsWith(prefix)));
     for (const model of tokenModels) {
@@ -473,7 +479,7 @@ function BuiltinProviderForm({
       const result = await getPi().textKeys?.(provider.id, trimmed);
       if (!result) throw new Error('Unavailable');
       toast(zh ? '密钥已保存' : 'Key saved');
-      onChanged();
+      onChanged(provider.id);
       onClose();
     } catch {
       toast(zh ? '无法更新密钥' : 'Could not update key', true);
@@ -634,9 +640,10 @@ function BuiltinProviderForm({
                 <button
                   type="button"
                   name="tokenOnlyLatest"
-                  className="mp-token-action is-highlight"
-                  onClick={onlyLatestTokenModels}
-                  title={zh ? '只保留最新一代模型' : 'Keep only the latest generation'}
+                  className="mp-token-action"
+                  aria-pressed={onlyLatestActive}
+                  onClick={() => (onlyLatestActive ? showAllTokenModels() : onlyLatestTokenModels())}
+                  title={zh ? '每个系列只保留最新的一个' : 'Keep the latest model in each series'}
                 >
                   {zh ? '仅留最新' : 'Latest only'}
                 </button>
@@ -752,7 +759,7 @@ function CustomProviderForm({
   catalog: TextProviderCatalog | null;
   initialProvider?: TextProviderEntry;
   onClose(): void;
-  onChanged(): void;
+  onChanged(providerId?: string): void;
 }) {
   const existing = initialProvider?.custom;
   const allProviders = catalog?.providers ?? [];
@@ -872,8 +879,8 @@ function CustomProviderForm({
     return { id, name: name.trim(), baseUrl: baseUrl.trim(), api, models: cleanModels };
   };
 
-  const finish = () => {
-    onChanged();
+  const finish = (providerId?: string) => {
+    onChanged(providerId);
     onClose();
   };
 
@@ -887,7 +894,7 @@ function CustomProviderForm({
       const next = await getPi().saveTextProvider?.(input, trimmed || undefined);
       if (!next) throw new Error('Unavailable');
       toast(zh ? '提供商已保存' : 'Provider saved');
-      finish();
+      finish(input.id);
     } catch {
       toast(zh ? '无法保存提供商，请检查配置' : 'Could not save provider. Check the configuration.', true);
     } finally {

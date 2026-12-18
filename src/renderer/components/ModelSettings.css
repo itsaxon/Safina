@@ -256,7 +256,7 @@
 .mp-token-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .mp-token-action { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px; border: 1px solid var(--border-med); border-radius: 9px; background: transparent; color: var(--text-2); font-size: 12px; font-weight: var(--weight-medium); white-space: nowrap; }
 .mp-token-action:hover { background: var(--bg-hover); color: var(--text-1); }
-.mp-token-action.is-highlight { color: var(--run); border-color: color-mix(in srgb, var(--run) 32%, transparent); background: var(--run-soft); }
+.mp-token-action[aria-pressed=true] { color: var(--run); border-color: color-mix(in srgb, var(--run) 36%, transparent); background: var(--run-soft); }
 .mp-token-group { display: flex; flex-direction: column; gap: 10px; padding: 11px 12px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-side); }
 .mp-token-group--back { border-style: dashed; background: transparent; }
 .mp-token-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

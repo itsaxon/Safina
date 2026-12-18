@@ -27,6 +27,7 @@ import { ImagePreferences } from './ModelSettings';
 import { TextProviderSettings } from './TextProviderSettings';
 import ThemeSettings from './ThemeSettings';
 import { searchSettings } from './SettingsSearch';
+import { sortModelsBySeries } from '../model-order';
 import './SettingsModal.css';
 
 export type SettingsTab =
@@ -97,6 +98,11 @@ export default function SettingsModal({
   const [configRevision, setConfigRevision] = useState(0);
   const [savingConfig, setSavingConfig] = useState(false);
   const [statusNote, setStatusNote] = useState<{ message: string; error: boolean } | null>(null);
+  const pendingDefaultProvider = useRef<string | null>(null);
+  const visibleModels = useMemo(() => {
+    const hidden = new Set(prefs.hiddenModels);
+    return sortModelsBySeries(globalModels.items.filter((model) => !hidden.has(modelRef(model))));
+  }, [globalModels.items, prefs.hiddenModels]);
 
   const showToast = useCallback((message: string, error = false) => {
     setStatusNote({ message, error });
@@ -179,7 +185,7 @@ export default function SettingsModal({
     return () => document.removeEventListener('keydown', onKey);
   }, [open, onClose, query]);
 
-  const patchPiConfig = async (patch: PiConfigPatch) => {
+  const patchPiConfig = async (patch: PiConfigPatch, announce = true) => {
     const api = getPi();
     if (!api.updatePiConfig || !piConfig || savingConfig) return;
     setSavingConfig(true);
@@ -190,7 +196,7 @@ export default function SettingsModal({
       if (patch.defaultModel !== undefined || patch.defaultThinkingLevel !== undefined) {
         onDefaultThinkingChange?.(next.defaultThinkingLevel);
       }
-      showToast(isZh ? '已保存 pi 设置' : 'pi settings saved');
+      if (announce) showToast(isZh ? '已保存 pi 设置' : 'pi settings saved');
     } catch (error) {
       showToast(errorText(error), true);
     } finally {
@@ -246,19 +252,47 @@ export default function SettingsModal({
     return () => { delete row.dataset.match; };
   }, [open, current, activeTab]);
 
-  if (!open) return null;
-
   const currentDefaultModel = defaultModelRef(piConfig);
   const currentThinking = piConfig?.defaultThinkingLevel ?? '';
-  const selectedDefault = findModel(globalModels.items, currentDefaultModel);
+  const selectedDefault = findModel(visibleModels, currentDefaultModel);
   const thinkingLevels = selectedDefault?.thinkingLevels ?? [];
   const fixedThinking = thinkingLevels.length === 1 ? thinkingLevels[0] : undefined;
   const modelWarning = globalModels.status === 'error' || globalModels.status === 'unavailable'
     ? (isZh ? '暂时无法读取模型列表' : 'Could not load the model list')
-    : globalModels.status === 'ready' && globalModels.items.length && currentDefaultModel && !selectedDefault
+    : globalModels.status === 'ready' && visibleModels.length && currentDefaultModel && !selectedDefault
       ? (isZh ? '已保存的模型当前不可用' : 'Saved model unavailable')
       : '';
   const settingsDisabled = !piConfig || savingConfig || !getPi().updatePiConfig;
+
+  useEffect(() => {
+    if (!open || !piConfig || savingConfig) return;
+    const pending = pendingDefaultProvider.current;
+    if (pending && globalModels.status !== 'ready') return;
+    if (visibleModels.length === 0) return;
+    if (pending) {
+      pendingDefaultProvider.current = null;
+      const first = visibleModels.find((model) => model.provider === pending);
+      if (first) {
+        void patchPiConfig({
+          defaultProvider: first.provider,
+          defaultModel: first.id || first.name,
+          defaultThinkingLevel: '',
+        }, false);
+      }
+      return;
+    }
+    if (findModel(visibleModels, currentDefaultModel)) return;
+    const provider = piConfig.defaultProvider ?? currentDefaultModel.split('/')[0] ?? '';
+    const first = visibleModels.find((model) => model.provider === provider);
+    if (!first) return;
+    void patchPiConfig({
+      defaultProvider: first.provider,
+      defaultModel: first.id || first.name,
+      defaultThinkingLevel: '',
+    }, false);
+  }, [open, piConfig, savingConfig, globalModels.status, visibleModels, currentDefaultModel]);
+
+  if (!open) return null;
 
   return (
     <div ref={backdrop} className="modal-backdrop st-window" role="presentation">
@@ -444,7 +478,10 @@ export default function SettingsModal({
                 <TextProviderSettings
                   zh={isZh}
                   toast={showToast}
-                  onChange={onCredentialsChanged}
+                  onChange={(providerId) => {
+                    if (providerId) pendingDefaultProvider.current = providerId;
+                    onCredentialsChanged();
+                  }}
                   models={globalModels.items}
                   preferred={selectedDefault?.provider}
                   hiddenModels={prefs.hiddenModels}
@@ -465,12 +502,12 @@ export default function SettingsModal({
                     <ModelSelect
                       className="st-select st-select-wide" name="defaultModel" dict={dict}
                       label={isZh ? '默认模型' : 'Default model'}
-                      value={currentDefaultModel} models={globalModels.items}
+                      value={currentDefaultModel} models={visibleModels}
                       loading={globalModels.status === 'loading'} error={globalModels.message}
-                      hideIcon={!globalModels.items.length}
-                      disabled={settingsDisabled || !globalModels.items.length} onOpen={onLoadModels}
+                      hideIcon={!visibleModels.length}
+                      disabled={settingsDisabled || !visibleModels.length} onOpen={onLoadModels}
                       onChange={next => {
-                        const model = findModel(globalModels.items, next);
+                        const model = findModel(visibleModels, next);
                         if (!model) return;
                         // Preserve a compatible level, including adapters with a binary switch.
                         const nextThinking = selectedThinking(model, currentThinking) ?? '';
