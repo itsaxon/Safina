@@ -172,6 +172,7 @@ export default function App() {
   const [videoSettings, setVideoSettings] = useState(false);
   const [mediaLoaded, setMediaLoaded] = useState(false);
   const [mediaSettings, setMediaSettings] = useState<MediaProvider>();
+  const [imageSettings, setImageSettings] = useState(false);
   const [historyAction, setHistoryAction] = useState<{ id: number; action: 'restore' | 'clear' }>();
   const historyId = useRef(0);
   const manageHistory = useCallback((action: 'restore' | 'clear') => {
@@ -197,6 +198,7 @@ export default function App() {
       setMediaSettings(['ark', 'openai', 'bailian', 'bailian-token-plan'].includes(String(provider))
         ? provider as MediaProvider
         : undefined);
+      setImageSettings(true);
       setSettingsOpen(true);
     };
     window.addEventListener('safina:media-settings', handle);
@@ -1601,6 +1603,7 @@ export default function App() {
   const closeSettings = useCallback(() => {
     setSettingsOpen(false);
     setMediaSettings(undefined);
+    setImageSettings(false);
     setVideoSettings(false);
   }, []);
 
@@ -2452,6 +2455,7 @@ export default function App() {
       <SettingsModal
         open={settingsOpen}
         imageProvider={mediaSettings}
+        imageSettings={imageSettings}
         videoSettings={videoSettings}
         onHistory={manageHistory}
         onCredentialsChanged={() => {

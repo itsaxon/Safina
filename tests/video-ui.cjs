@@ -218,7 +218,7 @@ async function verify(en) {
     assert.equal(await run("all('.video-studio .media-selector [role=tab]').length"), 2);
     assert.equal(await run("$('[data-vc=tab-create]').getAttribute('aria-selected')"), 'true');
     assert.equal(await run("$('[data-vc=tab-records]').getAttribute('aria-selected')"), 'false');
-    assert.ok(await run("$('[data-vc=tab-create]').innerText.includes(" + JSON.stringify(en ? 'Create' : '创作台') + ") && $('[data-vc=tab-records]').innerText.includes(" + JSON.stringify(en ? 'Gallery' : '图库') + ")"));
+    assert.ok(await run("$('[data-vc=tab-create]').innerText.includes(" + JSON.stringify(en ? 'Create' : '创作台') + ") && $('[data-vc=tab-records]').innerText.includes(" + JSON.stringify(en ? 'Library' : '作品库') + ")"));
     assert.equal(await run("$('.video-studio > .media-header').getBoundingClientRect().top"), 0,
       'the video header owns the top chrome (App Titlebar must be removed for this page)');
 
@@ -250,6 +250,18 @@ async function verify(en) {
     await run("document.activeElement?.blur?.()");
     await until("$('.vc-create') && getComputedStyle($('.vc-create')).gridTemplateColumns.split(' ').length === 3");
 
+    // First run with no credentials: the model field says 未配置 instead of
+    // naming the unconfigured default model. There is no cost estimate and
+    // the settings entry beside the field stays available.
+    await run("Promise.all([window.pi.video.keys('ark', null), window.pi.video.keys('wan', null)]).then(() => window.dispatchEvent(new Event('safina:video-keys')))");
+    await until("$('[data-vc=model]').dataset.unconfigured === 'true' && $('[data-vc=model]').innerText.includes(" + JSON.stringify(en ? 'Not configured' : '未配置') + ")");
+    assert.equal(await run("!!$('.vc-cost-card')"), false, 'no estimate for an unconfigured model');
+    assert.equal(await run("!!$('[data-vc=model] .vc-model-fallback')"), true, 'unconfigured state uses the layers icon');
+    assert.equal(await run("!!$('[data-vc=settings]')"), true, 'settings button remains in the unconfigured state');
+    await snap(en ? 'unconfigured-dark' : 'unconfigured');
+    await run("Promise.all([window.pi.video.keys('ark', 'stored'), window.pi.video.keys('wan', 'stored')]).then(() => window.dispatchEvent(new Event('safina:video-keys')))");
+    await until("$('[data-vc=model]').dataset.unconfigured === 'false' && !!$('.vc-cost-card')");
+
     // Model picker: a provider without a key blocks generation and exposes a
     // direct route to settings; switching back restores the ready state.
     const initialProvider = await run("$('[data-vc=model]').dataset.provider");
@@ -264,6 +276,7 @@ async function verify(en) {
     await click(modelOption(missing));
     await until("$('[data-vc=missing-key]') && $('[data-vc=model]').dataset.provider === " + JSON.stringify(missing));
     assert.ok(await run("$('[data-vc=generate]').disabled"), 'missing key disables generation');
+    assert.equal(await run("!!$('.vc-cost-card')"), false, 'no estimate for a provider without a key');
     assert.ok(await run("$('[data-vc=missing-key]').innerText.includes(" + JSON.stringify(en ? 'API key is missing' : '密钥') + ")"));
     await click('[data-vc=missing-key]');
     await until("$('#st-tab-videos')?.getAttribute('aria-selected') === 'true' && !!$('.mp-pane[data-media-kind=video]')");
@@ -274,6 +287,7 @@ async function verify(en) {
     await until("all('.vc-model-option').length === 3 && !!$('[data-vc-model=\"bailian-token-plan\"][data-vc-model-id=\"happywan\"]')");
     await click(modelOption(initialProvider));
     await until("!$('[data-vc=missing-key]') && $('[data-vc=model]').dataset.provider === " + JSON.stringify(initialProvider));
+    assert.equal(await run("!!$('.vc-cost-card')"), true, 'the estimate returns for a configured model');
 
     const prompt = en ? 'Winds over the ridge, tilt slowly upward.' : '山脊上的风，镜头缓慢上摇。';
     await fill('[name=videoPrompt]', prompt);

@@ -67,6 +67,7 @@
     modelName: 'gen-model-current',
     modelLogo: 'gen-model-logo',
     modelIcon: 'gen-model-icon',
+    modelSettings: 'gen-model-settings',
     countSeg: 'gen-count-seg',
     film: 'gen-film',
     filmList: 'gen-film-list',
@@ -3145,6 +3146,11 @@
         syncModel();
         savePrefs();
         closeChip(els.modelChip);
+      });
+      on(els.modelSettings, 'click', () => {
+        const message = { type: 'studio:settings' };
+        if (state.providerId) message.provider = state.providerId;
+        parent.postMessage(message, '*');
       });
       on(els.filmList, 'click', (event) => {
         const btn = event.target.closest && event.target.closest('[data-film-key]');

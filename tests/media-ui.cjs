@@ -287,6 +287,13 @@ async function verify() {
   await sleep(80);
   assert.equal(await create("document.querySelectorAll('#gen-sheet .gen-cell').length"), 0);
   assert.equal(requests.length, 0);
+  // The model settings entry stays usable while the model chip is unavailable
+  // and opens the image model settings page.
+  assert.equal(await create("!!document.querySelector('#gen-model-settings')"), true);
+  await click('#gen-model-settings');
+  await until("!!$('.modal-settings') && $('#st-tab-images')?.getAttribute('aria-selected') === 'true' && !!$('.mp-pane[data-media-kind=image]')");
+  await closeSettings();
+  await until("!$('.modal-settings')");
 
   // Settings starts with nothing configured and only offers Automatic. A
   // preferred default never appears as configured without a key.
@@ -314,6 +321,11 @@ async function verify() {
   await until("!$('.ui-select-option')");
   await closeSettings();
   await until("document.querySelector('#gen-model-chip').dataset.unconfigured === 'false' && document.querySelector('#gen-model-logo').getAttribute('src') === 'ark-logo.svg'", '#generate');
+  // With a configured model the settings entry deep-links to that provider.
+  await click('#gen-model-settings');
+  await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('火山方舟')");
+  await closeSettings();
+  await until("!$('.modal-settings')");
   // Configure OpenAI too so both providers can be exercised.
   await openImages();
   await run("$('.mp-builtin-grid .mp-card[data-provider=openai] .mp-edit-btn').click()");

@@ -152,6 +152,7 @@
     genHistoryEmpty: ['No images yet', 'まだ画像がありません', '还没有图片'],
     genBatch: ['Generated batch', '生成結果', '本次生成'],
     genModelTitle: ['Model', 'モデル', '生成模型'],
+    genModelSettings: ['Image model settings', '画像モデル設定', '图像模型设置'],
     genSettings: ['Generation settings', '生成設定', '生成设置'],
     genClear: ['Clear', 'クリア', '清空'],
     genTranslate: ['Translate', '翻訳', '翻译'],

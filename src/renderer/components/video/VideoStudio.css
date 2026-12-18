@@ -995,6 +995,7 @@
 .vc-model-trigger[aria-expanded='true'] { border-color: var(--vc-rim); background: var(--vc-hover); }
 .vc-model-trigger:disabled { opacity: 0.62; cursor: default; }
 .vc-model-trigger .mp-brand-logo { flex: none; }
+.vc-model-fallback { flex: none; color: var(--vc-muted); }
 .vc-model-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vc-key-dot {
   width: 6px;

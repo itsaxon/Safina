@@ -48,6 +48,7 @@ type SettingsModalProps = {
   globalModels: ModelMenuState;
   onLoadModels(): void;
   videoSettings?: boolean;
+  imageSettings?: boolean;
   imageProvider?: MediaProvider;
   onHistory(action: 'restore' | 'clear'): Promise<boolean>;
   onCredentialsChanged(): void;
@@ -77,6 +78,7 @@ export default function SettingsModal({
   globalModels,
   onLoadModels,
   imageProvider,
+  imageSettings,
   videoSettings,
   onHistory,
   onCredentialsChanged,
@@ -145,11 +147,11 @@ export default function SettingsModal({
 
   useLayoutEffect(() => {
     if (!open) return;
-    if (imageProvider || videoSettings) {
+    if (imageProvider || imageSettings || videoSettings) {
       setQuery('');
       setActiveTab(videoSettings ? 'videos' : 'images');
     }
-  }, [open, imageProvider, videoSettings]);
+  }, [open, imageProvider, imageSettings, videoSettings]);
 
   // A studio deep link opens the provider dialog once, not on every tab switch.
   useLayoutEffect(() => {

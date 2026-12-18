@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AlertCircle, Check, ChevronDown, ChevronRight, Download, Film, ImagePlus, LoaderCircle,
+  AlertCircle, Check, ChevronDown, ChevronRight, Download, Film, ImagePlus, Layers, LoaderCircle,
   Music, PencilLine, Play, Plus, Search, Settings2, X, Zap,
 } from 'lucide-react';
 import type { KeyState } from '@shared/types';
@@ -104,6 +104,7 @@ function ModelPicker({ provider, model, disabled, zh, copy, keys, open, onOpenCh
 
   const triggerTone = keyTone(keys?.[provider]);
   const triggerStatus = triggerTone === 'on' ? copy.connected : triggerTone === 'off' ? copy.noKey : copy.loadingKeys;
+  const unconfigured = keys !== null && triggerTone === 'off';
 
   return <>
     <button
@@ -114,6 +115,7 @@ function ModelPicker({ provider, model, disabled, zh, copy, keys, open, onOpenCh
       data-provider={provider}
       data-model={model}
       data-key={triggerTone}
+      data-unconfigured={unconfigured}
       disabled={disabled}
       aria-haspopup="listbox"
       aria-expanded={open}
@@ -128,8 +130,10 @@ function ModelPicker({ provider, model, disabled, zh, copy, keys, open, onOpenCh
       }}
       onKeyDown={onKeyDown}
     >
-      <ProviderLogo providerId={provider} size={16} />
-      <span className="vc-model-name">{videoModelName(provider, model)}</span>
+      {unconfigured
+        ? <Layers className="vc-model-fallback" size={16} aria-hidden="true" />
+        : <ProviderLogo providerId={provider} size={16} />}
+      <span className="vc-model-name">{unconfigured ? copy.notConfigured : videoModelName(provider, model)}</span>
       <ChevronDown className="vc-chevron" size={14} aria-hidden="true" />
     </button>
     {open && createPortal(
@@ -657,11 +661,11 @@ export default function VideoStudio({ visible, zh, openSettings, railOpen, dict,
 
               <footer className="vc-bench-footer">
                 <div className="vc-bench-info">
-                  <div className="vc-cost-card" data-vc="cost">
+                  {keyReady && <div className="vc-cost-card" data-vc="cost">
                     <Zap size={14} className="vc-cost-icon" aria-hidden="true" />
                     <span className="vc-cost-label">{copy.estCost}</span>
                     <b className="vc-cost-pill num">{estimatedCost}</b>
-                  </div>
+                  </div>}
                 </div>
                 <button type="button" className="vc-generate" data-vc="generate" disabled={!s.canGenerate}
                   title={generateTitle} aria-keyshortcuts="Meta+Enter Control+Enter" onClick={handleGenerate}>
