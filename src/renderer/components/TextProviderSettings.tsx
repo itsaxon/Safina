@@ -620,7 +620,7 @@ function BuiltinProviderForm({
         </div>
         </div>
 
-        {tokenPlanEditor ? (
+        {canSyncTokenPlan ? (
           <div className="mp-token-manager">
             <div className="mp-token-toolbar">
               <label className="mp-token-search">

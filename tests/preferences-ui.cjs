@@ -362,6 +362,9 @@ async function verify() {
     await run("$('.ui-select-option[data-value=qwen-token-plan-individual-cn]').click()");
     await until("!$('.ui-select-pop') && $('[name=textProvider]').value === 'qwen-token-plan-individual-cn' && !!$('#text-key-input:not(:disabled)')");
     assert.equal(await run("!!$('[name=syncTokenPlanModels]')"), false, 'sync is hidden before the token plan key is configured');
+    assert.equal(await run("!!$('.mp-token-manager')"), false, 'the model manager is hidden until the token plan key is configured');
+    assert.equal(await run("!!$('.mp-token-fields')"), true, 'the provider and key fields still use the two-column Token Plan layout');
+    await snap('settings-token-plan-add');
     const currentSettingsModels = await run("pi.listGlobalModels().then(result => result.models)");
     await run("fixture.setSettingsModels(" + JSON.stringify([...currentSettingsModels, ...tokenPlanModels]) + ")");
     await run("setInput('#text-key-input','qwen-token-plan-test-key'); $('.mp-save-btn').click()");
