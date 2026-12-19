@@ -52,7 +52,7 @@ export const LIMITS = {
   defaultSpendLimitCny: 200,
 };
 
-export const PROTOCOLS = ['ark-images', 'dashscope-multimodal-images', 'openai-images'];
+export const PROTOCOLS = ['ark-images', 'dashscope-multimodal-images', 'openai-images', 'antdigital-images'];
 export const BILLINGS = ['metered', 'custom'];
 const ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const ID_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
@@ -147,28 +147,80 @@ const DASHSCOPE_IMAGE_SIZES = {
   ],
 };
 
-// AntDigital MaaS (MiniMax H3 Image) sizes. The 1K row uses the five defaults
-// AntDigital publishes for both models; 2K/4K rows come from MiniMax's official
-// `area` table (1:1, 4:3 / 3:4, 16:9 / 9:16), verified 2026-12-19. The upstream
-// also accepts arbitrary width × height within 655,360–20,000,000 px and a
-// 1:3–3:1 ratio; Safina caps each edge at 8192 via customSize below.
-// `size:"auto"` is deliberately not offered: AntDigital only documents five
-// fixed sizes, and upstream auto uses a 4K area rather than the 1K default.
-const ANTDIGITAL_SIZES = {
+// AntDigital MaaS image catalogue (13 models, verified 2026-12-19 from the
+// public model catalogue and upstream size tables). MINIMAX rows are reused by
+// Ming layer for the 1K/2K subset; Ming Design only keeps its 1280×1280 default.
+// `size:"auto"` is deliberately not offered: AntDigital only documents fixed
+// sizes, and upstream auto uses a 4K area rather than the 1K default.
+const ANTDIGITAL_MINIMAX_SIZES = {
   '1K': [['1:1', 1024, 1024], ['16:9', 1360, 768], ['9:16', 768, 1360], ['4:3', 1184, 880], ['3:4', 880, 1184]],
   '2K': [['1:1', 2048, 2048], ['16:9', 2720, 1536], ['9:16', 1536, 2720], ['4:3', 2368, 1760], ['3:4', 1760, 2368]],
   '4K': [['1:1', 4096, 4096], ['16:9', 5472, 3072], ['9:16', 3072, 5472], ['4:3', 4736, 3552], ['3:4', 3552, 4736]],
 };
 
-const ANTDIGITAL_COMMON_OPTIONS = {
-  customSize: {
-    step: 1,
-    maxEdge: 8192,
-    minPixels: 655_360,
-    maxPixels: 20_000_000,
-    minRatio: 1 / 3,
-    maxRatio: 3,
-  },
+const ANTDIGITAL_MING_LAYER_SIZES = {
+  '1K': ANTDIGITAL_MINIMAX_SIZES['1K'],
+  '2K': ANTDIGITAL_MINIMAX_SIZES['2K'],
+};
+
+// Ming-Image 0.1 Design does not accept an explicit size on AntDigital (its
+// English description rejects explicit sizes and the examples omit it). Keep
+// the platform default 1280×1280 as the only selectable cell and omit `size`
+// from the request body.
+const ANTDIGITAL_MING_DESIGN_SIZES = {
+  '1.5K': [['1:1', 1280, 1280]],
+};
+
+// DashScope multimodal table (Qwen 3.0/pro, wan2.7-image, z-image-turbo). The
+// upstream table has the same cells with 9:16 first; 1:1 leads here so it is
+// the default selection.
+const ANTDIGITAL_DS_SIZES = {
+  '1K': [['1:1', 1024, 1024], ['4:3', 1152, 864], ['3:4', 864, 1152], ['16:9', 1344, 768], ['9:16', 768, 1344], ['3:2', 1248, 832], ['2:3', 832, 1248]],
+  '1.5K': [['1:1', 1536, 1536], ['4:3', 1792, 1344], ['3:4', 1344, 1792], ['16:9', 2048, 1152], ['9:16', 1152, 2048], ['3:2', 1872, 1248], ['2:3', 1248, 1872]],
+  '2K': [['1:1', 2048, 2048], ['4:3', 2304, 1728], ['3:4', 1728, 2304], ['16:9', 2560, 1440], ['9:16', 1440, 2560], ['3:2', 2496, 1664], ['2:3', 1664, 2496]],
+};
+
+const ANTDIGITAL_QWEN20_SIZES = {
+  '1K': [['1:1', 1024, 1024], ['16:9', 1344, 768], ['9:16', 768, 1344], ['4:3', 1184, 864], ['3:4', 864, 1184]],
+  '2K': [['1:1', 2048, 2048], ['16:9', 2688, 1536], ['9:16', 1536, 2688], ['4:3', 2368, 1728], ['3:4', 1728, 2368]],
+};
+
+const ANTDIGITAL_QWEN_CLASSIC_SIZES = {
+  '1.5K': [['1:1', 1328, 1328], ['16:9', 1664, 928], ['9:16', 928, 1664], ['4:3', 1472, 1104], ['3:4', 1104, 1472]],
+};
+
+const ANTDIGITAL_WAN26_SIZES = {
+  '1.5K': [['1:1', 1280, 1280], ['16:9', 1696, 960], ['9:16', 960, 1696], ['4:3', 1472, 1104], ['3:4', 1104, 1472]],
+};
+
+const ANTDIGITAL_MINIMAX_CUSTOM_SIZE = {
+  step: 1,
+  maxEdge: 8192,
+  minPixels: 655_360,
+  maxPixels: 20_000_000,
+  minRatio: 1 / 3,
+  maxRatio: 3,
+};
+
+const ANTDIGITAL_QWEN_CUSTOM_SIZE = {
+  step: 1,
+  // 2048² is the pixel-area ceiling upstream, not an edge cap: its own 2K
+  // presets are wider than 2048 (2688×1536, 2560×1440, 2368×1728, …). Keep the
+  // generic Safina edge cap; area, ratio and minSide bound the real maximum.
+  maxEdge: 8192,
+  minPixels: 262_144,
+  maxPixels: 4_194_304,
+  minRatio: 1 / 8,
+  maxRatio: 8,
+};
+
+const ANTDIGITAL_WAN27_CUSTOM_SIZE = {
+  step: 1,
+  maxEdge: 8192,
+  minPixels: 589_824,
+  maxPixels: 4_194_304,
+  minRatio: 1 / 8,
+  maxRatio: 8,
 };
 
 function sizes(table) {
@@ -197,6 +249,14 @@ function model(id, label, sizesList, {
   supportsNegative = false,
   supportsSeed = false,
   supportsAutoSize = false,
+  supportsReferences = true,
+  requiresReferences = false,
+  maxReferences = null,
+  api = null,
+  responseFormat = null,
+  sendN = true,
+  sendSize = true,
+  maxCount = null,
   customSize = null,
   unitPriceCny = null,
   qualities = [],
@@ -213,7 +273,13 @@ function model(id, label, sizesList, {
   defaultInputFidelity = null,
 } = {}) {
   return {
-    id, label, async, supportsNegative, supportsSeed, supportsAutoSize, customSize,
+    id, label, async, supportsNegative, supportsSeed, supportsAutoSize,
+    supportsReferences, requiresReferences, maxReferences,
+    // Internal AntDigital routing: request shape, response_format, whether an
+    // OpenAI generation request includes n/size, and an optional per-model
+    // image-count ceiling. Never exposed by publicProviders().
+    api, responseFormat, sendN, sendSize, maxCount,
+    customSize,
     sizes: sizesList, unitPriceCny, qualities, defaultQuality,
     complexities, defaultComplexity, outputFormats, defaultOutputFormat,
     backgrounds, defaultBackground, moderations, defaultModeration,
@@ -380,33 +446,136 @@ function builtinProviders() {
         }),
       ],
     },
-    // AntDigital MaaS serves MiniMax H3 Image through an OpenAI-compatible
-    // POST /images/generations endpoint, so it reuses the openai-images adapter.
-    // AntDigital's examples request `response_format:"url"`; use that documented
-    // path and download the temporary image URL (all other OpenAI gateways keep
-    // the adapter's b64_json default).
-    // Billing is token-based upstream: there is no reliable per-image CNY
-    // estimate, so unitPriceCny stays null (the UI shows no estimated price).
+    // AntDigital MaaS exposes 13 image generation models through three request
+    // shapes: OpenAI-compatible generations JSON, a DashScope multimodal JSON
+    // endpoint (z-image-turbo) and an OpenAI-compatible edits multipart endpoint
+    // (Ming-Image 0.1 Design Layer, one reference image, multiple output
+    // layers). Its dedicated adapter owns all three; text-to-image models never
+    // route to /images/edits.
+    // Per-image CNY prices come from the public AntDigital price table. MiniMax
+    // and Ming are token-billed, so they keep unitPriceCny null (no estimate).
+    // z-image is quoted at the prompt_extend:false tier (0.10 CNY/image).
     {
       id: 'antdigital',
       label: '蚂蚁科技',
       billing: 'metered',
       envVar: 'ANT_MAAS_API_KEY',
-      protocol: 'openai-images',
+      protocol: 'antdigital-images',
       baseUrl: 'https://maas-api.antdigital.com/v1',
+      dashscopeBaseUrl: 'https://maas-api.antdigital.com/api/v1',
       editable: false,
-      responseFormat: 'url',
-      // MiniMax allows up to 600 seconds per request and its official client
-      // examples wait 660 seconds. A six-image job can run in two waves, and
-      // URL downloads may be large; keep the generic limits for other
-      // providers and give this provider enough room to finish without a
-      // timeout that could still be billed upstream.
+      // The upstream examples allow up to 600 seconds per request (660 s
+      // client timeout). A six-image job can run in two waves and URL downloads
+      // may be large; keep the generic limits for every other provider and
+      // give AntDigital enough room to finish without a timeout that could
+      // still be billed upstream.
       requestTimeoutMs: 660_000,
       imageDownloadTimeoutMs: 90_000,
       jobTimeoutMs: 1_500_000,
       models: [
-        model('minimax-h3-image', 'MiniMax H3 Image', sizes(ANTDIGITAL_SIZES), ANTDIGITAL_COMMON_OPTIONS),
-        model('minimax-h3-image-highspeed', 'MiniMax H3 Image Highspeed', sizes(ANTDIGITAL_SIZES), ANTDIGITAL_COMMON_OPTIONS),
+        model('minimax-h3-image-highspeed', 'MiniMax H3 Image Highspeed', sizes(ANTDIGITAL_MINIMAX_SIZES), {
+          api: 'openai',
+          responseFormat: 'url',
+          supportsReferences: false,
+          maxReferences: 0,
+          customSize: ANTDIGITAL_MINIMAX_CUSTOM_SIZE,
+        }),
+        model('minimax-h3-image', 'MiniMax H3 Image', sizes(ANTDIGITAL_MINIMAX_SIZES), {
+          api: 'openai',
+          responseFormat: 'url',
+          supportsReferences: false,
+          maxReferences: 0,
+          customSize: ANTDIGITAL_MINIMAX_CUSTOM_SIZE,
+        }),
+        model('qwen-image-3.0-pro', 'Qwen-Image 3.0 Pro', sizes(ANTDIGITAL_DS_SIZES), {
+          api: 'openai',
+          responseFormat: 'url',
+          supportsSeed: true,
+          supportsReferences: false,
+          maxReferences: 0,
+          customSize: ANTDIGITAL_QWEN_CUSTOM_SIZE,
+          unitPriceCny: 0.50,
+        }),
+        model('qwen-image-3.0', 'Qwen-Image 3.0', sizes(ANTDIGITAL_DS_SIZES), {
+          api: 'openai',
+          responseFormat: 'url',
+          supportsSeed: true,
+          supportsReferences: false,
+          maxReferences: 0,
+          customSize: ANTDIGITAL_QWEN_CUSTOM_SIZE,
+          unitPriceCny: 0.18,
+        }),
+        model('ming-image-0.1-design-layer', 'Ming-Image 0.1 Design Layer', sizes(ANTDIGITAL_MING_LAYER_SIZES), {
+          api: 'openai-edits',
+          responseFormat: 'url',
+          sendN: false,
+          supportsReferences: true,
+          requiresReferences: true,
+          maxReferences: 1,
+          maxCount: 1,
+        }),
+        model('qwen-image-2.0-pro', 'Qwen-Image 2.0 Pro', sizes(ANTDIGITAL_QWEN20_SIZES), {
+          api: 'openai',
+          responseFormat: 'url',
+          supportsSeed: true,
+          supportsReferences: false,
+          maxReferences: 0,
+          customSize: ANTDIGITAL_QWEN_CUSTOM_SIZE,
+          unitPriceCny: 0.50,
+        }),
+        model('ming-image-0.1-design', 'Ming-Image 0.1 Design', sizes(ANTDIGITAL_MING_DESIGN_SIZES), {
+          api: 'openai',
+          sendN: false,
+          sendSize: false,
+          supportsReferences: false,
+          maxReferences: 0,
+        }),
+        model('qwen-image-2.0', 'Qwen-Image 2.0', sizes(ANTDIGITAL_QWEN20_SIZES), {
+          api: 'openai',
+          responseFormat: 'url',
+          supportsReferences: false,
+          maxReferences: 0,
+          customSize: ANTDIGITAL_QWEN_CUSTOM_SIZE,
+          unitPriceCny: 0.20,
+        }),
+        model('wan2.6-t2i', 'Wan 2.6 T2I', sizes(ANTDIGITAL_WAN26_SIZES), {
+          api: 'openai',
+          responseFormat: 'url',
+          supportsReferences: false,
+          maxReferences: 0,
+          unitPriceCny: 0.016,
+        }),
+        model('wan2.7-image', 'Wan 2.7 Image', sizes(ANTDIGITAL_DS_SIZES), {
+          api: 'openai',
+          responseFormat: 'url',
+          supportsReferences: false,
+          maxReferences: 0,
+          customSize: ANTDIGITAL_WAN27_CUSTOM_SIZE,
+          unitPriceCny: 0.20,
+        }),
+        model('qwen-image-max', 'Qwen-Image Max', sizes(ANTDIGITAL_QWEN_CLASSIC_SIZES), {
+          api: 'openai',
+          responseFormat: 'url',
+          supportsReferences: false,
+          maxReferences: 0,
+          unitPriceCny: 0.50,
+        }),
+        model('qwen-image-plus', 'Qwen-Image Plus', sizes(ANTDIGITAL_QWEN_CLASSIC_SIZES), {
+          api: 'openai',
+          responseFormat: 'url',
+          supportsReferences: false,
+          maxReferences: 0,
+          unitPriceCny: 0.20,
+        }),
+        model('z-image-turbo', 'Z-Image Turbo', sizes(ANTDIGITAL_DS_SIZES), {
+          api: 'dashscope',
+          sendN: false,
+          supportsReferences: false,
+          maxReferences: 0,
+          // AntDigital's z-image example sets prompt_extend:false, which is the
+          // 0.10 CNY/image tier (prompt_extend:true would be 0.20).
+          unitPriceCny: 0.10,
+        }),
       ],
     },
   ];
@@ -743,6 +912,12 @@ export function publicProviders() {
       supportsNegative: m.supportsNegative,
       supportsSeed: m.supportsSeed,
       supportsAutoSize: !!m.supportsAutoSize,
+      // Reference-image capability for UI gating. Models that predate these
+      // fields keep the legacy behaviour: references allowed, none required.
+      supportsReferences: m.supportsReferences !== false,
+      requiresReferences: m.requiresReferences === true,
+      maxReferences: Number.isInteger(m.maxReferences) ? m.maxReferences : null,
+      maxCount: Number.isInteger(m.maxCount) ? m.maxCount : null,
       customSize: m.customSize ? { ...m.customSize } : null,
       qualities: Array.isArray(m.qualities) ? m.qualities.slice() : [],
       defaultQuality: m.defaultQuality || null,

@@ -95,6 +95,7 @@
     prompt: 'gen-prompt',
     promptCount: 'gen-prompt-count',
     refDock: 'gen-ref-dock',
+    refBar: 'gen-ref-bar',
     refInput: 'gen-ref-input',
     refList: 'gen-ref-list',
     refAdd: 'gen-ref-add',
@@ -324,6 +325,14 @@
       async: !!model.async,
       supportsNegative: !!model.supportsNegative,
       supportsAutoSize: !!model.supportsAutoSize,
+      supportsReferences: model.supportsReferences !== false,
+      requiresReferences: !!model.requiresReferences,
+      maxReferences: model.maxReferences == null || !Number.isFinite(Number(model.maxReferences))
+        ? null
+        : Math.max(0, Math.floor(Number(model.maxReferences))),
+      maxCount: model.maxCount == null || !Number.isFinite(Number(model.maxCount))
+        ? null
+        : Math.max(1, Math.floor(Number(model.maxCount))),
       customSize: model.customSize && typeof model.customSize === 'object' ? { ...model.customSize } : null,
       qualities: Array.isArray(model.qualities) ? model.qualities.map(String).filter(Boolean) : [],
       defaultQuality: model.defaultQuality ? String(model.defaultQuality) : null,
@@ -670,6 +679,25 @@
         && ratio <= c.maxRatio + 1e-6;
     }
 
+    // Reference capabilities come from /api/providers. Older providers omit
+    // them and keep the full reference-image support they always had.
+    function refLimit(model = currentModel()) {
+      if (!model || model.supportsReferences === false) return 0;
+      if (model.maxReferences != null) return clamp(model.maxReferences, 0, REF_MAX);
+      return REF_MAX;
+    }
+
+    function refsMissing(model = currentModel()) {
+      return !!(model && model.requiresReferences && refLimit(model) > 0) && state.refImages.length === 0;
+    }
+
+    // Layer decomposition caps a single request at one prompt while returning
+    // several layer images; every other model keeps the global 1–6 selection.
+    function countLimit(model = currentModel()) {
+      if (!model || model.maxCount == null) return COUNT_MAX;
+      return clamp(model.maxCount, 1, COUNT_MAX);
+    }
+
     function updateSubmit() {
       if (!els.submit) return;
       const provider = currentProvider();
@@ -683,6 +711,7 @@
         || !provider.keyPresent
         || !model
         || sizeInvalid
+        || refsMissing(model)
         || atCapacity();
       els.submit.setAttribute('aria-busy', String(activeCount() > 0));
       els.submit.dataset.atCapacity = String(atCapacity());
@@ -711,6 +740,10 @@
 
     function renderRefs() {
       if (!els.refList) return;
+      const model = currentModel();
+      const limit = refLimit(model);
+      const supported = limit > 0;
+      if (state.refImages.length > limit) state.refImages = state.refImages.slice(0, limit);
       $$('.ref-item', els.refList).forEach((node) => node.remove());
       state.refImages.forEach((ref, idx) => {
         const item = document.createElement('div');
@@ -736,19 +769,34 @@
         els.refList.insertBefore(item, before);
       });
       const count = state.refImages.length;
-      if (els.refList) els.refList.hidden = count === 0;
-      if (els.refAdd) els.refAdd.disabled = count >= REF_MAX;
-      if (els.refCount) els.refCount.textContent = `${count}/${REF_MAX}`;
+      const required = supported && !!(model && model.requiresReferences);
+      if (els.refBar) els.refBar.hidden = !supported;
+      if (els.refList) els.refList.hidden = !supported || count === 0;
+      if (els.refAdd) {
+        els.refAdd.hidden = !supported;
+        els.refAdd.disabled = !supported || count >= limit;
+      }
+      if (els.refCount) {
+        els.refCount.hidden = !supported;
+        els.refCount.textContent = `${count}/${limit}`;
+      }
+      if (els.refHint) {
+        els.refHint.hidden = !required;
+        if (required) els.refHint.textContent = tx('genRefRequiredHint', { max: limit });
+      }
+      updateSubmit();
     }
 
     async function addRefFiles(fileList) {
       const files = Array.from(fileList || []).filter(Boolean);
       if (!files.length) return;
+      const limit = refLimit();
+      if (limit <= 0) return;
       let added = 0;
       let invalid = false;
       for (const file of files) {
-        if (state.refImages.length >= REF_MAX) {
-          toast(tx('genRefFull', { max: REF_MAX }));
+        if (state.refImages.length >= limit) {
+          toast(tx('genRefFull', { max: limit }));
           break;
         }
         if (!REF_MIME_RE.test(file.type || '') || file.size > REF_MAX_BYTES) {
@@ -786,8 +834,10 @@
 
     async function addItemAsRef(item) {
       if (!item) return;
-      if (state.refImages.length >= REF_MAX) {
-        toast(tx('genRefFull', { max: REF_MAX }));
+      const limit = refLimit();
+      if (limit <= 0) return;
+      if (state.refImages.length >= limit) {
+        toast(tx('genRefFull', { max: limit }));
         return;
       }
       const src = item.url || item.thumbSrc || '';
@@ -824,7 +874,7 @@
         }
         state.refImages.push({ id: `${Date.now()}-${Math.random()}`, name: item.id || '', dataUrl });
         renderRefs();
-        toast(tx('genRefAdded', { count: state.refImages.length, max: REF_MAX }));
+        toast(tx('genRefAdded', { count: state.refImages.length, max: limit }));
       } catch {
         toast(tx('genRefInvalid'));
       }
@@ -876,15 +926,18 @@
     }
 
     function updateCount() {
-      state.count = clamp(Math.round(Number(state.count)) || 1, 1, COUNT_MAX);
+      const max = countLimit();
+      state.count = clamp(Math.round(Number(state.count)) || 1, 1, max);
       if (els.count && els.count.value !== String(state.count)) els.count.value = String(state.count);
       if (els.countSeg) {
         $$('[data-count-choice]', els.countSeg).forEach((btn) => {
-          btn.setAttribute('aria-pressed', String(Number(btn.dataset.countChoice) === state.count));
+          const value = Number(btn.dataset.countChoice);
+          btn.disabled = value > max;
+          btn.setAttribute('aria-pressed', String(value === state.count));
         });
       }
       if (els.countMinus) els.countMinus.disabled = state.count <= 1;
-      if (els.countPlus) els.countPlus.disabled = state.count >= COUNT_MAX;
+      if (els.countPlus) els.countPlus.disabled = state.count >= max;
       renderCost();
     }
 
@@ -1392,10 +1445,27 @@
       setText(els.modelName, modelText(currentModel()));
     }
 
+    // Reference controls follow the selected model: text-to-image models hide
+    // them and drop any draft references; capped models keep only their limit.
+    function syncRefs() {
+      const limit = refLimit();
+      if (state.refImages.length > limit) state.refImages = state.refImages.slice(0, limit);
+      if (limit <= 0 && els.refDock) els.refDock.classList.remove('is-dragover');
+      if (els.refInput) {
+        els.refInput.disabled = limit <= 0;
+        els.refInput.multiple = limit > 1;
+      }
+      renderRefs();
+      renderActions();
+      if (els.lbUseRef) els.lbUseRef.hidden = limit <= 0;
+      if (state.lightboxOpen) renderLightbox();
+    }
+
     function syncModel() {
       renderChoices();
       syncNegative();
       syncAdvanced();
+      syncRefs();
       renderCost();
       updateCount();
       updateSubmit();
@@ -1867,6 +1937,8 @@
 
     function renderActions() {
       if (!els.actions) return;
+      const refAction = $('[data-canvas-act="ref"]', els.actions);
+      if (refAction) refAction.hidden = refLimit() <= 0;
       els.actions.hidden = !(selectedItem() && !state.jobs.length && !state.failures.length);
     }
 
@@ -2217,6 +2289,7 @@
       if (els.lbDelete) {
         els.lbDelete.disabled = !item;
       }
+      if (els.lbUseRef) els.lbUseRef.hidden = refLimit() <= 0;
       setText(els.lbAgain, tx('genAgain'));
       updateLightboxSync(item);
     }
@@ -2531,6 +2604,14 @@
       };
       if (payload.negative) clean.negative = payload.negative;
       if (payload.quality) clean.quality = String(payload.quality);
+      // Reference bytes stay data URLs and are re-validated here: only images
+      // the current model's gating already allowed reach /api/generate.
+      if (Array.isArray(payload.images) && payload.images.length) {
+        const refs = payload.images
+          .filter((item) => typeof item === 'string' && item.startsWith('data:image/'))
+          .slice(0, REF_MAX);
+        if (refs.length) clean.images = refs;
+      }
       return clean;
     }
 
@@ -2594,11 +2675,13 @@
       const prompt = els.prompt.value.trim();
       const autoSize = isAutoSize(model);
       if (!prompt || (!autoSize && (!state.width || !state.height))) return null;
+      const countMax = countLimit(model);
       if (els.count) {
         const typed = parseInt(els.count.value, 10);
-        if (Number.isFinite(typed)) state.count = clamp(typed, 1, COUNT_MAX);
+        if (Number.isFinite(typed)) state.count = clamp(typed, 1, countMax);
         updateCount();
       }
+      state.count = clamp(state.count, 1, countMax);
       const payload = {
         providerId: provider.id,
         modelId: model.id,
@@ -2632,8 +2715,11 @@
       if (Array.isArray(model.inputFidelities) && model.inputFidelities.length && state.inputFidelity) {
         payload.inputFidelity = state.inputFidelity;
       }
-      if (state.refImages.length) {
-        payload.images = state.refImages.map((ref) => ref.dataUrl);
+      const limit = refLimit(model);
+      const refs = limit > 0 ? state.refImages.slice(0, limit) : [];
+      if (model.requiresReferences && limit > 0 && !refs.length) return null;
+      if (refs.length) {
+        payload.images = refs.map((ref) => ref.dataUrl);
       }
       return payload;
     }
@@ -2654,8 +2740,13 @@
         return;
       }
       const provider = currentProvider();
-      if (!provider || !provider.keyPresent || !currentModel()) {
+      const model = currentModel();
+      if (!provider || !provider.keyPresent || !model) {
         toast(noProviderMessage(), true);
+        return;
+      }
+      if (refsMissing(model)) {
+        toast(tx('genRefRequiredHint', { max: refLimit(model) }), true);
         return;
       }
       const payload = buildPayload();
@@ -2670,9 +2761,14 @@
       const payload = payloadFromItem(item);
       if (!payload) return;
       payload.count = 1;
-      if (promptTooLong(payload.prompt)) {
+      const provider = state.providers.find((entry) => entry.id === payload.providerId);
+      const model = provider ? provider.models.find((entry) => entry.id === payload.modelId) : null;
+      const needsRefs = !!(model && model.requiresReferences && refLimit(model) > 0);
+      const hasRefs = Array.isArray(payload.images) && payload.images.length > 0;
+      if (promptTooLong(payload.prompt) || (needsRefs && !hasRefs)) {
         closeLightbox();
         fillItem({ ...item, count: 1 });
+        if (needsRefs && !hasRefs) toast(tx('genRefRequiredHint', { max: refLimit(model) }), false);
         return;
       }
       if (atCapacity()) {
@@ -3185,7 +3281,10 @@
       on(els.zoomIn, 'click', () => setZoom(state.zoom + 0.25));
       on(els.zoomOut, 'click', () => setZoom(state.zoom - 0.25));
       on(els.zoomFit, 'click', () => setZoom(1));
-      on(els.refAdd, 'click', () => els.refInput && els.refInput.click());
+      on(els.refAdd, 'click', () => {
+        if (refLimit() <= 0) return;
+        if (els.refInput) els.refInput.click();
+      });
       on(els.refInput, 'change', () => {
         if (els.refInput && els.refInput.files) void addRefFiles(els.refInput.files);
         if (els.refInput) els.refInput.value = '';
@@ -3196,7 +3295,7 @@
       });
       on(els.refDock, 'dragover', (event) => {
         event.preventDefault();
-        if (els.refDock) els.refDock.classList.add('is-dragover');
+        if (els.refDock && refLimit() > 0) els.refDock.classList.add('is-dragover');
       });
       on(els.refDock, 'dragleave', () => {
         if (els.refDock) els.refDock.classList.remove('is-dragover');
@@ -3204,7 +3303,9 @@
       on(els.refDock, 'drop', (event) => {
         event.preventDefault();
         if (els.refDock) els.refDock.classList.remove('is-dragover');
-        if (event.dataTransfer && event.dataTransfer.files) void addRefFiles(event.dataTransfer.files);
+        if (refLimit() > 0 && event.dataTransfer && event.dataTransfer.files) {
+          void addRefFiles(event.dataTransfer.files);
+        }
       });
       on(els.prompt, 'paste', (event) => {
         const items = event.clipboardData && event.clipboardData.items;
@@ -3216,7 +3317,7 @@
             if (f) files.push(f);
           }
         }
-        if (files.length) void addRefFiles(files);
+        if (files.length && refLimit() > 0) void addRefFiles(files);
       });
       renderRefs();
       on(els.viewFull, 'click', () => {
@@ -3225,8 +3326,8 @@
       });
       on(els.countSeg, 'click', (event) => {
         const btn = event.target.closest && event.target.closest('[data-count-choice]');
-        if (!btn) return;
-        state.count = clamp(Number(btn.dataset.countChoice) || 1, 1, COUNT_MAX);
+        if (!btn || btn.disabled) return;
+        state.count = clamp(Number(btn.dataset.countChoice) || 1, 1, countLimit());
         updateCount();
         savePrefs();
       });
@@ -3427,17 +3528,17 @@
         savePrefs();
       });
       on(els.count, 'change', () => {
-        state.count = clamp(Math.round(Number(els.count.value)) || 1, 1, COUNT_MAX);
+        state.count = clamp(Math.round(Number(els.count.value)) || 1, 1, countLimit());
         updateCount();
         savePrefs();
       });
       on(els.countMinus, 'click', () => {
-        state.count = clamp(state.count - 1, 1, COUNT_MAX);
+        state.count = clamp(state.count - 1, 1, countLimit());
         updateCount();
         savePrefs();
       });
       on(els.countPlus, 'click', () => {
-        state.count = clamp(state.count + 1, 1, COUNT_MAX);
+        state.count = clamp(state.count + 1, 1, countLimit());
         updateCount();
         savePrefs();
       });

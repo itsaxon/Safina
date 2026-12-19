@@ -91,11 +91,12 @@
                 <textarea id="gen-prompt" rows="7" maxlength="8000" spellcheck="false" data-i18n-attr="placeholder:genPromptPh,aria-label:genPrompt"></textarea>
               </div>
               <input id="gen-ref-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
-              <footer class="prompt-ref-bar">
+              <footer class="prompt-ref-bar" id="gen-ref-bar">
                 <button type="button" id="gen-ref-add" class="ref-drop-btn" data-i18n-attr="title:genRefAdd,aria-label:genRefAdd">
                   <span class="ref-plus-box" aria-hidden="true">+</span>
                 </button>
                 <div id="gen-ref-list" class="ref-strip" hidden></div>
+                <span id="gen-ref-hint" class="ref-hint" hidden></span>
                 <span id="gen-ref-count" class="ref-count-pill num">0/10</span>
               </footer>
             </section>

@@ -136,6 +136,7 @@ export async function testProvider(providerId) {
     if (provider.protocol === 'ark-images') await probeArk(provider, apiKey);
     else if (provider.protocol === 'dashscope-multimodal-images') await probeDashScope(provider, apiKey);
     else if (provider.protocol === 'openai-images') await probeOpenAi(provider, apiKey);
+    else if (provider.protocol === 'antdigital-images') await probeOpenAi(provider, apiKey);
     else throw new ApiError('BAD_REQUEST', `不支持的协议：${provider.protocol}`, 400);
     return { ok: true, latencyMs: Date.now() - started, error: null };
   } catch (err) {
