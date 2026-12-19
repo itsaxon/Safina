@@ -1292,6 +1292,7 @@
       if (provider.id === 'ark' && I18N.lang === 'en') return 'Volcengine Ark';
       if (provider.id === 'bailian' && I18N.lang === 'en') return 'Alibaba Cloud Bailian';
       if (provider.id === 'bailian-token-plan' && I18N.lang === 'en') return 'Bailian Token Plan';
+      if (provider.id === 'antdigital' && I18N.lang === 'en') return 'Ant Technology';
       return provider.label || provider.id;
     }
 
@@ -1300,6 +1301,7 @@
       if (id === 'ark') return 'ark-logo.svg';
       if (id === 'openai') return 'openai-logo.svg';
       if (id === 'bailian' || id === 'bailian-token-plan') return 'bailian-logo.svg';
+      if (id === 'antdigital') return 'antdigital-logo.svg';
       return '';
     }
 

@@ -22,6 +22,7 @@ registerMediaScheme();
 for (const key of [
   'OPENAI_API_KEY', 'ARK_API_KEY', 'DEEPSEEK_API_KEY', 'ANTHROPIC_API_KEY',
   'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY', 'DASHSCOPE_API_KEY', 'BAILIAN_TOKEN_PLAN_API_KEY',
+  'ANT_MAAS_API_KEY',
 ]) process.env[key] = '';
 
 async function verify() {
@@ -552,19 +553,27 @@ async function verify() {
     assert.ok(Math.abs((await headingGap()) - 26) < 0.05, 'image model heading gap matches text models');
     assert.equal(await run("getComputedStyle($('[data-setting=image-model]').closest('.st-card')).borderTopWidth"), '0px',
       'image default model has no stray rule below the provider grid');
-    assert.deepEqual(await run("all('.mp-builtin-grid .mp-card').map(card => card.dataset.provider)"), ['ark', 'bailian', 'bailian-token-plan', 'openai'],
-      'image providers keep 阿里云百炼 second and OpenAI last');
+    assert.deepEqual(await run("all('.mp-builtin-grid .mp-card').map(card => card.dataset.provider)"), ['ark', 'bailian', 'bailian-token-plan', 'openai', 'antdigital'],
+      'image providers keep 阿里云百炼 second and append 蚂蚁科技 after OpenAI');
     assert.equal(await run("!!$('.mp-configured .mp-card')"), false);
     assert.equal(await run("!!$('.mp-configured .mp-empty')"), false, 'no placeholder text under an empty configured list');
     assert.equal(await run("all('.st-pane .st-group-title').some(el => el.textContent.trim() === '图像创作')"), false, 'the Image creation heading is gone');
     assert.ok(await run("!!$('.mp-card[data-provider=ark] .mp-brand-logo img') && !!$('.mp-card[data-provider=openai] .mp-brand-logo.mp-brand-logo--mask')"));
+    assert.equal(await run("$('.mp-card[data-provider=antdigital] .mp-card-name')?.textContent"), '蚂蚁科技');
+    assert.equal(await run("$('.mp-card[data-provider=antdigital] .mp-brand-logo')?.dataset.logo"), 'antdigital');
+    await until("$('.mp-card[data-provider=antdigital] .mp-brand-logo img')?.naturalWidth > 0");
     assert.equal(await run("$('[name=defaultImageModel]').disabled"), true);
     assert.equal(await run("$('[name=defaultImageModel]').textContent.trim()"), '未配置');
     assert.ok(await run("all('.mp-card .mp-card-name').length === all('.mp-card').length && !$('.mp-card .mp-badge--muted')"),
       'image and video provider cards show only the provider name and no model count');
     assert.equal(await run("!!$('.mp-pane .mp-search')"), false, 'image model settings have no provider search');
-    assert.equal(await run("all('.mp-card').length"), 4);
+    assert.equal(await run("all('.mp-card').length"), 5);
     assert.equal(await run("!!$('#openai-balance')"), false, 'the OpenAI balance lives in the provider dialog');
+    await run("$('.mp-builtin-grid .mp-card[data-provider=antdigital] .mp-edit-btn').click()");
+    await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('蚂蚁科技')");
+    assert.equal(await run("$('#studio-key-input').getAttribute('placeholder')"), '输入 ANT_MAAS_API_KEY');
+    await run("press('Escape')");
+    await until("!$('.model-provider-modal')");
     await run("$('.mp-builtin-grid .mp-card[data-provider=openai] .mp-edit-btn').click()");
     await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('OpenAI')");
     await until("!!$('.mp-static-value .mp-brand-logo.mp-brand-logo--mask')");
@@ -800,6 +809,10 @@ async function verify() {
     await checkLayout();
     await run("press('Escape')");
     await until("all('.st-nav-item').length === 4");
+    await run("$('#st-tab-images').click()");
+    await until("!!$('.mp-builtin-grid .mp-card[data-provider=antdigital]')");
+    assert.equal(await run("$('.mp-builtin-grid .mp-card[data-provider=antdigital] .mp-card-name')?.textContent"), 'Ant Technology');
+    assert.equal(await run("$('.mp-builtin-grid .mp-card[data-provider=antdigital] .mp-brand-logo')?.dataset.logo"), 'antdigital');
     await run("press('Escape')");
     await until("!$('.modal-settings') && !$('.main').inert");
 

@@ -1,6 +1,6 @@
 {
   "name": "safina",
-  "version": "0.6.36",
+  "version": "0.6.37",
   "private": true,
   "description": "Safina — desktop workbench and local creation studio for the pi coding agent",
   "author": "itsaxon",
@@ -182,6 +182,7 @@
           "ark-logo.svg",
           "openai-logo.svg",
           "bailian-logo.svg",
+          "antdigital-logo.svg",
           "LICENSE",
           "NOTICE",
           "providers.local.example.json",

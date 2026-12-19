@@ -34,6 +34,7 @@ export function registerMedia(resources = path.join(app.isPackaged ? process.res
     openai: 'OPENAI_API_KEY',
     bailian: 'DASHSCOPE_API_KEY',
     'bailian-token-plan': 'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY',
+    antdigital: 'ANT_MAAS_API_KEY',
   }, safeStorage);
   let current: Studio | undefined;
   let studio: Promise<Studio> | undefined;

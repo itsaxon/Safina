@@ -4,6 +4,7 @@
 export const PROVIDER_LOGOS = {
   'amazon-bedrock': 'bedrock',
   'ant-ling': 'ling',
+  antdigital: 'antdigital',
   'anthropic': 'anthropic',
   ark: 'ark',
   'azure': 'azure',

@@ -147,6 +147,30 @@ const DASHSCOPE_IMAGE_SIZES = {
   ],
 };
 
+// AntDigital MaaS (MiniMax H3 Image) sizes. The 1K row uses the five defaults
+// AntDigital publishes for both models; 2K/4K rows come from MiniMax's official
+// `area` table (1:1, 4:3 / 3:4, 16:9 / 9:16), verified 2026-12-19. The upstream
+// also accepts arbitrary width × height within 655,360–20,000,000 px and a
+// 1:3–3:1 ratio; Safina caps each edge at 8192 via customSize below.
+// `size:"auto"` is deliberately not offered: AntDigital only documents five
+// fixed sizes, and upstream auto uses a 4K area rather than the 1K default.
+const ANTDIGITAL_SIZES = {
+  '1K': [['1:1', 1024, 1024], ['16:9', 1360, 768], ['9:16', 768, 1360], ['4:3', 1184, 880], ['3:4', 880, 1184]],
+  '2K': [['1:1', 2048, 2048], ['16:9', 2720, 1536], ['9:16', 1536, 2720], ['4:3', 2368, 1760], ['3:4', 1760, 2368]],
+  '4K': [['1:1', 4096, 4096], ['16:9', 5472, 3072], ['9:16', 3072, 5472], ['4:3', 4736, 3552], ['3:4', 3552, 4736]],
+};
+
+const ANTDIGITAL_COMMON_OPTIONS = {
+  customSize: {
+    step: 1,
+    maxEdge: 8192,
+    minPixels: 655_360,
+    maxPixels: 20_000_000,
+    minRatio: 1 / 3,
+    maxRatio: 3,
+  },
+};
+
 function sizes(table) {
   const out = [];
   for (const [tier, rows] of Object.entries(table)) {
@@ -354,6 +378,35 @@ function builtinProviders() {
           qualities: GPT_IMAGE_20_QUALITIES,
           defaultQuality: 'high',
         }),
+      ],
+    },
+    // AntDigital MaaS serves MiniMax H3 Image through an OpenAI-compatible
+    // POST /images/generations endpoint, so it reuses the openai-images adapter.
+    // AntDigital's examples request `response_format:"url"`; use that documented
+    // path and download the temporary image URL (all other OpenAI gateways keep
+    // the adapter's b64_json default).
+    // Billing is token-based upstream: there is no reliable per-image CNY
+    // estimate, so unitPriceCny stays null (the UI shows no estimated price).
+    {
+      id: 'antdigital',
+      label: '蚂蚁科技',
+      billing: 'metered',
+      envVar: 'ANT_MAAS_API_KEY',
+      protocol: 'openai-images',
+      baseUrl: 'https://maas-api.antdigital.com/v1',
+      editable: false,
+      responseFormat: 'url',
+      // MiniMax allows up to 600 seconds per request and its official client
+      // examples wait 660 seconds. A six-image job can run in two waves, and
+      // URL downloads may be large; keep the generic limits for other
+      // providers and give this provider enough room to finish without a
+      // timeout that could still be billed upstream.
+      requestTimeoutMs: 660_000,
+      imageDownloadTimeoutMs: 90_000,
+      jobTimeoutMs: 1_500_000,
+      models: [
+        model('minimax-h3-image', 'MiniMax H3 Image', sizes(ANTDIGITAL_SIZES), ANTDIGITAL_COMMON_OPTIONS),
+        model('minimax-h3-image-highspeed', 'MiniMax H3 Image Highspeed', sizes(ANTDIGITAL_SIZES), ANTDIGITAL_COMMON_OPTIONS),
       ],
     },
   ];

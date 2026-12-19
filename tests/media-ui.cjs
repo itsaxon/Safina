@@ -40,7 +40,7 @@ const widePrompt = [
 ].join('\n\n');
 
 async function verify() {
-  for (const name of ['ARK_API_KEY', 'OPEN_AI_API_KEY', 'OPENAI_API_KEY']) delete process.env[name];
+  for (const name of ['ARK_API_KEY', 'OPEN_AI_API_KEY', 'OPENAI_API_KEY', 'ANT_MAAS_API_KEY']) delete process.env[name];
   const fixture = resolve('tests/fixtures/inspiration.png');
   const collage = nativeImage.createFromPath(fixture);
   assert.deepEqual(collage.getSize(), { width: 1254, height: 1254 });
@@ -229,6 +229,7 @@ async function verify() {
   assert.equal(await create("document.querySelector('#gen-submit').disabled"), true);
   assert.ok(await create(`document.fonts.load('500 14px "Inter Variable"').then(faces => faces.length > 0)`));
   assert.equal(await create("fetch('/inspiration.png').then(r => r.status)"), 404);
+  assert.equal(await create("fetch('antdigital-logo.svg').then(r => r.status === 200 && r.headers.get('content-type') === 'image/svg+xml')"), true);
   assert.equal(await create("!!document.querySelector('#ideas,#idea-view,#toggle-ideas,#gen-search,#history-title,#gen-more,#gen-total,#gen-no-match')"), false);
   assert.equal(await run("!!$('.studio-key-dialog,.studio-keys')"), false);
   assert.equal(await create("!!document.querySelector('#gen-settings-open,#gen-drawer,#gen-keystate,.gen-led')"), false);
@@ -293,6 +294,11 @@ async function verify() {
   await openImages();
   assert.equal(await run("document.querySelectorAll('.mp-configured .mp-card').length"), 0);
   assert.ok(await run("!!$('.mp-builtin-grid .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]') && !$('.mp-badge--default')"));
+  assert.deepEqual(await run("[...document.querySelectorAll('.mp-builtin-grid .mp-card')].map(card => card.dataset.provider)"),
+    ['ark', 'bailian', 'bailian-token-plan', 'openai', 'antdigital']);
+  assert.equal(await run("$('.mp-builtin-grid .mp-card[data-provider=antdigital] .mp-card-name')?.textContent"), '蚂蚁科技');
+  assert.equal(await run("$('.mp-builtin-grid .mp-card[data-provider=antdigital] .mp-brand-logo')?.dataset.logo"), 'antdigital');
+  await until("$('.mp-builtin-grid .mp-card[data-provider=antdigital] .mp-brand-logo img')?.naturalWidth > 0");
   assert.equal(await run("$('[name=defaultImageModel]').disabled"), true);
   assert.equal(await run("$('[name=defaultImageModel]').textContent.trim()"), '未配置');
   assert.ok(await run("document.querySelectorAll('.mp-card .mp-card-name').length === document.querySelectorAll('.mp-card').length && !document.querySelector('.mp-card .mp-badge--muted')"),
@@ -788,6 +794,33 @@ async function verify() {
   await sub('#prompt', "document.querySelector('#delete-confirm').click()");
   await until("document.querySelectorAll('#grid .card').length === 0", '#prompt');
   await until("!!document.querySelector('.media-center h2') && document.querySelector('.media-center h2').textContent.includes('我的图库')");
+
+  // Ant Technology is configurable through the same card and shows the Ant
+  // Group mark plus its English provider name in the studio picker.
+  await run("$('.media-selector button:first-child').click()");
+  await until("document.querySelector('#gen-model-chip')?.dataset.unconfigured === 'false'", '#generate');
+  await openImages();
+  await run("$('.mp-builtin-grid .mp-card[data-provider=antdigital] .mp-edit-btn').click()");
+  await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('蚂蚁科技')");
+  assert.equal(await run("$('#studio-key-input').getAttribute('placeholder')"), '输入 ANT_MAAS_API_KEY');
+  await run("setInput('#studio-key-input', 'safina-antdigital-key'); $('.image-key-editor button[type=submit]').click()");
+  await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=antdigital] .mp-badge--enabled')");
+  await closeSettings();
+  await until("fetch('/api/providers').then(r => r.json()).then(d => d.providers.some(p => p.id === 'antdigital' && p.keyPresent))", '#generate');
+  await click('#gen-model-chip summary');
+  await waitStudio("document.querySelector('#gen-model-menu').clientHeight > 0 && document.querySelectorAll('#gen-model-menu .gen-model__logo').length === 3");
+  assert.deepEqual(await create("[...document.querySelectorAll('#gen-model-menu .gen-model__logo')].map(img => img.getAttribute('src'))"),
+    ['ark-logo.svg', 'openai-logo.svg', 'antdigital-logo.svg']);
+  await waitStudio("[...document.querySelectorAll('#gen-model-menu .gen-model__logo')].find(img => img.getAttribute('src') === 'antdigital-logo.svg')?.naturalWidth > 0");
+  const antGroup = "[...document.querySelectorAll('#gen-model-menu .gen-model__group')].find(group => group.querySelector('img')?.getAttribute('src') === 'antdigital-logo.svg')";
+  assert.ok((await create(antGroup + "?.textContent")).includes('蚂蚁科技'));
+  await create("window.REAL_MEDIA_I18N.set('en')");
+  await waitStudio(antGroup + "?.textContent.includes('Ant Technology')");
+  assert.ok(await create("[...document.querySelectorAll('#gen-model-menu [data-gen-provider=antdigital]')].every(button => button.getAttribute('aria-label')?.startsWith('Ant Technology · '))"));
+  await create("window.REAL_MEDIA_I18N.set('zh')");
+  await waitStudio(antGroup + "?.textContent.includes('蚂蚁科技')");
+  await click('#gen-model-chip summary');
+  assert.deepEqual(errors, []);
   console.log('Image creation passed: canvas, motion, cancellation, batch isolation, portrait scaling, protocol isolation, auto-gallery, history and multi-select deletion.');
   app.exit(0);
 }

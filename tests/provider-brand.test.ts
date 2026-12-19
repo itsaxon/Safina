@@ -43,7 +43,32 @@ test('provider logo lookup normalizes ids and ignores unknown custom ids', () =>
   assert.equal(providerLogoKey('github-copilot'), 'githubcopilot');
   assert.equal(providerLogoKey('ark'), 'ark');
   assert.equal(providerLogoKey('wan'), 'bailian');
+  assert.equal(providerLogoKey('antdigital'), 'antdigital');
+  assert.equal(providerLogoKey(' AntDigital '), 'antdigital');
   assert.equal(providerLogoKey('minimax'), 'minimax');
   assert.equal(providerLogoKey('local-gateway'), undefined);
   assert.equal(providerLogoKey('unknown'), undefined);
+});
+
+test('antdigital ships the square Ant Group mark for settings and the creation studio', () => {
+  const assetDir = path.resolve(__dirname, '../../src/renderer/assets/providers');
+  const studioDir = path.resolve(__dirname, '../../resources/real-media');
+  const svgs = [
+    fs.readFileSync(path.join(assetDir, 'antdigital.svg'), 'utf8'),
+    fs.readFileSync(path.join(studioDir, 'antdigital-logo.svg'), 'utf8'),
+  ];
+  for (const svg of svgs) {
+    const root = /^<svg\b([^>]*)>/.exec(svg)?.[1] ?? '';
+    assert.match(root, /xmlns="http:\/\/www\.w3\.org\/2000\/svg"/, 'antdigital logo missing SVG xmlns');
+    assert.match(root, /viewBox="0 0 24 24"/, 'antdigital logo keeps the square favicon viewBox');
+    assert.match(root, /\bwidth="28"/, 'antdigital logo has a square 28px intrinsic width');
+    assert.match(root, /\bheight="28"/, 'antdigital logo has a square 28px intrinsic height');
+    assert.match(svg, /<linearGradient id="antdigital-0"/, 'antdigital logo keeps the Ant Group gradient');
+    for (const id of ['antdigital-0', 'antdigital-1', 'antdigital-2']) {
+      assert.ok(svg.includes(`fill="url(#${id})"`), `antdigital logo is missing gradient fill ${id}`);
+    }
+    assert.doesNotMatch(svg, /<(?:title|style|image)\b|1em|(?:href|src)\s*=\s*["']https?:/i,
+      'antdigital logo must be a self-contained square asset without a title, style or remote reference');
+  }
+  assert.equal(svgs[0], svgs[1], 'settings and studio use the same Ant Group mark');
 });

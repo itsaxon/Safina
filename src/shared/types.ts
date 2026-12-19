@@ -336,7 +336,7 @@ export type ExtensionUiResponsePayload = {
   cancelled?: boolean;
 };
 
-export type MediaProvider = 'ark' | 'openai' | 'bailian' | 'bailian-token-plan';
+export type MediaProvider = 'ark' | 'openai' | 'bailian' | 'bailian-token-plan' | 'antdigital';
 export type TextProvider = string;
 export type KeyState<P extends string> = {
   encryptedStorage: boolean;
