@@ -1551,8 +1551,7 @@
       return 14;
     }
 
-    // Layering order only: the focused card is last (frontmost). Each card's
-    // two-digit tab is its position in this stack, not a persistent job id.
+    // Layering order only: the focused card is last (frontmost).
     function stackEntries() {
       let front = state.jobs.find((job) => job.seq === state.stackFocusSeq);
       if (!front) front = state.jobs[state.jobs.length - 1];
@@ -1751,7 +1750,9 @@
       if (tab.hidden) return;
       const phase = jobState(entry.job);
       const label = tx(!entry.job.id ? 'genStarting' : phase === 'running' ? 'genRunning' : 'genQueued');
-      setText(tab, String(depth + 1).padStart(2, '0') + ' ' + label);
+      // The card is visually just a card. Keep the accessible name for the
+      // empty tab that brings a background layer to the front.
+      tab.setAttribute('aria-label', String(depth + 1).padStart(2, '0') + ' · ' + label);
     }
 
     function renderSheet() {

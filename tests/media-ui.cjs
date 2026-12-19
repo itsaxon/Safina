@@ -440,7 +440,8 @@ async function verify() {
   assert.equal(await create("document.querySelector('#gen-sheet').dataset.mode"), 'stack');
   assert.equal(await create("document.querySelectorAll('#gen-sheet > .gen-cell').length"), 2);
   assert.equal(await create("document.querySelectorAll('.gen-stack-tab:not([hidden])').length"), 1);
-  assert.equal(await create("document.querySelector('.gen-stack-tab:not([hidden])').textContent.trim()"), '01 生成中');
+  assert.equal(await create("document.querySelector('.gen-stack-tab:not([hidden])').textContent.trim()"), '');
+  assert.ok(await create("!!document.querySelector('.gen-stack-tab:not([hidden])').getAttribute('aria-label')"));
   assert.equal(await create("document.querySelector('#gen-stack-return').hidden"), true);
   await snap('image-stack');
   await chooseTheme('light');
