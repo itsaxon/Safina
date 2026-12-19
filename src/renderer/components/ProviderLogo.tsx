@@ -1,7 +1,6 @@
 import { memo, type CSSProperties } from 'react';
 import { Box } from 'lucide-react';
 import { providerLogoKey, type ProviderLogoKey } from '../provider-brand';
-import antdigital from '../assets/providers/antdigital.svg';
 import anthropic from '../assets/providers/anthropic.svg';
 import ark from '../assets/providers/ark.svg';
 import azure from '../assets/providers/azure.svg';
@@ -47,7 +46,6 @@ type LogoAsset =
 // Monochrome marks are painted with CSS masks so they inherit the theme
 // foreground and brand tint without keeping dozens of inline SVG trees.
 const LOGOS: Record<ProviderLogoKey, LogoAsset> = {
-  antdigital: { kind: 'img', src: antdigital },
   anthropic: { kind: 'mask', src: anthropic },
   ark: { kind: 'img', src: ark },
   azure: { kind: 'img', src: azure },

@@ -14,7 +14,6 @@ const IMAGE_PROVIDERS: Array<{ id: MediaProvider; zh: string; en: string; env: s
   { id: 'bailian', zh: '阿里云百炼', en: 'Alibaba Cloud Bailian', env: 'DASHSCOPE_API_KEY' },
   { id: 'bailian-token-plan', zh: '阿里云百炼 Token Plan', en: 'Bailian Token Plan', env: 'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY' },
   { id: 'openai', zh: 'OpenAI', en: 'OpenAI', env: 'OPENAI_API_KEY' },
-  { id: 'antdigital', zh: '蚂蚁科技', en: 'Ant Technology', env: 'ANT_MAAS_API_KEY' },
 ];
 
 export function ImagePreferences({ zh, toast, initialProvider, onInitialProviderConsumed }: Common & {

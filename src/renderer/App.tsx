@@ -176,7 +176,7 @@ export default function App() {
   useEffect(() => {
     const handle = (event: Event) => {
       const provider = (event as CustomEvent<{ provider?: unknown }>).detail?.provider;
-      setMediaSettings(['ark', 'openai', 'bailian', 'bailian-token-plan', 'antdigital'].includes(String(provider))
+      setMediaSettings(['ark', 'openai', 'bailian', 'bailian-token-plan'].includes(String(provider))
         ? provider as MediaProvider
         : undefined);
       setImageSettings(true);

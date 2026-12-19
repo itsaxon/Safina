@@ -171,7 +171,6 @@
     genAddRef: ['Use as reference', '参考画像に追加', '设为参考图'],
     genRefAdd: ['Reference', '参考画像', '参考图'],
     genRefHint: ['Drag or click to add reference images (up to {max})', 'ドラッグまたはクリックで参考画像を追加（最大 {max} 枚）', '点击或拖入参考图（最多 {max} 张）'],
-    genRefRequiredHint: ['{max} reference image required', '参考画像が {max} 枚必要です', '需要 {max} 张参考图'],
     genRefClear: ['Clear', 'クリア', '清空'],
     genRefFull: ['Up to {max} reference images supported', '参考画像は最大 {max} 枚までです', '最多支持 {max} 张参考图'],
     genRefAdded: ['Added to references ({count}/{max})', '参考画像に追加しました（{count}/{max}）', '已添加到参考图（{count}/{max}）'],

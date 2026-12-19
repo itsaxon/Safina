@@ -726,7 +726,7 @@ header h2 { margin-right:auto; }
 .model-chip > summary:hover { background:var(--hover); }
 .model-chip > summary .gen-chip__v { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; line-height:1; padding-block:2px; }
 .model-chip > summary svg { display:block; color:var(--muted); }
-#gen-model-menu { width:280px; max-height:min(440px, calc(100vh - 120px)); }
+#gen-model-menu { width:280px; }
 .gen-chip__logo { display:block; flex:none; width:16px; height:16px; object-fit:contain; }
 .gen-chip__logo[hidden], #gen-model-icon[hidden] { display:none; }
 .gen-model__group { display:flex; align-items:center; gap:6px; overflow-wrap:anywhere; padding:8px 10px 5px; font-size:12px; line-height:1; color:var(--muted); }

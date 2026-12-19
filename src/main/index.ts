@@ -629,6 +629,7 @@ async function createWindow(): Promise<BrowserWindow> {
       appId: winAppUserModelId,
       appIconPath: iconPath,
       appIconIndex: 0,
+      relaunchDisplayName: 'Safina',
     });
   }
 

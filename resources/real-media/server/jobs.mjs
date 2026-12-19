@@ -87,18 +87,15 @@ async function runJob(item) {
   job.progress = 0.05;
 
   let timedOut = false;
-  const jobTimeoutMs = Number.isFinite(provider.jobTimeoutMs) ? provider.jobTimeoutMs : LIMITS.jobTimeoutMs;
   const timer = setTimeout(() => {
     timedOut = true;
     job.controller.abort();
-  }, jobTimeoutMs);
+  }, LIMITS.jobTimeoutMs);
 
   const ctx = {
     apiKey,
     signal: job.controller.signal,
-    requestTimeoutMs: Number.isFinite(provider.requestTimeoutMs)
-      ? provider.requestTimeoutMs
-      : LIMITS.requestTimeoutMs,
+    requestTimeoutMs: LIMITS.requestTimeoutMs,
     setProgress(value) {
       if (job.state !== 'running' || job.canceled) return;
       job.progress = clampProgress(Number(value) || 0);

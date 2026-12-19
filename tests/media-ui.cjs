@@ -40,7 +40,7 @@ const widePrompt = [
 ].join('\n\n');
 
 async function verify() {
-  for (const name of ['ARK_API_KEY', 'OPEN_AI_API_KEY', 'OPENAI_API_KEY', 'ANT_MAAS_API_KEY']) delete process.env[name];
+  for (const name of ['ARK_API_KEY', 'OPEN_AI_API_KEY', 'OPENAI_API_KEY']) delete process.env[name];
   const fixture = resolve('tests/fixtures/inspiration.png');
   const collage = nativeImage.createFromPath(fixture);
   assert.deepEqual(collage.getSize(), { width: 1254, height: 1254 });
@@ -49,27 +49,7 @@ async function verify() {
   // Hold only upstream requests. The renderer, job queue, cancellation,
   // history and sync still use the production protocol and Ark adapter.
   const requests = [];
-  const layerRequests = [];
   globalThis.fetch = async (url, init) => {
-    if (String(url) === 'https://maas-api.antdigital.com/v1/images/edits') {
-      assert.equal(init.headers.Authorization, 'Bearer safina-antdigital-key');
-      assert.ok(init.body instanceof FormData, 'the layer model sends multipart edits data');
-      const imageParts = init.body.getAll('image[]');
-      layerRequests.push({
-        model: init.body.get('model'),
-        prompt: init.body.get('prompt'),
-        size: init.body.get('size'),
-        images: imageParts.length,
-        bodyImage: imageParts[0] instanceof Blob,
-      });
-      // One Design Layer request returns several layer images in data[].
-      return Response.json({
-        data: [
-          { b64_json: lighthouse.toString('base64') },
-          { b64_json: portrait.toString('base64') },
-        ],
-      });
-    }
     assert.match(String(url), /^https:\/\/ark\.cn-beijing\.volces\.com\/api\/v3\/images\/generations$/);
     assert.equal(init.headers.Authorization, 'Bearer safina-synthetic-key');
     const { prompt, size } = JSON.parse(init.body);
@@ -249,7 +229,6 @@ async function verify() {
   assert.equal(await create("document.querySelector('#gen-submit').disabled"), true);
   assert.ok(await create(`document.fonts.load('500 14px "Inter Variable"').then(faces => faces.length > 0)`));
   assert.equal(await create("fetch('/inspiration.png').then(r => r.status)"), 404);
-  assert.equal(await create("fetch('antdigital-logo.svg').then(r => r.status === 200 && r.headers.get('content-type') === 'image/svg+xml')"), true);
   assert.equal(await create("!!document.querySelector('#ideas,#idea-view,#toggle-ideas,#gen-search,#history-title,#gen-more,#gen-total,#gen-no-match')"), false);
   assert.equal(await run("!!$('.studio-key-dialog,.studio-keys')"), false);
   assert.equal(await create("!!document.querySelector('#gen-settings-open,#gen-drawer,#gen-keystate,.gen-led')"), false);
@@ -314,11 +293,6 @@ async function verify() {
   await openImages();
   assert.equal(await run("document.querySelectorAll('.mp-configured .mp-card').length"), 0);
   assert.ok(await run("!!$('.mp-builtin-grid .mp-card[data-provider=ark]') && !!$('.mp-builtin-grid .mp-card[data-provider=openai]') && !$('.mp-badge--default')"));
-  assert.deepEqual(await run("[...document.querySelectorAll('.mp-builtin-grid .mp-card')].map(card => card.dataset.provider)"),
-    ['ark', 'bailian', 'bailian-token-plan', 'openai', 'antdigital']);
-  assert.equal(await run("$('.mp-builtin-grid .mp-card[data-provider=antdigital] .mp-card-name')?.textContent"), '蚂蚁科技');
-  assert.equal(await run("$('.mp-builtin-grid .mp-card[data-provider=antdigital] .mp-brand-logo')?.dataset.logo"), 'antdigital');
-  await until("$('.mp-builtin-grid .mp-card[data-provider=antdigital] .mp-brand-logo img')?.naturalWidth > 0");
   assert.equal(await run("$('[name=defaultImageModel]').disabled"), true);
   assert.equal(await run("$('[name=defaultImageModel]').textContent.trim()"), '未配置');
   assert.ok(await run("document.querySelectorAll('.mp-card .mp-card-name').length === document.querySelectorAll('.mp-card').length && !document.querySelector('.mp-card .mp-badge--muted')"),
@@ -606,7 +580,6 @@ async function verify() {
   await checkPortrait();
   await sub('#generate', "document.querySelector('[data-cell-key]').click()");
   await until("document.querySelector('#gen-lb-image').naturalWidth > 0", '#generate');
-  assert.equal(await create("document.querySelector('#gen-lb-use-ref').hidden"), false, 'legacy providers keep the viewer reference action');
   await snap('image-result');
   await create("document.querySelector('#gen-lb-delete').click()");
   await until("!document.querySelector('#gen-confirm').hidden", '#generate');
@@ -815,245 +788,6 @@ async function verify() {
   await sub('#prompt', "document.querySelector('#delete-confirm').click()");
   await until("document.querySelectorAll('#grid .card').length === 0", '#prompt');
   await until("!!document.querySelector('.media-center h2') && document.querySelector('.media-center h2').textContent.includes('我的图库')");
-
-  // Ant Technology is configurable through the same card and shows the Ant
-  // Group mark plus its English provider name in the studio picker.
-  await run("$('.media-selector button:first-child').click()");
-  await until("document.querySelector('#gen-model-chip')?.dataset.unconfigured === 'false'", '#generate');
-  // The earlier viewer jump left the generation lightbox open behind the
-  // gallery and settings views; close it before exercising the composer.
-  await create("document.querySelector('#gen-lb-close')?.click(); void 0");
-  await waitStudio("document.querySelector('#gen-lightbox').getAttribute('aria-hidden') === 'true'");
-  await openImages();
-  await run("$('.mp-builtin-grid .mp-card[data-provider=antdigital] .mp-edit-btn').click()");
-  await until("!!$('.model-provider-modal') && !!$('#studio-key-input:not(:disabled)') && $('.mp-static-value')?.textContent.includes('蚂蚁科技')");
-  assert.equal(await run("$('#studio-key-input').getAttribute('placeholder')"), '输入 ANT_MAAS_API_KEY');
-  await run("setInput('#studio-key-input', 'safina-antdigital-key'); $('.image-key-editor button[type=submit]').click()");
-  await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=antdigital] .mp-badge--enabled')");
-  await closeSettings();
-  await until("fetch('/api/providers').then(r => r.json()).then(d => d.providers.some(p => p.id === 'antdigital' && p.keyPresent))", '#generate');
-  await click('#gen-model-chip summary');
-  await waitStudio("document.querySelector('#gen-model-menu').clientHeight > 0 && document.querySelectorAll('#gen-model-menu .gen-model__logo').length === 3");
-  assert.deepEqual(await create("[...document.querySelectorAll('#gen-model-menu .gen-model__logo')].map(img => img.getAttribute('src'))"),
-    ['ark-logo.svg', 'openai-logo.svg', 'antdigital-logo.svg']);
-  await waitStudio("[...document.querySelectorAll('#gen-model-menu .gen-model__logo')].find(img => img.getAttribute('src') === 'antdigital-logo.svg')?.naturalWidth > 0");
-  const antGroup = "[...document.querySelectorAll('#gen-model-menu .gen-model__group')].find(group => group.querySelector('img')?.getAttribute('src') === 'antdigital-logo.svg')";
-  assert.deepEqual(await create("[...document.querySelectorAll('#gen-model-menu .gen-model__group')].map(group => group.textContent.trim())"),
-    ['火山方舟', 'OpenAI', '蚂蚁科技'], 'the picker keeps three provider groups');
-  const antModels = [
-    ['minimax-h3-image-highspeed', 'MiniMax H3 Image Highspeed'],
-    ['minimax-h3-image', 'MiniMax H3 Image'],
-    ['qwen-image-3.0-pro', 'Qwen-Image 3.0 Pro'],
-    ['qwen-image-3.0', 'Qwen-Image 3.0'],
-    ['ming-image-0.1-design-layer', 'Ming-Image 0.1 Design Layer'],
-    ['qwen-image-2.0-pro', 'Qwen-Image 2.0 Pro'],
-    ['ming-image-0.1-design', 'Ming-Image 0.1 Design'],
-    ['qwen-image-2.0', 'Qwen-Image 2.0'],
-    ['wan2.6-t2i', 'Wan 2.6 T2I'],
-    ['wan2.7-image', 'Wan 2.7 Image'],
-    ['qwen-image-max', 'Qwen-Image Max'],
-    ['qwen-image-plus', 'Qwen-Image Plus'],
-    ['z-image-turbo', 'Z-Image Turbo'],
-  ];
-  assert.deepEqual(await create("[...document.querySelectorAll('#gen-model-menu [data-gen-provider=antdigital]')].map(button => [button.dataset.genModel, button.textContent.trim()])"),
-    antModels, 'the Ant Technology picker lists all 13 models in catalogue order');
-  assert.equal(new Set(antModels.map(([id]) => id)).size, 13, 'no duplicate Ant Technology model ids');
-  const menuBox = await create("(() => { const menu = document.querySelector('#gen-model-menu'); const box = menu.getBoundingClientRect(); return { top: box.top, bottom: box.bottom, height: box.height, scrollHeight: menu.scrollHeight, viewport: innerHeight }; })()");
-  assert.ok(menuBox.top >= 0 && menuBox.bottom <= menuBox.viewport + 1, 'the 13-model picker stays inside the viewport: ' + JSON.stringify(menuBox));
-  assert.ok(menuBox.scrollHeight > menuBox.height, 'the long picker scrolls');
-  await snap('image-model-menu-antdigital');
-  assert.ok((await create(antGroup + "?.textContent")).includes('蚂蚁科技'));
-  await create("window.REAL_MEDIA_I18N.set('en')");
-  await waitStudio(antGroup + "?.textContent.includes('Ant Technology')");
-  assert.deepEqual(await create("[...document.querySelectorAll('#gen-model-menu .gen-model__group')].map(group => group.textContent.trim())"),
-    ['Volcengine Ark', 'OpenAI', 'Ant Technology']);
-  assert.ok(await create("[...document.querySelectorAll('#gen-model-menu [data-gen-provider=antdigital]')].every(button => button.getAttribute('aria-label')?.startsWith('Ant Technology · '))"));
-  await create("window.REAL_MEDIA_I18N.set('zh')");
-  await waitStudio(antGroup + "?.textContent.includes('蚂蚁科技')");
-
-  // Reference capabilities follow the selected model. Text-to-image models
-  // hide every reference entry point and refuse drops, pastes and quoted
-  // images; the Ming design-layer model requires exactly one reference.
-  const refPanel = `(() => {
-    const bar = document.querySelector('#gen-ref-bar');
-    const add = document.querySelector('#gen-ref-add');
-    const count = document.querySelector('#gen-ref-count');
-    const hint = document.querySelector('#gen-ref-hint');
-    const input = document.querySelector('#gen-ref-input');
-    const canvasRef = document.querySelector('#gen-actions [data-canvas-act=ref]');
-    return {
-      barVisible: !!bar && !bar.hidden && bar.offsetHeight > 0,
-      addVisible: !!add && !add.hidden && add.offsetHeight > 0,
-      addDisabled: !!add && add.disabled,
-      countVisible: !!count && !count.hidden && count.offsetHeight > 0,
-      count: count ? count.textContent.trim() : '',
-      hintVisible: !!hint && !hint.hidden && hint.offsetHeight > 0,
-      hint: hint && !hint.hidden ? hint.textContent.trim() : '',
-      inputDisabled: !!input && input.disabled,
-      items: document.querySelectorAll('#gen-ref-list .ref-item').length,
-      canvasRefHidden: !!canvasRef && canvasRef.hidden,
-    };
-  })()`;
-  const selectModel = async (id, label) => {
-    if (!(await create("document.querySelector('#gen-model-chip').open"))) await click('#gen-model-chip summary');
-    await waitStudio("document.querySelector('#gen-model-menu').clientHeight > 0");
-    await create("document.querySelector('#gen-model-menu [data-gen-model=" + JSON.stringify(id) + "]').click()");
-    await waitStudio("document.querySelector('#gen-model-current').textContent === " + JSON.stringify(label));
-  };
-  const countButtons = `[...document.querySelectorAll('#gen-count-seg [data-count-choice]')].map(btn => ({ n: Number(btn.dataset.countChoice), disabled: btn.disabled }))`;
-  const allCounts = [1, 2, 3, 4, 5, 6].map(n => ({ n, disabled: false }));
-  await create("document.querySelector('#gen-model-menu [data-gen-model=\"minimax-h3-image-highspeed\"]').click()");
-  await waitStudio("document.querySelector('#gen-model-current').textContent === 'MiniMax H3 Image Highspeed'");
-  assert.deepEqual(await create(countButtons), allCounts, 'text-to-image models keep the full 1–6 count range');
-  await create("document.querySelector('#gen-count-seg [data-count-choice=\"5\"]').click()");
-  assert.equal(await create("document.querySelector('#gen-count').value"), '5');
-  let refs = await create(refPanel);
-  assert.equal(refs.barVisible, false, 'a text-to-image model hides the reference bar');
-  assert.equal(refs.addVisible, false);
-  assert.equal(refs.countVisible, false);
-  assert.equal(refs.hintVisible, false);
-  assert.equal(refs.inputDisabled, true);
-  assert.equal(refs.items, 0);
-  assert.equal(refs.canvasRefHidden, true, 'a text-to-image model hides the canvas reference action');
-
-  await create(`window.__safinaRefFile = () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 32; canvas.height = 32;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#4a90e2'; ctx.fillRect(0, 0, 32, 32);
-    const binary = atob(canvas.toDataURL('image/png').split(',')[1]);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return new File([bytes], 'reference.png', { type: 'image/png' });
-  }; void 0`);
-  await create(`(() => {
-    const transfer = new DataTransfer();
-    transfer.items.add(window.__safinaRefFile());
-    const dock = document.querySelector('#gen-ref-dock');
-    for (const type of ['dragover', 'drop']) {
-      const event = new Event(type, { bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'dataTransfer', { value: transfer });
-      dock.dispatchEvent(event);
-    }
-    const paste = new Event('paste', { bubbles: true, cancelable: true });
-    Object.defineProperty(paste, 'clipboardData', { value: transfer });
-    document.querySelector('#gen-prompt').dispatchEvent(paste);
-    return true;
-  })()`);
-  await sleep(120);
-  assert.equal(await create("document.querySelectorAll('#gen-ref-list .ref-item').length"), 0, 'drop and paste cannot add hidden references');
-  assert.equal(await create("document.querySelector('#gen-ref-dock').classList.contains('is-dragover')"), false);
-  assert.equal(await create("document.querySelector('#gen-lb-use-ref').hidden"), true, 'a text-to-image model hides the viewer reference action');
-  await create("document.querySelector('#gen-lb-use-ref').click()");
-  await create("document.querySelector('#gen-actions [data-canvas-act=ref]').click()");
-  await sleep(120);
-  assert.equal(await create("document.querySelectorAll('#gen-ref-list .ref-item').length"), 0, 'quoted references are ignored for text-to-image models');
-
-  await selectModel('ming-image-0.1-design-layer', 'Ming-Image 0.1 Design Layer');
-  refs = await create(refPanel);
-  assert.equal(refs.barVisible, true, 'the Ming layer model keeps the reference entry');
-  assert.equal(refs.addVisible, true);
-  assert.equal(refs.addDisabled, false);
-  assert.equal(refs.countVisible, true);
-  assert.equal(refs.count, '0/1', 'the reference limit follows model.maxReferences');
-  assert.equal(refs.hintVisible, true);
-  assert.equal(refs.hint, '需要 1 张参考图');
-  assert.equal(refs.inputDisabled, false);
-  assert.equal(refs.items, 0);
-  assert.equal(refs.canvasRefHidden, false);
-  assert.deepEqual(await create(countButtons), [1, 2, 3, 4, 5, 6].map(n => ({ n, disabled: n > 1 })),
-    'the layer model only allows a single prompt request');
-  assert.equal(await create("document.querySelector('#gen-count').value"), '1', 'switching to the layer model clamps a larger count to 1');
-  await snap('image-layer-ref');
-  win.setContentSize(880, 580);
-  await waitStudio("innerHeight < 580 && innerWidth < 880");
-  await snap('image-layer-ref-narrow');
-  await chooseTheme('dark', 1);
-  await snap('image-layer-ref-dark');
-  win.setContentSize(1270, 830);
-  await waitStudio("innerHeight > 580 && innerWidth > 880");
-  await setPrompt('把这张设计稿拆成可编辑图层');
-  assert.equal(await create("document.querySelector('#gen-submit').disabled"), true, 'requiring a reference keeps submit locked until one is added');
-  await create("document.querySelector('#gen-composer').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))");
-  await waitStudio("!document.querySelector('#notice').hidden && document.querySelector('#notice').textContent.includes('需要 1 张参考图')");
-  assert.equal(requests.length, 5);
-  assert.equal(await create("document.querySelector('#gen-lb-use-ref').hidden"), false, 'the viewer reference action follows the selected model');
-
-  await create(`(() => {
-    const transfer = new DataTransfer();
-    transfer.items.add(window.__safinaRefFile());
-    const input = document.querySelector('#gen-ref-input');
-    input.files = transfer.files;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    return true;
-  })()`);
-  await waitStudio("document.querySelectorAll('#gen-ref-list .ref-item').length === 1 && document.querySelector('#gen-ref-count').textContent.trim() === '1/1'");
-  refs = await create(refPanel);
-  assert.equal(refs.addDisabled, true, 'the reference limit disables the upload button');
-  assert.equal(refs.count, '1/1');
-  assert.equal(refs.items, 1);
-  assert.equal(await create("document.querySelector('#gen-submit').disabled"), false, 'one reference unlocks submit');
-  await create(`(() => {
-    const transfer = new DataTransfer();
-    transfer.items.add(window.__safinaRefFile());
-    transfer.items.add(window.__safinaRefFile());
-    const event = new Event('drop', { bubbles: true, cancelable: true });
-    Object.defineProperty(event, 'dataTransfer', { value: transfer });
-    document.querySelector('#gen-ref-dock').dispatchEvent(event);
-    return true;
-  })()`);
-  await waitStudio("!document.querySelector('#notice').hidden && document.querySelector('#notice').textContent.includes('最多支持 1 张参考图')");
-  assert.equal(await create("document.querySelectorAll('#gen-ref-list .ref-item').length"), 1, 'a second reference is rejected');
-
-  await selectModel('qwen-image-3.0-pro', 'Qwen-Image 3.0 Pro');
-  refs = await create(refPanel);
-  assert.equal(refs.barVisible, false);
-  assert.equal(refs.items, 0, 'switching to a text-to-image model clears hidden references');
-  assert.equal(refs.inputDisabled, true);
-  assert.equal(refs.canvasRefHidden, true);
-  assert.equal(await create("document.querySelector('#gen-submit').disabled"), false, 'the text-to-image model submits without references');
-  assert.deepEqual(await create(countButtons), allCounts, 'other Ant Technology models still offer 1–6');
-  await create("document.querySelector('#gen-count-seg [data-count-choice=\"4\"]').click()");
-  assert.equal(await create("document.querySelector('#gen-count').value"), '4');
-  await selectModel('ming-image-0.1-design', 'Ming-Image 0.1 Design');
-  assert.deepEqual(await create("[...document.querySelectorAll('#gen-ratio [data-ratio]')].map(btn => btn.dataset.ratio)"),
-    ['1:1'], 'Ming-Image 0.1 Design exposes only its single size');
-  assert.deepEqual(await create("[...document.querySelectorAll('#gen-tier [data-tier]')].filter(btn => !btn.hidden && !btn.disabled).map(btn => btn.dataset.tier)"),
-    ['1.5K']);
-  await selectModel('ming-image-0.1-design-layer', 'Ming-Image 0.1 Design Layer');
-  refs = await create(refPanel);
-  assert.equal(refs.count, '0/1');
-  assert.equal(refs.items, 0);
-  assert.equal(refs.hint, '需要 1 张参考图');
-  assert.equal(refs.addDisabled, false);
-  assert.equal(await create("document.querySelector('#gen-submit').disabled"), true);
-  assert.equal(await create("document.querySelector('#gen-count').value"), '1', 'returning to the layer model clamps the count again');
-  assert.deepEqual(await create(countButtons), [1, 2, 3, 4, 5, 6].map(n => ({ n, disabled: n > 1 })));
-
-  // A single layer request returns several layer images. The UI keeps every
-  // image from the job and lets the batch strip switch between the layers.
-  await create(`(() => {
-    const transfer = new DataTransfer();
-    transfer.items.add(window.__safinaRefFile());
-    const input = document.querySelector('#gen-ref-input');
-    input.files = transfer.files;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    return true;
-  })()`);
-  await waitStudio("document.querySelectorAll('#gen-ref-list .ref-item').length === 1 && document.querySelector('#gen-ref-count').textContent.trim() === '1/1'");
-  assert.equal(await create("document.querySelector('#gen-submit').disabled"), false);
-  await create("document.querySelector('#gen-submit').click()");
-  await waitStudio("document.querySelectorAll('#gen-batch .batch-thumb').length === 2 && document.querySelectorAll('#gen-sheet [data-cell-key]').length === 1 && document.querySelector('#gen-sheet img.gen-cell__img')?.naturalWidth === 627");
-  assert.equal(layerRequests.length, 1, 'the layer model sends one request capped at count 1');
-  assert.equal(layerRequests[0].model, 'ming-image-0.1-design-layer');
-  assert.equal(layerRequests[0].prompt, '把这张设计稿拆成可编辑图层');
-  assert.equal(layerRequests[0].images, 1, 'the layer request carries exactly one reference image');
-  assert.equal(layerRequests[0].bodyImage, true);
-  assert.match(layerRequests[0].size, /^\d+x\d+$/);
-  await create("document.querySelectorAll('#gen-batch .batch-thumb')[1].click()");
-  await waitStudio("document.querySelector('#gen-sheet img.gen-cell__img')?.naturalWidth === 351");
-  assert.match(await create("document.querySelector('#gen-bar-size').textContent"), /351 × 624/);
-  assert.deepEqual(errors, []);
   console.log('Image creation passed: canvas, motion, cancellation, batch isolation, portrait scaling, protocol isolation, auto-gallery, history and multi-select deletion.');
   app.exit(0);
 }

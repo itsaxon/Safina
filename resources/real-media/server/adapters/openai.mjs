@@ -15,10 +15,6 @@
  * Optional negative_prompt / seed fields are only sent when the model declares
  * support for them. `count` runs as independent n=1 requests so the server owns
  * each image's bytes.
- *
- * A provider may opt into `responseFormat: 'url'` (the documented AntDigital
- * path) and `imageDownloadTimeoutMs`; other OpenAI-compatible gateways keep the
- * b64_json default. Both response forms are accepted when parsing results.
  */
 import { LIMITS, openaiUnitPriceUsd, unitPriceForSize } from '../config.mjs';
 import {
@@ -142,10 +138,6 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
   const inputFidelity = isGptImage && hasRefs && params.inputFidelity && params.inputFidelity !== 'default'
     ? params.inputFidelity
     : null;
-  const responseFormat = provider.responseFormat === 'url' ? 'url' : 'b64_json';
-  const imageDownloadTimeoutMs = Number.isFinite(provider.imageDownloadTimeoutMs)
-    ? provider.imageDownloadTimeoutMs
-    : LIMITS.imageDownloadTimeoutMs;
   const sizeValue = params.size === 'auto' ? 'auto' : `${width}x${height}`;
   const name = providerName(provider);
   const indices = Array.from({ length: count }, (_, i) => i);
@@ -169,7 +161,7 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
         if (background) form.append('background', background);
         if (inputFidelity) form.append('input_fidelity', inputFidelity);
       } else {
-        form.append('response_format', responseFormat);
+        form.append('response_format', 'b64_json');
       }
       if (model.supportsNegative && negative) form.append('negative_prompt', negative);
       if (model.supportsSeed && callSeed !== null) form.append('seed', String(callSeed));
@@ -194,7 +186,7 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
         if (complexity) body.complexity = complexity;
         if (background) body.background = background;
       } else {
-        body.response_format = responseFormat;
+        body.response_format = 'b64_json';
       }
       if (model.supportsNegative && negative) body.negative_prompt = negative;
       if (model.supportsSeed && callSeed !== null) body.seed = callSeed;
@@ -223,7 +215,7 @@ export async function generateOpenAi({ provider, model, params, ctx }) {
         }
       } else if (typeof item?.url === 'string' && item.url) {
         const downloaded = await fetchBuffer(item.url, {
-          timeoutMs: imageDownloadTimeoutMs,
+          timeoutMs: LIMITS.imageDownloadTimeoutMs,
           signal: ctx.signal,
         });
         buffer = downloaded.buffer;

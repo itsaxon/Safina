@@ -141,21 +141,6 @@ function parseEnumOption(raw, fieldName, allowed, fallback, modelLabel, optionLa
   return fallback || allowed[0];
 }
 
-/** Human-readable ratio range for the custom-size validation message. */
-function customRatioLabel(custom) {
-  const low = Number(custom?.minRatio);
-  const high = Number(custom?.maxRatio);
-  if (!Number.isFinite(low) || !Number.isFinite(high) || low <= 0 || high <= 0) return '允许范围';
-  const simple = (value) => Math.abs(value - Math.round(value)) < 1e-6;
-  const lowReciprocal = 1 / low;
-  if (simple(high) && simple(lowReciprocal) && Math.abs(low * high - 1) < 1e-6) {
-    const left = low < 1 ? `1:${Math.round(lowReciprocal)}` : `${Math.round(low)}:1`;
-    const right = high > 1 ? `${Math.round(high)}:1` : `1:${Math.round(1 / high)}`;
-    return `${left}–${right}`;
-  }
-  return `${low}–${high}`;
-}
-
 async function handleGenerate(req, res, ip) {
   const body = await readJsonBody(req, LIMITS.generateBodyBytes);
   const providerId = requiredString(body.providerId, 'providerId', 64);
@@ -172,14 +157,9 @@ async function handleGenerate(req, res, ip) {
     && body.size.trim().toLowerCase() === 'auto';
   const width = autoSize ? null : integerInRange(body.width, 'width', LIMITS.minSide, LIMITS.maxSide);
   const height = autoSize ? null : integerInRange(body.height, 'height', LIMITS.minSide, LIMITS.maxSide);
-  // Some models cannot fan out (Ming layer returns 2–9 layers for one reference,
-  // so one request already produces the whole layer set).
-  const countLimit = Number.isInteger(model.maxCount) && model.maxCount > 0
-    ? Math.min(LIMITS.maxImages, model.maxCount)
-    : LIMITS.maxImages;
   const count = body.count === undefined
     ? 1
-    : integerInRange(body.count, 'count', 1, countLimit);
+    : integerInRange(body.count, 'count', 1, LIMITS.maxImages);
   const refImages = parseReferenceImages(body.images);
 
   const quality = parseEnumOption(body.quality, 'quality', model.qualities, model.defaultQuality, model.label, '质量档位');
@@ -211,10 +191,9 @@ async function handleGenerate(req, res, ip) {
         && ratio >= custom.minRatio - 1e-6
         && ratio <= custom.maxRatio + 1e-6;
       if (!validCustom) {
-        const stepRule = custom.step === 1 ? '宽高需为正整数' : `宽高需为 ${custom.step} 的倍数`;
         throw new ApiError(
           'BAD_REQUEST',
-          `${model.label} 自定义尺寸 ${width}×${height} 不符合规则：${stepRule}、单边不超过 ${custom.maxEdge}、比例在 ${customRatioLabel(custom)} 之间、总像素在 ${custom.minPixels}–${custom.maxPixels} 之间。`,
+          `${model.label} 自定义尺寸 ${width}×${height} 不符合规则：宽高需为 ${custom.step} 的倍数、单边不超过 ${custom.maxEdge}、比例在 1:3–3:1 之间、总像素在 ${custom.minPixels}–${custom.maxPixels} 之间。`,
           400,
         );
       }
@@ -228,29 +207,6 @@ async function handleGenerate(req, res, ip) {
         400,
       );
     }
-  }
-
-  // Reference-image capability is declared by the model catalogue. Models that
-  // predate these fields keep the legacy behaviour: references allowed (up to
-  // the global limit) and none required. AntDigital text-to-image models set
-  // supportsReferences:false and must never reach the upstream edits endpoint;
-  // Ming-Image 0.1 Design Layer requires exactly one reference image.
-  const supportsReferences = model.supportsReferences !== false;
-  const requiresReferences = model.requiresReferences === true;
-  const maxReferences = Number.isInteger(model.maxReferences)
-    ? model.maxReferences
-    : LIMITS.maxRefImages;
-  if (!supportsReferences && refImages.length > 0) {
-    throw new ApiError('BAD_REQUEST', `${model.label} 仅支持文生图，不支持参考图。`, 400);
-  }
-  if (requiresReferences && refImages.length === 0) {
-    const needed = Number.isInteger(model.maxReferences) && model.maxReferences > 0
-      ? ` ${model.maxReferences} 张`
-      : '';
-    throw new ApiError('BAD_REQUEST', `${model.label} 需要提供${needed}参考图，请上传后再生成。`, 400);
-  }
-  if (refImages.length > maxReferences) {
-    throw new ApiError('BAD_REQUEST', `${model.label} 最多支持 ${maxReferences} 张参考图。`, 400);
   }
 
   // Seed is intentionally not accepted from the client anymore. When the
