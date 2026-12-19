@@ -13,6 +13,7 @@ import { modelLabel } from '../model-catalog';
 import { latestModelPerSeries, sortModelsBySeries } from '../model-order';
 import { Dropdown } from './Dropdown';
 import { ProviderLogo } from './ProviderLogo';
+import { VIDEO_KEYS_EVENT } from './video/model';
 import './ModelSettings.css';
 
 type Props = {
@@ -435,6 +436,14 @@ function BuiltinProviderForm({
     }
   };
 
+  // Saving a Token Plan text key also configures the image and video studios.
+  // Let already-mounted studios re-read their provider list.
+  const refreshLinkedMedia = () => {
+    if (!provider || !TOKEN_PLAN_PROVIDERS.has(provider.id)) return;
+    window.dispatchEvent(new CustomEvent('safina:media-reload'));
+    window.dispatchEvent(new Event(VIDEO_KEYS_EVENT));
+  };
+
   const placeholder = provider?.keyState === 'stored'
     ? (zh ? '已保存 · 输入新密钥替换' : 'Saved · enter a new key to replace')
     : provider?.keyState === 'environment'
@@ -454,6 +463,7 @@ function BuiltinProviderForm({
       toast(zh ? '密钥已移除' : 'Key removed');
       setConfirmRemove(false);
       onChanged();
+      refreshLinkedMedia();
       onClose();
     } catch {
       toast(zh ? '无法更新密钥' : 'Could not update key', true);
@@ -481,6 +491,7 @@ function BuiltinProviderForm({
       if (!result) throw new Error('Unavailable');
       toast(zh ? '密钥已保存' : 'Key saved');
       onChanged(provider.id);
+      refreshLinkedMedia();
       onClose();
     } catch {
       toast(zh ? '无法更新密钥' : 'Could not update key', true);

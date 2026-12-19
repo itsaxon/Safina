@@ -16,6 +16,7 @@ import {
 import { KeyStore } from './key-store';
 import { loadPiBuiltinProviders } from './pi-provider-catalog';
 import { isQwenTokenPlanProvider } from './qwen-token-plan-sync';
+import { isLinkedTokenPlanTextProvider, LINKED_TOKEN_PLAN_TEXT_PROVIDERS } from './token-plan-link';
 import {
   customProviderConfig,
   customProviderExtensionSource,
@@ -141,6 +142,7 @@ export type TextCredentialsOptions = {
   catalog?: PiBuiltinProviderInfo[];
   resolvePiBinary?: () => string;
   onSyncTokenPlan?: () => Promise<boolean>;
+  onLinkedTokenPlanKey?: (key: string | null, previousKey: string | undefined) => Promise<void> | void;
 };
 
 export function piEnvironment(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
@@ -162,6 +164,16 @@ export function piEnvironment(base: NodeJS.ProcessEnv = process.env): NodeJS.Pro
 
 export function textModelsDirectory(): string {
   return activeDirectory;
+}
+
+/** The Token Plan text key Safina holds, used to mirror it into image/video. */
+export function storedTokenPlanKey(): string | undefined {
+  if (!store) return undefined;
+  for (const provider of LINKED_TOKEN_PLAN_TEXT_PROVIDERS) {
+    const key = store.keys.get(provider);
+    if (key) return key;
+  }
+  return undefined;
 }
 
 /** Extra `--extension` file for custom providers, only while Safina has any. */
@@ -366,10 +378,20 @@ export async function registerTextCredentials(
     validSender(event);
     if (provider !== undefined) {
       if (typeof provider !== 'string') throw new Error('Invalid provider');
+      const previousKey = vault.keys.get(provider);
       await vault.update(provider, value);
       await changed();
       if (typeof value === 'string' && value.trim() && isQwenTokenPlanProvider(provider)) {
         await options.onSyncTokenPlan?.().catch(() => undefined);
+      }
+      if (isLinkedTokenPlanTextProvider(provider) && (value === null || typeof value === 'string')) {
+        // The image and video studios use the same Token Plan account. Keep
+        // them in step without letting a mirror failure reject the text key.
+        try {
+          await options.onLinkedTokenPlanKey?.(vault.keys.get(provider) ?? null, previousKey);
+        } catch (error) {
+          console.warn('Could not sync the linked Token Plan media key:', error);
+        }
       }
     }
     return vault.state();

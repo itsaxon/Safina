@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { CH, type MediaSettings, type MediaProvider } from '../shared/types';
 import { KeyStore } from './key-store';
+import { syncTokenPlanKey as syncLinkedTokenPlanKey, TOKEN_PLAN_MEDIA_PROVIDER } from './token-plan-link';
 
 type Studio = {
   settings(patch?: unknown): MediaSettings;
@@ -37,11 +38,16 @@ export function registerMedia(resources = path.join(app.isPackaged ? process.res
   }, safeStorage);
   let current: Studio | undefined;
   let studio: Promise<Studio> | undefined;
+  let loaded: Promise<void> | undefined;
   let importing = 0;
+  const loadVault = () => loaded ??= vault.load().catch((error) => {
+    loaded = undefined;
+    throw error;
+  });
   const getStudio = () => {
     if (!studio) {
       const { openStudio } = require(path.join(resources, 'desktop.cjs')) as { openStudio(root: string, keys: ReadonlyMap<MediaProvider, string>): Promise<Studio> };
-      studio = vault.load().then(() => openStudio(storage, vault.keys))
+      studio = loadVault().then(() => openStudio(storage, vault.keys))
         .then((service) => current = service)
         .catch((error) => { studio = undefined; throw error; });
     }
@@ -116,5 +122,9 @@ export function registerMedia(resources = path.join(app.isPackaged ? process.res
       return Boolean(importing || stats?.activeCount || stats?.queued);
     },
     flush() { return current?.finishArchiveWrites(); },
+    async syncTokenPlanKey(key: string | null, previousKey?: string) {
+      await loadVault();
+      await syncLinkedTokenPlanKey(vault, TOKEN_PLAN_MEDIA_PROVIDER, key, previousKey);
+    },
   };
 }

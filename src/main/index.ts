@@ -29,7 +29,7 @@ import {
   updatePiConfigFile,
 } from './session-store';
 import { getWorkspaceDiff, listWorkspaceFiles, previewWorkspaceFile, resolveWorkspaceFile } from './workspace-tools';
-import { registerTextCredentials } from './text-credentials';
+import { registerTextCredentials, storedTokenPlanKey } from './text-credentials';
 import { hasConfiguredQwenTokenPlanKey, isTokenPlanExtensionOutdated, qwenTokenPlanExtensionPath } from './qwen-token-plan-sync';
 import { registerMedia, registerMediaScheme } from './media';
 import { registerVideo } from './video';
@@ -710,6 +710,12 @@ if (primary) app
       {
         resolvePiBinary: () => resolvePiBinary(),
         onSyncTokenPlan: () => sessionManager.syncTokenPlanModels(true),
+        onLinkedTokenPlanKey: async (key, previous) => {
+          await Promise.all([
+            media?.syncTokenPlanKey(key, previous),
+            video?.syncTokenPlanKey(key, previous),
+          ]);
+        },
       },
     );
     if (hasConfiguredQwenTokenPlanKey() && (!qwenTokenPlanExtensionPath() || isTokenPlanExtensionOutdated())) {
@@ -718,6 +724,16 @@ if (primary) app
     registerIpc();
     media = registerMedia();
     video = registerVideo();
+    const tokenPlanKey = storedTokenPlanKey();
+    if (tokenPlanKey) {
+      // Existing text credentials predate the image/video linkage.
+      await Promise.all([
+        media.syncTokenPlanKey(tokenPlanKey),
+        video.syncTokenPlanKey(tokenPlanKey),
+      ]).catch((error) => {
+        console.warn('Could not share the Token Plan key with image and video:', error);
+      });
+    }
     await createWindow();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {

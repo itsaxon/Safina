@@ -85,7 +85,9 @@ The bundled runtime, its resolution order and its update process are documented 
   provider keys are encrypted with `safeStorage` and injected only into pi child process
   environments. Custom providers live in `<userData>/text-models/custom-providers.json`;
   Safina generates a small pi extension there at launch so pi registers them without
-  editing `~/.pi/agent` or installing global extensions.
+  editing `~/.pi/agent` or installing global extensions. A saved China-region Qwen Token
+  Plan text key is also mirrored into the image and video `bailian-token-plan` vaults by
+  `token-plan-link.ts`, since those services use the same Token Plan account.
 - **Image studio** (`src/main/media.ts`, `resources/real-media/`): a private Electron
   protocol routes assets and the REAL MEDIA API without a listening socket. Built-in
   credentials come from Electron `safeStorage` or the environment. Imported galleries

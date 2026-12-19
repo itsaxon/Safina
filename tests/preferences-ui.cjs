@@ -15,6 +15,7 @@ app.setPath('userData', profile);
 const root = resolve(process.env.SAFINA_TEST_MAIN || 'dist/main');
 const { registerTextCredentials, piEnvironment } = require(join(root, 'text-credentials.js'));
 const { registerMediaScheme, registerMedia } = require(join(root, 'media.js'));
+const { registerVideo } = require(join(root, 'video.js'));
 registerMediaScheme();
 
 // Keep provider keys from the real Windows user environment out of this
@@ -60,8 +61,14 @@ async function verify() {
     'qwen4-max', 'qwen3.8-max', 'qwen3.8-flash', 'qwen3.7-max', 'qwen3.7-plus', 'qwen3.6-flash',
   ];
   const tokenPlanLabel = new Map(tokenPlanModels.map((model) => [model.id, model.name]));
-  await registerTextCredentials(folder, async () => { resets++; }, { catalog: providerCatalog });
-  registerMedia(resolve('resources/real-media'), join(profile, 'images'));
+  const media = registerMedia(resolve('resources/real-media'), join(profile, 'images'));
+  const video = registerVideo();
+  await registerTextCredentials(folder, async () => { resets++; }, {
+    catalog: providerCatalog,
+    onLinkedTokenPlanKey: async (key, previous) => {
+      await Promise.all([media.syncTokenPlanKey(key, previous), video.syncTokenPlanKey(key, previous)]);
+    },
+  });
   const window = new BrowserWindow({
     show: false, width: 1320, height: 860, useContentSize: true, frame: false,
     webPreferences: {
@@ -378,9 +385,19 @@ async function verify() {
     await run("fixture.setSettingsModels(" + JSON.stringify([...currentSettingsModels, ...tokenPlanModels]) + ")");
     await run("setInput('#text-key-input','qwen-token-plan-test-key'); $('.mp-save-btn').click()");
     await until("!$('.model-provider-modal') && !!$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn] .mp-badge--enabled')");
+    assert.equal(await run("pi.mediaKeys().then(state => state.providers['bailian-token-plan'])"), 'stored',
+      'saving the Token Plan text key also configures the image Token Plan provider');
+    assert.equal(existsSync(join(profile, 'video-studio', 'bailian-token-plan.enc')), true,
+      'saving the Token Plan text key also configures the video Token Plan provider');
     assert.equal(await run("$('[name=defaultModel]').value"), 'qwen/beta',
       'adding another provider keeps the existing default');
     assert.equal(await run("$('[name=defaultThinking]').value"), 'low');
+    await run("$('#st-tab-images').click()");
+    await until("!!$('.mp-configured .mp-card[data-provider=bailian-token-plan]')");
+    await run("$('#st-tab-models').click()");
+    await until("$('[name=defaultModel]')?.value === 'qwen/beta' && !!$('.mp-configured .mp-card[data-provider=qwen-token-plan-individual-cn]')");
+    // The rest of the image-settings flow starts from an empty image vault.
+    await run("pi.mediaKeys('bailian-token-plan', null)");
     await run("$('[name=defaultModel]').click()");
     await until("!!$('.mp-provider[data-provider=qwen-token-plan-individual-cn]')");
     await run("$('.mp-provider[data-provider=qwen-token-plan-individual-cn]').click()");

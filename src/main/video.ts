@@ -7,6 +7,7 @@ import {
   type VideoWorkspaceState,
 } from '../shared/video';
 import { KeyStore } from './key-store';
+import { syncTokenPlanKey as syncLinkedTokenPlanKey, TOKEN_PLAN_MEDIA_PROVIDER } from './token-plan-link';
 import { imageFileExtensions, mediaFileExtensions, newFile, VideoStorage } from './video-storage';
 import { cancelVideo, normalizeWorkspaceId, startVideo, waitVideo, type VideoRequest } from './video-providers';
 
@@ -226,6 +227,10 @@ export function registerVideo() {
 
   return {
     busy: () => active.size > 0,
+    async syncTokenPlanKey(key: string | null, previousKey?: string) {
+      await loadKeys();
+      await syncLinkedTokenPlanKey(vault, TOKEN_PLAN_MEDIA_PROVIDER, key, previousKey);
+    },
     async close() {
       const pending = Array.from(active.values());
       for (const task of pending) task.abort.abort();
