@@ -131,6 +131,16 @@ header h2 { margin-right:auto; }
 #gen-zoom-level { font-size:12px; color:var(--secondary); margin-right:4px; font-variant-numeric:tabular-nums; }
 .view-tools .icon { width:30px; height:30px; border-radius:8px; color:var(--secondary); }
 .view-tools .icon:hover { background:var(--hover); color:var(--ink); }
+.gen-stack-return {
+  display:inline-flex; align-items:center; gap:6px; flex:none; margin-left:auto;
+  height:30px; padding:0 10px; border:1px solid var(--stroke); border-radius:10px;
+  background:var(--surface); color:var(--accent); font-size:12px; white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.gen-stack-return:hover { color:var(--ink); background:var(--hover); }
+.gen-stack-return[hidden] { display:none; }
+.gen-stack-return svg { width:15px; height:15px; }
+.gen-stack-return:not([hidden]) + .view-tools { margin-left:0; }
 
 .gen-stage { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; flex:1; }
 .gen-canvas {
@@ -164,6 +174,25 @@ header h2 { margin-right:auto; }
 #gen-sheet:is([data-count="1"],[data-count="2"]) { grid-template-rows:100%; }
 #gen-sheet[data-count="1"] { grid-template-columns:100%; }
 #gen-sheet[data-count="3"] .gen-cell:first-child { grid-row:span 2; }
+#gen-sheet[data-mode="stack"] { display:block; position:relative; overflow:hidden; }
+#gen-sheet[data-mode="stack"] > .gen-cell {
+  position:absolute;
+  top:calc(var(--stack-depth,0) * var(--stack-off,0px));
+  left:calc(var(--stack-depth,0) * var(--stack-off,0px));
+  width:calc(100% - var(--stack-span,0px));
+  height:calc(100% - var(--stack-span,0px));
+  background:var(--paper);
+  box-shadow:0 16px 36px -24px rgba(0,0,0,.55);
+}
+.gen-stack-tab {
+  position:absolute; z-index:3; top:0; left:0; width:100%;
+  height:var(--stack-off,22px); min-height:0; padding:0 16px;
+  display:flex; align-items:center; justify-content:flex-start; gap:6px;
+  color:var(--muted); font-size:11px; line-height:1; text-align:left; white-space:nowrap;
+  font-variant-numeric:tabular-nums; border-radius:var(--radius) var(--radius) 0 0;
+}
+.gen-stack-tab:hover { color:var(--ink); }
+.gen-stack-tab[hidden] { display:none; }
 .gen-cell {
   position:relative;
   min-width:0;

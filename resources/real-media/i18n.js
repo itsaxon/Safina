@@ -206,6 +206,7 @@
     genStarting: ['Submitting', '送信中', '正在提交'],
     genQueued: ['Queued', '待機中', '排队中'],
     genRunning: ['Generating', '生成中', '生成中'],
+    genStackReturn: ['{count} generating', '{count} 件を生成中', '{count} 个生成中'],
     genCanceling: ['Canceling', 'キャンセル中', '正在取消'],
     genPartial: ['Some images were not generated. Retry the missing images?', '一部の画像が生成されませんでした。不足分を再試行しますか？', '部分图片未生成，可重试补齐。'],
     genRunningHint: ['Rendering takes a moment.', '生成には少し時間がかかります。', '生成需要一点时间。'],

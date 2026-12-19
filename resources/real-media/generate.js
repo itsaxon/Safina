@@ -85,6 +85,8 @@
     barSizeSep: 'gen-bar-size-sep',
     barTimeSep: 'gen-bar-time-sep',
     viewTools: 'gen-view-tools',
+    stackReturn: 'gen-stack-return',
+    stackReturnLabel: 'gen-stack-return-label',
     zoomLevel: 'gen-zoom-level',
     zoomIn: 'gen-zoom-in',
     zoomOut: 'gen-zoom-out',
@@ -511,6 +513,8 @@
       refImages: [],
       advancedOpen: true,
       selectedKey: null,
+      viewingJobs: false,
+      stackFocusSeq: 0,
       zoom: 1,
       zoomKey: null,
       jobs: [],
@@ -1255,7 +1259,7 @@
     }
 
     function updateMetaBar() {
-      const item = !state.jobs.length && !state.failures.length ? selectedItem() : null;
+      const item = state.viewingJobs ? null : selectedItem();
       if (els.meta) els.meta.hidden = !item;
       if (item) {
         const providerId = item.providerId || (item.payload && item.payload.providerId) || state.providerId;
@@ -1539,6 +1543,30 @@
       return entries.sort((a, b) => a.seq - b.seq);
     }
 
+    function stackOffset(count) {
+      if (count <= 1) return 0;
+      if (count === 2 || count === 3) return 22;
+      if (count === 4) return 20;
+      if (count === 5) return 16;
+      return 14;
+    }
+
+    // Layering order only: the focused card is last (frontmost). Each card's
+    // two-digit tab is its position in this stack, not a persistent job id.
+    function stackEntries() {
+      let front = state.jobs.find((job) => job.seq === state.stackFocusSeq);
+      if (!front) front = state.jobs[state.jobs.length - 1];
+      state.stackFocusSeq = front.seq;
+      return state.jobs.filter((job) => job !== front).concat(front)
+        .map((job, index) => ({
+          key: 'active:' + job.seq,
+          seq: job.seq,
+          job,
+          stackDepth: index,
+          stackFront: job === front,
+        }));
+    }
+
     function canvasElement(tag, className) {
       const el = document.createElement(tag);
       el.className = className;
@@ -1710,6 +1738,22 @@
       setText(retry, tx('genRetry'));
     }
 
+    function renderStackTab(shell, entry, depth) {
+      let tab = shell.stackTab;
+      if (!tab) {
+        tab = canvasElement('button', 'gen-stack-tab');
+        tab.type = 'button';
+        tab.dataset.stackSeq = String(entry.job.seq);
+        shell.cell.append(tab);
+        shell.stackTab = tab;
+      }
+      tab.hidden = entry.stackFront === true;
+      if (tab.hidden) return;
+      const phase = jobState(entry.job);
+      const label = tx(!entry.job.id ? 'genStarting' : phase === 'running' ? 'genRunning' : 'genQueued');
+      setText(tab, String(depth + 1).padStart(2, '0') + ' ' + label);
+    }
+
     function renderSheet() {
       const box = els.sheet;
       if (!mounted || !box) return;
@@ -1718,13 +1762,24 @@
         state.zoom = 1;
       }
       if (els.canvas) els.canvas.style.setProperty('--zoom', String(state.zoom));
-      // While a job runs (or after a failure) the canvas stacks the working
-      // cells; once settled it shows the single image picked in the filmstrip.
-      const working = state.jobs.length > 0 || state.failures.length > 0;
-      const current = selectedItem();
-      const entries = working
-        ? sheetEntries()
-        : (current ? [{ key: current.key, seq: current.seq, item: current }] : []);
+      if (!state.jobs.length && !state.failures.length) state.viewingJobs = false;
+      const stack = state.viewingJobs && state.jobs.length > 0;
+      const current = state.viewingJobs ? null : selectedItem();
+      const entries = stack
+        ? stackEntries()
+        : state.viewingJobs
+          ? sheetEntries()
+          : (current ? [{ key: current.key, seq: current.seq, item: current }] : []);
+      if (stack) {
+        const off = stackOffset(state.jobs.length);
+        box.dataset.mode = 'stack';
+        box.style.setProperty('--stack-off', off + 'px');
+        box.style.setProperty('--stack-span', (off * (state.jobs.length - 1)) + 'px');
+      } else {
+        delete box.dataset.mode;
+        box.style.removeProperty('--stack-off');
+        box.style.removeProperty('--stack-span');
+      }
       const visible = new Set(entries.map(entry => entry.key));
       for (const [key, shell] of canvasCells) {
         if (visible.has(key)) continue;
@@ -1742,6 +1797,16 @@
           cell.setAttribute('aria-label', [tx('genOutput'), cell.dataset.cellNo, entry.item.modelLabel].join(' · '));
         } else if (entry.job) {
           renderJobCell(shell, entry.job);
+          if (stack) {
+            cell.style.setProperty('--stack-depth', String(entry.stackDepth));
+            if (entry.stackFront) cell.dataset.stackFront = 'true';
+            else delete cell.dataset.stackFront;
+            renderStackTab(shell, entry, entry.stackDepth);
+          } else {
+            cell.style.removeProperty('--stack-depth');
+            delete cell.dataset.stackFront;
+            if (shell.stackTab) shell.stackTab.hidden = true;
+          }
         } else {
           renderErrorCell(shell, entry.failure);
         }
@@ -1754,7 +1819,15 @@
       renderActions();
       updateMetaBar();
       updateViewTools();
+      updateStackReturn();
       updateSubmit();
+    }
+
+    function updateStackReturn() {
+      if (!els.stackReturn) return;
+      const visible = state.jobs.length > 0 && !state.viewingJobs;
+      els.stackReturn.hidden = !visible;
+      if (visible) setText(els.stackReturnLabel, tx('genStackReturn', { count: state.jobs.length }));
     }
 
     // Current batch first, then the rest of the local generation history.
@@ -1795,7 +1868,7 @@
       if (!list) return;
       const items = filmItems();
       if (els.filmEmpty) els.filmEmpty.hidden = items.length > 0;
-      const current = selectedItem();
+      const current = state.viewingJobs ? null : selectedItem();
       const hadFocus = list.contains(document.activeElement);
       list.textContent = '';
       items.forEach((item, index) => {
@@ -1828,7 +1901,7 @@
     function renderBatch() {
       const box = els.batch;
       if (!box) return;
-      const current = !state.jobs.length && !state.failures.length ? selectedItem() : null;
+      const current = state.viewingJobs ? null : selectedItem();
       let items = [];
       if (current) {
         const done = doneItems();
@@ -1865,7 +1938,7 @@
 
     function renderActions() {
       if (!els.actions) return;
-      els.actions.hidden = !(selectedItem() && !state.jobs.length && !state.failures.length);
+      els.actions.hidden = !(selectedItem() && !state.viewingJobs);
     }
 
     function jobImageUrl(jobId, image, index) {
@@ -1960,6 +2033,8 @@
       state.results = [];
       state.failures = [];
       state.selectedKey = null;
+      state.viewingJobs = false;
+      state.stackFocusSeq = 0;
     }
 
     function itemCostLabel(item) {
@@ -2299,6 +2374,8 @@
 
     function finishJob(job, jobData) {
       stopJob(job, false);
+      const wasViewingJobs = state.viewingJobs;
+      const wasFocused = wasViewingJobs && state.stackFocusSeq === job.seq;
       state.jobs = state.jobs.filter((item) => item !== job);
       persistJobs();
       const payload = job.payload || {};
@@ -2358,8 +2435,9 @@
       // A resumed job may have been committed immediately before a reload.
       const current = new Set(results.map(item => item.key));
       state.results = state.results.filter(item => !current.has(item.key)).concat(results);
-      if (!state.selectedKey || !state.results.some(item => item.key === state.selectedKey)) {
+      if (wasViewingJobs && wasFocused) {
         state.selectedKey = results[0] ? results[0].key : null;
+        state.viewingJobs = false;
       }
       void saveResults(results);
       // Make a completed sibling navigable without reloading the image in view.
@@ -2570,6 +2648,8 @@
         abort: null,
       };
       state.jobs.push(job);
+      state.viewingJobs = true;
+      state.stackFocusSeq = job.seq;
       renderSheet();
       startTick();
       try {
@@ -2740,6 +2820,8 @@
         return false;
       }
       state.batchId = saved.batchId || crypto.randomUUID();
+      state.viewingJobs = true;
+      state.stackFocusSeq = state.jobs[state.jobs.length - 1].seq;
       persistJobs();
       renderSheet();
       startTick();
@@ -3151,16 +3233,23 @@
         if (state.providerId) message.provider = state.providerId;
         parent.postMessage(message, '*');
       });
+      on(els.stackReturn, 'click', () => {
+        if (!state.jobs.length) return;
+        state.viewingJobs = true;
+        renderSheet();
+      });
       on(els.filmList, 'click', (event) => {
         const btn = event.target.closest && event.target.closest('[data-film-key]');
         if (!btn) return;
         state.selectedKey = btn.dataset.filmKey;
+        state.viewingJobs = false;
         renderSheet();
       });
       on(els.batch, 'click', (event) => {
         const btn = event.target.closest && event.target.closest('[data-batch-key]');
         if (!btn) return;
         state.selectedKey = btn.dataset.batchKey;
+        state.viewingJobs = false;
         renderSheet();
       });
       on(els.actions, 'click', (event) => {
@@ -3448,6 +3537,17 @@
         void submit();
       });
       on(els.sheet, 'click', (event) => {
+        const stackTab = event.target.closest && event.target.closest('[data-stack-seq]');
+        if (stackTab) {
+          event.preventDefault();
+          const seq = Number(stackTab.dataset.stackSeq);
+          if (state.jobs.some((job) => job.seq === seq)) {
+            state.stackFocusSeq = seq;
+            state.viewingJobs = true;
+            renderSheet();
+          }
+          return;
+        }
         const cancel = event.target.closest && event.target.closest('[data-job-cancel]');
         if (cancel) {
           event.preventDefault();

@@ -95,6 +95,7 @@ macOS 不随包附带 FFmpeg；界面测试的视频夹具使用 `FFMPEG_PATH`�
 - 视频创作自 0.4.5 起改为单镜头取景台：没有项目、分镜、时间线或本地导出；旧的 `video-studio/projects.json` 与素材保留但不读取。真实付费图像/视频接口未验证，均为模拟。
 - 文本模型设置的提供商目录优先读取本机 pi 的 `@earendil-works/pi-ai`（`builtinProviders()` 与 `findEnvKeys()`），找不到时读取内置运行时对应的 `resources/pi-runtime/provider-catalog.json` 快照，再退回 12 个基础提供商并显示提示；自定义提供商配置与生成的扩展位于 `<userData>/text-models`，不写 `~/.pi/agent`。
 - 图像模型与视频模型设置页与文本模型共用提供商卡片与编辑弹窗（`src/renderer/components/MediaProviderSettings.tsx`、`ModelSettings.css` 的 `.mp-*` 样式）；图像服务为 `ark`、`openai`、`bailian`、`bailian-token-plan`，视频服务为 `ark`（火山方舟）、`wan`（阿里云百炼）、`bailian-token-plan`（阿里云百炼 Token Plan），品牌图标同样位于 `src/renderer/assets/providers/`。文本模型中国站的 `qwen-token-plan-individual-cn` 与 `qwen-token-plan-cn`（个人版、团队版）的已保存密钥会由 `src/main/token-plan-link.ts` 镜像到图像和视频的 `bailian-token-plan`（同一个中国区 Token Plan 端点）；国际站 Token Plan 文本提供商不联动，移除文本密钥只清掉值相同的媒体密钥。
+- 图像创作的任务与画布分开：`generate.js` 的 `state.viewingJobs` / `state.stackFocusSeq` 决定画布是显示一组层叠中的生成卡，还是显示 `selectedKey` 指向的历史图片。点历史图会进入查看态并留出 `gen-stack-return` 返回按钮；任务完成/失败不要抢走正在查看的历史。单个任务时层叠布局与旧的单格生成画面一致；提交不会被清空提示词，不额外添加说明文案。
 - 侧栏搜索不覆盖对话正文。
 - 图像模块客户端（creator/generate/gallery/index.html/picker/i18n/MediaStudio.tsx）在 0.3.15 整体恢复为 0.3.7；服务端自动入库链路（desktop.cjs、server/gallery.mjs、jobs.mjs、output-store.mjs、api.mjs）与 gallery-archive 测试保留 0.3.14 版本。改图像样式看 `resources/real-media/creator.css`，不是 MediaStudio.css。
 - `resources/real-media` 是独立授权的第三方目录，改动需保留 `LICENSE`/`NOTICE`，不要把它重构成应用主代码。

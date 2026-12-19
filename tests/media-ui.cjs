@@ -436,9 +436,38 @@ async function verify() {
   await submit('山间小屋和草甸', 3);
   await click('#gen-count-seg [data-count-choice="1"]');
   await submit('一座海边灯塔', 4, 2);
+  // Overlapping jobs are one stack inside the canvas, not extra cells or copy.
+  assert.equal(await create("document.querySelector('#gen-sheet').dataset.mode"), 'stack');
+  assert.equal(await create("document.querySelectorAll('#gen-sheet > .gen-cell').length"), 2);
+  assert.equal(await create("document.querySelectorAll('.gen-stack-tab:not([hidden])').length"), 1);
+  assert.equal(await create("document.querySelector('.gen-stack-tab:not([hidden])').textContent.trim()"), '01 生成中');
+  assert.equal(await create("document.querySelector('#gen-stack-return').hidden"), true);
+  await snap('image-stack');
+  await chooseTheme('light');
+  await snap('image-stack-light');
+  await chooseTheme('dark');
+  win.setContentSize(880, 580);
+  await waitStudio("innerWidth < 880 && innerHeight < 580");
+  await snap('image-stack-narrow');
+  win.setContentSize(1270, 830);
+  await waitStudio("innerWidth > 880 && innerHeight > 580");
+  assert.ok(await create(`(() => {
+    const cells = [...document.querySelectorAll('#gen-sheet > .gen-cell')].map(cell => cell.getBoundingClientRect());
+    return cells.length === 2 && cells[1].left > cells[0].left && cells[1].top > cells[0].top
+      && cells[1].right > cells[0].right && cells[1].bottom > cells[0].bottom;
+  })()`), 'the focused job is a card layered down-right over its sibling');
+  // A tab behind the front card brings that task forward, without changing its data.
+  const backSeq = await create("document.querySelector('.gen-stack-tab:not([hidden])').dataset.stackSeq");
+  await click('.gen-stack-tab:not([hidden])');
+  await waitStudio("document.querySelector('.gen-stack-tab:not([hidden])').dataset.stackSeq !== " + JSON.stringify(backSeq));
+  await click('.gen-stack-tab:not([hidden])');
+  await waitStudio("document.querySelector('.gen-stack-tab:not([hidden])').dataset.stackSeq === " + JSON.stringify(backSeq));
+  // The focused job finishes first: the canvas returns to that result while
+  // still-running siblings remain reachable through the small stack button.
   requests[3].finish(lighthouse);
-  await waitStudio(`document.querySelector('.gen-cell[data-state=running]')
-    && document.querySelector('img.gen-cell__img')?.naturalWidth > 0`);
+  await waitStudio("document.querySelector('#gen-sheet[data-count=\"1\"] .gen-cell[data-state=done] img.gen-cell__img')?.naturalWidth > 0");
+  assert.equal(await create("document.querySelector('#gen-stack-return').hidden"), false);
+  assert.match(await create("document.querySelector('#gen-stack-return-label').textContent"), /1/);
   requests[1].finish(collage.crop({ x: 0, y: 627, width: 627, height: 627 }).toPNG());
   requests[2].finish(collage.crop({ x: 627, y: 0, width: 627, height: 627 }).toPNG());
   await waitStudio("document.querySelectorAll('#gen-film .film-thumb').length === 3");
@@ -463,6 +492,8 @@ async function verify() {
   assert.ok(await create(`document.querySelector('#gen-ratio [aria-pressed=true]').dataset.ratio === '9:16'`));
   const description = '斜照的晨光穿过绿叶，在橄榄绿背景上投下光影。一瓶浅绿色玻璃香水与一枝白色小苍兰，浅色石台，竖幅静物摄影。';
   await submit(description, 5);
+  assert.equal(await create("document.querySelector('#gen-prompt').value"), description,
+    'submitting another job leaves the prompt in the field');
   const [w, h] = requests[4].size.split('x').map(Number);
   assert.ok(Math.abs(w / h - 9 / 16) < .01, requests[4].size);
   const motion = '.gen-cell__running > .gen-motion[aria-hidden=true]';
@@ -489,6 +520,16 @@ async function verify() {
   await chooseTheme('light', 1);
   await checkMotion();
   await snap('animation-light');
+  // Viewing history during generation does not stop the job; the small stack
+  // button returns to the layered job view.
+  await create("document.querySelector('#gen-film .film-thumb').click()");
+  await waitStudio("document.querySelector('#gen-sheet[data-count=\"1\"] img.gen-cell__img')?.naturalWidth > 0");
+  assert.equal(await create("document.querySelector('#gen-stack-return').hidden"), false);
+  assert.equal(await create("document.querySelector('#gen-stack-return-label').textContent.trim()"), '1 个生成中');
+  await snap('image-stack-return');
+  await click('#gen-stack-return');
+  await waitStudio("document.querySelector('#gen-sheet').dataset.mode === 'stack' && document.querySelectorAll('.gen-cell[data-state=running]').length === 1");
+  assert.equal(await create("document.querySelector('#gen-stack-return').hidden"), true);
   assert.equal(requests.length, 5);
   requests[4].finish(portrait);
   const singleResult = `document.querySelector('#gen-sheet[data-count="1"] .gen-cell[data-state=done] img.gen-cell__img')?.naturalWidth > 0`;
