@@ -8,7 +8,7 @@
 }
 
 .work-group + .msg-assistant {
-  margin-top: -8px;
+  margin-top: 4px;
 }
 
 .work-toggle {
@@ -396,10 +396,10 @@
   background: var(--bg-main);
 }
 
-/* The composer box aligns edge-to-edge with the 680px transcript column. */
+/* The composer box aligns edge-to-edge with the 736px transcript column. */
 .dock-inner {
   position: relative;
-  max-width: 680px;
+  max-width: 736px;
   margin: 0 auto;
 }
 

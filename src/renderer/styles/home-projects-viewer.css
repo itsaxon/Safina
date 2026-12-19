@@ -724,8 +724,8 @@
   }
   .content-drawer { width: min(90%, 520px); }
   .dock { padding-inline: 25px; }
-  .dock-inner { max-width: 680px; }
-  .transcript-inner { padding-inline: 16px; max-width: 712px; }
+  .dock-inner { max-width: 736px; }
+  .transcript-inner { padding-inline: 16px; max-width: 768px; }
   .tb-branch { max-width: 125px; }
 }
 

@@ -90,16 +90,32 @@ async function verify(dark) {
       return {
         width: Math.round($('.md').getBoundingClientRect().width),
         body: px('.md p', 'fontSize'), line: Math.round(px('.md p', 'lineHeight') * 10) / 10,
+        weight: getComputedStyle($('.md p')).fontWeight,
         paragraph: px('.md p', 'marginBottom'), title: px('.md h2', 'fontSize'),
+        titleGap: px('.md h2', 'marginBottom'),
         listGap: px('.md li', 'marginBottom'), indent: px('.md ol', 'paddingLeft'),
         cell: px('.md td', 'fontSize'), cellPadding: px('.md td', 'paddingTop'),
+        rowHeight: Math.round($('.md tbody tr').getBoundingClientRect().height),
+        tableBorder: px('.md-table-wrap', 'borderTopWidth'), cellBorder: px('.md td', 'borderRightWidth'),
       };
     })()`);
     assert.deepEqual(metrics, {
-      width: 680, body: 14, line: 22.4, paragraph: 14, title: 16,
-      listGap: 4, indent: 22, cell: 13, cellPadding: 12,
+      width: 736, body: 13, line: 22.8, weight: '400', paragraph: 4, title: 16, titleGap: 5,
+      listGap: 0, indent: 28, cell: 13, cellPadding: 12, rowHeight: 41,
+      tableBorder: 0, cellBorder: 0,
     });
+    assert.equal(await run("Math.abs($('.md').getBoundingClientRect().left - $('.composer').getBoundingClientRect().left) < 1"), true);
     await snap('typography');
+    win.setContentSize(1020, 800);
+    await until("innerWidth < 1024 && $('.transcript-inner').getBoundingClientRect().width <= 769");
+    assert.equal(await run(`(() => {
+      const inner = $('.transcript-inner').getBoundingClientRect();
+      const pad = parseFloat(getComputedStyle($('.transcript-inner')).paddingLeft);
+      const box = $('.composer').getBoundingClientRect();
+      return Math.abs(inner.left + pad - box.left) <= 1 && Math.abs(inner.right - pad - box.right) <= 1;
+    })()`), true, 'Answer column and composer stay aligned inside the narrow breakpoint');
+    win.setContentSize(1220, 800);
+    await until("innerWidth > 1210");
     await run("pi.getTranscript('chat').then(items => fixture.event('transcript_reset', {items}))");
     await until("$('.work-toggle') && !$('.md table')");
   };
